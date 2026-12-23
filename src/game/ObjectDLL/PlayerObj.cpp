@@ -40,6 +40,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P5-04: facing an object
 #include "object/p5_fixes.h"
+#include "object/p5_lean.h"
 #endif
 
 extern CGameServerShell* g_pGameServerShell;
@@ -167,6 +168,10 @@ CPlayerObj::CPlayerObj() : CCharacter()
 
 	m_nMotionStatus			= MS_NONE;
 	m_nWeaponStatus			= WS_NONE;
+#ifdef NOLFSRC_MODERN
+	m_vLean.Init();				// M-P5-20
+	m_bLeanInHitBox			= LTTRUE;
+#endif
 
 	m_dwFlags			   |= FLAG_FORCECLIENTUPDATE | FLAG_YROTATION | FLAG_PORTALVISIBLE;
 	m_dwFlags				&= ~FLAG_GRAVITY; // This is controlled by the client.
@@ -1040,6 +1045,15 @@ LTBOOL CPlayerObj::Update()
 
 
     if (!m_hClient || m_bWaitingForAutoSave || !m_bRespawnCalled) return LTFALSE;
+#ifdef NOLFSRC_MODERN
+	// M-P5-20: again each time while leaning, since crouching sets the hit
+	// box's size (SetDims)
+	if (m_bLeanInHitBox || m_vLean.MagSqr() > 0.0f)
+	{
+		P5Lean_SetHitBox(m_hObject, m_hHitBox, m_vLean);
+		m_bLeanInHitBox = m_vLean.MagSqr() > 0.0f;
+	}
+#endif
 
 	// Don't unlock the player until they've done the handshake
 //	if (!HasDoneHandshake()) return LTFALSE;
@@ -4589,6 +4603,18 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 			}
 		}
 		break;
+
+#ifdef NOLFSRC_MODERN
+		case CP_LEAN :		// M-P5-20
+		{
+			LTVector vLean;
+			g_pLTServer->ReadFromMessageVector(hRead, &vLean);
+
+			if (P5Lean_IsValid(vLean) && g_pGameServerShell->GetGameType() == SINGLE)
+				m_vLean = vLean;
+		}
+		break;
+#endif
 
 		case CP_MOTION_STATUS :
 		{

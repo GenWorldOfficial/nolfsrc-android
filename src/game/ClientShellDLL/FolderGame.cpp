@@ -45,6 +45,8 @@ CFolderGame::CFolderGame()
 	m_bQuickSwitch = LTFALSE;
 	// M-P5-19
 	m_bCrouchToggle = LTFALSE;
+	// M-P5-20
+	m_bLeanToggle = LTTRUE;
 #endif
 
 }
@@ -97,6 +99,11 @@ LTBOOL CFolderGame::Build()
 #ifdef NOLFSRC_MODERN
 	// M-P5-19: crouch toggle
 	pToggle = AddToggle(IDS_P5_CROUCHTOGGLE, IDS_P5_HELP_CROUCHTOGGLE, kGap, &m_bCrouchToggle );
+	pToggle->SetOnString(IDS_YES);
+	pToggle->SetOffString(IDS_NO);
+
+	// M-P5-20: lean toggle
+	pToggle = AddToggle(IDS_P5_LEANTOGGLE, IDS_P5_HELP_LEANTOGGLE, kGap, &m_bLeanToggle );
 	pToggle->SetOnString(IDS_YES);
 	pToggle->SetOffString(IDS_NO);
 #endif
@@ -182,6 +189,8 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		m_bQuickSwitch = ( GetConsoleInt("QuickSwitch",0) > 0 );
 		// M-P5-19
 		m_bCrouchToggle = ( GetConsoleInt("CrouchToggle",0) > 0 );
+		// M-P5-20
+		m_bLeanToggle = ( GetConsoleInt("LeanToggle",1) > 0 );
 #endif
 
         UpdateData(LTFALSE);
@@ -208,6 +217,8 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		WriteConsoleInt("QuickSwitch",(int)m_bQuickSwitch);
 		// M-P5-19
 		WriteConsoleInt("CrouchToggle",(int)m_bCrouchToggle);
+		// M-P5-20
+		WriteConsoleInt("LeanToggle",(int)m_bLeanToggle);
 #endif
 
 		g_pLTClient->WriteConfigFile("autoexec.cfg");

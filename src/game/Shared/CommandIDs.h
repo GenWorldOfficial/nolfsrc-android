@@ -71,6 +71,9 @@
 #ifdef NOLFSRC_MODERN
 // M-P5-13: toggle zoom (the Modernizer's id)
 #define COMMAND_ID_TOGGLE_ZOOM		81
+// M-P5-20: leaning around corners
+#define COMMAND_ID_LEAN_LEFT		82
+#define COMMAND_ID_LEAN_RIGHT		83
 #endif
 
 #ifdef NOLFSRC_MODERN

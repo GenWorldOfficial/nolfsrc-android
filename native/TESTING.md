@@ -128,9 +128,10 @@ On the device (Android 11 or later, 64-bit ARM):
    the folder, and starts. `nolfcmds.txt` in the folder is used, except for
    the resolution, which is the screen's.
 
-A controller works by itself (Options, Controls has its page). Touching the
-screen in a level brings up touch controls; using the controller puts them
-away. `nolf.log` in the game folder says what happened (and
+A controller works by itself (Options, Controls has its page). Clicking the
+left or right stick leans that way, and clicking it again stands up straight
+(M-P5-20 in `docs/MODERN.md`). Touching the screen in a level brings up touch
+controls; using the controller puts them away. `nolf.log` in the game folder says what happened (and
 `nolf-previous.log` what did in the run before): where a crash was, and where
 the game was when it had not moved for ten seconds. "Send the log" at the top
 right of the app "NOLF Controller" sends both. The numbers written

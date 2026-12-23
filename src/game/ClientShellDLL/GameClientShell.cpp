@@ -63,6 +63,7 @@
 // M-P7: controller support
 #include "cshell/p7_pad.h"
 #include "cshell/p7_panel.h"
+#include "cshell/p5_lean.h"
 #endif
 
 #ifdef STRICT
@@ -1718,6 +1719,9 @@ void CGameClientShell::Update()
 	// M-P7: the controller's sticks, and its keys in the menus
 	P7Pad_Update(m_fFrameTime);
 
+	// M-P5-20: leaning around corners
+	P5Lean_Update(m_fFrameTime);
+
 	// M-P7-10: the second screen
 	P7Panel_Update(m_fFrameTime);
 
@@ -2701,6 +2705,11 @@ void CGameClientShell::UpdateCameraPosition()
 
 		vPos.y	+= m_fCamDuck;
 		vPos	+= m_CameraOffsetMgr.GetPosDelta();
+#ifdef NOLFSRC_MODERN
+		// M-P5-20
+		if (!m_bCameraAttachedToHead)
+			P5Lean_AdjustCamera(vPos);
+#endif
 
 		// Special case of camera being attached to the player's head
 		// (i.e., death)...
@@ -2890,6 +2899,9 @@ LTBOOL CGameClientShell::UpdateCameraRotation()
 			float fPitch = m_fPitch + vPitchYawRollDelta.x;
 			float fYaw   = m_fYaw	+ vPitchYawRollDelta.y;
 			float fRoll  = m_fRoll  + vPitchYawRollDelta.z;
+#ifdef NOLFSRC_MODERN
+			fRoll += P5Lean_Roll();		// M-P5-20
+#endif
 
 			LTRotation rNewRot, rOldRot;
 			g_pLTClient->SetupEuler(&rNewRot, fPitch, fYaw, fRoll);
@@ -4357,6 +4369,13 @@ void CGameClientShell::OnCommandOn(int command)
 		break;
 #ifdef NOLFSRC_MODERN
 		// M-P5-13: toggle zoom -- a zoom-in step, or out after the last one
+		case COMMAND_ID_LEAN_LEFT :		// M-P5-20
+		case COMMAND_ID_LEAN_RIGHT :
+		{
+			P5Lean_Command(command, true);
+		}
+		break;
+
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{
 			OnCommandOn(P5_ToggleZoomCommand(m_nZoomView));
@@ -4484,6 +4503,15 @@ void CGameClientShell::OnCommandOff(int command)
             m_bHoldingMouseLook = LTFALSE;
 		}
 		break;
+
+#ifdef NOLFSRC_MODERN
+		case COMMAND_ID_LEAN_LEFT :		// M-P5-20
+		case COMMAND_ID_LEAN_RIGHT :
+		{
+			P5Lean_Command(command, false);
+		}
+		break;
+#endif
 
         default : break;
 	}
@@ -6871,6 +6899,7 @@ void CGameClientShell::FirstUpdate()
 #ifdef NOLFSRC_MODERN
 	// M-P5-14: undo shadows lost to a cinematic before a save or a quit
 	P5_OnWorldStarted();
+	P5Lean_Reset();		// M-P5-20
 #endif
 }
 

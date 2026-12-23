@@ -456,7 +456,14 @@ void CVehicleMgr::UpdateMotorcycleControlFlags()
 {
 	// Determine what commands are currently on...
 
+#ifdef NOLFSRC_MODERN
+	// M-P5-20: the left stick's click leans on foot; there is no leaning
+	// here, and it is Speed still
+	LTBOOL bSpeed = g_pLTClient->IsCommandOn(COMMAND_ID_RUN) || g_pLTClient->IsCommandOn(COMMAND_ID_LEAN_LEFT);
+	if (bSpeed ^ g_pInterfaceMgr->GetSettings()->RunLock())
+#else
 	if (g_pLTClient->IsCommandOn(COMMAND_ID_RUN) ^ g_pInterfaceMgr->GetSettings()->RunLock())
+#endif
 	{
 		m_dwControlFlags |= BC_CFLG_RUN;
 	}

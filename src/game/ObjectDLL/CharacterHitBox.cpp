@@ -23,6 +23,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P2-10: big head mode
 #include "object/p2_server.h"
+#include "object/p5_lean.h"
 #endif
 
 static CVarTrack g_vtShowNodeRadii;
@@ -214,6 +215,15 @@ LTBOOL CCharacterHitBox::HandleImpact(CProjectile* pProj, IntersectInfo & iInfo,
 
     LTBOOL bHitSomething = LTTRUE;
 	ModelNode eModelNode = eModelNodeInvalid;
+
+#ifdef NOLFSRC_MODERN
+	// M-P5-20: past the player who leans, though in the box: on it goes
+	if (!P5Lean_IsHit(m_hModel, iInfo.m_Point, vDir))
+	{
+		vFrom = iInfo.m_Point + vDir*5.0f;
+		return LTFALSE;
+	}
+#endif
 
 	if (UsingHitDetection())
 	{

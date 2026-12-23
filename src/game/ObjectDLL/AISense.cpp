@@ -6,6 +6,9 @@
 #include "Spawner.h"
 #include "CharacterMgr.h"
 #include "PlayerObj.h"
+#ifdef NOLFSRC_MODERN
+#include "object/p5_lean.h"
+#endif
 
 IMPLEMENT_FACTORY(CAISenseMgr, 0)
 IMPLEMENT_FACTORY(CAISenseRecord, 0)
@@ -686,6 +689,10 @@ LTBOOL CAISenseSeeEnemy::Update(HOBJECT hStimulus, LTFLOAT fTimeDelta)
 
 	vPosition += vRight*fX;
 	vPosition += vUp*fY;
+#ifdef NOLFSRC_MODERN
+	// M-P5-20: the grid leans with the body
+	vPosition += P5Lean_At(hStimulus, fY);
+#endif
 
 	// Update the point
 

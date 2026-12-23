@@ -168,7 +168,7 @@ static bool ReadPad(XPad* p)
 // ---- the touch controls -----------------------------------------------------------------------------
 
 // Places and sizes in tenths of the screen's height, from the right edge
-// and the bottom (negative y: from the top).
+// (negative x: from the left) and the bottom (negative y: from the top).
 struct TouchButton {
     const char* pLabel;
     float x, y, r;
@@ -182,6 +182,7 @@ static const TouchButton s_Buttons[] = {
     { "WPN+", 1.0f, 6.8f, 0.55f, X_RB, false },   { "WPN-", 2.4f, 6.8f, 0.55f, X_LB, false },
     { "MENU", 0.9f, -0.8f, 0.55f, X_START, false }, { "GOALS", 2.3f, -0.8f, 0.55f, X_BACK, false },
     { "LIGHT", 3.7f, -0.8f, 0.55f, X_LEFT, false }, { "AMMO", 5.1f, -0.8f, 0.55f, X_UP, false },
+    { "<LEAN", -1.3f, 6.2f, 0.65f, X_LS, false }, { "LEAN>", -3.3f, 6.2f, 0.65f, X_RS, false },
 };
 static const int NUM_BUTTONS = sizeof(s_Buttons) / sizeof(s_Buttons[0]);
 static const float STICK_X = 2.3f, STICK_Y = 3.2f, STICK_R = 1.5f;
@@ -209,7 +210,7 @@ static void WindowSize(int* w, int* h)
 
 static void Place(const TouchButton& b, float fWide, float* x, float* y)
 {
-    *x = fWide - b.x;
+    *x = b.x < 0 ? -b.x : fWide - b.x;
     *y = b.y < 0 ? -b.y : 10 - b.y;
 }
 
@@ -351,6 +352,7 @@ static const struct { char c; BYTE rows[7]; } s_Font[] = {
     { '8', { 14, 17, 17, 14, 17, 17, 14 } }, { '9', { 14, 17, 17, 15, 1, 2, 12 } },
     { '+', { 0, 4, 4, 31, 4, 4, 0 } },       { '-', { 0, 0, 0, 31, 0, 0, 0 } },
     { '.', { 0, 0, 0, 0, 0, 12, 12 } },      { ':', { 0, 12, 12, 0, 12, 12, 0 } },
+    { '<', { 2, 4, 8, 16, 8, 4, 2 } },       { '>', { 8, 4, 2, 1, 2, 4, 8 } },
     { '_', { 0, 0, 0, 0, 0, 0, 31 } },       { '/', { 1, 1, 2, 4, 8, 16, 16 } },
 };
 

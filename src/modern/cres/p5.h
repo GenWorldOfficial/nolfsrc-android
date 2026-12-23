@@ -16,4 +16,12 @@
 #define IDS_P5_CROUCHTOGGLE             31404
 #define IDS_P5_HELP_CROUCHTOGGLE        31405
 
+// M-P5-20: leaning (controls; its toggle in the game options)
+#define IDS_P5_CONTROL_LEAN_LEFT        31406
+#define IDS_P5_ACTIONSTRING_LEAN_LEFT   31407
+#define IDS_P5_CONTROL_LEAN_RIGHT       31408
+#define IDS_P5_ACTIONSTRING_LEAN_RIGHT  31409
+#define IDS_P5_LEANTOGGLE               31410
+#define IDS_P5_HELP_LEANTOGGLE          31411
+
 #endif // __P5_STRINGS_H__

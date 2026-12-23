@@ -20,6 +20,9 @@
 #include "AIPathMgr.h"
 #include "AITarget.h"
 #include "AISense.h"
+#ifdef NOLFSRC_MODERN
+#include "object/p5_lean.h"
+#endif
 #include "TeleportPoint.h"
 #include "AINodeMgr.h"
 #include "AIRegion.h"
@@ -2105,7 +2108,14 @@ LTBOOL CAI::IsObjectPositionVisible(ObjectFilterFn ofn, PolyFilterFn pfn, const 
 	s_hFilterAI = m_hObject;
 
 	g_cIntersectSegmentCalls++;
+#ifdef NOLFSRC_MODERN
+	// M-P5-20: the head of one who leans is outside the object: seen when
+	// nothing is in the way
+	LTBOOL bInTheWay = g_pLTServer->IntersectSegment(&IQuery, &IInfo);
+    if (bInTheWay ? IInfo.m_hObject == hObj : P5Lean_IsLeaning(hObj))
+#else
     if (g_pLTServer->IntersectSegment(&IQuery, &IInfo) && IInfo.m_hObject == hObj)
+#endif
 	{
 		if ( pfDp ) *pfDp = fDp;
 		if ( pfDistanceSqr ) *pfDistanceSqr = fDistanceSqr;

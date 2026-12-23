@@ -11,4 +11,10 @@ BEGIN
     IDS_P5_ACTIONSTRING_TOGGLE_ZOOM "ToggleZoom"
     IDS_P5_CROUCHTOGGLE             "Toggle crouch"
     IDS_P5_HELP_CROUCHTOGGLE        "Press Duck once to crouch and again to stand, instead of holding it down."
+    IDS_P5_CONTROL_LEAN_LEFT        "Lean left"
+    IDS_P5_ACTIONSTRING_LEAN_LEFT   "LeanLeft"
+    IDS_P5_CONTROL_LEAN_RIGHT       "Lean right"
+    IDS_P5_ACTIONSTRING_LEAN_RIGHT  "LeanRight"
+    IDS_P5_LEANTOGGLE               "Toggle lean"
+    IDS_P5_HELP_LEANTOGGLE          "Press Lean once to lean and again to stand straight, instead of holding it down."
 END

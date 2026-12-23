@@ -10,20 +10,24 @@
  "MaxWorldPoliesToDraw" "50000"
  "MasterPaletteMode" "1.000000"
  "Gamma" "1.000000"
-@@ -166,6 +167,8 @@
+@@ -166,6 +167,10 @@
  AddAction DecLayout 76
  AddAction TeamMessage 77
  AddAction Inventory 78
 +AddAction ToggleConsole 80
 +AddAction ToggleZoom 81
++AddAction LeanLeft 82
++AddAction LeanRight 83
  AddAction LeaveUnassigned 99
  AddAction Axis3 -3
  AddAction Axis2 -2
-@@ -218,14 +221,15 @@
+@@ -218,14 +223,17 @@
  rangebind "##keyboard" "##11" 0.000000 0.000000 "Weapon_0" 
  rangebind "##keyboard" "##12" 0.000000 0.000000 "IncLayout" 
  rangebind "##keyboard" "##13" 0.000000 0.000000 "DecLayout" 
 +rangebind "##keyboard" "##41" 0.000000 0.000000 "ToggleConsole" 
++rangebind "##keyboard" "##16" 0.000000 0.000000 "LeanLeft" 
++rangebind "##keyboard" "##34" 0.000000 0.000000 "LeanRight" 
  
  enabledevice "##mouse"
  rangebind "##mouse" "##x-axis" 0.000000 0.000000 "Axis1" 

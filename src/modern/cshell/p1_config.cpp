@@ -105,6 +105,15 @@ void P1Config_AfterInit()
 	// new one.  P1Input_UseCursor turns it back on when OldMouseLook asks.
 	g_pLTClient->RunConsoleString("CursorCenter 0");
 
+	// M-P5-20: the controls for leaning, once, where they do nothing else.
+	// Not by ModPatchNum: the Modernizer's own (3.1) is in many a config.
+	if (GetConsoleInt("LeanControls", 0) == 0)
+	{
+		P7Pad_BindLean(true);
+		WriteConsoleInt("LeanControls", 1);
+		g_pLTClient->WriteConfigFile("autoexec.cfg");
+	}
+
 	// M-P1-12: one-time changes for configs older than this build.
 	float fSeen = s_vtModPatchNum.IsInitted() ? s_vtModPatchNum.GetFloat() : 0.0f;
 	if (fSeen >= P1_CONFIG_VERSION)

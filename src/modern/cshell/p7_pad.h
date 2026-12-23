@@ -24,6 +24,7 @@
 
 void	P7Pad_InitVars();						// with P1Config_InitVars: the Pad* variables
 void	P7Pad_ApplyDefaultBindings();			// M-P7-02: defctrls.cfg's ##gamepad lines alone
+void	P7Pad_BindLean(bool bKeys);				// M-P5-20: the sticks' clicks (and two keys) lean, unless given other work
 void	P7Pad_RestoreDefaultBindings();			// M-P7-06: ##gamepad unbound, then the above
 void	P7Pad_Update(float fFrameTime);			// CGameClientShell::Update, every frame
 void	P7Pad_AddLook(float* pOffsets);			// M-P7-03: the right stick, into the camera's yaw/pitch

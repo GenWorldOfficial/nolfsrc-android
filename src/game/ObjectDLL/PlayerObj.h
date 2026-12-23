@@ -155,6 +155,10 @@ class CPlayerObj : public CCharacter
 
         LTBOOL IsFlashlightOn() const { return m_FlashlightInfo.bOn; }
         const LTVector& GetFlashlightPos() const { return m_FlashlightInfo.vPos; }
+#ifdef NOLFSRC_MODERN
+		// M-P5-20: how far the head is out, leaning (object/p5_lean.h)
+		const LTVector& GetLean() const { return m_vLean; }
+#endif
 
         void    DoWeaponChange(uint8 nWeaponId);
 
@@ -385,6 +389,12 @@ class CPlayerObj : public CCharacter
 		// Flashlight info
 
 		FlashlightInfo		m_FlashlightInfo;
+
+#ifdef NOLFSRC_MODERN
+		// M-P5-20 (not saved: a loaded game starts upright)
+		LTVector	m_vLean;
+		LTBOOL		m_bLeanInHitBox;	// the hit box has it, or may from a save
+#endif
 
 		// Client/server movement interaction variables
 		LTVector	m_vLastClientPos;	// Last position provided by the client

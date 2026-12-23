@@ -189,6 +189,11 @@
 
 #define CP_DAMAGE_VEHICLE_IMPACT	7
 
+#ifdef NOLFSRC_MODERN
+// M-P5-20: how far the player's head is out, leaning (a vector); single player
+#define CP_LEAN						20
+#endif
+
 // Client update flags
 
 #define	CLIENTUPDATE_PLAYERROT		(1<<0)

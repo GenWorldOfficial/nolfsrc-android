@@ -43,6 +43,7 @@ protected:
 	LTBOOL				m_bQuickSwitch;
 	// M-P5-19
 	LTBOOL				m_bCrouchToggle;
+	LTBOOL				m_bLeanToggle;		// M-P5-20
 #endif
 
 	CLTGUICycleCtrl		*m_pDifficultyCtrl;			// The difficulty control

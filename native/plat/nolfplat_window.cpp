@@ -365,6 +365,8 @@ BOOL PostMessage(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam)
 
 void PostQuitMessage(int nExitCode)
 {
+    if (!s_bQuitPosted)
+        plat_Log("nolf: the game was told to end (Quit in its menu, or its window closed)");
     s_bQuitPosted = true;
     s_nQuitCode = nExitCode;
 }

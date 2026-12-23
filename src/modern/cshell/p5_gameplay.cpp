@@ -21,6 +21,7 @@
 #include "CommandIDs.h"
 #include "VarTrack.h"
 #include "cshell/p5_gameplay.h"
+#include "cshell/p5_lean.h"
 #include "cshell/p5_movement.h"
 #include "CMoveMgr.h"
 #include "VehicleMgr.h"
@@ -56,6 +57,9 @@ void P5_OnEngineInitialized()
 	char szCmd[128];
 	sprintf(szCmd, "AddAction %s %d", CommandName(COMMAND_ID_TOGGLE_ZOOM), COMMAND_ID_TOGGLE_ZOOM);
 	g_pLTClient->RunConsoleString(szCmd);
+
+	// M-P5-20
+	P5Lean_Init();
 }
 
 // ----------------------------------------------------------------------- //

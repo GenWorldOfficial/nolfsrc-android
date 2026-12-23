@@ -29,6 +29,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P7-04: analog movement
 #include "cshell/p7_pad.h"
+#include "cshell/p5_lean.h"
 #endif
 
 #define SPECTATOR_ACCELERATION			100000.0f
@@ -520,6 +521,9 @@ void CMoveMgr::UpdateNormalControlFlags()
 #ifdef NOLFSRC_MODERN
 	// M-P7-04: the controller's left stick: direction, and walk or run
 	P7Pad_MoveFlags(&m_dwControlFlags);
+
+	// M-P5-20: leaning is done walking
+	P5Lean_MoveFlags(&m_dwControlFlags);
 #endif
 
 

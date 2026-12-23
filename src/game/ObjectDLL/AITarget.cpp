@@ -4,6 +4,9 @@
 #include "AI.h"
 #include "AITarget.h"
 #include "AISense.h"
+#ifdef NOLFSRC_MODERN
+#include "object/p5_lean.h"
+#endif
 
 IMPLEMENT_FACTORY(CAITarget, 0)
 
@@ -135,6 +138,10 @@ void CAITarget::UpdateVisibility()
 		SetVisibleFromWeapon(LTFALSE);
 	}
 
+#ifdef NOLFSRC_MODERN
+	// M-P5-20: of one who leans, the part that is out
+	vPosition += P5Lean_At(m_hObject, -53.0f + LTFLOAT(m_nPhase)*13.25f);
+#endif
 	vPosition.y += (-53.0f + LTFLOAT(m_nPhase)*13.25f);
 
     LTFLOAT fSeeEnemyDistanceSqr = GetAI()->GetSenseMgr()->GetSense(stSeeEnemy)->GetDistanceSqr();

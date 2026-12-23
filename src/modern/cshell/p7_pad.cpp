@@ -258,12 +258,14 @@ void P7Pad_ApplyDefaultBindings()
 		{ "Right Trigger", "Fire" }, { "Left Trigger", "ToggleZoom" }, { "A Button", "Jump" },
 		{ "B Button", "Duck" }, { "X Button", "Activate" }, { "Y Button", "Reload" },
 		{ "Right Bumper", "NextWeapon" }, { "Left Bumper", "PrevWeapon" }, { "Back", "Mission" },
-		{ "Left Stick Click", "Speed" }, { "Right Stick Click", "CenterView" }, { "D-Pad Up", "NextAmmo" },
+		{ "Left Stick Click", "LeanLeft" }, { "Right Stick Click", "LeanRight" }, { "D-Pad Up", "NextAmmo" },
 		{ "D-Pad Down", "HolsterWeapon" }, { "D-Pad Left", "FlashLight" }, { "D-Pad Right", "Score" }
 	};
 	int i;
 
 	g_pLTClient->RunConsoleString("AddAction ToggleZoom 81");
+	g_pLTClient->RunConsoleString("AddAction LeanLeft 82");
+	g_pLTClient->RunConsoleString("AddAction LeanRight 83");
 	g_pLTClient->RunConsoleString("enabledevice \"##gamepad\"");
 	for (i = 0; i < (int)(sizeof(s_Defaults) / sizeof(s_Defaults[0])); i++)
 	{
@@ -288,6 +290,63 @@ void P7Pad_ApplyDefaultBindings()
 	}
 
 	fclose(pFile);
+
+	// (a defctrls.cfg from before there was leaning)
+	P7Pad_BindLean(false);
+}
+
+// M-P5-20: the sticks' clicks lean, where they still do what they did by
+// default before (Speed, which the stick's own travel has, and CenterView);
+// and, asked to, the keys Q and G, where they do nothing.
+void P7Pad_BindLean(bool bKeys)
+{
+	static const struct { int nDevice; const char *pDevice, *pTrigger, *pWas, *pLean; } s_Lean[] =
+	{
+		{ DEVICETYPE_JOYSTICK, "##gamepad", "Left Stick Click", "Speed", "LeanLeft" },
+		{ DEVICETYPE_JOYSTICK, "##gamepad", "Right Stick Click", "CenterView", "LeanRight" },
+		{ DEVICETYPE_KEYBOARD, "##keyboard", "##16", LTNULL, "LeanLeft" },
+		{ DEVICETYPE_KEYBOARD, "##keyboard", "##34", LTNULL, "LeanRight" }
+	};
+	int i;
+
+	for (i = 0; i < (bKeys ? 4 : 2); i++)
+	{
+		DeviceBinding *pBindings = g_pLTClient->GetDeviceBindings(s_Lean[i].nDevice), *pBinding;
+		bool bBind = !s_Lean[i].pWas;
+		char szCmd[160];
+
+		for (pBinding = pBindings; pBinding; pBinding = pBinding->pNext)
+		{
+			if (!pBinding->pActionHead)
+				continue;
+
+			// a key goes by its name here, by its number in the command
+			if (s_Lean[i].pWas)
+			{
+				if (!_stricmp(pBinding->strDeviceName, s_Lean[i].pDevice) &&
+					!_stricmp(pBinding->strTriggerName, s_Lean[i].pTrigger))
+					bBind = !_stricmp(pBinding->pActionHead->strActionName, s_Lean[i].pWas);
+			}
+			else if (!_stricmp(pBinding->strTriggerName, i == 2 ? "Q" : "G") ||
+				!_stricmp(pBinding->strTriggerName, s_Lean[i].pTrigger) ||
+				!_stricmp(pBinding->pActionHead->strActionName, s_Lean[i].pLean))
+			{
+				bBind = false;
+			}
+		}
+
+		if (pBindings)
+			g_pLTClient->FreeDeviceBindings(pBindings);
+
+		if (!bBind)
+			continue;
+
+		_snprintf(szCmd, sizeof(szCmd), "rangebind \"%s\" \"%s\" 0 0 \"\"", s_Lean[i].pDevice, s_Lean[i].pTrigger);
+		g_pLTClient->RunConsoleString(szCmd);
+		_snprintf(szCmd, sizeof(szCmd), "rangebind \"%s\" \"%s\" 0.000000 0.000000 \"%s\"", s_Lean[i].pDevice,
+			s_Lean[i].pTrigger, s_Lean[i].pLean);
+		g_pLTClient->RunConsoleString(szCmd);
+	}
 }
 
 void P7Pad_RestoreDefaultBindings()
