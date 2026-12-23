@@ -15,6 +15,7 @@
 // a lock in some of its error paths.
 
 #include "nolfplat.h"
+#include "nolfplat_bink.h"
 #include "nolfplat_music.h"
 
 #include <SDL.h>
@@ -733,6 +734,7 @@ static void SDLCALL Mix(void*, Uint8* pOut, int nBytes)
     for (int i = 0; i < nFrames * 2; i++)
         mix[i] *= g;
     mus_Mix(&mix[0], nFrames, s_nOutRate);  // (the sounds' volume is not the music's)
+    bink_Mix(&mix[0], nFrames, s_nOutRate);
     int16_t* p = (int16_t*)pOut;
     for (int i = 0; i < nFrames * 2; i++)
     {

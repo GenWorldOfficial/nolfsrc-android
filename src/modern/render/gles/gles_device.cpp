@@ -7,16 +7,20 @@
 // is made the first time its combination is drawn and kept for the life of
 // the context.
 //
-// Immediate-mode primitives are gathered between rd_Begin and rd_End as
-// indexed triangles, and go on gathering from one rd_End to the next for as
-// long as nothing a draw depends on is different: the core draws the world a
-// polygon at a time, a thousand and more a frame, and a phone's driver takes
-// some thirty millionths of a second over each draw whatever its size. The
-// batch is drawn (gu_Flush) when the next primitive's state differs from its
-// own, and before anything else GL does that could show the difference: a
-// clear, a read, a present, a change to a texture it draws with. So the
-// state here is only noted; GL hears of it at a flush. The vertices go
-// through a ring of buffer memory, renewed when it comes round.
+// Nothing is drawn as it is given. A primitive (rd_Begin to rd_End) becomes
+// indexed triangles in one array of the frame's vertices; it joins the draw
+// before it when nothing a draw depends on is different, and else begins
+// another, noted with its state in a list. A clear is noted there too. The
+// list is played (gu_Flush) when the frame is presented, and before that only
+// where the difference would show: a read of the picture, a change to a texture
+// that something in the list draws with. The core draws the world a polygon at
+// a time, a thousand and more a frame, and a phone's driver takes some thirty
+// millionths of a second over each draw whatever its size.
+//
+// So the vertices go to GL once a frame, in one piece, into a buffer the GPU
+// is not reading (several take turns). Mapping a piece at a time of a buffer
+// already drawn from ran at 5 frames a second on an Adreno 740, as if each
+// piece cost a copy of the whole buffer.
 //
 // Everything draws into an offscreen target at the engine's mode
 // (nWidth x nHeight), multisampled when antialiasing is on. rd_Present
@@ -104,7 +108,9 @@ static GLuint s_nReadFBO, s_nReadColor;                 // a back-buffer read, w
 static bool   s_bHwDepthClamp;          // EXT_depth_clamp
 static bool   s_bClipDistance;          // EXT_clip_cull_distance
 
-static GLuint s_nVAO, s_nVBO, s_nIBO;
+enum { GU_BUFFERS = 6 };                // more than there are frames on their way at once
+static struct { GLuint nVAO, nVBO, nIBO; size_t nV, nI; } s_Buf[GU_BUFFERS];    // and their sizes
+static int    s_nBuf;
 
 static void gu_Log(const char* pFormat, ...)
 {
@@ -471,18 +477,34 @@ static void gu_ResetMatrices(void)
     s_eMatMode = RD_MODELVIEW;
 }
 
-// ---- the batch -----------------------------------------------------------------------
+// ---- the list ------------------------------------------------------------------------
 
-// Everything a draw depends on, as it was when the batch began.
+// A draw (or a clear), with everything it depends on.
 struct GUDraw {
     GUState  S;
     GUMat    MV, P, Tex[GU_UNITS];
     uint32_t nMVSerial, nPSerial, TexSerial[GU_UNITS];
     float    NearDepth[4];
+    GLenum   eMode;                     // 0: a clear, of nClear
+    uint32_t nFirst, nIndex;            // of s_Index
+    uint32_t nClear;
 };
-static GUDraw s_D;
-static void   gu_Flush(void);
-static bool   gu_BatchUses(uint32_t nTex);
+static std::vector<GUDraw> s_List;
+static std::vector<uint32_t> s_TexUsed; // by texture name: the list that last drew with it
+static uint32_t s_nList = 1;            // this one
+static void gu_Flush(void);
+
+static void gu_UseTexture(uint32_t nTex)
+{
+    if (nTex >= s_TexUsed.size())
+        s_TexUsed.resize(nTex + 64, 0);
+    s_TexUsed[nTex] = s_nList;
+}
+
+static bool gu_ListUses(uint32_t nTex)
+{
+    return nTex && nTex < s_TexUsed.size() && s_TexUsed[nTex] == s_nList;
+}
 
 static bool gu_SameMat(GUMat& M, uint32_t& nSerial, const GUMat& Now, uint32_t nNow)
 {
@@ -506,10 +528,10 @@ static bool gu_SameUnit(const GUUnit& a, const GUUnit& b)
     return a.bCombine ? !memcmp(&a.Combine, &b.Combine, sizeof(a.Combine)) : a.eEnv == b.eEnv;
 }
 
-// Whether a primitive drawn now can join the batch.
-static bool gu_SameDraw(void)
+// Whether a primitive drawn now can join a draw.
+static bool gu_SameDraw(GUDraw& D)
 {
-    const GUState& a = s_D.S;
+    const GUState& a = D.S;
     const GUState& b = s_S;
     if (a.bBlend != b.bBlend || a.bAlphaTest != b.bAlphaTest || a.bDepthTest != b.bDepthTest || a.bFog != b.bFog ||
         a.bScissor != b.bScissor || a.bDepthClamp != b.bDepthClamp || a.bCull != b.bCull ||
@@ -528,34 +550,34 @@ static bool gu_SameDraw(void)
         return false;
     if (a.bScissor && memcmp(a.Scissor, b.Scissor, sizeof(a.Scissor)))
         return false;
-    if (a.bDepthClamp && memcmp(s_D.NearDepth, s_NearDepth, sizeof(s_NearDepth)))
+    if (a.bDepthClamp && memcmp(D.NearDepth, s_NearDepth, sizeof(s_NearDepth)))
         return false;
-    if (!gu_SameMat(s_D.MV, s_D.nMVSerial, s_MV[s_nMV], s_nMVSerial) ||
-        !gu_SameMat(s_D.P, s_D.nPSerial, s_P[s_nP], s_nPSerial))
+    if (!gu_SameMat(D.MV, D.nMVSerial, s_MV[s_nMV], s_nMVSerial) ||
+        !gu_SameMat(D.P, D.nPSerial, s_P[s_nP], s_nPSerial))
         return false;
     for (int u = 0; u < GU_UNITS; u++)
     {
         if (!gu_SameUnit(a.Units[u], b.Units[u]))
             return false;
-        if (a.Units[u].bEnabled && !gu_SameMat(s_D.Tex[u], s_D.TexSerial[u], s_Tex[u][s_nTex[u]], s_TexSerial[u]))
+        if (a.Units[u].bEnabled && !gu_SameMat(D.Tex[u], D.TexSerial[u], s_Tex[u][s_nTex[u]], s_TexSerial[u]))
             return false;
     }
     return true;
 }
 
-static void gu_NoteDraw(void)
+static void gu_NoteDraw(GUDraw& D)
 {
-    s_D.S = s_S;
-    s_D.MV = s_MV[s_nMV];
-    s_D.P = s_P[s_nP];
-    s_D.nMVSerial = s_nMVSerial;
-    s_D.nPSerial = s_nPSerial;
+    D.S = s_S;
+    D.MV = s_MV[s_nMV];
+    D.P = s_P[s_nP];
+    D.nMVSerial = s_nMVSerial;
+    D.nPSerial = s_nPSerial;
     for (int u = 0; u < GU_UNITS; u++)
     {
-        s_D.Tex[u] = s_Tex[u][s_nTex[u]];
-        s_D.TexSerial[u] = s_TexSerial[u];
+        D.Tex[u] = s_Tex[u][s_nTex[u]];
+        D.TexSerial[u] = s_TexSerial[u];
     }
-    memcpy(s_D.NearDepth, s_NearDepth, sizeof(s_NearDepth));
+    memcpy(D.NearDepth, s_NearDepth, sizeof(s_NearDepth));
 }
 
 // ---- programs ------------------------------------------------------------------------
@@ -898,11 +920,10 @@ static void gu_ApplyDepthRange(float fNear, float fFar)
     }
 }
 
-// Everything the batch's draw needs (s_D); returns the program, or NULL when
-// none could be made.
-static GUProgram* gu_ApplyDrawState(void)
+// Everything a draw needs; returns the program, or NULL when none could be made.
+static GUProgram* gu_ApplyDrawState(const GUDraw& D)
 {
-    const GUState& S = s_D.S;
+    const GUState& S = D.S;
     gu_ApplyClearState(S);
 
     gu_Toggle(GL_BLEND, S.bBlend, s_A.bBlend);
@@ -945,7 +966,7 @@ static GUProgram* gu_ApplyDrawState(void)
     bool bHwClamp = false;
     if (S.bDepthClamp)
     {
-        if (s_D.NearDepth[0] > 0.0f && s_D.NearDepth[1] > s_D.NearDepth[0])
+        if (D.NearDepth[0] > 0.0f && D.NearDepth[1] > D.NearDepth[0])
             nDepth = GU_DEPTH_NEAR;
         else if (s_bHwDepthClamp)
             bHwClamp = true;
@@ -979,25 +1000,25 @@ static GUProgram* gu_ApplyDrawState(void)
         if (k.Units[u])
             gu_GLBind(u, S.Units[u].nTex);
 
-    if (p->nMVSeen != s_D.nMVSerial)
+    if (p->nMVSeen != D.nMVSerial)
     {
-        glUniformMatrix4fv(p->uMV, 1, GL_FALSE, s_D.MV.m);
-        p->nMVSeen = s_D.nMVSerial;
+        glUniformMatrix4fv(p->uMV, 1, GL_FALSE, D.MV.m);
+        p->nMVSeen = D.nMVSerial;
     }
-    if (p->nPSeen != s_D.nPSerial)
+    if (p->nPSeen != D.nPSerial)
     {
-        glUniformMatrix4fv(p->uP, 1, GL_FALSE, s_D.P.m);
-        p->nPSeen = s_D.nPSerial;
+        glUniformMatrix4fv(p->uP, 1, GL_FALSE, D.P.m);
+        p->nPSeen = D.nPSerial;
     }
     for (int u = 0; u < GU_UNITS; u++)
-        if (p->uTexM[u] >= 0 && p->TexSeen[u] != s_D.TexSerial[u])
+        if (p->uTexM[u] >= 0 && p->TexSeen[u] != D.TexSerial[u])
         {
-            glUniformMatrix4fv(p->uTexM[u], 1, GL_FALSE, s_D.Tex[u].m);
-            p->TexSeen[u] = s_D.TexSerial[u];
+            glUniformMatrix4fv(p->uTexM[u], 1, GL_FALSE, D.Tex[u].m);
+            p->TexSeen[u] = D.TexSerial[u];
         }
     if (nDepth == GU_DEPTH_NEAR)
     {
-        glUniform4fv(p->uNear, 1, s_D.NearDepth);
+        glUniform4fv(p->uNear, 1, D.NearDepth);
         glUniform2fv(p->uDepthRange, 1, S.DepthRange);
     }
     if (S.bFog)
@@ -1020,19 +1041,24 @@ struct GUVertex {
     float   t[GU_UNITS - 1][2];
 };
 
-// The ring: some frames' worth of the busiest levels'.
-enum { GU_RINGV = 65536, GU_RINGI = 196608 };
-static uint32_t s_nRingV, s_nRingI;     // the first free of each
-static std::vector<GUVertex> s_Batch;   // what waits to be drawn,
-static std::vector<uint32_t> s_Index;   // its triangles (or lines),
-static GLenum                s_eBatch;  // and which
-static struct { int nDraws, nPrims, nTris, nUploads; uint64_t nGL; } s_Count;   // this frame's
+static std::vector<GUVertex> s_Verts;   // the list's vertices,
+static std::vector<uint32_t> s_Index;   // and its triangles and lines
+static bool s_bNewFrame;                // nothing of this frame has been drawn
+static struct { int nDraws, nPrims, nTris, nUploads; uint64_t nUpload, nDraw, nTexture; } s_Count;  // this frame's
 
 static uint64_t gu_Now(void)
 {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+}
+
+static void gu_ForgetList(void)
+{
+    s_List.clear();
+    s_Verts.clear();
+    s_Index.clear();
+    s_nList++;
 }
 
 bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindowed, int nSwapInterval,
@@ -1082,27 +1108,28 @@ bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindow
     }
     g_RDCaps.nSamples = s_nSamples;
 
-    glGenVertexArrays(1, &s_nVAO);
-    glBindVertexArray(s_nVAO);
-    glGenBuffers(1, &s_nVBO);
-    glGenBuffers(1, &s_nIBO);
-    glBindBuffer(GL_ARRAY_BUFFER, s_nVBO);
-    glBufferData(GL_ARRAY_BUFFER, GU_RINGV * sizeof(GUVertex), NULL, GL_STREAM_DRAW);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s_nIBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, GU_RINGI * sizeof(uint32_t), NULL, GL_STREAM_DRAW);
-    s_nRingV = s_nRingI = 0;
-    const GLsizei nStride = sizeof(GUVertex);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, nStride, (void*)offsetof(GUVertex, x));
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, nStride, (void*)offsetof(GUVertex, c));
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, nStride, (void*)offsetof(GUVertex, t0));
-    for (int u = 1; u < GU_UNITS; u++)
+    memset(s_Buf, 0, sizeof(s_Buf));
+    for (auto& B : s_Buf)
     {
-        glEnableVertexAttribArray(2 + u);
-        glVertexAttribPointer(2 + u, 2, GL_FLOAT, GL_FALSE, nStride,
-                              (void*)(offsetof(GUVertex, t) + (u - 1) * 2 * sizeof(float)));
+        glGenVertexArrays(1, &B.nVAO);
+        glBindVertexArray(B.nVAO);
+        glGenBuffers(1, &B.nVBO);
+        glGenBuffers(1, &B.nIBO);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, B.nIBO);
+        glBindBuffer(GL_ARRAY_BUFFER, B.nVBO);
+        const GLsizei nStride = sizeof(GUVertex);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, nStride, (void*)offsetof(GUVertex, x));
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, nStride, (void*)offsetof(GUVertex, c));
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, nStride, (void*)offsetof(GUVertex, t0));
+        for (int u = 1; u < GU_UNITS; u++)
+        {
+            glEnableVertexAttribArray(2 + u);
+            glVertexAttribPointer(2 + u, 2, GL_FLOAT, GL_FALSE, nStride,
+                                  (void*)(offsetof(GUVertex, t) + (u - 1) * 2 * sizeof(float)));
+        }
     }
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -1117,10 +1144,13 @@ bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindow
     // The state every draw starts from: depth test LEQUAL, the rest off,
     // the whole target, cleared to black.
     glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
-    s_Batch.clear();
-    s_Index.clear();
-    gu_NoteDraw();
-    gu_ApplyDrawState();
+    gu_ForgetList();
+    s_TexUsed.clear();
+    {
+        GUDraw D;
+        gu_NoteDraw(D);
+        gu_ApplyDrawState(D);
+    }
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClearDepthf(1.0f);
     glClearStencil(0);
@@ -1137,10 +1167,14 @@ void rd_DestroyDevice(void)
     {
         glFinish();
         gu_DestroyPrograms();
-        glDeleteBuffers(1, &s_nVBO);
-        glDeleteBuffers(1, &s_nIBO);
-        glDeleteVertexArrays(1, &s_nVAO);
-        s_nVBO = s_nIBO = s_nVAO = 0;
+        for (auto& B : s_Buf)
+        {
+            glDeleteBuffers(1, &B.nVBO);
+            glDeleteBuffers(1, &B.nIBO);
+            glDeleteVertexArrays(1, &B.nVAO);
+        }
+        memset(s_Buf, 0, sizeof(s_Buf));
+        gu_ForgetList();
         gu_DestroyTargets();
     }
     gu_DestroyContext();
@@ -1150,29 +1184,21 @@ void rd_DestroyDevice(void)
 
 // The front copy onto the window, scaled to fit with its proportions kept.
 #ifdef NOLF_SDL
-// The platform layer's touch controls, straight onto the window. What the
-// rest of this file believes is set is put back.
+// The platform layer's touch controls and numbers, straight onto the window.
+// What GL was given before is then given again at the next draw.
 static void gu_DrawOverlay(int w, int h)
 {
     const PlatOverlayVertex* v;
     int n = plat_TouchOverlay(w, h, &v);
     if (!n)
         return;
-    GLint nProgram, nVAO, nVBO, vp[4], bs, bd, as, ad;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &nProgram);
-    glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &nVAO);
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &nVBO);
-    glGetIntegerv(GL_VIEWPORT, vp);
-    glGetIntegerv(GL_BLEND_SRC_RGB, &bs), glGetIntegerv(GL_BLEND_DST_RGB, &bd);
-    glGetIntegerv(GL_BLEND_SRC_ALPHA, &as), glGetIntegerv(GL_BLEND_DST_ALPHA, &ad);
-    GLboolean bBlend = glIsEnabled(GL_BLEND), bDepth = glIsEnabled(GL_DEPTH_TEST), bCull = glIsEnabled(GL_CULL_FACE);
     static GLuint s_nVAO2, s_nVBO2;
     if (!s_nOverlayProgram)
     {
         GLuint vs = gu_Compile(GL_VERTEX_SHADER, "#version 300 es\nlayout(location=0) in vec3 p; out float a;\n"
                                "void main() { gl_Position = vec4(p.xy, 0.0, 1.0); a = p.z; }\n");
         GLuint fs = gu_Compile(GL_FRAGMENT_SHADER, "#version 300 es\nprecision mediump float; in float a;\n"
-                               "out vec4 c; void main() { c = vec4(1.0, 1.0, 1.0, a); }\n");
+                               "out vec4 c; void main() { c = a < 0.0 ? vec4(0.0, 0.0, 0.0, -a) : vec4(1.0, 1.0, 1.0, a); }\n");
         s_nOverlayProgram = glCreateProgram();
         glAttachShader(s_nOverlayProgram, vs);
         glAttachShader(s_nOverlayProgram, fs);
@@ -1196,14 +1222,8 @@ static void gu_DrawOverlay(int w, int h)
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDrawArrays(GL_TRIANGLES, 0, n);
-    if (!bBlend) glDisable(GL_BLEND);
-    if (bDepth) glEnable(GL_DEPTH_TEST);
-    if (bCull) glEnable(GL_CULL_FACE);
-    glBlendFuncSeparate(bs, bd, as, ad);
-    glViewport(vp[0], vp[1], vp[2], vp[3]);
-    glUseProgram(nProgram);
-    glBindVertexArray(nVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, nVBO);
+    s_A.bValid = false;
+    s_A.nProg = 0;
 }
 #endif
 
@@ -1215,14 +1235,20 @@ void rd_Present(void)
     uint64_t nStart = gu_Now();
     glDisable(GL_SCISSOR_TEST);
     s_A.bScissor = false;
-    // The next frame starts with its depth cleared (below): a phone's GPU, which
-    // draws in tiles, need not write this one's out to memory.
+    // The next frame starts with its depth cleared (gu_Flush): a phone's GPU,
+    // which draws in tiles, need not write this one's out to memory.
     static const GLenum s_Depth[] = { GL_DEPTH_STENCIL_ATTACHMENT };
     glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
     glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, s_Depth);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nDrawFBO);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_nFrontFBO);
-    glBlitFramebuffer(0, 0, s_nWidth, s_nHeight, 0, 0, s_nWidth, s_nHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    s_bNewFrame = true;
+    GLuint nPicture = s_nDrawFBO;
+    if (s_nSamples > 1)
+    {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nDrawFBO);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_nFrontFBO);
+        glBlitFramebuffer(0, 0, s_nWidth, s_nHeight, 0, 0, s_nWidth, s_nHeight, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        nPicture = s_nFrontFBO;
+    }
 
     EGLint nWinW = s_nWidth, nWinH = s_nHeight;
 #ifdef NOLF_SDL
@@ -1239,7 +1265,7 @@ void rd_Present(void)
     }
     int x = (nWinW - nW) / 2, y = (nWinH - nH) / 2;
 
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nFrontFBO);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, nPicture);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     s_A.bColorMask = true;
@@ -1254,7 +1280,8 @@ void rd_Present(void)
     static uint64_t s_nLast;
     uint64_t nEnd = gu_Now();
     PlatFrameStats f = { s_Count.nDraws, s_Count.nPrims, s_Count.nTris, s_Count.nUploads, s_nWidth, s_nHeight, s_nSamples,
-                         (nEnd - s_nLast) * 1e-6f, (s_Count.nGL + nSwap - nStart) * 1e-6f, (nEnd - nSwap) * 1e-6f };
+                         (nEnd - s_nLast) * 1e-6f, s_Count.nUpload * 1e-6f, s_Count.nDraw * 1e-6f, s_Count.nTexture * 1e-6f,
+                         (nSwap - nStart) * 1e-6f, (nEnd - nSwap) * 1e-6f };
     if (s_nLast)
         plat_FrameStats(&f);
     s_nLast = nEnd;
@@ -1264,10 +1291,6 @@ void rd_Present(void)
 #endif
 
     glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
-    glDepthMask(GL_TRUE);
-    s_A.bDepthMask = true;
-    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
-    glClearColor(s_S.ClearColor[0], s_S.ClearColor[1], s_S.ClearColor[2], s_S.ClearColor[3]);
 }
 
 const char* rd_Describe(void)
@@ -1388,7 +1411,6 @@ void rd_PopAttrib(void)
         s_S.fAlphaRef = o.fAlphaRef;
         s_S.bColorMask = o.bColorMask;
         memcpy(s_S.ClearColor, o.ClearColor, sizeof(s_S.ClearColor));
-        glClearColor(s_S.ClearColor[0], s_S.ClearColor[1], s_S.ClearColor[2], s_S.ClearColor[3]);
     }
     if (m & RD_ATTR_DEPTH)
     {
@@ -1468,7 +1490,7 @@ uint32_t rd_GenTexture(void)
 void rd_DeleteTexture(uint32_t nTex)
 {
     GLuint n = nTex;
-    if (gu_BatchUses(nTex))
+    if (gu_ListUses(nTex))
         gu_Flush();
     glDeleteTextures(1, &n);
     gu_SetKind(nTex, GK_NONE);
@@ -1490,14 +1512,16 @@ void rd_BindTexture(uint32_t nTex)
 
 // The texture on the active unit, in GL, to be changed: first drawn is what
 // was to be drawn with it as it is.
+static uint64_t s_nEditStart;
 static void gu_EditTexture(void)
 {
     uint32_t nTex = s_S.Units[s_S.nActive].nTex;
-    if (gu_BatchUses(nTex))
+    if (gu_ListUses(nTex))
         gu_Flush();
     gu_GLBind(s_S.nActive, nTex);
     s_Count.nUploads++;
     gu_GLActive(s_S.nActive);
+    s_nEditStart = gu_Now();
 }
 
 static std::vector<uint8_t> s_Convert;
@@ -1603,6 +1627,7 @@ void rd_TexImage(int nLevel, RDFormat eFormat, int w, int h, RDPixels ePixels, c
     const void* p = gu_ConvertPixels(ePixels, pData, w, h, nRowPixels, eKind, &nFormat, &nType);
     gu_EditTexture();
     glTexImage2D(GL_TEXTURE_2D, nLevel, nInternal, w, h, 0, nFormat, nType, p);
+    s_Count.nTexture += gu_Now() - s_nEditStart;
     if (nLevel == 0)
     {
         gu_SetKind(s_S.Units[s_S.nActive].nTex, eKind);
@@ -1621,6 +1646,7 @@ void rd_TexSubImage(int nLevel, int x, int y, int w, int h, RDPixels ePixels, co
     const void* p = gu_ConvertPixels(ePixels, pData, w, h, 0, eKind, &nFormat, &nType);
     gu_EditTexture();
     glTexSubImage2D(GL_TEXTURE_2D, nLevel, x, y, w, h, nFormat, nType, p);
+    s_Count.nTexture += gu_Now() - s_nEditStart;
 }
 
 void rd_CompressedTexImage(int nLevel, RDFormat eFormat, int w, int h, uint32_t nBytes, const void* pData)
@@ -1774,86 +1800,114 @@ void rd_Ortho(double l, double r, double b, double t, double n, double f)
 
 // ---- drawing ------------------------------------------------------------------------------------
 
-static RDPrim   s_ePrim;
-static size_t   s_nFirst;               // of s_Batch, where the primitive being given begins
-static GUVertex s_Cur = { 0, 0, 0, { 255, 255, 255, 255 }, { 0, 0, 0, 1 }, { { 0, 0 }, { 0, 0 }, { 0, 0 } } };
-
-static bool gu_BatchUses(uint32_t nTex)
+// The list's vertices and triangles, into the next buffer. How is measured:
+// where writing into the buffer turns out slow, giving it anew each time is
+// tried, and the quicker kept.
+static void gu_Upload(void)
 {
-    if (s_Index.empty() || !nTex)
-        return false;
-    for (int u = 0; u < GU_UNITS; u++)
-        if (s_D.S.Units[u].bEnabled && s_D.S.Units[u].nTex == nTex)
-            return true;
-    return false;
-}
-
-static void gu_Upload(GLenum eTarget, size_t nOffset, size_t nBytes, const void* pData)
-{
-    // Unsynchronised: nothing the GPU may still be reading is written over,
-    // because a ring that comes round gets new memory.
-    void* p = glMapBufferRange(eTarget, (GLintptr)nOffset, (GLsizeiptr)nBytes,
-                               GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
-    if (p)
+    static int      s_nHow, s_nTimes;   // 0: into the buffer; 1: a new one each time
+    static uint64_t s_nTook[2];
+    static bool     s_bSettled;
+    uint64_t nStart = gu_Now();
+    s_nBuf = (s_nBuf + 1) % GU_BUFFERS;
+    auto& B = s_Buf[s_nBuf];
+    glBindVertexArray(B.nVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, B.nVBO);
+    size_t nV = s_Verts.size() * sizeof(GUVertex), nI = s_Index.size() * sizeof(uint32_t);
+    if (s_nHow == 1)
     {
-        memcpy(p, pData, nBytes);
-        glUnmapBuffer(eTarget);
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)nV, s_Verts.data(), GL_STREAM_DRAW);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)nI, s_Index.data(), GL_STREAM_DRAW);
+        B.nV = B.nI = 0;
     }
     else
-        glBufferSubData(eTarget, (GLintptr)nOffset, (GLsizeiptr)nBytes, pData);
-}
-
-// Draws the first nVerts of the batch (all but a primitive still being given,
-// or one that starts the next).
-static void gu_FlushFirst(size_t nVerts)
-{
-    size_t nIndex = s_Index.size();
-    if (nIndex && s_eglContext != EGL_NO_CONTEXT)
     {
-        uint64_t nStart = gu_Now();
-        if (gu_ApplyDrawState())
+        if (nV > B.nV)
         {
-            if (s_nRingV + nVerts > GU_RINGV)
-            {
-                glBufferData(GL_ARRAY_BUFFER, GU_RINGV * sizeof(GUVertex), NULL, GL_STREAM_DRAW);
-                s_nRingV = 0;
-            }
-            if (s_nRingI + nIndex > GU_RINGI)
-            {
-                glBufferData(GL_ELEMENT_ARRAY_BUFFER, GU_RINGI * sizeof(uint32_t), NULL, GL_STREAM_DRAW);
-                s_nRingI = 0;
-            }
-            for (uint32_t& i : s_Index)
-                i += s_nRingV;
-            gu_Upload(GL_ARRAY_BUFFER, s_nRingV * sizeof(GUVertex), nVerts * sizeof(GUVertex), s_Batch.data());
-            gu_Upload(GL_ELEMENT_ARRAY_BUFFER, s_nRingI * sizeof(uint32_t), nIndex * sizeof(uint32_t), s_Index.data());
-            glDrawElements(s_eBatch, (GLsizei)nIndex, GL_UNSIGNED_INT, (void*)(s_nRingI * sizeof(uint32_t)));
-            s_nRingV += (uint32_t)nVerts;
-            s_nRingI += (uint32_t)nIndex;
-            s_Count.nDraws++;
-            s_Count.nTris += (int)nIndex / 3;
+            B.nV = nV + nV / 2 + 65536;
+            glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)B.nV, NULL, GL_DYNAMIC_DRAW);
         }
-        s_Count.nGL += gu_Now() - nStart;
+        if (nI > B.nI)
+        {
+            B.nI = nI + nI / 2 + 16384;
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)B.nI, NULL, GL_DYNAMIC_DRAW);
+        }
+        glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)nV, s_Verts.data());
+        glBufferSubData(GL_ELEMENT_ARRAY_BUFFER, 0, (GLsizeiptr)nI, s_Index.data());
     }
-    s_Index.clear();
-    s_Batch.erase(s_Batch.begin(), s_Batch.begin() + (ptrdiff_t)nVerts);
+    uint64_t nTook = gu_Now() - nStart;
+    s_Count.nUpload += nTook;
+    // sixty of a real frame's size each way, the second way only if the first is slow
+    if (s_bSettled || s_Verts.size() < 2000)
+        return;
+    s_nTook[s_nHow] += nTook;
+    if (++s_nTimes < 60)
+        return;
+    s_nTimes = 0;
+    if (s_nHow == 0 && s_nTook[0] > 60 * 2000000ull)
+    {
+        s_nHow = 1;
+        return;
+    }
+    s_bSettled = true;
+    if (s_nTook[1] > s_nTook[0])
+        s_nHow = 0;
+    gu_Log("gles.ren: vertices take %.2f ms a frame%s", s_nTook[s_nHow] / 60e6, s_nHow ? " (new buffers)" : "");
 }
 
+// Plays the list.
 static void gu_Flush(void)
 {
+    if (s_List.empty())
+        return;
+    if (s_eglContext == EGL_NO_CONTEXT)
+    {
+        gu_ForgetList();
+        return;
+    }
     if (!s_Index.empty())
-        gu_FlushFirst(s_Batch.size());
+        gu_Upload();
+    uint64_t nStart = gu_Now();
+    if (s_bNewFrame)
+    {
+        GUState S = s_S;
+        S.bScissor = false;
+        S.bDepthMask = true;
+        gu_ApplyClearState(S);
+        glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        s_bNewFrame = false;
+    }
+    for (const GUDraw& D : s_List)
+        if (!D.eMode)
+        {
+            gu_ApplyClearState(D.S);
+            s_A.bValid = true;
+            glClearColor(D.S.ClearColor[0], D.S.ClearColor[1], D.S.ClearColor[2], D.S.ClearColor[3]);
+            glClear(D.nClear);
+        }
+        else if (gu_ApplyDrawState(D))
+        {
+            glDrawElements(D.eMode, (GLsizei)D.nIndex, GL_UNSIGNED_INT, (void*)(D.nFirst * sizeof(uint32_t)));
+            s_Count.nDraws++;
+            s_Count.nTris += (int)D.nIndex / 3;
+        }
+    s_Count.nDraw += gu_Now() - nStart;
+    gu_ForgetList();
 }
+
+static RDPrim   s_ePrim;
+static size_t   s_nFirst;               // of s_Verts, where the primitive being given begins
+static GUVertex s_Cur = { 0, 0, 0, { 255, 255, 255, 255 }, { 0, 0, 0, 1 }, { { 0, 0 }, { 0, 0 }, { 0, 0 } } };
 
 void rd_Begin(RDPrim ePrim)
 {
     s_ePrim = ePrim;
-    s_nFirst = s_Batch.size();
+    s_nFirst = s_Verts.size();
 }
 
 void rd_End(void)
 {
-    size_t n = s_Batch.size() - s_nFirst, nIndex = 0;
+    size_t n = s_Verts.size() - s_nFirst, nIndex = 0;
     GLenum eMode = s_ePrim == RD_LINES ? GL_LINES : GL_TRIANGLES;
     switch (s_ePrim)
     {
@@ -1862,24 +1916,25 @@ void rd_End(void)
     case RD_QUADS:        nIndex = n / 4 * 6; break;
     default:              nIndex = n - n % 3; break;
     }
-    // One too big for the ring is not something the game has.
-    if (!nIndex || s_eglContext == EGL_NO_CONTEXT || n > GU_RINGV || nIndex > GU_RINGI)
+    if (!nIndex || s_eglContext == EGL_NO_CONTEXT)
     {
-        s_Batch.resize(s_nFirst);
+        s_Verts.resize(s_nFirst);
         return;
     }
     s_Count.nPrims++;
-    if (!s_Index.empty() && (eMode != s_eBatch || s_Batch.size() > GU_RINGV / 4 || s_Index.size() + nIndex > GU_RINGI / 4 ||
-                             !gu_SameDraw()))
+    if (s_List.empty() || s_List.back().eMode != eMode || !gu_SameDraw(s_List.back()))
     {
-        gu_FlushFirst(s_nFirst);
-        s_nFirst = 0;
+        s_List.emplace_back();
+        GUDraw& D = s_List.back();
+        gu_NoteDraw(D);
+        D.eMode = eMode;
+        D.nFirst = (uint32_t)s_Index.size();
+        D.nIndex = 0;
+        for (int u = 0; u < GU_UNITS; u++)
+            if (D.S.Units[u].bEnabled)
+                gu_UseTexture(D.S.Units[u].nTex);
     }
-    if (s_Index.empty())
-    {
-        s_eBatch = eMode;
-        gu_NoteDraw();
-    }
+    s_List.back().nIndex += (uint32_t)nIndex;
     uint32_t a = (uint32_t)s_nFirst;
     size_t nOld = s_Index.size();
     s_Index.resize(nOld + nIndex);
@@ -1900,6 +1955,8 @@ void rd_End(void)
             p[i] = a + i;
         break;
     }
+    if (s_Verts.size() > 500000)        // (a screen drawn on for ever without being shown)
+        gu_Flush();
 }
 
 static uint8_t gu_Byte(float f)
@@ -1948,7 +2005,7 @@ void rd_Vertex3f(float x, float y, float z)
     s_Cur.x = x;
     s_Cur.y = y;
     s_Cur.z = z;
-    s_Batch.push_back(s_Cur);
+    s_Verts.push_back(s_Cur);
 }
 
 // ---- the frame buffer -----------------------------------------------------------------------------
@@ -1959,22 +2016,18 @@ void rd_ClearColor(float r, float g, float b, float a)
     s_S.ClearColor[1] = g;
     s_S.ClearColor[2] = b;
     s_S.ClearColor[3] = a;
-    glClearColor(r, g, b, a);
 }
 
 void rd_Clear(uint32_t nWhat)
 {
-    if (s_eglContext == EGL_NO_CONTEXT)
+    if (s_eglContext == EGL_NO_CONTEXT || !nWhat)
         return;
-    gu_Flush();
-    gu_ApplyClearState(s_S);
-    s_A.bValid = true;
-    GLbitfield bits = 0;
-    if (nWhat & RD_CLEAR_COLOR)
-        bits |= GL_COLOR_BUFFER_BIT;
-    if (nWhat & RD_CLEAR_DEPTH)
-        bits |= GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
-    glClear(bits);
+    s_List.emplace_back();
+    GUDraw& D = s_List.back();
+    D.S = s_S;
+    D.eMode = 0;
+    D.nClear = (nWhat & RD_CLEAR_COLOR ? GL_COLOR_BUFFER_BIT : 0) |
+               (nWhat & RD_CLEAR_DEPTH ? GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT : 0);
 }
 
 // Read as RGBA bytes (what every GLES can read), bottom-up; turned into
@@ -1983,10 +2036,13 @@ void rd_ReadPixels(int x, int y, int w, int h, RDPixels ePixels, void* pDest, bo
 {
     if (s_eglContext == EGL_NO_CONTEXT || w <= 0 || h <= 0)
         return;
-    gu_Flush();
+    // (the last frame shown is the draw target as it is until the list is
+    // played, unless it was resolved into a copy)
+    if (!bFront)
+        gu_Flush();
     GLuint nSource = s_nDrawFBO;
     if (bFront)
-        nSource = s_nFrontFBO;
+        nSource = s_nSamples > 1 ? s_nFrontFBO : s_nDrawFBO;
     else if (s_nSamples > 1)
     {
         // A multisampled target cannot be read: resolve it into a scratch

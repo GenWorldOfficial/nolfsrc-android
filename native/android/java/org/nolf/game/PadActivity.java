@@ -32,16 +32,17 @@ public class PadActivity extends Activity {
             if (e.getX() < v.getWidth() / 2f)
                 sticks.choose(this, (sticks.chosen() + 1) % CHOICES.length);
             else
-                getSharedPreferences("nolf", MODE_PRIVATE).edit().putBoolean("readout", !readout()).commit();
+                getSharedPreferences("nolf", MODE_PRIVATE).edit().putInt("numbers", (numbers() + 1) % NUMBERS.length).commit();
             screen.invalidate();
             return true;
         });
         setContentView(screen);
     }
 
-    /** The same numbers written over the game. */
-    private boolean readout() {
-        return getSharedPreferences("nolf", MODE_PRIVATE).getBoolean("readout", true);
+    /** What is written over the game: nothing, its speed, that and the controller. */
+    private static final String[] NUMBERS = { "off", "speed", "speed and controller" };
+    private int numbers() {
+        return getSharedPreferences("nolf", MODE_PRIVATE).getInt("numbers", 1);
     }
 
     @Override
@@ -103,7 +104,7 @@ public class PadActivity extends Activity {
                 c.drawText(s, w * 0.75f, y += t * 1.2f, p);
             p.setColor(Color.rgb(255, 210, 0));
             c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "  (tap here to change)", t, h * 0.93f, p);
-            c.drawText("Show numbers in the game: " + (readout() ? "on" : "off") + "  (tap here to change)", w * 0.5f, h * 0.93f, p);
+            c.drawText("Numbers in the game: " + NUMBERS[numbers()] + "  (tap here to change)", w * 0.5f, h * 0.93f, p);
         }
     }
 }

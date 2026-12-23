@@ -170,6 +170,21 @@ extern "C" void  plat_TakeMouseMotion(int* pX, int* pY);
 extern "C" int   plat_KeysLook(int nKeys);
 extern "C" void  plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch);
 #include "../plat/nolfplat_music.h"
+#include "../plat/nolfplat_bink.h"
+#ifdef NOLF_BINK
+void* plat_Bink(const char* pProc)
+{
+    static const Import s_Bink[] = {
+#define BINK(name, bytes, fn) { "_" #name "@" #bytes, (void*)Thunk<&fn>::Call },
+#include "../plat/nolfplat_bink.inc"
+#undef BINK
+    };
+    for (const Import& i : s_Bink)
+        if (!strcmp(i.pName, pProc))
+            return (void*)(uintptr_t)image_LowFunction(i.pFn);
+    return NULL;
+}
+#endif
 uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGetState>::Call); }
 
 static const Import s_List[] = {

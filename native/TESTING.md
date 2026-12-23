@@ -7,8 +7,10 @@ to 6). The 64-bit one is what becomes the Android version, and needs no
 or Windows 10 with WSLg), which shows Linux windows on the desktop.
 
 What to expect at this stage: the menus, the cutscenes and the levels run,
-with keyboard, mouse, controllers, sound and music. **No movies yet** (the
-logos at the start are movies).
+with keyboard, mouse, controllers, sound, music, and the logos at the
+start where the build found FFmpeg (`sudo apt install -y libavformat-dev
+libavcodec-dev` before cmake, for the 64-bit build; without it they are
+skipped).
 
 ## 1. Linux or WSL 2
 
@@ -114,7 +116,7 @@ Build it (or take a built one), with Google's NDK r27, build tools 35 and
 platform 35, and SDL2 2.30's source:
 
     sudo apt install -y binutils-aarch64-linux-gnu default-jdk-headless zip
-    ANDROID_NDK=... ANDROID_SDK=... SDL2_SOURCE=... native/android/build.sh      # out/android/nolf.apk
+    ANDROID_NDK=... ANDROID_SDK=... SDL2_SOURCE=... FFMPEG_SOURCE=... native/android/build.sh   # out/android/nolf.apk
 
 On the device (Android 11 or later, 64-bit ARM):
 
@@ -128,7 +130,7 @@ On the device (Android 11 or later, 64-bit ARM):
 A controller works by itself (Options, Controls has its page). Touching the
 screen in a level brings up touch controls; using the controller puts them
 away. `nolf.log` in the game folder says what happened. The numbers written
-over the game show what it reads from the controller and what each frame
-takes; the app "NOLF Controller" (lower right of its screen) turns them off.
+over the game show what each frame takes; the app "NOLF Controller" (lower right
+of its screen) turns them off, or adds what is read from the controller.
 
 On a PC, `NOLF_TOUCH=1` shows the touch controls, with the mouse as a finger.

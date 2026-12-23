@@ -32,4 +32,13 @@ target_compile_definitions(main PRIVATE NOLF_NATIVE NDEBUG NO_PRAGMA_LIBS NOLFSR
 target_compile_options(main PRIVATE -O2 -g -fno-strict-aliasing -fwrapv -fsigned-char -fno-omit-frame-pointer -w
     "SHELL:-ivfsoverlay ${OVERLAY}" "SHELL:-include ${AINC}/nolfcrt.h")
 target_link_options(main PRIVATE -Wl,-z,max-page-size=16384 -Wl,--no-undefined)
+# the movies (../tools/ffmpeg.sh made it; build.sh)
+if(NOLF_FFMPEG)
+    target_include_directories(main PRIVATE ${NOLF_FFMPEG}/include)
+    target_compile_definitions(main PRIVATE NOLF_BINK)
+    target_link_libraries(main PRIVATE ${NOLF_FFMPEG}/lib/libavformat.a ${NOLF_FFMPEG}/lib/libavcodec.a
+        ${NOLF_FFMPEG}/lib/libavutil.a)
+    # (its ARM assembly reaches its own tables directly)
+    target_link_options(main PRIVATE -Wl,-Bsymbolic)
+endif()
 target_link_libraries(main PRIVATE SDL2::SDL2 GLESv3 EGL log android dl m)

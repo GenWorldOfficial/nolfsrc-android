@@ -3,15 +3,19 @@
 #define NOLFPLAT_PAD_H
 
 // The touch controls over the picture: triangles, in OpenGL's -1..1, white
-// at an opacity. How many corners there are; 0: nothing to draw.
+// at an opacity, or black at minus it. How many corners there are; 0: nothing to draw.
 struct PlatOverlayVertex { float x, y, a; };
 int  plat_TouchOverlay(int w, int h, const PlatOverlayVertex** ppVerts);
 
 // What a frame took, for the readout and nolf.log: draws made, primitives
 // given, triangles, texture changes; the picture's size and samples; in
-// milliseconds the whole frame, what of it went into OpenGL, and into
-// waiting for the screen (or for the GPU).
-struct PlatFrameStats { int nDraws, nPrims, nTris, nUploads, nWidth, nHeight, nSamples; float fFrame, fGL, fSwap; };
+// milliseconds the whole frame, and of it what OpenGL took for the vertices,
+// the draws, the textures and the picture onto the screen, and the wait for the
+// screen (or for the GPU).
+struct PlatFrameStats {
+    int   nDraws, nPrims, nTris, nUploads, nWidth, nHeight, nSamples;
+    float fFrame, fUpload, fDraw, fTexture, fShow, fSwap;
+};
 void plat_FrameStats(const PlatFrameStats* p);
 
 // Before the window: the hints; after SDL starts: the controllers

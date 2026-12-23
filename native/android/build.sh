@@ -2,10 +2,11 @@
 # build.sh -- the Android app: out/android/nolf.apk
 #
 #   ANDROID_NDK=<ndk> ANDROID_SDK=<folder with android.jar's platform and the build tools>
-#   SDL2_SOURCE=<SDL2 2.30's source>  native/android/build.sh [x86_64]
+#   SDL2_SOURCE=<SDL2 2.30's source>  [FFMPEG_SOURCE=<FFmpeg's>]  native/android/build.sh [x86_64]
 #
 # Needs what native/TESTING.md section 7 installs, and binutils-aarch64-linux-gnu,
-# a JDK and zip. No Gradle: the app is a few small classes and SDL's.
+# a JDK and zip. Without FFMPEG_SOURCE (ext/ffmpeg's commit is what it was made
+# with) the app plays no movies. No Gradle: the app is a few small classes and SDL's.
 set -e
 cd "$(dirname "$0")/../.."
 : "${ANDROID_NDK:?}" "${SDL2_SOURCE:?}"
@@ -26,9 +27,14 @@ cmake -S native -B $O/images -G Ninja -DNOLF_ARCH=$ARCH -DNOLF_IMAGES_ONLY=ON -D
     -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY > /dev/null
 cmake --build $O/images
 # this side's
+FF=
+if [ -n "$FFMPEG_SOURCE" ]; then
+    native/tools/ffmpeg.sh "$FFMPEG_SOURCE" $O/ffmpeg $ARCH
+    FF=$O/ffmpeg
+fi
 cmake -S native/android -B $O/main -G Ninja -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
     -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
-    -DSDL2_SOURCE=$SDL2_SOURCE > /dev/null
+    -DSDL2_SOURCE=$SDL2_SOURCE -DNOLF_FFMPEG=$FF > /dev/null
 cmake --build $O/main -- -k 0
 
 # the app

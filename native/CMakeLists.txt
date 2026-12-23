@@ -397,6 +397,26 @@ target_link_libraries(nolfplat PRIVATE PkgConfig::SDL2 pthread dl)
 # the platform layer is new code: today's C++
 set_target_properties(nolfplat PROPERTIES NOLF_PLAT ON CXX_STANDARD 17)
 target_compile_definitions(nolfplat PRIVATE NOLF_REALPATHS)
+# The movies, where there is an FFmpeg: the system's, or one that
+# tools/ffmpeg.sh made (-DNOLF_FFMPEG=<where>). Without, the game skips them.
+set(NOLF_FFMPEG "" CACHE PATH "where tools/ffmpeg.sh installed FFmpeg")
+add_library(nolf_bink INTERFACE)
+if(NOLF_FFMPEG)
+    target_include_directories(nolf_bink INTERFACE ${NOLF_FFMPEG}/include)
+    target_link_libraries(nolf_bink INTERFACE ${NOLF_FFMPEG}/lib/libavformat.a ${NOLF_FFMPEG}/lib/libavcodec.a
+        ${NOLF_FFMPEG}/lib/libavutil.a pthread m)
+    target_compile_definitions(nolf_bink INTERFACE NOLF_BINK)
+else()
+    # (5.1 is the first with AVChannelLayout)
+    pkg_check_modules(FFMPEG IMPORTED_TARGET libavformat>=59.27 libavcodec libavutil)
+    if(FFMPEG_FOUND)
+        target_link_libraries(nolf_bink INTERFACE PkgConfig::FFMPEG)
+        target_compile_definitions(nolf_bink INTERFACE NOLF_BINK)
+    else()
+        message(STATUS "No FFmpeg (libavformat-dev, libavcodec-dev): this build plays no movies")
+    endif()
+endif()
+target_link_libraries(nolfplat PRIVATE nolf_bink)
 endif()
 
 # ---- 5. the renderer (src/modern/render) ----------------------------------------------------
@@ -497,7 +517,7 @@ file(GLOB HOST_SRC ${NATIVE}/host/*.cpp)
 add_executable(nolf ${NATIVE}/main.cpp ${HOST_SRC})
 set_target_properties(nolf PROPERTIES NOLF_PLAT ON CXX_STANDARD 17)
 target_compile_definitions(nolf PRIVATE NOLF_REALPATHS NOLF_SDL)
-target_link_libraries(nolf PRIVATE -Wl,--start-group nolfplat nolf_render -Wl,--end-group PkgConfig::SDL2
+target_link_libraries(nolf PRIVATE -Wl,--start-group nolfplat nolf_render -Wl,--end-group nolf_bink PkgConfig::SDL2
     PkgConfig::GLES pthread)
 add_dependencies(nolf image_engine image_cshell image_object image_render)
 return()

@@ -15,9 +15,11 @@
 #include "nolfplat_pad.h"
 
 #include <SDL.h>
+#include <algorithm>
 #include <atomic>
 #include <math.h>
 #include <mutex>
+#include <sched.h>
 #include <vector>
 
 struct XPad {                       // XINPUT_GAMEPAD
@@ -400,20 +402,42 @@ static void Label(const char* p, float x, float y, float fWidth)
 
 // What the game reads and from where, written over the picture: a picture or
 // a film of it says what is wrong with a controller nobody here has.
-static bool ReadoutOn()
+// NOLF_READOUT: 1 what a frame takes, 2 the controller as well.
+static int ReadoutKind()
 {
     static const char* p = getenv("NOLF_READOUT");
-    static const bool s_b = p && atoi(p) != 0;
-    return s_b;
+    static const int s_n = p ? atoi(p) : 0;
+    return s_n;
 }
+static bool ReadoutOn() { return ReadoutKind() != 0; }
 
 // The frames of the last half second, averaged; and now and then in the log.
-static struct { PlatFrameStats Sum, Mean; int n; float fWorst, fWorstShown; } s_Stats;
+static struct { PlatFrameStats Sum, Mean; int n; float fWorst, fWorstShown; char Core[40]; } s_Stats;
+
+// The processor's core this runs on, and its clock now.
+static void WhichCore(char* p, size_t n)
+{
+    int nCore = sched_getcpu();
+    long nKHz = 0;
+    char b[80];
+    snprintf(b, sizeof(b), "/sys/devices/system/cpu/cpu%d/cpufreq/scaling_cur_freq", nCore);
+    if (FILE* f = fopen(b, "r"))
+    {
+        if (fscanf(f, "%ld", &nKHz) != 1)
+            nKHz = 0;
+        fclose(f);
+    }
+    snprintf(p, n, "CORE %d AT %ld MHZ", nCore, nKHz / 1000);
+}
+
 void plat_FrameStats(const PlatFrameStats* p)
 {
+    if (!ReadoutOn())
+        return;
     PlatFrameStats& s = s_Stats.Sum;
     s.nDraws += p->nDraws, s.nPrims += p->nPrims, s.nTris += p->nTris, s.nUploads += p->nUploads;
-    s.fFrame += p->fFrame, s.fGL += p->fGL, s.fSwap += p->fSwap;
+    s.fFrame += p->fFrame, s.fUpload += p->fUpload, s.fDraw += p->fDraw, s.fTexture += p->fTexture;
+    s.fShow += p->fShow, s.fSwap += p->fSwap;
     if (p->fFrame > s_Stats.fWorst)
         s_Stats.fWorst = p->fFrame;
     s_Stats.n++;
@@ -423,38 +447,53 @@ void plat_FrameStats(const PlatFrameStats* p)
     int n = s_Stats.n;
     m = *p;
     m.nDraws = s.nDraws / n, m.nPrims = s.nPrims / n, m.nTris = s.nTris / n, m.nUploads = s.nUploads / n;
-    m.fFrame = s.fFrame / n, m.fGL = s.fGL / n, m.fSwap = s.fSwap / n;
+    m.fFrame = s.fFrame / n, m.fUpload = s.fUpload / n, m.fDraw = s.fDraw / n, m.fTexture = s.fTexture / n;
+    m.fShow = s.fShow / n, m.fSwap = s.fSwap / n;
     s_Stats.fWorstShown = s_Stats.fWorst;
     s_Stats.fWorst = 0;
     s_Stats.n = 0;
     memset(&s, 0, sizeof(s));
+    WhichCore(s_Stats.Core, sizeof(s_Stats.Core));
     static int s_nTimes, s_nLogged;
-    if (s_bInPlay && ReadoutOn() && s_nTimes++ % 20 == 10 && s_nLogged++ < 100)
-        plat_Log("nolf: frame %.1f ms (worst %.1f): game %.1f, OpenGL %.1f, screen %.1f; %d draws of %d, %d triangles, "
-            "%d texture changes, %dx%d, %d samples", m.fFrame, s_Stats.fWorstShown, m.fFrame - m.fGL - m.fSwap, m.fGL, m.fSwap,
-            m.nDraws, m.nPrims, m.nTris, m.nUploads, m.nWidth, m.nHeight, m.nSamples);
+    if (s_bInPlay && s_nTimes++ % 20 == 10 && s_nLogged++ < 100)
+        plat_Log("nolf: frame %.1f ms (worst %.1f): game %.1f, vertices %.1f, draws %.1f, textures %.1f, showing %.1f, "
+            "screen %.1f; %d draws of %d, %d triangles, %d texture changes, %dx%d, %d samples, %s", m.fFrame,
+            s_Stats.fWorstShown, m.fFrame - m.fUpload - m.fDraw - m.fTexture - m.fShow - m.fSwap, m.fUpload, m.fDraw,
+            m.fTexture, m.fShow, m.fSwap, m.nDraws, m.nPrims, m.nTris, m.nUploads, m.nWidth, m.nHeight, m.nSamples,
+            s_Stats.Core);
 }
 
 static void Readout()
 {
-    char b[6][160];
+    char b[8][160];
+    int n = 0;
     std::lock_guard<std::mutex> lock(s_SeenLock);
     const XPad& p = s_Seen.pad;
-    snprintf(b[0], 160, "LEFT STICK %+.2f %+.2f   RIGHT STICK %+.2f %+.2f", p.lx / 32767.0, -p.ly / 32767.0,
-        p.rx / 32767.0, -p.ry / 32767.0);
-    snprintf(b[1], 160, "MOUSE %+d %+d %s   VIEW %+d %+d", s_Seen.nMouseX, s_Seen.nMouseY,
-        SDL_GetRelativeMouseMode() ? "HELD" : "FREE", s_Seen.nTurnX, s_Seen.nTurnY);
-    int k = s_Seen.nKeys;
-    snprintf(b[2], 160, "TURN KEYS%s%s%s%s%s%s", k & 1 ? " LEFT" : "", k & 2 ? " RIGHT" : "", k & 4 ? " UP" : "",
-        k & 8 ? " DOWN" : "", k ? "" : " NONE", k && s_Seen.bIgnored ? " : IGNORED" : "");
-    snprintf(b[3], 160, "FINGERS %d   LAST KEY %s", (int)s_Fingers.size(), s_Seen.Key[0] ? s_Seen.Key : "NONE");
+    if (ReadoutKind() > 1)
+    {
+        snprintf(b[n++], 160, "LEFT STICK %+.2f %+.2f   RIGHT STICK %+.2f %+.2f", p.lx / 32767.0, -p.ly / 32767.0,
+            p.rx / 32767.0, -p.ry / 32767.0);
+        snprintf(b[n++], 160, "MOUSE %+d %+d %s   VIEW %+d %+d", s_Seen.nMouseX, s_Seen.nMouseY,
+            SDL_GetRelativeMouseMode() ? "HELD" : "FREE", s_Seen.nTurnX, s_Seen.nTurnY);
+        int k = s_Seen.nKeys;
+        snprintf(b[n++], 160, "TURN KEYS%s%s%s%s%s%s", k & 1 ? " LEFT" : "", k & 2 ? " RIGHT" : "", k & 4 ? " UP" : "",
+            k & 8 ? " DOWN" : "", k ? "" : " NONE", k && s_Seen.bIgnored ? " : IGNORED" : "");
+        snprintf(b[n++], 160, "FINGERS %d   LAST KEY %s", (int)s_Fingers.size(), s_Seen.Key[0] ? s_Seen.Key : "NONE");
+    }
     const PlatFrameStats& m = s_Stats.Mean;
-    snprintf(b[4], 160, "FRAME %.1f : GAME %.1f + GL %.1f + SCREEN %.1f   WORST %.1f", m.fFrame,
-        m.fFrame - m.fGL - m.fSwap, m.fGL, m.fSwap, s_Stats.fWorstShown);
-    snprintf(b[5], 160, "DRAWS %d OF %d   TRIANGLES %d   %dX%d X%d", m.nDraws, m.nPrims, m.nTris, m.nWidth, m.nHeight,
-        m.nSamples);
-    for (int i = 0; i < 6; i++)
-        Text(b[i], 3.2f, 8.19f + i * 0.29f, 0.03f, .9f);
+    snprintf(b[n++], 160, "%.0f FPS   FRAME %.1f   WORST %.1f   GAME %.1f   SCREEN %.1f", m.fFrame > 0 ? 1000 / m.fFrame : 0.0f,
+        m.fFrame, s_Stats.fWorstShown, m.fFrame - m.fUpload - m.fDraw - m.fTexture - m.fShow - m.fSwap, m.fSwap);
+    snprintf(b[n++], 160, "VERTICES %.1f   DRAWS %.1f   TEXTURES %.1f   SHOWING %.1f", m.fUpload, m.fDraw, m.fTexture, m.fShow);
+    snprintf(b[n++], 160, "%d DRAWS OF %d   %d TRIANGLES   %dX%d X%d   %s", m.nDraws, m.nPrims, m.nTris, m.nWidth, m.nHeight,
+        m.nSamples, s_Stats.Core);
+    size_t nLong = 0;
+    for (int i = 0; i < n; i++)
+        nLong = std::max(nLong, strlen(b[i]));
+    float l = 5.1f, t = 0.04f, r = 5.25f + nLong * 0.18f, u = 0.12f + n * 0.29f;
+    Vertex(l, t, -.55f), Vertex(r, t, -.55f), Vertex(r, u, -.55f);
+    Vertex(l, t, -.55f), Vertex(r, u, -.55f), Vertex(l, u, -.55f);
+    for (int i = 0; i < n; i++)
+        Text(b[i], 5.2f, 0.12f + i * 0.29f, 0.03f, .9f);     // (clear of the messages and the subtitles)
 }
 
 int plat_TouchOverlay(int w, int h, const PlatOverlayVertex** ppVerts)

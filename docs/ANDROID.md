@@ -117,18 +117,21 @@ phone.
 
 ### M4. Adreno performance
 
-- **Batching: done, not yet timed on a phone.** The core draws through
-  immediate mode, a polygon at a time, and the backend made a draw, with
-  new buffer memory, of each `rd_Begin`/`rd_End`: 930 in the street that ran
-  at 20 frames a second on a Snapdragon 8 Gen 2. Primitives that follow each
-  other with nothing a draw depends on changed now go into one, through a
-  ring of buffer memory: 180 there, 260 of 1010 in mission 2's opening. The
-  game itself takes 2 to 6 ms of a frame on a PC.
-- **The processor.** The game's threads are kept off the small cores
-  (`KeepToFastCores`, `native/main.cpp`).
+- **Fewer draws.** The core draws through immediate mode, a polygon at a
+  time, and the backend made a draw, with new buffer memory, of each
+  `rd_Begin`/`rd_End`: 930 in the street that ran at 20 frames a second on a
+  Snapdragon 8 Gen 2. Primitives that follow each other with nothing a draw
+  depends on changed now go into one: 180 there, 260 of 1010 in mission 2's
+  opening. The game itself takes 2 to 6 ms of a frame on a PC.
+- **Vertices once a frame.** The first version of that wrote each draw's
+  vertices into a buffer already being drawn from (`glMapBufferRange`,
+  unsynchronised) and ran at 5 frames a second on the phone. Now the whole
+  frame is noted and its vertices go to OpenGL in one piece, into a buffer the
+  GPU is done with (`gu_Flush`, `gu_Upload` in `gles_device.cpp`), as PPSSPP
+  does on these GPUs. Not yet timed on a phone.
 - **Measuring.** The numbers written over the game (below) split a frame into
-  the game, OpenGL and the wait for the screen; `nolf.log` gets a line of them
-  every ten seconds.
+  the game, OpenGL's parts and the wait for the screen; `nolf.log` gets a line
+  of them every ten seconds.
 - **Textures.** Adreno has no S3TC, so the core decodes DXT textures to
   32-bit, four to eight times their size in memory. Transcode them to
   ETC2 or ASTC at load (or once, into a cache) instead.
@@ -174,9 +177,18 @@ stick has moved the turning and looking commands are not heeded
 A mouse is held (Android's pointer capture) while a level is played, so that
 its motion does not end at the edge of the screen, and let go in the menus.
 
-Over the picture the app writes what it reads: the sticks, the mouse, the
-turning keys, the last key and the device it came from, and the frame's times.
-"NOLF Controller" turns that off; on a PC `NOLF_READOUT=1` turns it on.
+Over the picture the app writes what a frame took. "NOLF Controller" turns that
+off, or adds what the game reads: the sticks, the mouse, the turning keys, the
+last key and the device it came from. On a PC it is `NOLF_READOUT=1`, or 2.
+
+### The movies
+
+`native/plat/nolfplat_bink.cpp` is the `Binkw32.dll` the engine asks for, with
+FFmpeg's Bink decoders behind it (as `src/modern/binkw32` is on Windows) and its
+sound in the platform layer's mixer. `native/tools/ffmpeg.sh` builds FFmpeg
+with nothing but those; `native/android/build.sh` runs it when `FFMPEG_SOURCE`
+says where the source is. The movies are the player's own, in the game folder's
+`Movies`; without them the game goes on to its menu.
 
 ## State
 
@@ -185,7 +197,7 @@ turning keys, the last key and the device it came from, and the frame's times.
 | OpenGL ES 3 backend for the renderer core (`src/modern/render/gles/gles_device.cpp`) | **done, tested off-device**: all of `rdev.h`. Fixed-function state kept by the backend and drawn with generated shaders, one per combination in use (up to four texture units with modulate/replace/combine, alpha test, linear fog); BGRA/RGBA/RGB/5:6:5 uploads converted to what GLES takes; push/pop of state; matrix stacks; multisampled antialiasing; screen reads from the back or the last presented frame. Depth clamping with `EXT_depth_clamp`, or in the shader without it; `rd_NearDepth` in the vertex shader, exact by 1/w and drawn once (`opengl.ren` draws such batches twice). Draws at the engine's mode and scales to the screen. `gles/run_test.sh`: 24 pixel checks, single-sampled and 4x, with and without the driver's depth clamp, all pass on Mesa's llvmpipe (OpenGL ES 3.2). Builds without warnings for arm64 |
 | `mrplatform.h` on Android (`gles/android_platform.cpp`) | done: the mode list from the screen's size, no mode switching |
 | M2: 64-bit (`native/host/`, `native/tools/ir32.py`) | **plays** on x86-64: menus, cutscenes, sound, saves (32-bit ones load too), and a short run of every one of the 65 single-player worlds without a crash. **The ARM64 build runs** the menus and mission 2's opening under emulation; not yet on a phone |
-| M1: native Linux, 32-bit (`native/`) | **plays**: menus, cutscenes, saves, and a short run (load, walk, shoot) of every one of the 65 single-player worlds without a crash, with sound, music and controllers; no movies yet. The engine, CShell and Object compiled with clang to Microsoft's C++ ABI in ELF objects (class layouts and vtable slots as the reconstruction has them; `native/README.md`), linked by the reconstruction's own lists (`native/tools/mklink.py`); the platform layer on SDL2 (`native/plat/`: files, threads, modules, window and input, DirectInput, Miles' samples, streams and filters on a mixer of its own, the music: M5); the renderer on the GLES backend. Next: movies; how to try it: `native/TESTING.md` |
+| M1: native Linux, 32-bit (`native/`) | **plays**: menus, cutscenes, saves, and a short run (load, walk, shoot) of every one of the 65 single-player worlds without a crash, with sound, music, movies and controllers. The engine, CShell and Object compiled with clang to Microsoft's C++ ABI in ELF objects (class layouts and vtable slots as the reconstruction has them; `native/README.md`), linked by the reconstruction's own lists (`native/tools/mklink.py`); the platform layer on SDL2 (`native/plat/`: files, threads, modules, window and input, DirectInput, Miles' samples, streams and filters on a mixer of its own, the music: M5); the renderer on the GLES backend. How to try it: `native/TESTING.md` |
 | M1: the engine | **compiles**: all 125 of `lithtech.exe`'s sources |
 | M3: the Android app (`native/android/`) | **runs in Android 13's emulator** (x86-64, no acceleration): the start screen that finds the game's folder, the menus, a mission's opening, touch controls, sound, leaving and coming back. The arm64 app is built from the same sources; **launches and plays on an AYN Thor**. Controllers go through SDL into the game's own controller support (`native/plat/nolfplat_pad.cpp`), and so do the touch controls. First devices: AYN Thor (Snapdragon 8 Gen 2, Android 13), AYN Odin 3 (8 Elite, Android 15) |
 | M5: music (`native/plat/nolfplat_music.cpp`) | **plays**: all six themes, every intensity, transitions and motifs, the jukebox |

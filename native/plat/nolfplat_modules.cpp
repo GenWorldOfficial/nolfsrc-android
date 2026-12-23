@@ -21,6 +21,7 @@
 // one.
 
 #include "nolfplat.h"
+#include "nolfplat_bink.h"
 
 #ifdef __LP64__
 // the game's modules have 32-bit pointers: the system's loader cannot open them
@@ -286,7 +287,11 @@ static void* plat_XInput(const char* pProc)
 static PlatModule* plat_Load(const char* pName)
 {
     if (plat_Builtins().empty())
+    {
         plat_RegisterModule("xinput1_4.dll", plat_XInput);
+        if (plat_HasBink())
+            plat_RegisterModule("binkw32.dll", plat_Bink);
+    }
     std::string base = plat_BaseLower(pName);
     std::lock_guard<std::mutex> lock(s_ModLock);
     std::map<std::string, PlatModule*>::iterator it = s_Modules.find(base);
