@@ -146,6 +146,14 @@ sequence tracks). `NOLF_MUSICLOG=1` tells what is played and when;
 `native/tests/music.cpp` plays a theme to a .wav file without the game. It
 was checked by its files' own rules, not yet side by side with Microsoft's.
 
+### The controller on Android
+
+`Sticks.java` finds out which axes are the right stick by how they move (Z and
+RZ, or RX and RY; the others may be the triggers, which at rest look like a
+stick held in a corner). The app "NOLF Controller", installed with the game,
+shows what is read and lets the right stick be chosen by hand; `nolf.log` has
+the axes and, while the view turns, what turned it.
+
 ## State
 
 | Piece | State |

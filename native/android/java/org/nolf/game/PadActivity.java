@@ -1,0 +1,97 @@
+package org.nolf.game;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.os.Bundle;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+
+/**
+ * "NOLF Controller": what the game reads from the controller, to see that it
+ * is right, and to choose the right stick by hand where it is not.
+ */
+public class PadActivity extends Activity {
+    private static final String[] CHOICES = { "automatic", "first pair", "second pair" };
+    private Sticks sticks;
+    private String axes = "", device = "Move a stick or press a button", key = "";
+    private Screen screen;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        sticks = new Sticks(this, s -> {});
+        screen = new Screen(this);
+        screen.setOnClickListener(v -> {
+            sticks.choose(this, (sticks.chosen() + 1) % CHOICES.length);
+            screen.invalidate();
+        });
+        setContentView(screen);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (!sticks.read(e))
+            return super.dispatchGenericMotionEvent(e);
+        InputDevice d = e.getDevice();
+        Sticks.Pad p = sticks.pads.get(d.getId());
+        device = d.getName() + ":  right stick is "
+            + (p.pair < 0 ? "none" : Sticks.axisName(p.pairs.get(p.pair)[0]) + " + " + Sticks.axisName(p.pairs.get(p.pair)[1]));
+        StringBuilder s = new StringBuilder();
+        for (InputDevice.MotionRange m : d.getMotionRanges())
+            s.append(Sticks.axisName(m.getAxis())).append(String.format(" %.2f\n", e.getAxisValue(m.getAxis())));
+        axes = s.toString();
+        screen.invalidate();
+        return true;
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (!KeyEvent.isGamepadButton(e.getKeyCode()))
+            return super.dispatchKeyEvent(e);
+        if (e.getAction() == KeyEvent.ACTION_DOWN)
+            key = KeyEvent.keyCodeToString(e.getKeyCode()).replace("KEYCODE_", "");
+        screen.invalidate();
+        return true;
+    }
+
+    private class Screen extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Screen(Context c) { super(c); }
+
+        private void stick(Canvas c, String name, float x, float y, float r, float dx, float dy) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(r / 30);
+            p.setColor(Color.WHITE);
+            c.drawCircle(x, y, r, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(Color.rgb(255, 210, 0));
+            c.drawCircle(x + dx * r, y + dy * r, r / 6, p);
+            p.setColor(Color.WHITE);
+            c.drawText(name + String.format("  %.2f  %.2f", dx, dy), x - r, y + r * 1.4f, p);
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float h = getHeight(), w = getWidth(), t = h / 24;
+            float[] o = sticks.out;
+            c.drawColor(Color.rgb(20, 40, 110));
+            p.setTextSize(t);
+            p.setColor(Color.WHITE);
+            c.drawText("What NOLF reads from the controller. Each dot should follow its stick and rest in the middle.", t, t * 2, p);
+            c.drawText(device, t, t * 4, p);
+            stick(c, "Left", w * 0.2f, h * 0.45f, h * 0.18f, o[Sticks.LX], o[Sticks.LY]);
+            stick(c, "Right", w * 0.5f, h * 0.45f, h * 0.18f, o[Sticks.RX], o[Sticks.RY]);
+            c.drawText(String.format("Triggers  L %.2f   R %.2f      Button  %s", o[Sticks.LT], o[Sticks.RT], key), t, h * 0.83f, p);
+            float y = t * 5.5f;
+            for (String s : axes.split("\n"))
+                c.drawText(s, w * 0.75f, y += t * 1.2f, p);
+            p.setColor(Color.rgb(255, 210, 0));
+            c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "   (tap the screen to change it)", t, h * 0.93f, p);
+        }
+    }
+}

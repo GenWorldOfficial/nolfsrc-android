@@ -92,6 +92,7 @@ LTBOOL CP4JukeboxButeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFil
 	m_nThemes = 0;
 	if (!pInterface || !szAttributeFile) return LTFALSE;
 
+#ifndef NOLF_NATIVE		// (GameButeMgr.cpp has one of its own there)
 	// CGameButeMgr::Parse shuts the game down when the file is missing; a
 	// missing jukebox list only leaves the jukebox empty.
 	char szFile[128];
@@ -104,6 +105,9 @@ LTBOOL CP4JukeboxButeMgr::Init(ILTCSBase *pInterface, const char* szAttributeFil
 		return LTFALSE;
 	}
 	pStream->Release();
+#else
+	ILTStream *pStream = LTNULL;
+#endif
 
 	if (!Parse(pInterface, szAttributeFile)) return LTFALSE;
 

@@ -5,7 +5,7 @@
 #   SDL2_SOURCE=<SDL2 2.30's source>  native/android/build.sh [x86_64]
 #
 # Needs what native/TESTING.md section 7 installs, and binutils-aarch64-linux-gnu,
-# a JDK and zip. No Gradle: the app is two small classes and SDL's.
+# a JDK and zip. No Gradle: the app is a few small classes and SDL's.
 set -e
 cd "$(dirname "$0")/../.."
 : "${ANDROID_NDK:?}" "${SDL2_SOURCE:?}"

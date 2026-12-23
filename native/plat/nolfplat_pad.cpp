@@ -15,6 +15,7 @@
 #include "nolfplat_pad.h"
 
 #include <SDL.h>
+#include <atomic>
 #include <math.h>
 #include <mutex>
 #include <vector>
@@ -43,14 +44,15 @@ static bool s_bTouch;                       // the touch controls show
 #include <jni.h>
 static std::mutex s_AxesLock;
 static float s_Axes[6];             // lx, ly, rx, ry, lt, rt
-static int   s_nAxesFrom;           // events so far
+static std::atomic<Uint32> s_nStickTime;    // when the right one was last pushed
 extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeSticks(JNIEnv*, jclass, jfloat lx, jfloat ly,
     jfloat rx, jfloat ry, jfloat lt, jfloat rt)
 {
     std::lock_guard<std::mutex> lock(s_AxesLock);
     const float v[6] = { lx, ly, rx, ry, lt, rt };
     memcpy(s_Axes, v, sizeof(v));
-    s_nAxesFrom++;
+    if (fabsf(rx) > .15f || fabsf(ry) > .15f)
+        s_nStickTime = SDL_GetTicks();
 }
 extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeLog(JNIEnv* env, jclass, jstring s)
 {
@@ -453,6 +455,25 @@ extern "C" void plat_SetInPlay(int bInPlay)
     s_bInPlay = bInPlay != 0;
 }
 
+// What turned the view, twice a second while something does: a controller
+// that is read wrongly shows in nolf.log. (On a PC with NOLF_LOOKLOG=1.)
+extern "C" void plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch)
+{
+#ifdef __ANDROID__
+    static const bool s_bLog = true;
+#else
+    static const bool s_bLog = getenv("NOLF_LOOKLOG") != NULL;
+#endif
+    static int   s_nLeft = 300;
+    static DWORD s_nNext;
+    DWORD nNow = GetTickCount();
+    if (!s_bLog || s_nLeft <= 0 || (int)(nNow - s_nNext) < 0)
+        return;
+    s_nLeft--;
+    s_nNext = nNow + 500;
+    plat_Log("nolf: look: right stick %d %d, mouse %d %d, turns %d %d", nRX, nRY, nMouseX, nMouseY, nYaw, nPitch);
+}
+
 extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState)
 {
     static DWORD s_nPacket;
@@ -467,6 +488,17 @@ extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState)
     s->nPacket = ++s_nPacket;
     s->pad = pad;
     return 0;
+}
+
+// Some handhelds move a mouse pointer with the stick as well: then it is the
+// stick that looks around, not both.
+bool plat_StickLooks()
+{
+#ifdef __ANDROID__
+    return s_nStickTime && SDL_GetTicks() - s_nStickTime < 500;
+#else
+    return false;
+#endif
 }
 
 bool plat_MouseIsFinger()

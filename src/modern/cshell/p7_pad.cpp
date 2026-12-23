@@ -59,6 +59,7 @@ extern HWND					g_hMainWnd;			// GameClientShell.cpp
 
 #ifdef NOLF_NATIVE
 extern "C" void plat_SetInPlay(int bInPlay);	// native/plat: for the touch controls
+extern "C" void plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch);
 #endif
 
 namespace
@@ -356,9 +357,20 @@ void P7Pad_AddLook(float* pOffsets)
 {
 	float fLen = (float)sqrt(s_fLookX * s_fLookX + s_fLookY * s_fLookY);
 	float fScale, fCurve;
+#ifdef NOLF_NATIVE
+	int nMouseX = (int)(pOffsets[0] * 10000), nMouseY = (int)(pOffsets[1] * 10000);
+
+	if (fLen <= 0.0f)
+	{
+		if (nMouseX || nMouseY)
+			plat_LookLog(s_Pad.sThumbRX, s_Pad.sThumbRY, nMouseX, nMouseY, nMouseX, nMouseY);
+		return;
+	}
+#else
 
 	if (fLen <= 0.0f)
 		return;
+#endif
 
 	// The curve on the length, so the direction stays the stick's.
 	fCurve = ReadVar(s_vtLookCurve, 2.0f);
@@ -374,6 +386,10 @@ void P7Pad_AddLook(float* pOffsets)
 		pOffsets[1] += s_fLookY * fScale * c_fPitchRate;
 	else
 		pOffsets[1] -= s_fLookY * fScale * c_fPitchRate;
+
+#ifdef NOLF_NATIVE
+	plat_LookLog(s_Pad.sThumbRX, s_Pad.sThumbRY, nMouseX, nMouseY, (int)(pOffsets[0] * 10000), (int)(pOffsets[1] * 10000));
+#endif
 }
 
 bool P7Pad_GetMove(float* pRight, float* pForward)

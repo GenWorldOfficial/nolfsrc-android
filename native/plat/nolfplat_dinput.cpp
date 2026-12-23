@@ -452,6 +452,8 @@ static void plat_DIEvent(const void* p)
     const SDL_Event& e = *(const SDL_Event*)p;
     if (plat_MouseIsFinger() && e.type >= SDL_MOUSEMOTION && e.type <= SDL_MOUSEWHEEL)
         return;
+    if (e.type == SDL_MOUSEMOTION && plat_StickLooks())
+        return;
     if (e.type == SDL_MOUSEMOTION)
     {
         s_nMotionX += e.motion.xrel;

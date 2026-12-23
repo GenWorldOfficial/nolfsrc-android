@@ -13,6 +13,30 @@
 
 #define BUTE_DEBUG_LEVEL		5
 
+#if defined(NOLF_NATIVE) && defined(_CLIENTBUILD)
+// The modern build's menus need a few sections of layout.txt and a
+// jukebox.txt that an original game directory does not have: they are in
+// the program, and used where the game's files have none.
+#include "nolf_gamedata.h"
+
+static bool GBM_IsFile(const char* sFile, const char* sName)
+{
+	const char* p = strrchr(sFile, '\\');
+	return !_stricmp(p ? p + 1 : sFile, sName);
+}
+
+static bool GBM_HasTag(const char* pData, unsigned long uLen, const char* pTag)
+{
+	unsigned long n = strlen(pTag);
+	for (unsigned long i = 0; i + n <= uLen; i++)
+	{
+		if (pData[i] == '[' && !_strnicmp(pData + i, pTag, n))
+			return true;
+	}
+	return false;
+}
+#endif
+
 void GBM_DisplayError(const char* szMsg)
 {
     LTFLOAT fVal = 0.0f;
@@ -116,6 +140,18 @@ LTBOOL CGameButeMgr::Parse(ILTCSBase *pInterface, const char* sButeFile)
 
     LTRESULT dr = pInterface->OpenFile(sConstFile, &pDStream);
 
+#if defined(NOLF_NATIVE) && defined(_CLIENTBUILD)
+	if (dr != LT_OK && GBM_IsFile(sButeFile, "jukebox.txt"))
+	{
+		unsigned long uSize = sizeof(s_NativeJukebox) - 1;
+		char* pText = debug_newa(char, uSize);
+		memcpy(pText, s_NativeJukebox, uSize);
+		bRet = m_buteMgr.Parse(pText, uSize);
+		debug_deletea(pText);
+		return bRet;
+	}
+#endif
+
     if (dr != LT_OK)
 	{
 		char sError[512];
@@ -142,6 +178,25 @@ LTBOOL CGameButeMgr::Parse(ILTCSBase *pInterface, const char* sButeFile)
 	}
 
 	pDStream->Read(pData, uLen);
+
+#if defined(NOLF_NATIVE) && defined(_CLIENTBUILD)
+	if (!m_pCryptKey && GBM_IsFile(sButeFile, "layout.txt"))
+	{
+		for (int i = 0; i < (int)(sizeof(s_NativeLayout) / sizeof(s_NativeLayout[0])); i++)
+		{
+			if (GBM_HasTag(pData, uLen, s_NativeLayout[i].pTag))
+				continue;
+			unsigned long uMore = strlen(s_NativeLayout[i].pText);
+			char* pAll = debug_newa(char, uLen + 2 + uMore);
+			memcpy(pAll, pData, uLen);
+			memcpy(pAll + uLen, "\r\n", 2);
+			memcpy(pAll + uLen + 2, s_NativeLayout[i].pText, uMore);
+			debug_deletea(pData);
+			pData = pAll;
+			uLen += 2 + uMore;
+		}
+	}
+#endif
 
 
 	// Parse the file...
