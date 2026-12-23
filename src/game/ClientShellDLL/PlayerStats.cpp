@@ -3820,6 +3820,20 @@ void CPlayerStats::DrawObjectives(HSURFACE hScreen)
 {
     if (!g_pLTClient || !m_bObjVisible) return;
 	if (m_Objectives.nNumObjectives < 1) return;
+#ifdef NOLFSRC_MODERN
+	// M-P3-23: the check marks grow with the text
+	{
+		uint32 dwBmpWidth = 0, dwBmpHeight = 0;
+		g_pLTClient->GetSurfaceDims(g_pInterfaceResMgr->GetSharedSurface("interface\\HUDcheck-off.pcx"), &dwBmpWidth, &dwBmpHeight);
+		dwBmpWidth = (uint32)P3_TextLen((int)dwBmpWidth);
+		dwBmpHeight = (uint32)P3_TextLen((int)dwBmpHeight);
+		uint32 dwTextHeight = (uint32)g_pObjForeFont->GetHeight();
+		g_dwObjHeight = Max(dwBmpHeight,dwTextHeight);
+		g_nObjBmpOffset = (int)(g_dwObjHeight - dwBmpHeight) / 2;
+		g_ObjTextOffset.x = (int)dwBmpWidth + P3_TextLen(8);
+		g_ObjTextOffset.y = (int)(g_dwObjHeight - dwTextHeight) / 2;
+	}
+#endif
 
 
 	float xRatio = g_pInterfaceResMgr->GetXRatio();
@@ -3887,11 +3901,19 @@ void CPlayerStats::DrawObjectives(HSURFACE hScreen)
 
 
 		g_pLTClient->SetOptimized2DBlend(LTSURFACEBLEND_MASK);
+#ifdef NOLFSRC_MODERN
+		P3_DrawScaledSolid(hScreen, hCheck, x + 2, y + g_nObjBmpOffset + 2, P3_TextScale());
+#else
         g_pLTClient->DrawSurfaceToSurface(hScreen, hCheck, LTNULL, x + 2, y + g_nObjBmpOffset + 2);
+#endif
 
 		g_pLTClient->SetOptimized2DBlend(LTSURFACEBLEND_MASKADD);
 		g_pLTClient->SetOptimized2DColor(hColor);
+#ifdef NOLFSRC_MODERN
+		P3_DrawScaledSolid(hScreen, hCheck, x, y + g_nObjBmpOffset, P3_TextScale());
+#else
         g_pLTClient->DrawSurfaceToSurface(hScreen, hCheck, LTNULL, x, y + g_nObjBmpOffset);
+#endif
 
 		g_pLTClient->SetOptimized2DColor(kWhite);
 		g_pLTClient->SetOptimized2DBlend(LTSURFACEBLEND_ALPHA);
@@ -4137,7 +4159,7 @@ void CPlayerStats::DrawBoundWeapons(HSURFACE hScreen)
 //	M-P3-12: the HUD scaled by UIScale times the screen's height ratio.
 //	Each element keeps its place (its layout position scaled by the
 //	screen's ratios, as in the retail game); its layout offsets and its
-//	images scale with the HUD.  Text is drawn at its font's size.
+//	images scale with the HUD, and so do its numbers (M-P3-23).
 //
 // ----------------------------------------------------------------------- //
 
@@ -4147,6 +4169,9 @@ void CPlayerStats::P3DrawHUD(HSURFACE hScreen, LTBOOL bShowStats)
 	float yRatio = g_pInterfaceResMgr->GetYRatio();
 	float fScale = P3_HUDScale();
     HLTCOLOR hTransColor = LTNULL;
+
+	// M-P3-23: the HUD's numbers follow its size, which the player may change
+	g_pInterfaceResMgr->P3UpdateFonts();
 
 #define P3S(v) ((int)((float)(v) * fScale))
 
@@ -4308,9 +4333,9 @@ void CPlayerStats::P3DrawBoundWeapons(HSURFACE hScreen, float fScale)
 		hTextColor = SETRGB(fade,fade,fade);
 	}
 
-	int nTextOffset = nIconSize - 8;
+	int nTextOffset = nIconSize - P3_TextLen(8);
 	if (m_bLargeNumbers)
-		nTextOffset -= 8;
+		nTextOffset -= P3_TextLen(8);
 	for (int i = 0; i < 10; i++)
 	{
 		if (m_pbHaveWeapon && m_pbHaveWeapon[m_nBoundWeapons[i]] && m_hWeaponSurf[i])

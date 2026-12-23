@@ -38,6 +38,9 @@ LithBitmapFont::LithBitmapFont()
 	m_nAvgWidth = 0;
 	m_hTransColor = LTNULL;
 	m_bChromaKey = LTFALSE;
+#ifdef NOLFSRC_MODERN
+	m_fScale = 1.0f;
+#endif
 
 	m_pDest = LTNULL;
 	m_nDestSurfWidth = 0;
@@ -90,6 +93,24 @@ LTBOOL LithBitmapFont::Init(ILTClient *pClient, LITHFONTCREATESTRUCT *lfCS)
 					m_hTransColor = lfCS->hTransColor;
 				}
 
+#ifdef NOLFSRC_MODERN
+				// M-P3-23: an image made for colour keying (HUD_CHOOSER.pcx without
+				// M-P4-10's recipe) that is to be drawn with blending, whose
+				// background is black. The scan below refuses it, but not once its
+				// offsets are in the cache: the text was then drawn on magenta.
+				if (!m_bChromaKey)
+				{
+					for (uint32 nPixel = 0; nPixel < m_nSurfWidth * m_nSurfHeight; nPixel++)
+					{
+						uint32 x = nPixel % m_nSurfWidth, y = nPixel / m_nSurfWidth;
+						HLTCOLOR nColor = 0;
+						m_pClient->GetPixel(m_pFont, x, y, &nColor);
+						if (GETR(nColor) >= 248 && GETG(nColor) == 0 && GETB(nColor) >= 248)
+							m_pClient->SetPixel(m_pFont, x, y, SETRGB(0, 0, 0));
+					}
+				}
+#endif
+
 				if (!LoadOffsets())
 				{
 					if (!CalcOffsets(lfCS->nFixedPitch))
@@ -102,6 +123,11 @@ LTBOOL LithBitmapFont::Init(ILTClient *pClient, LITHFONTCREATESTRUCT *lfCS)
 				}
 
 				CalcAvgWidth();
+
+#ifdef NOLFSRC_MODERN
+				if (g_fLithFontScale > 1.0f)
+					Enlarge(g_fLithFontScale);
+#endif
 
 				return LTTRUE;
 			}
@@ -270,7 +296,11 @@ void LithBitmapFont::SetDrawData(HSURFACE pDest, char *szString, LITHFONTDRAWDAT
 	{
 		m_lfSD->szPrevString = szString;
 
+#ifdef NOLFSRC_MODERN
+		m_nExtraLetterSpace = (int)(m_lfDD->nLetterSpace * m_fScale);
+#else
 		m_nExtraLetterSpace = m_lfDD->nLetterSpace;
+#endif
 
 		if (m_dwFlags & LTF_DRAW_FORMATTED)
 			SetFormatData(m_lfDD->dwFormatWidth);
@@ -589,6 +619,164 @@ LTBOOL LithBitmapFont::CalcAvgWidth()
 
 	return LTTRUE;
 }
+
+//*********************************************************************************
+
+#ifdef NOLFSRC_MODERN
+
+LTFLOAT g_fLithFontScale = 1.0f;
+
+// The bitmaps are smooth white letters on black, 14 to 32 pixels high, so a
+// larger one keeps its look if the edges are made as sharp as the bitmap's:
+// each letter is sampled with a cubic (Catmull-Rom) in both directions and
+// the edge's slope is steepened by the scale.  A letter is sampled on its
+// own, so none reaches into the next, and the widths are whole pixels that
+// add up to the new offsets.  The transparent colour of a colour-keyed font
+// is no colour of a letter: only how much of a letter covers a pixel is
+// sampled there, and half or more is the letter.
+void LithBitmapFont::Enlarge(LTFLOAT fScale)
+{
+	const int nW = (int)m_nSurfWidth, nH = (int)m_nSurfHeight;
+	const int nNewH = (int)(nH * fScale + 0.5f);
+
+	LITHFONTOFFSETDATA od = m_lfOD;
+	uint32 i;
+	uint32 nNewW = 0;
+	for (i = 0; i < LTF_NUM_TOTAL_CHARS; i++)
+	{
+		od.pOffsets[i] = nNewW;
+		od.pWidths[i] = m_lfOD.pWidths[i] ? (uint32)(m_lfOD.pWidths[i] * fScale + 0.5f) : 0;
+		nNewW += od.pWidths[i];
+	}
+	od.pOffsets[LTF_NUM_TOTAL_CHARS] = nNewW;
+
+	if (!nNewW || nNewH <= nH)
+		return;
+
+	HSURFACE hNew = m_pClient->CreateSurface(nNewW, (uint32)nNewH);
+	if (!hNew)
+		return;
+
+	// r, g, b and how much of the pixel is letter, 0 to 1 each
+	float *pSrc = new float[nW * nH * 4];
+	int x, y, c;
+	for (y = 0; y < nH; y++)
+	{
+		for (x = 0; x < nW; x++)
+		{
+			HLTCOLOR nColor = 0;
+			m_pClient->GetPixel(m_pFont, x, y, &nColor);
+			float *p = &pSrc[(y * nW + x) * 4];
+			p[0] = GETR(nColor) / 255.0f;
+			p[1] = GETG(nColor) / 255.0f;
+			p[2] = GETB(nColor) / 255.0f;
+			if (m_bChromaKey)
+			{
+				p[3] = (GETR(nColor) == GETR(m_hTransColor) && GETG(nColor) == GETG(m_hTransColor) &&
+						GETB(nColor) == GETB(m_hTransColor)) ? 0.0f : 1.0f;
+				p[0] *= p[3]; p[1] *= p[3]; p[2] *= p[3];
+			}
+			else
+			{
+				p[3] = p[0] > p[1] ? p[0] : p[1];
+				if (p[2] > p[3]) p[3] = p[2];
+			}
+		}
+	}
+
+	float *pRows = new float[nW * nNewH * 4];
+	float fWeight[4];
+	int n, k;
+
+	// down
+	for (y = 0; y < nNewH; y++)
+	{
+		float fAt = (y + 0.5f) * nH / nNewH - 0.5f;
+		n = (int)(fAt + 1.0f) - 1;
+		float t = fAt - n;
+		fWeight[0] = ((-0.5f * t + 1.0f) * t - 0.5f) * t;
+		fWeight[1] = (1.5f * t - 2.5f) * t * t + 1.0f;
+		fWeight[2] = ((-1.5f * t + 2.0f) * t + 0.5f) * t;
+		fWeight[3] = (0.5f * t - 0.5f) * t * t;
+		for (x = 0; x < nW * 4; x++)
+		{
+			float f = 0.0f;
+			for (k = 0; k < 4; k++)
+			{
+				int nRow = n - 1 + k;
+				if (nRow >= 0 && nRow < nH)
+					f += fWeight[k] * pSrc[nRow * nW * 4 + x];
+			}
+			pRows[y * nW * 4 + x] = f;
+		}
+	}
+
+	// across, a letter at a time
+	for (i = 0; i < LTF_NUM_TOTAL_CHARS; i++)
+	{
+		int nFrom = (int)m_lfOD.pOffsets[i], nWide = (int)m_lfOD.pWidths[i], nNewWide = (int)od.pWidths[i];
+		for (x = 0; x < nNewWide; x++)
+		{
+			float fAt = (x + 0.5f) * nWide / nNewWide - 0.5f;
+			n = (int)(fAt + 1.0f) - 1;
+			float t = fAt - n;
+			fWeight[0] = ((-0.5f * t + 1.0f) * t - 0.5f) * t;
+			fWeight[1] = (1.5f * t - 2.5f) * t * t + 1.0f;
+			fWeight[2] = ((-1.5f * t + 2.0f) * t + 0.5f) * t;
+			fWeight[3] = (0.5f * t - 0.5f) * t * t;
+			for (y = 0; y < nNewH; y++)
+			{
+				float f[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+				for (k = 0; k < 4; k++)
+				{
+					int nCol = n - 1 + k;
+					if (nCol >= 0 && nCol < nWide)
+					{
+						for (c = 0; c < 4; c++)
+							f[c] += fWeight[k] * pRows[(y * nW + nFrom + nCol) * 4 + c];
+					}
+				}
+
+				HLTCOLOR nColor = m_bChromaKey ? m_hTransColor : SETRGB(0, 0, 0);
+				if (f[3] > 0.01f)
+				{
+					// steeper about the edge's middle; the letter's colour is kept
+					float fCover = (f[3] - 0.5f) * (fScale < 2.5f ? fScale : 2.5f) + 0.5f;
+					if (fCover > 1.0f) fCover = 1.0f;
+					if (m_bChromaKey)
+						fCover = f[3] >= 0.5f ? 1.0f : 0.0f;
+					if (fCover > 0.0f)
+					{
+						int nRGB[3];
+						for (c = 0; c < 3; c++)
+						{
+							nRGB[c] = (int)(f[c] / f[3] * fCover * 255.0f + 0.5f);
+							if (nRGB[c] < 0) nRGB[c] = 0;
+							if (nRGB[c] > 255) nRGB[c] = 255;
+						}
+						nColor = SETRGB(nRGB[0], nRGB[1], nRGB[2]);
+					}
+				}
+				m_pClient->SetPixel(hNew, od.pOffsets[i] + x, y, nColor);
+			}
+		}
+	}
+
+	delete[] pRows;
+	delete[] pSrc;
+
+	m_pClient->DeleteSurface(m_pFont);
+	m_pFont = hNew;
+	m_nSurfWidth = nNewW;
+	m_nSurfHeight = (uint32)nNewH;
+	m_nHeight = m_nSurfHeight;
+	m_rRect.Init(0, 0, 0, m_nSurfHeight);
+	m_lfOD = od;
+	m_fScale = fScale;
+	m_nAvgWidth = (uint32)(m_nAvgWidth * fScale + 0.5f);
+}
+
+#endif // NOLFSRC_MODERN
 
 //*********************************************************************************
 

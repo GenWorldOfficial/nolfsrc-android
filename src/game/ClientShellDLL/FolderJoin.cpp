@@ -235,31 +235,55 @@ LTBOOL CFolderJoin::Build()
 	//Add Server Header
     LTIntPt pos(rcServerRect.left + nIndent,rcServerRect.top);
 	CLTGUIFont *pFont = GetMediumFont();
+#ifdef NOLFSRC_MODERN
+	nBarHeight = P3_TextLayout(pFont->GetHeight());	// M-P3-23: in layout units
+#else
 	nBarHeight = pFont->GetHeight();
+#endif
 
 
+#ifdef NOLFSRC_MODERN
+	CStaticTextCtrl *pCtrl = CreateStaticTextItem(IDS_SERVER_NAME,CMD_SORT_SERV_NAME,IDS_HELP_SERVER_NAME,P3_TextLen(nGameWidth),pFont->GetHeight(),LTFALSE,pFont);
+#else
 	CStaticTextCtrl *pCtrl = CreateStaticTextItem(IDS_SERVER_NAME,CMD_SORT_SERV_NAME,IDS_HELP_SERVER_NAME,nGameWidth,pFont->GetHeight(),LTFALSE,pFont);
+#endif
     AddFixedControl(pCtrl,pos,LTTRUE);
 	pServerNameCtrl = pCtrl;
 	pos.x += nGameWidth+nGap;
 
+#ifdef NOLFSRC_MODERN
+	pCtrl = CreateStaticTextItem(IDS_SERVER_PLAYERS,CMD_SORT_SERV_PLAYERS,IDS_HELP_SERVER_PLAYERS,P3_TextLen(nPlayerWidth),pFont->GetHeight(),LTFALSE,pFont);
+#else
 	pCtrl = CreateStaticTextItem(IDS_SERVER_PLAYERS,CMD_SORT_SERV_PLAYERS,IDS_HELP_SERVER_PLAYERS,nPlayerWidth,pFont->GetHeight(),LTFALSE,pFont);
+#endif
     AddFixedControl(pCtrl,pos,LTTRUE);
 	pServerPlayersCtrl = pCtrl;
 	pos.x += nPlayerWidth+nGap;
 
+#ifdef NOLFSRC_MODERN
+	pCtrl = CreateStaticTextItem(IDS_SERVER_PING,CMD_SORT_SERV_PING,IDS_HELP_SERVER_PING,P3_TextLen(nPingWidth),pFont->GetHeight(),LTFALSE,pFont);
+#else
 	pCtrl = CreateStaticTextItem(IDS_SERVER_PING,CMD_SORT_SERV_PING,IDS_HELP_SERVER_PING,nPingWidth,pFont->GetHeight(),LTFALSE,pFont);
+#endif
     AddFixedControl(pCtrl,pos,LTTRUE);
 	pServerPingCtrl = pCtrl;
 	pos.x += nPingWidth+nGap;
 
 	pFont = GetMediumFont();
+#ifdef NOLFSRC_MODERN
+    pCtrl = CreateStaticTextItem(IDS_SERVER_GAME,CMD_SORT_SERV_GAME,LTNULL,P3_TextLen(nTypeWidth),pFont->GetHeight(),LTFALSE,pFont);
+#else
     pCtrl = CreateStaticTextItem(IDS_SERVER_GAME,CMD_SORT_SERV_GAME,LTNULL,nTypeWidth,pFont->GetHeight(),LTFALSE,pFont);
+#endif
     AddFixedControl(pCtrl,pos,LTFALSE);
 	pServerGameCtrl = pCtrl;
 	pos.x += nTypeWidth+nGap;
 
+#ifdef NOLFSRC_MODERN
+    pCtrl = CreateStaticTextItem(IDS_SERVER_MAP,CMD_SORT_SERV_MAP,LTNULL,P3_TextLen(nMapWidth),pFont->GetHeight(),LTFALSE,pFont);
+#else
     pCtrl = CreateStaticTextItem(IDS_SERVER_MAP,CMD_SORT_SERV_MAP,LTNULL,nMapWidth,pFont->GetHeight(),LTFALSE,pFont);
+#endif
 	pServerMapCtrl = pCtrl;
     AddFixedControl(pCtrl,pos,LTFALSE);
 
@@ -290,17 +314,29 @@ LTBOOL CFolderJoin::Build()
 	pFont = GetMediumFont();
     pos = LTIntPt(rcPlayerRect.left + nIndent,rcPlayerRect.top);
 
+#ifdef NOLFSRC_MODERN
+	pCtrl = CreateStaticTextItem(IDS_JOIN_PLAYER_NAME,CMD_SORT_PLYR_NAME,IDS_HELP_SORT_PLYR_NAME,P3_TextLen(nNameWidth),pFont->GetHeight(),LTFALSE,pFont);
+#else
 	pCtrl = CreateStaticTextItem(IDS_JOIN_PLAYER_NAME,CMD_SORT_PLYR_NAME,IDS_HELP_SORT_PLYR_NAME,nNameWidth,pFont->GetHeight(),LTFALSE,pFont);
+#endif
     AddFixedControl(pCtrl,pos,LTTRUE);
 	pPlayerNameCtrl = pCtrl;
 	pos.x += nNameWidth+nGap;
 
+#ifdef NOLFSRC_MODERN
+	pCtrl = CreateStaticTextItem(IDS_JOIN_PLAYER_SCORE,CMD_SORT_PLYR_SCORE,IDS_HELP_SORT_PLYR_SCORE,P3_TextLen(nScoreWidth),pFont->GetHeight(),LTFALSE,pFont);
+#else
 	pCtrl = CreateStaticTextItem(IDS_JOIN_PLAYER_SCORE,CMD_SORT_PLYR_SCORE,IDS_HELP_SORT_PLYR_SCORE,nScoreWidth,pFont->GetHeight(),LTFALSE,pFont);
+#endif
     AddFixedControl(pCtrl,pos,LTTRUE);
 	pPlayerFragCtrl = pCtrl;
 	pos.x += nScoreWidth+nGap;
 
+#ifdef NOLFSRC_MODERN
+	pCtrl = CreateStaticTextItem(IDS_SERVER_PING,CMD_SORT_PLYR_PING,IDS_HELP_SORT_PLYR_PING,P3_TextLen(nPingWidth),pFont->GetHeight(),LTFALSE,pFont);
+#else
 	pCtrl = CreateStaticTextItem(IDS_SERVER_PING,CMD_SORT_PLYR_PING,IDS_HELP_SORT_PLYR_PING,nPingWidth,pFont->GetHeight(),LTFALSE,pFont);
+#endif
 	pPlayerPingCtrl = pCtrl;
     AddFixedControl(pCtrl,pos,LTTRUE);
 
@@ -333,7 +369,11 @@ LTBOOL CFolderJoin::Build()
 	pos.y = rcCommandRect.top;
 	m_pRefresh = CreateTextItem(IDS_SERVER_REFRESH,CMD_REFRESH_SERVERS,IDS_HELP_REFRESH,LTFALSE,pFont);
     AddFixedControl(m_pRefresh,pos,LTTRUE);
+#ifdef NOLFSRC_MODERN
+	pos.y += P3_TextLayout(pFont->GetHeight());
+#else
 	pos.y += pFont->GetHeight();
+#endif
 
 	// [blg] re-ping is not support in the GameSpy SDK
 	//m_pRePing = CreateTextItem(IDS_SERVER_REPING,CMD_REPING_SERVERS,IDS_HELP_REPING,LTFALSE,pFont);
@@ -343,37 +383,61 @@ LTBOOL CFolderJoin::Build()
 	m_pVersionFilter = CreateTextItem(IDS_ALL_VERSIONS,CMD_VERSION_FILTER,IDS_HELP_VERSION_FILTER,LTFALSE,pFont,&m_nVersionFilter);
 	m_pVersionFilter->AddString(IDS_CURRENT_VERSION);
     AddFixedControl(m_pVersionFilter,pos,LTTRUE);
+#ifdef NOLFSRC_MODERN
+	pos.y += P3_TextLayout(pFont->GetHeight());
+#else
 	pos.y += pFont->GetHeight();
+#endif
 
 	m_pGameFilter = CreateTextItem(anGameFilterID[0],CMD_GAME_FILTER,IDS_HELP_GAME_FILTER,LTFALSE,pFont,&m_nGameFilter);
 	m_pGameFilter->AddString(anGameFilterID[1]);
 	m_pGameFilter->AddString(anGameFilterID[2]);
     AddFixedControl(m_pGameFilter,pos,LTTRUE);
+#ifdef NOLFSRC_MODERN
+	pos.y += P3_TextLayout(pFont->GetHeight());
+#else
 	pos.y += pFont->GetHeight();
+#endif
 
 	m_pPopFilter = CreateTextItem(anPopFilterID[0],CMD_POP_FILTER,IDS_HELP_POP_FILTER,LTFALSE,pFont,&m_nPopFilter);
 	m_pPopFilter->AddString(anPopFilterID[1]);
 	m_pPopFilter->AddString(anPopFilterID[2]);
 	m_pPopFilter->AddString(anPopFilterID[3]);
     AddFixedControl(m_pPopFilter,pos,LTTRUE);
+#ifdef NOLFSRC_MODERN
+	pos.y += P3_TextLayout(pFont->GetHeight());
+#else
 	pos.y += pFont->GetHeight();
+#endif
 
 	m_pJoin = CreateTextItem(IDS_JOIN_GAME,CMD_JOIN,IDS_HELP_JOIN_GAME,LTFALSE,pFont);
     m_pJoin->Enable(LTFALSE);
     AddFixedControl(m_pJoin,pos,LTFALSE);
+#ifdef NOLFSRC_MODERN
+	pos.y += P3_TextLayout(pFont->GetHeight());
+#else
 	pos.y += pFont->GetHeight();
+#endif
 
 
 	//Add Option Header
 	pFont = GetMediumFont();
     pos = LTIntPt(rcOptionRect.left + nIndent,rcOptionRect.top);
 
+#ifdef NOLFSRC_MODERN
+    pCtrl = CreateStaticTextItem(IDS_OPTION_NAME,LTNULL,LTNULL,P3_TextLen(nNameWidth),pFont->GetHeight(),LTTRUE,pFont);
+#else
     pCtrl = CreateStaticTextItem(IDS_OPTION_NAME,LTNULL,LTNULL,nNameWidth,pFont->GetHeight(),LTTRUE,pFont);
+#endif
     pCtrl->Enable(LTFALSE);
     AddFixedControl(pCtrl,pos,LTFALSE);
 	pos.x += nOptionWidth+nGap;
 
+#ifdef NOLFSRC_MODERN
+    pCtrl = CreateStaticTextItem(IDS_OPTION_VALUE,LTNULL,LTNULL,P3_TextLen(nScoreWidth),pFont->GetHeight(),LTTRUE,pFont);
+#else
     pCtrl = CreateStaticTextItem(IDS_OPTION_VALUE,LTNULL,LTNULL,nScoreWidth,pFont->GetHeight(),LTTRUE,pFont);
+#endif
     pCtrl->Enable(LTFALSE);
     AddFixedControl(pCtrl,pos,LTFALSE);
 

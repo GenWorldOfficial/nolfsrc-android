@@ -32,6 +32,9 @@ public:
 	void	Pause(LTBOOL bPause);
 
 private:
+#ifdef NOLFSRC_MODERN
+	void	P3Size();
+#endif
 	void	ClearSurface();
 
 	int					m_nLineHeight;

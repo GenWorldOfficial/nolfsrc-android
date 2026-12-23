@@ -1040,8 +1040,10 @@ BOOL IntersectRect(RECT* o, const RECT* a, const RECT* b)
 //
 // The engine draws its system fonts (ILTClient::CreateFont) with GDI:
 // TextOut into a DIB section, then reads the pixels. Here the DIB section is
-// real memory and text is measured, but not yet drawn (a font rasterizer is
-// still to come), so system-font text comes out blank.
+// real memory and text is measured, but not drawn, so system-font text comes
+// out blank. Only the editions in other languages use one
+// (CInterfaceResMgr::InitEngineFont): the English game has its letters as
+// images, and four levels of play asked for no system font.
 
 struct PlatGdiObj {
     enum Kind { DC, BITMAP, FONT, BRUSH, PEN } eKind;

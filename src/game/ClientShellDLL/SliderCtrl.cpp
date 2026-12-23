@@ -5,6 +5,9 @@
 #include "stdafx.h"
 #include "SliderCtrl.h"
 #include "InterfaceResMgr.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 
 
 char CSliderCtrl::m_sLeftArrow[64] = "interface\\slider_left.pcx";
@@ -73,6 +76,11 @@ LTBOOL CSliderCtrl::Create ( HSTRING hText, CLTGUIFont *pFont, int nSliderOffset
 	uint32 surfHeight = 0;
 
 	g_pLTClient->GetSurfaceDims(hSurf, &surfWidth, &surfHeight);
+#ifdef NOLFSRC_MODERN
+	// M-P3-23: the arrows grow with the text
+	surfWidth = (uint32)P3_TextLen((int)surfWidth);
+	surfHeight = (uint32)P3_TextLen((int)surfHeight);
+#endif
 	if (surfHeight > m_dwHeight)
 		m_dwHeight = surfHeight;
 
@@ -245,7 +253,11 @@ void CSliderCtrl::Render ( HSURFACE hDestSurf )
 	if (!hSurf) return;
 	xPos = m_pos.x + m_rcLeft.left;
 	yPos = m_pos.y + m_rcLeft.top;
+#ifdef NOLFSRC_MODERN
+	P3_DrawScaled(hDestSurf, hSurf, xPos, yPos, P3_TextScale(), m_hTransColor);
+#else
     g_pLTClient->DrawSurfaceToSurfaceTransparent(hDestSurf, hSurf, LTNULL, xPos, yPos, m_hTransColor);
+#endif
 
 	if (!m_bEnabled)
 		hSurf = g_pInterfaceResMgr->GetSharedSurface(m_sRightArrowD);
@@ -256,7 +268,11 @@ void CSliderCtrl::Render ( HSURFACE hDestSurf )
 	if (!hSurf) return;
 	xPos = m_pos.x + m_rcRight.left;
 	yPos = m_pos.y + m_rcRight.top;
+#ifdef NOLFSRC_MODERN
+	P3_DrawScaled(hDestSurf, hSurf, xPos, yPos, P3_TextScale(), m_hTransColor);
+#else
     g_pLTClient->DrawSurfaceToSurfaceTransparent(hDestSurf, hSurf, LTNULL, xPos, yPos, m_hTransColor);
+#endif
 
 	// Calculate the position for the tab
 	float fPercentage = 1.0f;

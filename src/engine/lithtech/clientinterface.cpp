@@ -1746,6 +1746,19 @@ RMode* ci_GetRenderModes()
 
 	pModeList = LTNULL;
 
+#ifdef NOLF_NATIVE
+	// The renderer is built in: there is no .ren to find.  Its modes go by the
+	// name it was asked for by, so that the one in use is in the list.
+	{
+		RMode mode;
+		mode.m_RenderDLL[0] = 0;
+		if (ci_GetRenderMode(&mode) != LT_OK || !mode.m_RenderDLL[0])
+			strcpy(mode.m_RenderDLL, "gles.ren");
+		sub_42de60(mode.m_RenderDLL, &pModeList);
+		return pModeList;
+	}
+#endif
+
 	hFind = _findfirst("*.ren", &findData);
 
 	if (hFind == -1)

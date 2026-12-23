@@ -10,6 +10,9 @@
 #include "VKDefs.h"
 #include "GameClientShell.h"
 #include "ClientRes.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 LTBOOL      CBaseFolder::m_bReadLayout = LTFALSE;
@@ -163,9 +166,16 @@ LTBOOL CBaseFolder::Init(int nFolderID)
 
 	m_nAlignment = g_pLayoutMgr->GetFolderItemAlign((eFolderID)nFolderID);
 
+#ifdef NOLFSRC_MODERN
+	// M-P3-23: the help text's size (UpdateHelpText makes the surface)
+	int nWidth = P3_TextLen(m_HelpRect.right - m_HelpRect.left);
+	int nHeight = P3_TextLen(m_HelpRect.bottom - m_HelpRect.top);
+	if (!m_hHelpSurf)
+#else
 	int nWidth = m_HelpRect.right - m_HelpRect.left;
 	int nHeight = m_HelpRect.bottom - m_HelpRect.top;
 	if (!m_hHelpSurf)
+#endif
 		m_hHelpSurf = g_pLTClient->CreateSurface((uint32)nWidth,(uint32)nHeight);
 
 	m_bInit=TRUE;
@@ -416,6 +426,10 @@ LTBOOL CBaseFolder::Render(HSURFACE hDestSurf)
 		}
 		size.x=m_controlArray[i]->GetWidth();
 		size.y=m_controlArray[i]->GetHeight();
+#ifdef NOLFSRC_MODERN
+		// M-P3-23: the page is laid out in layout units
+		size.y=P3_TextLayout(size.y);
+#endif
 
 		if ( y+size.y <= GetPageBottom() )
 		{
@@ -1288,6 +1302,10 @@ void CBaseFolder::CalculateLastDrawn()
 
 		size.x=m_controlArray[i]->GetWidth();
 		size.y=m_controlArray[i]->GetHeight();
+#ifdef NOLFSRC_MODERN
+		// M-P3-23: the page is laid out in layout units
+		size.y=P3_TextLayout(size.y);
+#endif
 
 		if ( y+size.y <= GetPageBottom() )
 		{
@@ -1467,6 +1485,10 @@ LTBOOL CBaseFolder::PreviousPage(LTBOOL bChangeSelection)
 				break;
 			}
 			int y=m_controlArray[i]->GetHeight();
+#ifdef NOLFSRC_MODERN
+			// M-P3-23: the page is laid out in layout units
+			y=P3_TextLayout(y);
+#endif
 
 			if ( height > y )
 			{
@@ -2577,9 +2599,24 @@ void CBaseFolder::UpdateHelpText()
 	{
 		m_dwCurrHelpID = dwID;
 
+#ifdef NOLFSRC_MODERN
+		// M-P3-23: the help text's size, which changes with the screen's
+		int nWidth = P3_TextLen(m_HelpRect.right - m_HelpRect.left);
+		int nHeight = P3_TextLen(m_HelpRect.bottom - m_HelpRect.top);
+		uint32 nHaveWidth = 0, nHaveHeight = 0;
+		if (m_hHelpSurf)
+			g_pLTClient->GetSurfaceDims(m_hHelpSurf, &nHaveWidth, &nHaveHeight);
+		if (nHaveWidth != (uint32)nWidth || nHaveHeight != (uint32)nHeight)
+		{
+			if (m_hHelpSurf)
+				g_pLTClient->DeleteSurface(m_hHelpSurf);
+			m_hHelpSurf = g_pLTClient->CreateSurface((uint32)nWidth,(uint32)nHeight);
+		}
+#else
 		int nWidth = m_HelpRect.right - m_HelpRect.left;
 		int nHeight = m_HelpRect.bottom - m_HelpRect.top;
-        LTRect rect(0,0,nWidth,nHeight);
+#endif
+        LTRect rect(0,0,(int)nWidth,(int)nHeight);
         g_pLTClient->FillRect(m_hHelpSurf,&rect,kBlack);
 
 		if (m_dwCurrHelpID)

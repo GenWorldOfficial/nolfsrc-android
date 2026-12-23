@@ -11,6 +11,9 @@
 
 #include "InterfaceMgr.h"
 #include "GameClientShell.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 namespace
@@ -89,7 +92,12 @@ void CFolderNew::BuildMissionList()
 		if (!pMission) break;
 
 		int nameId = pMission->nNameId;
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+		int nListWidth = P3_TextLen(m_ListRect.right - m_ListRect.left);
+#else
 		int nListWidth = m_ListRect.right - m_ListRect.left;
+#endif
         HSTRING hStr = g_pLTClient->FormatString(nameId);
 
 		CLTGUIFont *pFont;

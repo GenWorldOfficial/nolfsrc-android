@@ -5,8 +5,18 @@
 #include "stdafx.h"
 #include "MessageBoxCtrl.h"
 #include "vkdefs.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 
+#ifdef NOLFSRC_MODERN
+// M-P3-23: the box grows with its text
+#define MB_EDGESPACE	P3_TextLen(20)
+#define MB_SCALE		P3_TextScale()
+#else
+#define MB_SCALE		1.0f
 #define MB_EDGESPACE	20	// The space between the side edges of the message box and the text
+#endif
 #define MB_NOSELECT	-1
 
 //////////////////////////////////////////////////////////////////////
@@ -293,7 +303,7 @@ void CMessageBoxCtrl::SetText(HSTRING hText)
         assert(LTFALSE);
 		return;
 	}
-	m_fScale = 1.0f;
+	m_fScale = MB_SCALE;
 
 	if (m_hText)
 	{
@@ -311,7 +321,11 @@ void CMessageBoxCtrl::SetText(HSTRING hText)
 		LTIntPt size=m_pFont->GetTextExtentsFormat(m_hText, nWidth);
 		if (size.y > nHeight)
 		{
+#ifdef NOLFSRC_MODERN
+			m_fScale *= (LTFLOAT)size.y / (LTFLOAT)nHeight;
+#else
 			m_fScale = (LTFLOAT)size.y / (LTFLOAT)nHeight;
+#endif
 		}
 
 	}

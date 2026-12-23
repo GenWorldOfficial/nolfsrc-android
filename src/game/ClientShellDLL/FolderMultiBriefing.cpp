@@ -12,6 +12,9 @@
 #include "InterfaceMgr.h"
 #include "ClientRes.h"
 #include "SoundMgr.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 
@@ -70,7 +73,12 @@ void CFolderMultiBriefing::OnFocus(LTBOOL bFocus)
 		{
 			CLTGUIFont *pFont = (briefId ? GetMediumFont() : GetLargeFont());
 			CLTGUITextItemCtrl* pCtrl =AddTextItem(missionId,LTNULL,0,LTTRUE,pFont);
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+			pCtrl->SetFixedWidth(P3_TextLen(480));
+#else
 			pCtrl->SetFixedWidth(480);
+#endif
 			pCtrl->Enable(LTFALSE);
 		}
 		if (briefId)
@@ -80,7 +88,11 @@ void CFolderMultiBriefing::OnFocus(LTBOOL bFocus)
 			CLTGUITextItemCtrl* pCtrl=AddTextItem(IDS_BRIEFING,LTNULL,0,LTTRUE,GetMediumFont());
 			pCtrl->Enable(LTFALSE);
 
+#ifdef NOLFSRC_MODERN
+			CStaticTextCtrl *pBrief = AddStaticTextItem(briefId,LTNULL,LTNULL,P3_TextLen(480),0,LTTRUE,GetSmallFont());
+#else
 			CStaticTextCtrl *pBrief = AddStaticTextItem(briefId,LTNULL,LTNULL,480,0,LTTRUE,GetSmallFont());
+#endif
 			if (pBrief)
 			{
 				pBrief->Enable(LTFALSE);

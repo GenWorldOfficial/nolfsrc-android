@@ -12,6 +12,9 @@
 #include "InterfaceMgr.h"
 #include "ClientRes.h"
 #include "SoundMgr.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 
@@ -41,7 +44,12 @@ LTBOOL CFolderBriefing::Build()
 
 
     m_pMissionCtrl=AddTextItem(IDS_SPACER,LTNULL,0,LTTRUE,GetMediumFont());
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+	m_pMissionCtrl->SetFixedWidth(P3_TextLen(480));
+#else
 	m_pMissionCtrl->SetFixedWidth(480);
+#endif
     m_pMissionCtrl->Enable(LTFALSE);
 
 	AddBlankLine();
@@ -49,7 +57,11 @@ LTBOOL CFolderBriefing::Build()
     CLTGUITextItemCtrl* pCtrl=AddTextItem(IDS_BRIEFING,LTNULL,0,LTTRUE,GetMediumFont());
     pCtrl->Enable(LTFALSE);
 
+#ifdef NOLFSRC_MODERN
+    m_pBriefTextCtrl = AddStaticTextItem(IDS_SPACER,LTNULL,LTNULL,P3_TextLen(480),0,LTTRUE,GetSmallFont());
+#else
     m_pBriefTextCtrl = AddStaticTextItem(IDS_SPACER,LTNULL,LTNULL,480,0,LTTRUE,GetSmallFont());
+#endif
 	if (m_pBriefTextCtrl)
 	{
         m_pBriefTextCtrl->Enable(LTFALSE);

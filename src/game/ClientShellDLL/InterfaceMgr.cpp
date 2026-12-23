@@ -379,6 +379,12 @@ LTBOOL CInterfaceMgr::Init()
     LTIntPt dlgSz = g_pLayoutMgr->GetDialogueSize();
 	dwcs.nWidth = dlgSz.x;
 	dwcs.nHeight = dlgSz.y;
+#ifdef NOLFSRC_MODERN
+	// M-P3-23: the box of what people say grows with its text
+	dwcs.yPos = P3_TextLen(dlgPos);
+	dwcs.nWidth = P3_TextLen(dlgSz.x);
+	dwcs.nHeight = P3_TextLen(dlgSz.y);
+#endif
 
 	g_pLayoutMgr->GetDialogueBackground(szDlgBack,sizeof(szDlgBack));
 	dwcs.szBitmap = szDlgBack;
@@ -5417,8 +5423,13 @@ void CInterfaceMgr::UpdateCursor()
 		int curX = m_CursorPos.x + g_pInterfaceResMgr->GetXOffset();
 		int curY = m_CursorPos.y + g_pInterfaceResMgr->GetYOffset();
 
+#ifdef NOLFSRC_MODERN
+		// M-P3-23: it grows with the text it points at
+		P3_DrawScaled(g_pLTClient->GetScreenSurface(), m_InterfaceResMgr.GetSurfaceCursor(), curX, curY, P3_TextScale(), hDefaultTransColor);
+#else
 		g_pLTClient->DrawSurfaceToSurfaceTransparent(g_pLTClient->GetScreenSurface(), m_InterfaceResMgr.GetSurfaceCursor(), LTNULL,
 												   curX, curY, hDefaultTransColor);
+#endif
 
 		g_pLTClient->EndOptimized2D();
 		g_pLTClient->End3D();

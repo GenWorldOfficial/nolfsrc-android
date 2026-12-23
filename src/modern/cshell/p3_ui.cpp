@@ -15,12 +15,20 @@ VarTrack g_vtP3ShowFramerate;
 VarTrack g_vtP3NoFunMenus;
 VarTrack g_vtP3Cinematics4x3;
 VarTrack g_vtP3UseGotyMenu;
+VarTrack g_vtP3TextScale;
 
 void P3_InitVars()
 {
 	if (g_vtP3UIScale.IsInitted()) return;
 
+#ifdef NOLF_NATIVE
+	// full size: these screens are small (a handheld's) or far (a television's)
+	g_vtP3UIScale.Init(g_pLTClient, "UIScale", LTNULL, 1.0f);
+	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, 1.0f);
+#else
 	g_vtP3UIScale.Init(g_pLTClient, "UIScale", LTNULL, 0.5f);
+	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, 0.0f);
+#endif
 	g_vtP3ShowFramerate.Init(g_pLTClient, "ShowFramerate", LTNULL, 0.0f);
 	g_vtP3NoFunMenus.Init(g_pLTClient, "NoFunMenus", LTNULL, 0.0f);
 	g_vtP3Cinematics4x3.Init(g_pLTClient, "RestrictCinematicsTo4x3", LTNULL, 0.0f);
@@ -98,12 +106,12 @@ LTBOOL P3_PointOnCtrl(CLTGUICtrl *pCtrl, int x, int y, LTBOOL bRow)
 	int nHeight = pCtrl->GetHeight();
 
 	// A row of a folder's list is laid out in layout units, so on the screen
-	// it covers its size times the menu scale (its text does not grow, the
-	// row does).
+	// it covers its size there times the menu scale (the row grows also if
+	// its text does not).
 	if (bRow && P3_MenuScale() > 1.0f)
 	{
-		nWidth = P3_MenuLen(nWidth);
-		nHeight = P3_MenuLen(nHeight);
+		nWidth = P3_MenuLen(P3_TextLayout(nWidth));
+		nHeight = P3_MenuLen(P3_TextLayout(nHeight));
 	}
 
 	return (x >= nLeft && x <= nLeft + nWidth &&
@@ -280,6 +288,27 @@ int P3_MainFolder(int nFolderID)
 }
 
 // ---------------------------------------------------------------------------
+// M-P3-23: text that grows with the screen
+
+float P3_TextScale()
+{
+	float fScale = g_vtP3TextScale.GetFloat(0.0f);
+	if (fScale > 4.0f) fScale = 4.0f;
+	fScale *= g_pInterfaceResMgr->GetYRatio();
+	return (fScale < 1.0f) ? 1.0f : fScale;
+}
+
+int P3_TextLen(int n)
+{
+	return (int)((float)n * P3_TextScale());
+}
+
+int P3_TextLayout(int n)
+{
+	return (int)((float)n / P3_TextScale() + 0.5f);
+}
+
+// ---------------------------------------------------------------------------
 // M-P3-12: HUD scaling
 
 float P3_HUDScale()
@@ -290,6 +319,11 @@ float P3_HUDScale()
 
 	// never smaller than the retail game draws it
 	return (fScale < 1.0f) ? 1.0f : fScale;
+}
+
+float P3_HUDFontScale()
+{
+	return (g_vtP3TextScale.GetFloat(0.0f) > 0.0f) ? P3_HUDScale() : 1.0f;
 }
 
 void P3_DrawScaled(HSURFACE hDest, HSURFACE hSrc, int x, int y, float fScale, HLTCOLOR hTrans)

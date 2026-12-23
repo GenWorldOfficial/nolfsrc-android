@@ -13,6 +13,9 @@
 #include "ClientRes.h"
 #include "SoundMgr.h"
 #include "MsgIDs.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 
@@ -56,6 +59,12 @@ LTBOOL CFolderMultiSummary::Build()
 		kScore = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_MP_SUMMARY,"ScoreWidth");
 	if (g_pLayoutMgr->HasCustomValue(FOLDER_ID_MP_SUMMARY,"GapWidth"))
 		kGap = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_MP_SUMMARY,"GapWidth");
+#ifdef NOLFSRC_MODERN
+	// M-P3-23: the columns are in pixels
+	kName = P3_TextLen(kName);
+	kScore = P3_TextLen(kScore);
+	kGap = P3_TextLen(kGap);
+#endif
 
 
 	UseBack(LTFALSE);
@@ -71,7 +80,11 @@ void CFolderMultiSummary::Escape()
 {
 	if (m_bEscaped) return;
 	m_bEscaped = LTTRUE;
+#ifdef NOLFSRC_MODERN
+	CStaticTextCtrl *pBrief = AddStaticTextItem(IDS_STARTNEXTLEVEL,LTNULL,LTNULL,P3_TextLen(480),0,LTTRUE,GetSmallFont());
+#else
 	CStaticTextCtrl *pBrief = AddStaticTextItem(IDS_STARTNEXTLEVEL,LTNULL,LTNULL,480,0,LTTRUE,GetSmallFont());
+#endif
 	if (pBrief)
 	{
 		pBrief->Enable(LTFALSE);
@@ -98,7 +111,12 @@ void CFolderMultiSummary::OnFocus(LTBOOL bFocus)
 		if (missionId)
 		{
 			CLTGUITextItemCtrl* pCtrl =AddTextItem(missionId,LTNULL,0,LTTRUE,GetLargeFont());
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+			pCtrl->SetFixedWidth(P3_TextLen(480));
+#else
 			pCtrl->SetFixedWidth(480);
+#endif
 			pCtrl->Enable(LTFALSE);
 		}
 
@@ -127,7 +145,11 @@ void CFolderMultiSummary::OnFocus(LTBOOL bFocus)
 		}
 		if (missionId) AddBlankLine();
 
+#ifdef NOLFSRC_MODERN
+		CStaticTextCtrl *pBrief = AddStaticTextItem(leID,LTNULL,LTNULL,P3_TextLen(480),0,LTTRUE,GetLargeFont());
+#else
 		CStaticTextCtrl *pBrief = AddStaticTextItem(leID,LTNULL,LTNULL,480,0,LTTRUE,GetLargeFont());
+#endif
 		if (pBrief)
 		{
 			pBrief->Enable(LTFALSE);
@@ -138,7 +160,12 @@ void CFolderMultiSummary::OnFocus(LTBOOL bFocus)
 		if (endString)
 		{
 			CLTGUITextItemCtrl* pCtrl =AddTextItem(endString,LTNULL,0,LTTRUE,GetLargeFont());
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+			pCtrl->SetFixedWidth(P3_TextLen(480));
+#else
 			pCtrl->SetFixedWidth(480);
+#endif
 			pCtrl->Enable(LTFALSE);
 			AddBlankLine();
 		}

@@ -111,7 +111,12 @@ void CSubtitle::Show(int nStringId, LTVector vSpeakerPos, LTFLOAT fRadius, LTFLO
 		width = (uint32)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_nFullScreenWidth);
 	}
 	 
+#ifdef NOLFSRC_MODERN
+	m_nLineHeight = m_pForeFont->GetHeight();	// M-P3-23: it may have changed
 	uint32 height = m_nMaxLines * m_nLineHeight;
+#else
+	uint32 height = m_nMaxLines * m_nLineHeight;
+#endif
 
 	m_dwWidth = 0;
 	m_dwHeight = 0;
@@ -253,7 +258,12 @@ void CSubtitle::ScreenDimsChanged()
 		width = (uint32)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_nFullScreenWidth);
 	}
 	
+#ifdef NOLFSRC_MODERN
+	m_nLineHeight = m_pForeFont->GetHeight();	// M-P3-23: it may have changed
 	uint32 height = m_nMaxLines * m_nLineHeight;
+#else
+	uint32 height = m_nMaxLines * m_nLineHeight;
+#endif
 
 	if (m_bOverflow)
 	{

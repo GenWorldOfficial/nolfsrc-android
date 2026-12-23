@@ -15,6 +15,9 @@
 #include "LTWndMessages.h"
 
 #include "GameClientShell.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 BOOL CLTDecisionWnd::Init(DECISIONWNDCREATESTRUCT *pcs)
@@ -284,13 +287,21 @@ BOOL CLTDecisionWnd::DisplayText(CStringArray *pcollDecisions, CLTWnd* pWnd, BOO
 
 
     LTIntPt ptPos = g_pLayoutMgr->GetDecisionTextOffset();
+#ifdef NOLFSRC_MODERN
+	ptPos.x = P3_TextLen(ptPos.x);	// M-P3-23
+	ptPos.y = P3_TextLen(ptPos.y);
+#endif
 	for(i=0;((i<pcollDecisions->GetSize()) && (i<MAX_DECISIONS));i++)
 	{
 		if(pcollDecisions->GetAt(i).IsEmpty())
 			return FALSE;
 
 		// Set the window position
+#ifdef NOLFSRC_MODERN
+		ptCur = m_DecisionWnds[i].SetText(pcollDecisions->GetAt(i),P3_TextLen(DECISIONWND_MAX_WIDTH));
+#else
 		ptCur = m_DecisionWnds[i].SetText(pcollDecisions->GetAt(i),DECISIONWND_MAX_WIDTH);
+#endif
 		m_DecisionWnds[i].SetSelectable(TRUE);
 		m_DecisionWnds[i].MoveWindow(ptPos.x,ptPos.y+ptMax.y);
 		ptMax.x = Max(ptMax.x,ptCur.x);
@@ -300,7 +311,11 @@ BOOL CLTDecisionWnd::DisplayText(CStringArray *pcollDecisions, CLTWnd* pWnd, BOO
 
 		// If we've got another decision, add space inbetween
 		if(i+1 < pcollDecisions->GetSize())
+#ifdef NOLFSRC_MODERN
+			ptMax.y += P3_TextLen(g_pLayoutMgr->GetDecisionSpacing());
+#else
 			ptMax.y += g_pLayoutMgr->GetDecisionSpacing();
+#endif
 	}
 
 	// Set our number of decisions
@@ -313,7 +328,11 @@ BOOL CLTDecisionWnd::DisplayText(CStringArray *pcollDecisions, CLTWnd* pWnd, BOO
 
 	// Adjust yPos up or down depending on if we're supposed to be
 	// above or below the specified yPos
+#ifdef NOLFSRC_MODERN
+	int yPos = P3_TextLen(g_pLayoutMgr->GetDecisionPosition());
+#else
 	int yPos = g_pLayoutMgr->GetDecisionPosition();
+#endif
 	if(pWnd)
 	{
 		if(bBelow)

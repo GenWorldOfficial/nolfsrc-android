@@ -10,6 +10,9 @@
 #include "NetDefs.h"
 
 #include "GameClientShell.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 
@@ -120,7 +123,11 @@ LTBOOL CFolderHostLevels::Build()
 	//Add Avail Levels List
     LTIntPt pos(rcAvailRect.left + nIndent,rcAvailRect.top);
 	CLTGUIFont *pFont = GetLargeFont();
+#ifdef NOLFSRC_MODERN
+	nBarHeight = P3_TextLayout(pFont->GetHeight());	// M-P3-23: in layout units
+#else
 	nBarHeight = pFont->GetHeight();
+#endif
 
     CStaticTextCtrl *pCtrl = CreateStaticTextItem(IDS_HOST_AVAIL_LEVELS, LTNULL, LTNULL,0,0, LTTRUE, pFont);
     AddFixedControl(pCtrl,pos,LTFALSE);
@@ -184,25 +191,45 @@ LTBOOL CFolderHostLevels::Build()
 
 	//Add Commands
     pos = LTIntPt(rcCommandRect.left + nIndent,rcCommandRect.top);
+#ifdef NOLFSRC_MODERN
+	nListWidth = P3_TextLen(rcCommandRect.right - rcCommandRect.left);	// M-P3-23
+#else
 	nListWidth = rcCommandRect.right - rcCommandRect.left;
+#endif
 	pFont = GetLargeFont();
 
 
 	m_pAddAll = CreateStaticTextItem(IDS_HOST_ADD_ALL, CMD_ADD_ALL, IDS_HELP_ADD_ALL, nListWidth);
     AddFixedControl(m_pAddAll,pos,LTTRUE);
+#ifdef NOLFSRC_MODERN
+	pos.y += (m_nItemSpacing + P3_TextLayout(pFont->GetHeight()));
+#else
 	pos.y += (m_nItemSpacing + pFont->GetHeight());
+#endif
 
 	m_pAddLevel = CreateStaticTextItem(IDS_HOST_ADD_LEVEL, CMD_ADD_LEVEL, IDS_HELP_ADD_LEVEL, nListWidth);
     AddFixedControl(m_pAddLevel,pos,LTTRUE);
+#ifdef NOLFSRC_MODERN
+	pos.y += (m_nItemSpacing + P3_TextLayout(pFont->GetHeight()));
+#else
 	pos.y += (m_nItemSpacing + pFont->GetHeight());
+#endif
 
 	m_pRemoveLevel = CreateStaticTextItem(IDS_HOST_REMOVE_LEVEL, CMD_REMOVE_LEVEL, IDS_HELP_REM_LEVEL, nListWidth);
     AddFixedControl(m_pRemoveLevel,pos,LTTRUE);
+#ifdef NOLFSRC_MODERN
+	pos.y += (m_nItemSpacing + P3_TextLayout(pFont->GetHeight()));
+#else
 	pos.y += (m_nItemSpacing + pFont->GetHeight());
+#endif
 
 	m_pRemoveAll = CreateStaticTextItem(IDS_HOST_REMOVE_ALL, CMD_REMOVE_ALL, IDS_HELP_REM_ALL, nListWidth);
     AddFixedControl(m_pRemoveAll,pos,LTTRUE);
+#ifdef NOLFSRC_MODERN
+	pos.y += (m_nItemSpacing + P3_TextLayout(pFont->GetHeight()));
+#else
 	pos.y += (m_nItemSpacing + pFont->GetHeight());
+#endif
 
 	// GOTY: reconstructed from the Game of the Year CShell.dll
 	m_hUserLevelNote = g_pLTClient->FormatString(IDS_HOST_USER_LEVEL_NOTE);
@@ -562,9 +589,17 @@ LTBOOL CFolderHostLevels::Render(HSURFACE hDestSurf)
 	CLTGUIFont *pFont = g_pInterfaceResMgr->GetHelpFont();
 	int xo = g_pInterfaceResMgr->GetXOffset();
 	int yo = g_pInterfaceResMgr->GetYOffset();
+#ifdef NOLFSRC_MODERN
+	// M-P3-06: at its place in the 4:3 area
+	int nNoteX = P3_MenuX(rcAvailRect.left+2), nNoteY = P3_MenuY(rcAvailRect.bottom+4);
+	pFont->Draw(m_hUserLevelNote, hDestSurf, nNoteX, nNoteY, LTF_JUSTIFY_LEFT);
+	pFont->Draw(m_hGOTYNote1, hDestSurf, nNoteX, nNoteY+pFont->GetHeight()+2, LTF_JUSTIFY_LEFT);
+	pFont->Draw(m_hGOTYNote2, hDestSurf, nNoteX, nNoteY+2*pFont->GetHeight()+4, LTF_JUSTIFY_LEFT);
+#else
 	pFont->Draw(m_hUserLevelNote, hDestSurf, xo+rcAvailRect.left+2, yo+rcAvailRect.bottom+4, LTF_JUSTIFY_LEFT);
 	pFont->Draw(m_hGOTYNote1, hDestSurf, xo+rcAvailRect.left+2, yo+rcAvailRect.bottom+pFont->GetHeight()+6, LTF_JUSTIFY_LEFT);
 	pFont->Draw(m_hGOTYNote2, hDestSurf, xo+rcAvailRect.left+2, yo+rcAvailRect.bottom+2*pFont->GetHeight()+8, LTF_JUSTIFY_LEFT);
+#endif
 
 	return CBaseFolder::Render(hDestSurf);
 }

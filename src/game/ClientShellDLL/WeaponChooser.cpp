@@ -12,6 +12,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P5-12: quick switch
 #include "cshell/p5_gameplay.h"
+#include "cshell/p3_ui.h"
 #endif
 
 extern CGameClientShell* g_pGameClientShell;
@@ -237,6 +238,11 @@ void CWeaponChooser::Draw()
 
 
     HSURFACE hScreen = g_pLTClient->GetScreenSurface();
+#ifdef NOLFSRC_MODERN
+	// M-P3-23: the icons grow with the text under them
+	const int kIconWidth = P3_TextLen(48);
+	const int kIconSpacing = P3_TextLen(16);
+#endif
     uint32 nScreenHeight, nScreenWidth;
     g_pLTClient->GetSurfaceDims (hScreen, &nScreenWidth, &nScreenHeight);
 	float yRatio = (float)nScreenHeight / 480.0f;
@@ -254,7 +260,7 @@ void CWeaponChooser::Draw()
 #ifdef NOLFSRC_MODERN
 	// M-P3-18: the previous weapon beside the current one
 	if (m_hWeaponSurf[0] && m_nWeapons[0] != m_nWeapons[kLastWeapon])
-        g_pLTClient->DrawSurfaceToSurfaceTransparent(hScreen, m_hWeaponSurf[0], LTNULL, x, y,SETRGB_T(255,0,255));
+		P3_DrawScaled(hScreen, m_hWeaponSurf[0], x, y, P3_TextScale(), SETRGB_T(255,0,255));
 #else
 /*
 	if (m_hWeaponSurf[0] && m_nWeapons[0] != m_nWeapons[kLastWeapon])
@@ -268,7 +274,11 @@ void CWeaponChooser::Draw()
 
         LTRect rect(x-3,y-3,x+kIconWidth+3,y+kIconWidth+3);
         g_pLTClient->FillRect(hScreen,&rect,SETRGB_T(vColor.x,vColor.y,vColor.z));
+#ifdef NOLFSRC_MODERN
+		P3_DrawScaledSolid(hScreen, m_hWeaponSurf[1], x, y, P3_TextScale());
+#else
         g_pLTClient->DrawSurfaceToSurface(hScreen, m_hWeaponSurf[1], LTNULL, x, y);
+#endif
 	}
 
 /* commented out drawing of weapon command - jrg 9/22
@@ -282,7 +292,7 @@ void CWeaponChooser::Draw()
 #ifdef NOLFSRC_MODERN
 	// M-P3-18: the next weapon beside the current one
 	if (m_hWeaponSurf[2] && m_nWeapons[2] != m_nWeapons[1])
-        g_pLTClient->DrawSurfaceToSurfaceTransparent(hScreen, m_hWeaponSurf[2], LTNULL, x, y,SETRGB_T(255,0,255));
+		P3_DrawScaled(hScreen, m_hWeaponSurf[2], x, y, P3_TextScale(), SETRGB_T(255,0,255));
 #else
 /*
 	if (m_hWeaponSurf[2] && m_nWeapons[2] != m_nWeapons[1])
@@ -444,6 +454,11 @@ void CAmmoChooser::Draw()
 	CPlayerStats *pStats = g_pInterfaceMgr->GetPlayerStats();
 
     HSURFACE hScreen = g_pLTClient->GetScreenSurface();
+#ifdef NOLFSRC_MODERN
+	// M-P3-23: the icons grow with the text under them
+	const int kIconWidth = P3_TextLen(48);
+	const int kIconSpacing = P3_TextLen(16);
+#endif
     uint32 nScreenHeight, nScreenWidth;
     g_pLTClient->GetSurfaceDims (hScreen, &nScreenWidth, &nScreenHeight);
 	float yRatio = (float)nScreenHeight / 480.0f;
@@ -470,13 +485,17 @@ void CAmmoChooser::Draw()
 	{
         LTRect rect(x-3,y-3,x+kIconWidth+3,y+kIconWidth+3);
         g_pLTClient->FillRect(hScreen,&rect,SETRGB_T(220,192,255));
+#ifdef NOLFSRC_MODERN
+		P3_DrawScaledSolid(hScreen, m_hAmmoSurf[kCurrAmmo], x, y, P3_TextScale());
+#else
         g_pLTClient->DrawSurfaceToSurface(hScreen, m_hAmmoSurf[kCurrAmmo], LTNULL, x, y);
+#endif
 		int count = pStats->GetAmmoCount(m_nAmmo[kCurrAmmo]);
 		if (count > 0 && count < 1000)
 		{
 			char szStr[5] = "";
 			sprintf(szStr,"%d",count);
-			pFont->Draw(szStr,hScreen,(x+kIconWidth/2),y + kIconWidth - 16,LTF_JUSTIFY_CENTER,kWhite);
+			pFont->Draw(szStr,hScreen,(x+kIconWidth/2),y + kIconWidth - kIconSpacing,LTF_JUSTIFY_CENTER,kWhite);
 		}
 	}
 	x += (kIconWidth + kIconSpacing);
@@ -484,13 +503,13 @@ void CAmmoChooser::Draw()
 	// M-P3-18: the next ammo beside the current one
 	if (bNextAmmo)
 	{
-        g_pLTClient->DrawSurfaceToSurfaceTransparent(hScreen, m_hAmmoSurf[kLastAmmo], LTNULL, x, y,SETRGB_T(255,0,255));
+		P3_DrawScaled(hScreen, m_hAmmoSurf[kLastAmmo], x, y, P3_TextScale(), SETRGB_T(255,0,255));
 		int count = pStats->GetAmmoCount(m_nAmmo[kLastAmmo]);
 		if (count > 0 && count < 1000)
 		{
 			char szStr[5] = "";
 			sprintf(szStr,"%d",count);
-			pFont->Draw(szStr,hScreen,(x+kIconWidth/2),y + kIconWidth - 16,LTF_JUSTIFY_CENTER);
+			pFont->Draw(szStr,hScreen,(x+kIconWidth/2),y + kIconWidth - kIconSpacing,LTF_JUSTIFY_CENTER);
 		}
 	}
 #else
@@ -503,7 +522,7 @@ void CAmmoChooser::Draw()
 		{
 			char szStr[5] = "";
 			sprintf(szStr,"%d",count);
-			pFont->Draw(szStr,hScreen,(x+kIconWidth/2),y + kIconWidth - 16,LTF_JUSTIFY_CENTER);
+			pFont->Draw(szStr,hScreen,(x+kIconWidth/2),y + kIconWidth - kIconSpacing,LTF_JUSTIFY_CENTER);
 		}
 	}
 */

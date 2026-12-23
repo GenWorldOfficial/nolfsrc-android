@@ -27,6 +27,9 @@
 #include "GameSettings.h"
 #include "GameClientShell.h"
 #include "cres/p4.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -218,7 +221,7 @@ LTBOOL CP4FolderJukebox::Build()
 	CLTGUIFont *pHeaderFont = GetLargeFont();
 	CLTGUIFont *pItemFont = GetMediumFont();
 
-	LTIntPt pos(GetPageLeft(), GetPageTop() - pHeaderFont->GetHeight() - 4);
+	LTIntPt pos(GetPageLeft(), GetPageTop() - P3_TextLayout(pHeaderFont->GetHeight()) - 4);
 	CStaticTextCtrl *pCtrl = CreateStaticTextItem(IDS_P4_JUKEBOX_THEMES, LTNULL, LTNULL, 0, 0, LTTRUE, pHeaderFont);
 	if (pCtrl)
 	{
@@ -233,7 +236,7 @@ LTBOOL CP4FolderJukebox::Build()
 		AddTextItem((char *)pTheme->szName, CMD_P4_THEME + i, IDS_P4_HELP_JUKEBOX_THEME);
 	}
 
-	m_nPieceWidth = (rcPieces.right - rcPieces.left) - nArrowWidth;
+	m_nPieceWidth = P3_TextLen((rcPieces.right - rcPieces.left) - nArrowWidth);
 	pos = LTIntPt(rcPieces.left + nIndent, rcPieces.top);
 	m_pPieceHeader = CreateStaticTextItem(" ", LTNULL, LTNULL, m_nPieceWidth, pHeaderFont->GetHeight(), LTTRUE, pHeaderFont);
 	if (m_pPieceHeader)
@@ -242,8 +245,8 @@ LTBOOL CP4FolderJukebox::Build()
 		m_pPieceHeader->Enable(LTFALSE);
 	}
 
-	pos.y += pHeaderFont->GetHeight() + 4;
-	int nListHeight = (rcPieces.bottom - pos.y);
+	pos.y += P3_TextLayout(pHeaderFont->GetHeight()) + 4;
+	int nListHeight = P3_TextLen(rcPieces.bottom - pos.y);
 	m_pPieceList = debug_new(CListCtrl);
 	m_pPieceList->Create(nListHeight, LTTRUE, m_nPieceWidth);
 	m_pPieceList->SetParam1(m_nPieceWidth);
@@ -252,7 +255,7 @@ LTBOOL CP4FolderJukebox::Build()
 	m_pPieceList->SetHelpID(IDS_P4_HELP_JUKEBOX_PIECE);
 	AddFixedControl(m_pPieceList, pos, LTTRUE);
 
-	m_pNowPlaying = CreateStaticTextItem(IDS_P4_JUKEBOX_NOTHING, LTNULL, LTNULL, nNowWidth, 0, LTTRUE, pItemFont);
+	m_pNowPlaying = CreateStaticTextItem(IDS_P4_JUKEBOX_NOTHING, LTNULL, LTNULL, P3_TextLen(nNowWidth), 0, LTTRUE, pItemFont);
 	if (m_pNowPlaying)
 	{
 		AddFixedControl(m_pNowPlaying, ptNow, LTFALSE);

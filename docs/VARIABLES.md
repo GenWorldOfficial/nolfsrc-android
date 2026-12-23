@@ -45,6 +45,7 @@ the modern build.
 | `FramerateLimit` | 240 | The most frames a second in single player; 0 is no limit. Multiplayer is always held at 60, and loading is never limited. Interface options: "Frame rate limit" (60, 120, 144, 240, unlimited). |
 | `ShowFramerate` | 0 | 1 draws a frame-rate counter at the bottom left. Interface options. |
 | `UIScale` | 0.5 | HUD size, times the screen's height ratio (never smaller than retail, at most 4). Interface options: "HUD size". |
+| `UITextScale` | 0 (native port: 1.0) | Text size, times the screen's height ratio (never smaller than retail, at most 4). 0: the retail letters, pixel for pixel. |
 | `RestrictCinematicsTo4x3` | 0 | 1 puts black bars beside cinematics on screens wider than 4:3. Interface options. |
 | `UseGotyMenu` | 1 | Main-menu art: 1 Game of the Year, 0 the original release's. Interface options. |
 | `NoFunMenus` | 0 | 1 always shows the plain main menu. Otherwise it has a winter Cate from 15 to 31 December and a casual Cate on Fridays. |

@@ -19,6 +19,12 @@
 
 //*********************************************************************************
 
+#ifdef NOLFSRC_MODERN
+// How much larger than its bitmap a font made from now on is drawn (M-P3-23).
+// 1, as in the retail game, unless the interface sets it.
+extern LTFLOAT g_fLithFontScale;
+#endif
+
 class LithBitmapFont : public LithFont
 {
 	public:
@@ -57,6 +63,9 @@ class LithBitmapFont : public LithFont
 
 		// Transparency color data
 		HLTCOLOR	m_hTransColor;			// Transparency color for the font
+#ifdef NOLFSRC_MODERN
+		LTFLOAT		m_fScale;				// How much larger than its bitmap it is
+#endif
 		LTBOOL		m_bChromaKey;			// TRUE is the font uses a transparent color
 											// FALSEE is the font uses a blending modes
 
@@ -91,6 +100,11 @@ class LithBitmapFont : public LithFont
 
 		// Function to calculate extra needed values
 		LTBOOL	CalcAvgWidth();
+
+#ifdef NOLFSRC_MODERN
+		// Replace the font by itself drawn larger (g_fLithFontScale)
+		void	Enlarge(LTFLOAT fScale);
+#endif
 
 	protected:
 		// Function to determine whether a line of text should be drawn or not within the given RECT

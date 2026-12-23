@@ -6,7 +6,7 @@
 // page in the screen's centred 4:3 area, scaled by the screen's height ratio
 // (the "menu scale"), and fill the side margins; the 3D parts of the menus
 // stay as the interface camera draws them.  Text is drawn at its bitmap
-// font's size, so only positions and the widths between columns scale.
+// font's size times UITextScale (M-P3-23), or at its own size if that is 0.
 
 #ifndef P3_UI_H
 #define P3_UI_H
@@ -22,6 +22,7 @@ extern VarTrack g_vtP3ShowFramerate;    // ShowFramerate
 extern VarTrack g_vtP3NoFunMenus;       // NoFunMenus
 extern VarTrack g_vtP3Cinematics4x3;    // RestrictCinematicsTo4x3
 extern VarTrack g_vtP3UseGotyMenu;      // UseGotyMenu
+extern VarTrack g_vtP3TextScale;        // UITextScale
 
 void        P3_InitVars();
 
@@ -58,6 +59,17 @@ int         P3_CtrlToScreenY(CLTGUICtrl *pCtrl, int y);
 int         P3_MenuCentreX(int cx, int w);
 int         P3_MenuCentreY(int cy, int h);
 
+// ---- M-P3-23: text that grows with the screen
+
+// UITextScale times the screen's height ratio, never below 1; what the
+// interface's fonts are drawn at (the HUD's numbers: P3_HUDScale's).
+float       P3_TextScale();
+// The size of something that holds text (a width it is wrapped in, a gap
+// beside it) in pixels, from its size in the retail game.
+int         P3_TextLen(int n);
+// The size of a control made of text, or drawn with it, in layout units.
+int         P3_TextLayout(int n);
+
 // ---- M-P3-02: the side margins
 
 // Fill the side margins of the 4:3 area with a colour (LTNULL = black).
@@ -90,6 +102,8 @@ int         P3_MainFolder(int nFolderID);  // FOLDER_ID_MAIN -> today's main men
 // ---- M-P3-12: HUD scaling
 
 float       P3_HUDScale();
+// What the HUD's numbers are drawn at: with its icons, unless text keeps its size.
+float       P3_HUDFontScale();
 // Draw a surface scaled by fScale with its top-left corner at (x, y).
 void        P3_DrawScaled(HSURFACE hDest, HSURFACE hSrc, int x, int y,
                           float fScale, HLTCOLOR hTrans);

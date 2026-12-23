@@ -96,6 +96,14 @@ protected:
 	// More initialization
 
     LTBOOL               InitFonts();
+#ifdef NOLFSRC_MODERN
+public:
+	// M-P3-23: after the screen's size or a text or HUD scale changed
+    void                 P3UpdateFonts();
+protected:
+    LTFLOAT              m_fP3TextScale;		// what the fonts are drawn at
+    LTFLOAT              m_fP3HUDScale;
+#endif
     LTBOOL               InitEngineFont(CLTGUIFont *pFont, int nNameID, int nWidthID, int nHeightID, LTBOOL bBold);
     LTBOOL               InitEngineFont(CLTGUIFont *pFont, char *lpszName, int nWidth, int nHeight, LTBOOL bBold);
     LTBOOL               SetupFont(CLTGUIFont *pFont, LTBOOL bBlend = LTTRUE, uint32 dwFlags = LTF_INCLUDE_ALL);

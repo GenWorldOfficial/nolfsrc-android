@@ -13,6 +13,9 @@
 #include "cshell/p2_console.h"
 // M-P7-05: the controller's menu keys wait while a control is captured
 #include "cshell/p7_pad.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 #endif
 
 extern CommandID g_CommandArray[];
@@ -243,22 +246,38 @@ void CFolderCustomControls::InitColumns(int nFilter,int nFirstEntry,int nEntries
 	switch (nFilter)
 	{
 	case COM_MOVE:
+#ifdef NOLFSRC_MODERN
+		pCtrl = AddStaticTextItem(IDS_MOVE_CONTROLS,LTNULL,LTNULL,P3_TextLen(200),0,LTTRUE,GetMediumFont());
+#else
 		pCtrl = AddStaticTextItem(IDS_MOVE_CONTROLS,LTNULL,LTNULL,200,0,LTTRUE,GetMediumFont());
+#endif
 		pCtrl->Enable(LTFALSE);
 		break;
 	case COM_INV:
 		AddPageBreak();
+#ifdef NOLFSRC_MODERN
+		pCtrl = AddStaticTextItem(IDS_INV_CONTROLS,LTNULL,LTNULL,P3_TextLen(200),0,LTTRUE,GetMediumFont());
+#else
 		pCtrl = AddStaticTextItem(IDS_INV_CONTROLS,LTNULL,LTNULL,200,0,LTTRUE,GetMediumFont());
+#endif
 		pCtrl->Enable(LTFALSE);
 		break;
 	case COM_VIEW:
 		AddPageBreak();
+#ifdef NOLFSRC_MODERN
+		pCtrl = AddStaticTextItem(IDS_VIEW_CONTROLS,LTNULL,LTNULL,P3_TextLen(200),0,LTTRUE,GetMediumFont());
+#else
 		pCtrl = AddStaticTextItem(IDS_VIEW_CONTROLS,LTNULL,LTNULL,200,0,LTTRUE,GetMediumFont());
+#endif
 		pCtrl->Enable(LTFALSE);
 		break;
 	case COM_MISC:
 		AddPageBreak();
+#ifdef NOLFSRC_MODERN
+		pCtrl = AddStaticTextItem(IDS_MISC_CONTROLS,LTNULL,LTNULL,P3_TextLen(200),0,LTTRUE,GetMediumFont());
+#else
 		pCtrl = AddStaticTextItem(IDS_MISC_CONTROLS,LTNULL,LTNULL,200,0,LTTRUE,GetMediumFont());
+#endif
 		pCtrl->Enable(LTFALSE);
 		break;
 	}
@@ -270,16 +289,32 @@ void CFolderCustomControls::InitColumns(int nFilter,int nFirstEntry,int nEntries
 		CLTGUIColumnTextCtrl *pCtrl=AddColumnText(FOLDER_CMD_CHANGE_CONTROL, IDS_HELP_SETCONTROL, LTFALSE);
 
 		// The "action" column
+#ifdef NOLFSRC_MODERN
+		pCtrl->AddColumn(m_pEntries[nFirstEntry+i].nStringID, P3_TextLen(m_nActionWidth), LTF_JUSTIFY_LEFT);
+#else
 		pCtrl->AddColumn(m_pEntries[nFirstEntry+i].nStringID, m_nActionWidth, LTF_JUSTIFY_LEFT);
+#endif
 
 		// This is a buffer column to space things out on the screen
+#ifdef NOLFSRC_MODERN
+		pCtrl->AddColumn(hEmpty, P3_TextLen(m_nBufferWidth), LTF_JUSTIFY_LEFT);
+#else
 		pCtrl->AddColumn(hEmpty, m_nBufferWidth, LTF_JUSTIFY_LEFT);
+#endif
 
 		// The equals column.  Changes from "" to "=" when the user is binding the key
+#ifdef NOLFSRC_MODERN
+		pCtrl->AddColumn(hEmpty, P3_TextLen(m_nEqualsWidth), LTF_JUSTIFY_LEFT);
+#else
 		pCtrl->AddColumn(hEmpty, m_nEqualsWidth, LTF_JUSTIFY_LEFT);
+#endif
 
 		// The column that contains the key which is assigned to the control!
+#ifdef NOLFSRC_MODERN
+		pCtrl->AddColumn(IDS_CONTROL_UNASSIGNED, P3_TextLen(100), LTF_JUSTIFY_LEFT);
+#else
 		pCtrl->AddColumn(IDS_CONTROL_UNASSIGNED, 100, LTF_JUSTIFY_LEFT);
+#endif
 
 		pCtrl->SetParam1(1+nFirstEntry+i);
 

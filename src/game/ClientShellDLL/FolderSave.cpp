@@ -14,6 +14,9 @@
 extern CGameClientShell* g_pGameClientShell;
 
 #include "WinUtil.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 #include <stdio.h>
 #include <time.h>
 
@@ -236,7 +239,11 @@ void CFolderSave::BuildSavedLevelList()
 				pCtrl->SetParam1( m_controlArray.GetSize() - 1);
 				// The world name column
 
+#ifdef NOLFSRC_MODERN
+				pCtrl->AddColumn(hWorld, P3_TextLen(kColumnWidth), LTF_JUSTIFY_LEFT);
+#else
 				pCtrl->AddColumn(hWorld, kColumnWidth, LTF_JUSTIFY_LEFT);
+#endif
 
 				// This is a spacer
 				pCtrl->AddColumn(hEmpty, kGap, LTF_JUSTIFY_LEFT);
@@ -244,7 +251,11 @@ void CFolderSave::BuildSavedLevelList()
 				if (hTime)
 				{
 					// The column that contains the date/time
+#ifdef NOLFSRC_MODERN
+					pCtrl->AddColumn(hTime, P3_TextLen(230), LTF_JUSTIFY_LEFT);
+#else
 					pCtrl->AddColumn(hTime, 230, LTF_JUSTIFY_LEFT);
+#endif
 					g_pLTClient->FreeString(hTime);
 				}
 				g_pLTClient->FreeString(hWorld);
@@ -265,13 +276,21 @@ void CFolderSave::BuildSavedLevelList()
 		pCtrl->SetParam1( m_controlArray.GetSize() - 1);
 		// The world name column
 
+#ifdef NOLFSRC_MODERN
+		pCtrl->AddColumn(IDS_EMPTY, P3_TextLen(kColumnWidth), LTF_JUSTIFY_LEFT);
+#else
 		pCtrl->AddColumn(IDS_EMPTY, kColumnWidth, LTF_JUSTIFY_LEFT);
+#endif
 
 		// This is a spacer
 		pCtrl->AddColumn(hEmpty, kGap, LTF_JUSTIFY_LEFT);
 
 		// The column that contains the date/time
+#ifdef NOLFSRC_MODERN
+		pCtrl->AddColumn(hEmpty, P3_TextLen(230), LTF_JUSTIFY_LEFT);
+#else
 		pCtrl->AddColumn(hEmpty, 230, LTF_JUSTIFY_LEFT);
+#endif
 	}
 
     g_pLTClient->FreeString(hEmpty);

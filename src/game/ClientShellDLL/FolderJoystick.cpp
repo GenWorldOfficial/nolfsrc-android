@@ -12,6 +12,9 @@
 #include "InterfaceMgr.h"
 #include "GameSettings.h"
 #include "keyfixes.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 
 
 #define JOYSTICKAXISX 0
@@ -104,7 +107,11 @@ void CFolderJoystick::BuildAxisFolders()
 
 
 	// Turn folder options
+#ifdef NOLFSRC_MODERN
+	pTitleCtrl= AddStaticTextItem(IDS_JOYSTICK_TURNLEFTRIGHTAXIS,LTNULL,IDS_HELP_JOYSTICK_LEFTRIGHT,P3_TextLen(200),0,LTTRUE,GetMediumFont());
+#else
 	pTitleCtrl= AddStaticTextItem(IDS_JOYSTICK_TURNLEFTRIGHTAXIS,LTNULL,IDS_HELP_JOYSTICK_LEFTRIGHT,200,0,LTTRUE,GetMediumFont());
+#endif
 	if (pTitleCtrl)
 	{
         pTitleCtrl->Enable(LTFALSE);
@@ -117,7 +124,11 @@ void CFolderJoystick::BuildAxisFolders()
 	AddPageBreak();
 
 	// Look folder options
+#ifdef NOLFSRC_MODERN
+	pTitleCtrl= AddStaticTextItem(IDS_JOYSTICK_LOOKUPDOWNAXIS,LTNULL,IDS_HELP_JOYSTICK_UPDOWN,P3_TextLen(200),0,LTTRUE,GetMediumFont());
+#else
 	pTitleCtrl= AddStaticTextItem(IDS_JOYSTICK_LOOKUPDOWNAXIS,LTNULL,IDS_HELP_JOYSTICK_UPDOWN,200,0,LTTRUE,GetMediumFont());
+#endif
 	if (pTitleCtrl)
 	{
         pTitleCtrl->Enable(LTFALSE);
@@ -129,7 +140,11 @@ void CFolderJoystick::BuildAxisFolders()
 	AddPageBreak();
 
 	// Move folder options
+#ifdef NOLFSRC_MODERN
+	pTitleCtrl= AddStaticTextItem(IDS_JOYSTICK_MOVEFORWARDBACKWARDAXIS,LTNULL,IDS_HELP_JOYSTICK_MOVE,P3_TextLen(200),0,LTTRUE,GetMediumFont());
+#else
 	pTitleCtrl= AddStaticTextItem(IDS_JOYSTICK_MOVEFORWARDBACKWARDAXIS,LTNULL,IDS_HELP_JOYSTICK_MOVE,200,0,LTTRUE,GetMediumFont());
+#endif
 	if (pTitleCtrl)
 	{
         pTitleCtrl->Enable(LTFALSE);
@@ -141,7 +156,11 @@ void CFolderJoystick::BuildAxisFolders()
 	AddPageBreak();
 
 	// Strafe folder options
+#ifdef NOLFSRC_MODERN
+	pTitleCtrl= AddStaticTextItem(IDS_JOYSTICK_STRAFELEFTRIGHTAXIS,LTNULL,IDS_HELP_JOYSTICK_STRAFE,P3_TextLen(200),0,LTTRUE,GetMediumFont());
+#else
 	pTitleCtrl= AddStaticTextItem(IDS_JOYSTICK_STRAFELEFTRIGHTAXIS,LTNULL,IDS_HELP_JOYSTICK_STRAFE,200,0,LTTRUE,GetMediumFont());
+#endif
 	if (pTitleCtrl)
 	{
         pTitleCtrl->Enable(LTFALSE);

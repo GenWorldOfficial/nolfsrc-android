@@ -8,6 +8,9 @@
 #include "InterfaceMgr.h"
 #include "FolderCommands.h"
 #include "GameClientShell.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 
@@ -89,7 +92,12 @@ LTBOOL CBaseSelectionFolder::Build()
 
     m_pName = CreateTextItem(IDS_SPACER,LTNULL,LTNULL,LTTRUE,pFont);
     m_pName->Enable(LTFALSE);
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+	m_pName->SetFixedWidth(P3_TextLen(m_NameRect.right - m_NameRect.left));
+#else
 	m_pName->SetFixedWidth(m_NameRect.right - m_NameRect.left);
+#endif
     AddFixedControl(m_pName,NamePos,LTFALSE);
 
 
@@ -101,7 +109,12 @@ LTBOOL CBaseSelectionFolder::Build()
 		pFont = GetMediumFont();
 	else
 		pFont = GetLargeFont();
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+    m_pDescription = CreateStaticTextItem(IDS_SPACER,LTNULL,LTNULL,P3_TextLen(m_DescriptionRect.right - m_DescriptionRect.left),0,LTTRUE,pFont);
+#else
     m_pDescription = CreateStaticTextItem(IDS_SPACER,LTNULL,LTNULL,(m_DescriptionRect.right - m_DescriptionRect.left),0,LTTRUE,pFont);
+#endif
     m_pDescription->Enable(LTFALSE);
     AddFixedControl(m_pDescription,DescriptionPos,LTFALSE);
 

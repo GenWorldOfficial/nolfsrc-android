@@ -30,6 +30,10 @@ namespace
 
 CInterfaceResMgr::CInterfaceResMgr()
 {
+#ifdef NOLFSRC_MODERN
+	m_fP3TextScale = 1.0f;
+	m_fP3HUDScale = 1.0f;
+#endif
 	g_pInterfaceResMgr = this;
 
 	m_hSurfLoading	 = NULL;
@@ -126,6 +130,10 @@ LTBOOL CInterfaceResMgr::Init(ILTClient* pClientDE, CGameClientShell* pClientShe
 	{
         return LTFALSE;
 	}
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+	P3UpdateFonts();
+#endif
 
     return LTTRUE;
 }
@@ -344,6 +352,55 @@ void CInterfaceResMgr::DrawMessage(CLTGUIFont* pFont, int nMessageId)
 
 	return;
 }
+
+#ifdef NOLFSRC_MODERN
+// M-P3-23: the fonts are made again at the size they now have on the screen
+void CInterfaceResMgr::P3UpdateFonts()
+{
+	if (!m_pSmallFont || !IsEnglish()) return;
+	float fText = P3_TextScale();
+	float fHUD = P3_HUDFontScale();
+	if (fText != m_fP3TextScale)
+	{
+		m_fP3TextScale = fText;
+		g_fLithFontScale = fText;
+		g_pLayoutMgr->GetHelpFont(g_szFontName,sizeof(g_szFontName));
+		m_pHelpFont->Term();
+		SetupFont(m_pHelpFont);
+		g_pLayoutMgr->GetSmallFontBase(g_szFontName,sizeof(g_szFontName));
+		m_pSmallFont->Term();
+		SetupFont(m_pSmallFont);
+		g_pLayoutMgr->GetMediumFontBase(g_szFontName,sizeof(g_szFontName));
+		m_pMediumFont->Term();
+		SetupFont(m_pMediumFont);
+		g_pLayoutMgr->GetLargeFontBase(g_szFontName,sizeof(g_szFontName));
+		m_pLargeFont->Term();
+		SetupFont(m_pLargeFont);
+		g_pLayoutMgr->GetTitleFont(g_szFontName,sizeof(g_szFontName));
+		m_pTitleFont->Term();
+		if (!SetupFont(m_pTitleFont)) SetupFont(m_pTitleFont,LTFALSE);
+		g_pLayoutMgr->GetMsgForeFont(g_szFontName,sizeof(g_szFontName));
+		m_pMsgForeFont->Term();
+		SetupFont(m_pMsgForeFont);
+		g_pLayoutMgr->GetChooserFont(g_szFontName,sizeof(g_szFontName));
+		m_pChooserFont->Term();
+		if (!SetupFont(m_pChooserFont,LTTRUE)) SetupFont(m_pChooserFont,LTFALSE);
+	}
+	if (fHUD != m_fP3HUDScale)
+	{
+		uint32 dwFlags = LTF_INCLUDE_SYMBOLS_1 | LTF_INCLUDE_NUMBERS | LTF_INCLUDE_SYMBOLS_2;
+		m_fP3HUDScale = fHUD;
+		g_fLithFontScale = fHUD;
+		g_pLayoutMgr->GetHUDForeFont(g_szFontName,sizeof(g_szFontName));
+		m_pHUDForeFont->Term();
+		SetupFont(m_pHUDForeFont,LTTRUE,dwFlags);
+		g_pLayoutMgr->GetAirFont(g_szFontName,sizeof(g_szFontName));
+		m_pAirFont->Term();
+		if (!SetupFont(m_pAirFont,LTTRUE,dwFlags)) SetupFont(m_pAirFont,LTFALSE,dwFlags);
+	}
+	g_fLithFontScale = 1.0f;
+}
+#endif
 
 LTBOOL CInterfaceResMgr::InitFonts()
 {
@@ -609,6 +666,8 @@ void CInterfaceResMgr::ScreenDimsChanged()
 #ifdef NOLFSRC_MODERN
 	// M-P1-06: size, centre or un-frame the window for the new mode
 	P1Window_Apply();
+	// M-P3-23
+	P3UpdateFonts();
 #endif
 }
 

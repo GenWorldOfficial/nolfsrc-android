@@ -7,6 +7,9 @@
 #include "InterfaceResMgr.h"
 #include "LayoutMgr.h"
 #include "SoundMgr.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -37,6 +40,27 @@ CMissionText::~CMissionText()
 
 }
 
+
+#ifdef NOLFSRC_MODERN
+// M-P3-23: the text's width and its surface grow with the font
+void	CMissionText::P3Size()
+{
+	int nLine = g_pInterfaceResMgr->GetMsgForeFont()->GetHeight();
+	uint32 dwFormat = (uint32)P3_TextLen(g_pLayoutMgr->GetMissionTextWidth());
+	if (m_hForeSurf && nLine == m_nLineHeight && dwFormat == m_lfDrawData.dwFormatWidth) return;
+
+	m_lfDrawData.dwFormatWidth = dwFormat;
+	m_nLineHeight = nLine;
+	m_dwWidth = dwFormat + 2;
+	m_dwHeight = (uint32)(g_pLayoutMgr->GetMissionTextNumLines() * m_nLineHeight) + 16;
+	m_nCursorPos = (int)m_dwHeight - m_nLineHeight;
+	if (m_hForeSurf)
+		g_pLTClient->DeleteSurface(m_hForeSurf);
+	m_hForeSurf = g_pLTClient->CreateSurface(m_dwWidth,m_dwHeight);
+	ClearSurface();
+	g_pLTClient->OptimizeSurface(m_hForeSurf,LTNULL);
+}
+#endif
 
 void	CMissionText::Init()
 {
@@ -89,6 +113,10 @@ void	CMissionText::Start(char *pszString)
 // this makes a copy of hString, so be sure to free it
 void	CMissionText::Start(HSTRING hString)
 {
+#ifdef NOLFSRC_MODERN
+	// M-P3-23: the font may have changed its size since
+	P3Size();
+#endif
 
 	if (m_hText)
 	{

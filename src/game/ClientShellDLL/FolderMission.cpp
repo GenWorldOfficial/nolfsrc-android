@@ -10,6 +10,9 @@
 #include "GameClientShell.h"
 #include "InterfaceMgr.h"
 #include "ClientRes.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 namespace
@@ -39,7 +42,12 @@ LTBOOL CFolderMission::Build()
     HSTRING hTxt = LTNULL;
 
     m_pMissionCtrl=AddTextItem(IDS_SPACER,LTNULL,0,LTTRUE, GetLargeFont());
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+	m_pMissionCtrl->SetFixedWidth(P3_TextLen(480));
+#else
 	m_pMissionCtrl->SetFixedWidth(480);
+#endif
     m_pMissionCtrl->Enable(LTFALSE);
 
     CLTGUITextItemCtrl* pCtrl = AddTextItem(IDS_SPACER,LTNULL,0,LTTRUE, GetLargeFont());
@@ -48,7 +56,12 @@ LTBOOL CFolderMission::Build()
 //	AddPageBreak();
 
     pCtrl=AddTextItem(IDS_OBJECTIVES,LTNULL,0,LTTRUE, GetLargeFont());
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+	pCtrl->SetFixedWidth(P3_TextLen(480));
+#else
 	pCtrl->SetFixedWidth(480);
+#endif
     pCtrl->Enable(LTFALSE);
 
 
@@ -193,7 +206,12 @@ void CFolderMission::BuildObjectivesList()
 		if (pCtrl)
 		{
             pCtrl->Enable(LTFALSE);
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+			pCtrl->SetFixedWidth(P3_TextLen(440));
+#else
 			pCtrl->SetFixedWidth(440);
+#endif
 			int nIndex= 0;
 			CBitmapCtrl *pCheck = debug_new(CBitmapCtrl);
 			if (pCompObjList->Have(objID,nIndex))
@@ -210,9 +228,19 @@ void CFolderMission::BuildObjectivesList()
 			int height = Max(strHeight,bmpHeight) + 4;
 
 
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+			pGroup->Create(P3_TextLen(480),height);
+#else
 			pGroup->Create(480,height);
+#endif
 
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+            LTIntPt offset(P3_TextLen(40), (height - strHeight) / 2 );
+#else
             LTIntPt offset(40, (height - strHeight) / 2 );
+#endif
 			pGroup->AddControl(pCtrl,offset);
 
 			offset.x = 0;

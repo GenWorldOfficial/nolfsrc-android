@@ -11,6 +11,9 @@
 extern CGameClientShell* g_pGameClientShell;
 #ifdef NOLFSRC_MODERN
 #include "cshell/p6_multiplayer.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 #endif
 
 extern VarTrack g_vtPlayerName;
@@ -99,10 +102,10 @@ LTBOOL CFolderJoinLAN::Build()
 	m_pP6PassGroup->AddControl(m_pP6PassLabel,offset,LTTRUE);
 	offset.x = kColumnWidth-25;
 	m_pP6PassGroup->AddControl(m_pP6PassEdit,offset,LTFALSE);
-	pos.y += m_pPortLabel->GetHeight() + 4;
+	pos.y += P3_TextLayout(m_pPortLabel->GetHeight()) + 4;
 	AddFixedControl(m_pP6PassGroup,pos);
 	// and the server list a line lower, to clear it
-	m_PageRect.top += m_pPortLabel->GetHeight() + 4;
+	m_PageRect.top += P3_TextLayout(m_pPortLabel->GetHeight()) + 4;
 #endif
 
 	SAFE_STRCPY(m_szPort,"27888");
@@ -304,7 +307,11 @@ LTBOOL CFolderJoinLAN::InitSessions()
 			char szPlayers[16] ="";
 			sprintf(szPlayers,"%d/%d",pSession->m_dwCurPlayers,pSession->m_dwMaxPlayers);
 			hString = g_pLTClient->CreateString(szPlayers);
+#ifdef NOLFSRC_MODERN
+			pCtrl->AddColumn(hString, P3_TextLen(50), LTF_JUSTIFY_LEFT);
+#else
 			pCtrl->AddColumn(hString, 50, LTF_JUSTIFY_LEFT);
+#endif
 			TERMSTRING(hString);
 */			
 			

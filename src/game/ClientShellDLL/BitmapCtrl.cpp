@@ -5,6 +5,9 @@
 #include "stdafx.h"
 #include "BitmapCtrl.h"
 #include "InterfaceResMgr.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 
 namespace
 {
@@ -122,11 +125,21 @@ void CBitmapCtrl::Render ( HSURFACE hDestSurf )
 	int state = GetState();
 	if ((state == LGCS_DISABLED || !m_bEnabled) && m_sDisabledSurface[0])
 	{
+#ifdef NOLFSRC_MODERN
+		// M-P3-23: it grows with the text beside it
+		P3_DrawScaled(hDestSurf, g_pInterfaceResMgr->GetSharedSurface(m_sDisabledSurface), m_pos.x, m_pos.y, P3_TextScale(), m_hTrans);
+#else
         m_pClientDE->DrawSurfaceToSurfaceTransparent(hDestSurf, g_pInterfaceResMgr->GetSharedSurface(m_sDisabledSurface), LTNULL, m_pos.x, m_pos.y, m_hTrans);
+#endif
 	}
 	else if (state == LGCS_SELECTED && m_sSelectedSurface[0])
 	{
+#ifdef NOLFSRC_MODERN
+		// M-P3-23: it grows with the text beside it
+		P3_DrawScaled(hDestSurf, g_pInterfaceResMgr->GetSharedSurface(m_sSelectedSurface), m_pos.x, m_pos.y, P3_TextScale(), m_hTrans);
+#else
         m_pClientDE->DrawSurfaceToSurfaceTransparent(hDestSurf, g_pInterfaceResMgr->GetSharedSurface(m_sSelectedSurface), LTNULL, m_pos.x, m_pos.y, m_hTrans);
+#endif
 	}
 
 	else
@@ -136,10 +149,18 @@ void CBitmapCtrl::Render ( HSURFACE hDestSurf )
 //          LTRect rect = {m_pos.x-2,m_pos.y-2,m_pos.x+m_nNormalWidth+2,m_pos.y+m_nNormalHeight+2};
 //          g_pLTClient->FillRect(hDestSurf,&rect,SETRGB(255,255,255));
 //		}
+#ifdef NOLFSRC_MODERN
+		// M-P3-23: it grows with the text beside it
+		P3_DrawScaled(hDestSurf, g_pInterfaceResMgr->GetSharedSurface(m_sNormalSurface), m_pos.x, m_pos.y, P3_TextScale(), m_hTrans);
+#else
         m_pClientDE->DrawSurfaceToSurfaceTransparent(hDestSurf, g_pInterfaceResMgr->GetSharedSurface(m_sNormalSurface), LTNULL, m_pos.x, m_pos.y, m_hTrans);
+#endif
 
 		if (state == LGCS_SELECTED)
 		{
+#ifdef NOLFSRC_MODERN
+			int m_nNormalWidth = GetWidth(), m_nNormalHeight = GetHeight();
+#endif
 			//left
             LTRect rectL(m_pos.x,m_pos.y,m_pos.x+kHighlightWidth,m_pos.y+m_nNormalHeight);
 
@@ -167,15 +188,27 @@ int CBitmapCtrl::GetWidth ( )
 	int state = GetState();
 	if (state == LGCS_SELECTED && m_sSelectedSurface[0])
 	{
+#ifdef NOLFSRC_MODERN
+		return P3_TextLen(m_nSelectedWidth);
+#else
 		return m_nSelectedWidth;
+#endif
 	}
 	else if (state == LGCS_DISABLED && m_sDisabledSurface[0])
 	{
+#ifdef NOLFSRC_MODERN
+		return P3_TextLen(m_nDisabledWidth);
+#else
 		return m_nDisabledWidth;
+#endif
 	}
 	else
 	{
+#ifdef NOLFSRC_MODERN
+		return P3_TextLen(m_nNormalWidth);
+#else
 		return m_nNormalWidth;
+#endif
 	}
 
 }
@@ -185,15 +218,27 @@ int CBitmapCtrl::GetHeight ( )
 	int state = GetState();
 	if (state == LGCS_SELECTED && m_sSelectedSurface[0])
 	{
+#ifdef NOLFSRC_MODERN
+		return P3_TextLen(m_nSelectedHeight);
+#else
 		return m_nSelectedHeight;
+#endif
 	}
 	else if (state == LGCS_DISABLED && m_sDisabledSurface[0])
 	{
+#ifdef NOLFSRC_MODERN
+		return P3_TextLen(m_nDisabledHeight);
+#else
 		return m_nDisabledHeight;
+#endif
 	}
 	else
 	{
+#ifdef NOLFSRC_MODERN
+		return P3_TextLen(m_nNormalHeight);
+#else
 		return m_nNormalHeight;
+#endif
 	}
 
 }

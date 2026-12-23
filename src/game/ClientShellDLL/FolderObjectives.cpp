@@ -16,6 +16,9 @@
 #include "FolderGadgets.h"
 #include "FolderMods.h"
 #include "FolderGear.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -54,7 +57,12 @@ LTBOOL CFolderObjectives::Build()
 
 
     m_pMissionCtrl=AddTextItem(IDS_SPACER,LTNULL,0,LTTRUE, GetMediumFont());
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+	m_pMissionCtrl->SetFixedWidth(P3_TextLen(480));
+#else
 	m_pMissionCtrl->SetFixedWidth(480);
+#endif
     m_pMissionCtrl->Enable(LTFALSE);
 
 	AddBlankLine();
@@ -225,7 +233,12 @@ void CFolderObjectives::BuildObjectivesList()
 		if (pCtrl)
 		{
             pCtrl->Enable(LTFALSE);
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+			pCtrl->SetFixedWidth(P3_TextLen(440));
+#else
 			pCtrl->SetFixedWidth(440);
+#endif
 			int nIndex= 0;
 			CBitmapCtrl *pCheck = debug_new(CBitmapCtrl);
             pCheck->Create(g_pLTClient,"interface\\check-off.pcx");
@@ -235,9 +248,19 @@ void CFolderObjectives::BuildObjectivesList()
 			int height = Max(strHeight,bmpHeight) + 4;
 
 
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+			pGroup->Create(P3_TextLen(480),height);
+#else
 			pGroup->Create(480,height);
+#endif
 
+#ifdef NOLFSRC_MODERN
+	// M-P3-23
+            LTIntPt offset(P3_TextLen(40), (height - strHeight) / 2 );
+#else
             LTIntPt offset(40, (height - strHeight) / 2 );
+#endif
 			pGroup->AddControl(pCtrl,offset);
 
 			offset.x = 0;

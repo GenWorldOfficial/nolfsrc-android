@@ -17,6 +17,9 @@
 #include "iltclient.h"
 #include "ClientRes.h"
 #include "InterfaceResMgr.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 
 static void BuildTimeString(char* aBuffer, int nTime);
 
@@ -43,7 +46,11 @@ void CInterfaceTimer::Draw(HSURFACE hScreen)
 	if (m_fTime > 0.0f)
 	{
 		int x = nWidth/2;
+#ifdef NOLFSRC_MODERN
+		int y = P3_TextLen(40);	// M-P3-23
+#else
 		int y = 40;
+#endif
 
 		// Draw the string to the surface...
 

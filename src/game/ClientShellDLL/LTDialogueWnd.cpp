@@ -17,6 +17,9 @@
 #include "InterfaceMgr.h"
 #include "InterfaceResMgr.h"
 #include "GameClientShell.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p3_ui.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 
@@ -171,6 +174,10 @@ BOOL CLTDialogueWnd::DrawToSurface(HSURFACE hSurfDest)
 	if(!m_bClosing && !m_bOpening)
 	{
         LTIntPt ptPos = g_pLayoutMgr->GetDialogueTextOffset();
+#ifdef NOLFSRC_MODERN
+		ptPos.x = P3_TextLen(ptPos.x);	// M-P3-23
+		ptPos.y = P3_TextLen(ptPos.y);
+#endif
 		int nTop;
 		if(m_lfdd.dwFlags & LTF_TIMED_SCROLL)
 			nTop = GetWindowTop() + m_nHeight - ptPos.y - m_pFont->GetHeight();
@@ -410,6 +417,10 @@ BOOL CLTDialogueWnd::DisplayText(char *szText, char *szAvatar, BOOL bStayOpen, c
 
 	// Set the format width
     LTIntPt ptPos = g_pLayoutMgr->GetDialogueTextOffset();
+#ifdef NOLFSRC_MODERN
+	ptPos.x = P3_TextLen(ptPos.x);	// M-P3-23
+	ptPos.y = P3_TextLen(ptPos.y);
+#endif
 	m_lfdd.dwFormatWidth = m_nWidth - (ptPos.x * 2);
 	m_lfdd.dwFlags = LTF_DRAW_FORMATTED;
 
