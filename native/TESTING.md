@@ -127,6 +127,8 @@ On the device (Android 11 or later, 64-bit ARM):
 
 A controller works by itself (Options, Controls has its page). Touching the
 screen in a level brings up touch controls; using the controller puts them
-away. `nolf.log` in the game folder says what happened.
+away. `nolf.log` in the game folder says what happened. The numbers written
+over the game show what it reads from the controller and what each frame
+takes; the app "NOLF Controller" (lower right of its screen) turns them off.
 
 On a PC, `NOLF_TOUCH=1` shows the touch controls, with the mouse as a finger.

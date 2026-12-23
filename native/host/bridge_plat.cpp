@@ -167,12 +167,13 @@ DWORD  FormatMessageA(DWORD nFlags, LPCVOID pSource, DWORD nId, DWORD nLang, cha
 extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState);
 extern "C" void  plat_SetInPlay(int bInPlay);
 extern "C" void  plat_TakeMouseMotion(int* pX, int* pY);
+extern "C" int   plat_KeysLook(int nKeys);
 extern "C" void  plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch);
 #include "../plat/nolfplat_music.h"
 uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGetState>::Call); }
 
 static const Import s_List[] = {
-    IMPORT(plat_SetInPlay), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog),
+    IMPORT(plat_SetInPlay), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_KeysLook),
     IMPORT(mus_Load), IMPORT(mus_StyleBand), IMPORT(mus_StyleMotif), IMPORT(mus_BandSegment), IMPORT(mus_Free), IMPORT(mus_Play),
     IMPORT(mus_Stop), IMPORT(mus_IsPlaying), IMPORT(mus_Notification), IMPORT(mus_SetVolume), IMPORT(mus_SetReverb),
     IMPORT(AdjustWindowRect), IMPORT(BeginPaint), IMPORT(ClipCursor), IMPORT(CloseHandle), IMPORT(CoCreateInstance),

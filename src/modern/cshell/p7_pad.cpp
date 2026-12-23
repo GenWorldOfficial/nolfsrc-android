@@ -59,6 +59,7 @@ extern HWND					g_hMainWnd;			// GameClientShell.cpp
 
 #ifdef NOLF_NATIVE
 extern "C" void plat_SetInPlay(int bInPlay);	// native/plat: for the touch controls
+extern "C" int  plat_KeysLook(int nKeys);
 extern "C" void plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch);
 #endif
 
@@ -83,6 +84,9 @@ namespace
 	float		s_fMoveX, s_fMoveY, s_fMoveMag;			// past the dead zone; 0 when not moving
 	float		s_fLookX, s_fLookY;
 	bool		s_bCapture;
+#ifdef NOLF_NATIVE
+	int			s_nKeysLook = 15;						// the turning and looking keys to heed (plat_KeysLook)
+#endif
 
 	// The menu keys: what is held, and the repeat timer.
 	WORD		s_wPrevButtons;
@@ -331,6 +335,9 @@ void P7Pad_Update(float fFrameTime)
 
 #ifdef NOLF_NATIVE
 	plat_SetInPlay(InPlay());
+	s_nKeysLook = plat_KeysLook(
+		(g_pLTClient->IsCommandOn(COMMAND_ID_LEFT) ? 1 : 0) | (g_pLTClient->IsCommandOn(COMMAND_ID_RIGHT) ? 2 : 0) |
+		(g_pLTClient->IsCommandOn(COMMAND_ID_LOOKUP) ? 4 : 0) | (g_pLTClient->IsCommandOn(COMMAND_ID_LOOKDOWN) ? 8 : 0));
 	if (s_bPad)
 		P7Pad_FirstUse();
 #endif
@@ -362,8 +369,7 @@ void P7Pad_AddLook(float* pOffsets)
 
 	if (fLen <= 0.0f)
 	{
-		if (nMouseX || nMouseY)
-			plat_LookLog(s_Pad.sThumbRX, s_Pad.sThumbRY, nMouseX, nMouseY, nMouseX, nMouseY);
+		plat_LookLog(s_Pad.sThumbRX, s_Pad.sThumbRY, nMouseX, nMouseY, nMouseX, nMouseY);
 		return;
 	}
 #else
@@ -458,6 +464,19 @@ float P7Pad_SpeedScale()
 
 	fScale = s_fMoveMag / c_fRunAt;
 	return fScale < c_fMinWalk ? c_fMinWalk : fScale;
+}
+
+// The commands that turn the view at one speed (Left, Right, LookUp,
+// LookDown, as keys): not while the stick turns it.
+bool P7Pad_KeysTurn(int nCommand)
+{
+#ifdef NOLF_NATIVE
+	int nBit = nCommand == COMMAND_ID_LEFT ? 1 : nCommand == COMMAND_ID_RIGHT ? 2 : nCommand == COMMAND_ID_LOOKUP ? 4 : 8;
+
+	return (s_nKeysLook & nBit) != 0;
+#else
+	return true;
+#endif
 }
 
 void P7Pad_SetCapture(bool bCapture)

@@ -18,6 +18,7 @@
 #ifdef __ANDROID__
 #include <SDL.h>
 #include <algorithm>
+#include <sched.h>
 #endif
 #include <stdlib.h>
 #include <string>
@@ -134,6 +135,39 @@ static std::string ScreenArgs()
     snprintf(b, sizeof(b), " ++windowed 0 ++screenwidth %d ++screenheight %d ++bitdepth 32", w, h);
     return b;
 }
+void plat_Log(const char* pFormat, ...);
+// The game is one thread's work, which rests at every frame's end for the
+// screen: enough rest for a phone to move it to one of its small cores, at a
+// half of the speed or less. So it is kept to the others (those with three
+// quarters of the fastest one's clock).
+static void KeepToFastCores()
+{
+    long nMax = 0, n[64] = { 0 };
+    for (int i = 0; i < 64; i++)
+    {
+        char b[80];
+        snprintf(b, sizeof(b), "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i);
+        if (FILE* f = fopen(b, "r"))
+        {
+            if (fscanf(f, "%ld", &n[i]) != 1)
+                n[i] = 0;
+            fclose(f);
+        }
+        nMax = std::max(nMax, n[i]);
+    }
+    cpu_set_t set;
+    CPU_ZERO(&set);
+    std::string s;
+    for (int i = 0; i < 64; i++)
+        if (n[i] && n[i] >= nMax / 4 * 3)
+        {
+            CPU_SET(i, &set);
+            s += " " + std::to_string(i);
+        }
+    if (nMax)
+        plat_Log("nolf: on the cores%s (%ld MHz)%s", s.c_str(), nMax / 1000,
+            sched_setaffinity(0, sizeof(set), &set) ? ": not allowed" : "");
+}
 extern "C" int SDL_main(int argc, char** argv)
 #else
 static std::string ScreenArgs() { return ""; }
@@ -175,6 +209,9 @@ int main(int argc, char** argv)
     cmd += ScreenArgs();
     if (const char* more = getenv("NOLF_ARGS"))
         cmd += std::string(" ") + more;
+#ifdef __ANDROID__
+    KeepToFastCores();
+#endif
     int r = Run(cmd.c_str());
 #ifdef __ANDROID__
     fflush(NULL);

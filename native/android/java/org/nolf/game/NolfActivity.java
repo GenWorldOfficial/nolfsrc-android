@@ -1,8 +1,13 @@
 package org.nolf.game;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.system.Os;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
+import java.util.HashSet;
+import java.util.Set;
 import org.libsdl.app.SDLActivity;
 
 /** The game: SDL's activity, told where the game's folder is. */
@@ -16,6 +21,8 @@ public class NolfActivity extends SDLActivity {
                 Os.setenv("NOLF_ARGS", args, true);
             Os.setenv("TMPDIR", getCacheDir().getPath(), true);
             Os.setenv("NOLF_KEEPFOCUS", "1", true);     // SDL holds the game while it is away
+            Os.setenv("NOLF_READOUT", getSharedPreferences("nolf", Context.MODE_PRIVATE).getBoolean("readout", true)
+                      ? "1" : "0", true);
         } catch (Exception e) {
             android.util.Log.e("nolf", "setenv", e);
         }
@@ -24,18 +31,56 @@ public class NolfActivity extends SDLActivity {
 
     private static native void nativeSticks(float lx, float ly, float rx, float ry, float lt, float rt);
     private static native void nativeLog(String s);
+    private static native void nativeKey(String s);
 
     private Sticks sticks;
+    private final Set<String> told = new HashSet<>();
+
+    /** Each kind of input once, in nolf.log: what this device sends. */
+    private void tell(String s) {
+        if (told.size() < 80 && told.add(s))
+            nativeLog(s);
+    }
 
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        InputDevice d = e.getDevice();
+        tell("motion from " + (d == null ? "no device" : d.getName()) + ", source " + Integer.toHexString(e.getSource())
+             + ", " + MotionEvent.actionToString(e.getActionMasked()));
         if (sticks == null)
             sticks = new Sticks(this, NolfActivity::nativeLog);
-        if (sticks.read(e)) {
+        boolean read = sticks.read(e);
+        if (read) {
             float[] o = sticks.out;
             nativeSticks(o[0], o[1], o[2], o[3], o[4], o[5]);
         }
-        return super.dispatchGenericMotionEvent(e);
+        // Taken, whether or not SDL knows the device: of a stick's motion that
+        // nobody takes, Android makes presses of the arrow keys, and those
+        // turn the view.
+        return super.dispatchGenericMotionEvent(e) || read;
+    }
+
+    private static boolean isPad(InputDevice d) {
+        return d != null && d.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC
+            && (d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK));
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        InputDevice d = e.getDevice();
+        int k = e.getKeyCode();
+        String name = KeyEvent.keyCodeToString(k).replace("KEYCODE_", "") + " FROM " + (d == null ? "NO DEVICE" : d.getName());
+        // Made up by Android from something nobody took, or a key no
+        // controller has (some send keys for a stick, beside the stick)
+        boolean drop = (e.getFlags() & KeyEvent.FLAG_FALLBACK) != 0
+            || (isPad(d) && !e.isSystem() && !KeyEvent.isGamepadButton(k)
+                && !(k >= KeyEvent.KEYCODE_DPAD_UP && k <= KeyEvent.KEYCODE_DPAD_CENTER));
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+            tell("key " + name + ", source " + Integer.toHexString(e.getSource()) + ", flags "
+                 + Integer.toHexString(e.getFlags()) + (drop ? ": not used" : ""));
+            nativeKey(name + (drop ? " : NOT USED" : ""));
+        }
+        return drop || super.dispatchKeyEvent(e);
     }
 
     @Override

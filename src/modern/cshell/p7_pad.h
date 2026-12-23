@@ -27,6 +27,7 @@ void	P7Pad_ApplyDefaultBindings();			// M-P7-02: defctrls.cfg's ##gamepad lines 
 void	P7Pad_RestoreDefaultBindings();			// M-P7-06: ##gamepad unbound, then the above
 void	P7Pad_Update(float fFrameTime);			// CGameClientShell::Update, every frame
 void	P7Pad_AddLook(float* pOffsets);			// M-P7-03: the right stick, into the camera's yaw/pitch
+bool	P7Pad_KeysTurn(int nCommand);			// whether a turning or looking command counts now
 void	P7Pad_MoveFlags(uint32* pdwFlags);		// M-P7-04: the left stick's direction and run flags
 void	P7Pad_VehicleFlags(uint32* pdwFlags);	// M-P7-04: on a vehicle, its throttle, brake and steering
 bool	P7Pad_GetMove(float* pRight, float* pForward);	// the left stick, -1..1, past the dead zone

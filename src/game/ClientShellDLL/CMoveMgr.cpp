@@ -390,12 +390,22 @@ void CMoveMgr::UpdateNormalControlFlags()
 {
 	// Determine what commands are currently on...
 
+#ifdef NOLFSRC_MODERN
+	// M-P7-03: not while the controller's stick turns the view
+    if (g_pLTClient->IsCommandOn(COMMAND_ID_LEFT) && P7Pad_KeysTurn(COMMAND_ID_LEFT))
+#else
     if (g_pLTClient->IsCommandOn(COMMAND_ID_LEFT))
+#endif
 	{
 		m_dwControlFlags |= BC_CFLG_LEFT;
 	}
 
+#ifdef NOLFSRC_MODERN
+	// M-P7-03: not while the controller's stick turns the view
+    if (g_pLTClient->IsCommandOn(COMMAND_ID_RIGHT) && P7Pad_KeysTurn(COMMAND_ID_RIGHT))
+#else
     if (g_pLTClient->IsCommandOn(COMMAND_ID_RIGHT))
+#endif
 	{
 		m_dwControlFlags |= BC_CFLG_RIGHT;
 	}

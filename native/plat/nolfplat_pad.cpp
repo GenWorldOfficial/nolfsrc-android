@@ -36,6 +36,17 @@ enum {
 static std::vector<SDL_GameController*> s_Pads;    // every one there is: they press together
 static bool s_bInPlay;                      // a level, not a menu (the game says)
 static bool s_bTouch;                       // the touch controls show
+static std::atomic<Uint32> s_nStickTime;    // when the right stick was last pushed; 0: never
+
+// What the readout says (plat_Readout): what moves the view, and from where.
+static struct {
+    XPad  pad;
+    int   nMouseX, nMouseY, nTurnX, nTurnY;
+    int   nKeys;
+    bool  bIgnored;
+    char  Key[96];                  // the last key, and the device it came from
+} s_Seen;
+static std::mutex s_SeenLock;
 
 #ifdef __ANDROID__
 // The sticks and triggers as Android gives them, from NolfActivity: SDL
@@ -44,7 +55,6 @@ static bool s_bTouch;                       // the touch controls show
 #include <jni.h>
 static std::mutex s_AxesLock;
 static float s_Axes[6];             // lx, ly, rx, ry, lt, rt
-static std::atomic<Uint32> s_nStickTime;    // when the right one was last pushed
 extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeSticks(JNIEnv*, jclass, jfloat lx, jfloat ly,
     jfloat rx, jfloat ry, jfloat lt, jfloat rt)
 {
@@ -52,7 +62,15 @@ extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeSticks(J
     const float v[6] = { lx, ly, rx, ry, lt, rt };
     memcpy(s_Axes, v, sizeof(v));
     if (fabsf(rx) > .15f || fabsf(ry) > .15f)
-        s_nStickTime = SDL_GetTicks();
+        s_nStickTime = SDL_GetTicks() | 1;
+}
+// A key, as text, for the readout.
+extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeKey(JNIEnv* env, jclass, jstring s)
+{
+    const char* p = env->GetStringUTFChars(s, NULL);
+    std::lock_guard<std::mutex> lock(s_SeenLock);
+    snprintf(s_Seen.Key, sizeof(s_Seen.Key), "%s", p);
+    env->ReleaseStringUTFChars(s, p);
 }
 extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeLog(JNIEnv* env, jclass, jstring s)
 {
@@ -138,6 +156,9 @@ static bool ReadPad(XPad* p)
         p->bLT = bButtonL ? 255 : T(s_Axes[4]);
         p->bRT = bButtonR ? 255 : T(s_Axes[5]);
     }
+#else
+    if (abs(p->rx) > 5000 || abs(p->ry) > 5000)
+        s_nStickTime = SDL_GetTicks() | 1;
 #endif
     return true;
 }
@@ -306,20 +327,29 @@ static void Touch(const SDL_TouchFingerEvent& t)
 
 // ---- drawing them -------------------------------------------------------------------------------------
 
-// The letters the labels use, five wide and seven high, a row a byte.
+// Letters five wide and seven high, a row a byte.
 static const struct { char c; BYTE rows[7]; } s_Font[] = {
-    { 'A', { 14, 17, 17, 31, 17, 17, 17 } }, { 'C', { 14, 17, 16, 16, 16, 17, 14 } },
-    { 'D', { 30, 17, 17, 17, 17, 17, 30 } }, { 'E', { 31, 16, 16, 30, 16, 16, 31 } },
-    { 'F', { 31, 16, 16, 30, 16, 16, 16 } }, { 'G', { 14, 17, 16, 23, 17, 17, 15 } },
-    { 'H', { 17, 17, 17, 31, 17, 17, 17 } }, { 'I', { 14, 4, 4, 4, 4, 4, 14 } },
-    { 'J', { 7, 2, 2, 2, 2, 18, 12 } },      { 'K', { 17, 18, 20, 24, 20, 18, 17 } },
-    { 'L', { 16, 16, 16, 16, 16, 16, 31 } }, { 'M', { 17, 27, 21, 21, 17, 17, 17 } },
-    { 'N', { 17, 25, 21, 19, 17, 17, 17 } }, { 'O', { 14, 17, 17, 17, 17, 17, 14 } },
-    { 'P', { 30, 17, 17, 30, 16, 16, 16 } }, { 'R', { 30, 17, 17, 30, 20, 18, 17 } },
+    { 'A', { 14, 17, 17, 31, 17, 17, 17 } }, { 'B', { 30, 17, 17, 30, 17, 17, 30 } },
+    { 'C', { 14, 17, 16, 16, 16, 17, 14 } }, { 'D', { 30, 17, 17, 17, 17, 17, 30 } },
+    { 'E', { 31, 16, 16, 30, 16, 16, 31 } }, { 'F', { 31, 16, 16, 30, 16, 16, 16 } },
+    { 'G', { 14, 17, 16, 23, 17, 17, 15 } }, { 'H', { 17, 17, 17, 31, 17, 17, 17 } },
+    { 'I', { 14, 4, 4, 4, 4, 4, 14 } },      { 'J', { 7, 2, 2, 2, 2, 18, 12 } },
+    { 'K', { 17, 18, 20, 24, 20, 18, 17 } }, { 'L', { 16, 16, 16, 16, 16, 16, 31 } },
+    { 'M', { 17, 27, 21, 21, 17, 17, 17 } }, { 'N', { 17, 25, 21, 19, 17, 17, 17 } },
+    { 'O', { 14, 17, 17, 17, 17, 17, 14 } }, { 'P', { 30, 17, 17, 30, 16, 16, 16 } },
+    { 'Q', { 14, 17, 17, 17, 21, 18, 13 } }, { 'R', { 30, 17, 17, 30, 20, 18, 17 } },
     { 'S', { 15, 16, 16, 14, 1, 1, 30 } },   { 'T', { 31, 4, 4, 4, 4, 4, 4 } },
-    { 'U', { 17, 17, 17, 17, 17, 17, 14 } }, { 'W', { 17, 17, 17, 21, 21, 27, 17 } },
-    { 'Z', { 31, 1, 2, 4, 8, 16, 31 } },     { '+', { 0, 4, 4, 31, 4, 4, 0 } },
-    { '-', { 0, 0, 0, 31, 0, 0, 0 } },
+    { 'U', { 17, 17, 17, 17, 17, 17, 14 } }, { 'V', { 17, 17, 17, 17, 17, 10, 4 } },
+    { 'W', { 17, 17, 17, 21, 21, 27, 17 } }, { 'X', { 17, 17, 10, 4, 10, 17, 17 } },
+    { 'Y', { 17, 17, 10, 4, 4, 4, 4 } },     { 'Z', { 31, 1, 2, 4, 8, 16, 31 } },
+    { '0', { 14, 17, 19, 21, 25, 17, 14 } }, { '1', { 4, 12, 4, 4, 4, 4, 14 } },
+    { '2', { 14, 17, 1, 6, 8, 16, 31 } },    { '3', { 30, 1, 1, 14, 1, 1, 30 } },
+    { '4', { 2, 6, 10, 18, 31, 2, 2 } },     { '5', { 31, 16, 30, 1, 1, 17, 14 } },
+    { '6', { 6, 8, 16, 30, 17, 17, 14 } },   { '7', { 31, 1, 2, 4, 8, 8, 8 } },
+    { '8', { 14, 17, 17, 14, 17, 17, 14 } }, { '9', { 14, 17, 17, 15, 1, 2, 12 } },
+    { '+', { 0, 4, 4, 31, 4, 4, 0 } },       { '-', { 0, 0, 0, 31, 0, 0, 0 } },
+    { '.', { 0, 0, 0, 0, 0, 12, 12 } },      { ':', { 0, 12, 12, 0, 12, 12, 0 } },
+    { '_', { 0, 0, 0, 0, 0, 0, 31 } },       { '/', { 1, 1, 2, 4, 8, 16, 16 } },
 };
 
 static std::vector<PlatOverlayVertex> s_Verts;
@@ -341,35 +371,107 @@ static void Ring(float x, float y, float r0, float r1, float a)
         Vertex(x + c0 * r0, y + s0 * r0, a), Vertex(x + c1 * r1, y + s1 * r1, a), Vertex(x + c1 * r0, y + s1 * r0, a);
     }
 }
+static void Text(const char* p, float x, float y, float s, float a)
+{
+    for (; *p; p++, x += 6 * s)
+        for (const auto& g : s_Font)
+            if (g.c == (*p >= 'a' && *p <= 'z' ? *p - 32 : *p))
+                for (int r = 0; r < 7; r++)
+                    for (int c = 0; c < 5; c++)
+                        if (g.rows[r] & 16 >> c)
+                        {
+                            int n = c;              // a run of them is one rectangle
+                            while (n < 4 && g.rows[r] & 16 >> (n + 1))
+                                n++;
+                            float l = x + c * s, t = y + r * s, w = (n - c + 1) * s;
+                            Vertex(l, t, a), Vertex(l + w, t, a), Vertex(l + w, t + s, a);
+                            Vertex(l, t, a), Vertex(l + w, t + s, a), Vertex(l, t + s, a);
+                            c = n;
+                        }
+}
 static void Label(const char* p, float x, float y, float fWidth)
 {
     int n = (int)strlen(p);
     float s = fWidth / (n * 6 - 1);
     if (s > 0.075f)
         s = 0.075f;
-    x -= (n * 6 - 1) * s / 2;
-    y -= 3.5f * s;
-    for (; *p; p++, x += 6 * s)
-        for (const auto& g : s_Font)
-            if (g.c == *p)
-                for (int r = 0; r < 7; r++)
-                    for (int c = 0; c < 5; c++)
-                        if (g.rows[r] & 16 >> c)
-                        {
-                            float l = x + c * s, t = y + r * s;
-                            Vertex(l, t, .8f), Vertex(l + s, t, .8f), Vertex(l + s, t + s, .8f);
-                            Vertex(l, t, .8f), Vertex(l + s, t + s, .8f), Vertex(l, t + s, .8f);
-                        }
+    Text(p, x - (n * 6 - 1) * s / 2, y - 3.5f * s, s, .8f);
+}
+
+// What the game reads and from where, written over the picture: a picture or
+// a film of it says what is wrong with a controller nobody here has.
+static bool ReadoutOn()
+{
+    static const char* p = getenv("NOLF_READOUT");
+    static const bool s_b = p && atoi(p) != 0;
+    return s_b;
+}
+
+// The frames of the last half second, averaged; and now and then in the log.
+static struct { PlatFrameStats Sum, Mean; int n; float fWorst, fWorstShown; } s_Stats;
+void plat_FrameStats(const PlatFrameStats* p)
+{
+    PlatFrameStats& s = s_Stats.Sum;
+    s.nDraws += p->nDraws, s.nPrims += p->nPrims, s.nTris += p->nTris, s.nUploads += p->nUploads;
+    s.fFrame += p->fFrame, s.fGL += p->fGL, s.fSwap += p->fSwap;
+    if (p->fFrame > s_Stats.fWorst)
+        s_Stats.fWorst = p->fFrame;
+    s_Stats.n++;
+    if (s.fFrame < 500)
+        return;
+    PlatFrameStats& m = s_Stats.Mean;
+    int n = s_Stats.n;
+    m = *p;
+    m.nDraws = s.nDraws / n, m.nPrims = s.nPrims / n, m.nTris = s.nTris / n, m.nUploads = s.nUploads / n;
+    m.fFrame = s.fFrame / n, m.fGL = s.fGL / n, m.fSwap = s.fSwap / n;
+    s_Stats.fWorstShown = s_Stats.fWorst;
+    s_Stats.fWorst = 0;
+    s_Stats.n = 0;
+    memset(&s, 0, sizeof(s));
+    static int s_nTimes, s_nLogged;
+    if (s_bInPlay && ReadoutOn() && s_nTimes++ % 20 == 10 && s_nLogged++ < 100)
+        plat_Log("nolf: frame %.1f ms (worst %.1f): game %.1f, OpenGL %.1f, screen %.1f; %d draws of %d, %d triangles, "
+            "%d texture changes, %dx%d, %d samples", m.fFrame, s_Stats.fWorstShown, m.fFrame - m.fGL - m.fSwap, m.fGL, m.fSwap,
+            m.nDraws, m.nPrims, m.nTris, m.nUploads, m.nWidth, m.nHeight, m.nSamples);
+}
+
+static void Readout()
+{
+    char b[6][160];
+    std::lock_guard<std::mutex> lock(s_SeenLock);
+    const XPad& p = s_Seen.pad;
+    snprintf(b[0], 160, "LEFT STICK %+.2f %+.2f   RIGHT STICK %+.2f %+.2f", p.lx / 32767.0, -p.ly / 32767.0,
+        p.rx / 32767.0, -p.ry / 32767.0);
+    snprintf(b[1], 160, "MOUSE %+d %+d %s   VIEW %+d %+d", s_Seen.nMouseX, s_Seen.nMouseY,
+        SDL_GetRelativeMouseMode() ? "HELD" : "FREE", s_Seen.nTurnX, s_Seen.nTurnY);
+    int k = s_Seen.nKeys;
+    snprintf(b[2], 160, "TURN KEYS%s%s%s%s%s%s", k & 1 ? " LEFT" : "", k & 2 ? " RIGHT" : "", k & 4 ? " UP" : "",
+        k & 8 ? " DOWN" : "", k ? "" : " NONE", k && s_Seen.bIgnored ? " : IGNORED" : "");
+    snprintf(b[3], 160, "FINGERS %d   LAST KEY %s", (int)s_Fingers.size(), s_Seen.Key[0] ? s_Seen.Key : "NONE");
+    const PlatFrameStats& m = s_Stats.Mean;
+    snprintf(b[4], 160, "FRAME %.1f : GAME %.1f + GL %.1f + SCREEN %.1f   WORST %.1f", m.fFrame,
+        m.fFrame - m.fGL - m.fSwap, m.fGL, m.fSwap, s_Stats.fWorstShown);
+    snprintf(b[5], 160, "DRAWS %d OF %d   TRIANGLES %d   %dX%d X%d", m.nDraws, m.nPrims, m.nTris, m.nWidth, m.nHeight,
+        m.nSamples);
+    for (int i = 0; i < 6; i++)
+        Text(b[i], 3.2f, 8.19f + i * 0.29f, 0.03f, .9f);
 }
 
 int plat_TouchOverlay(int w, int h, const PlatOverlayVertex** ppVerts)
 {
-    if (!s_bTouch || !s_bInPlay || w <= 0 || h <= 0)
+    if (!(s_bTouch || ReadoutOn()) || !s_bInPlay || w <= 0 || h <= 0)
         return 0;
     float fWide = 10.0f * w / h;
     s_fScaleX = 2 / fWide;
     s_fScaleY = 0.2f;
     s_Verts.clear();
+    if (ReadoutOn())
+        Readout();
+    if (!s_bTouch)
+    {
+        *ppVerts = s_Verts.data();
+        return (int)s_Verts.size();
+    }
     float x = STICK_X, y = 10 - STICK_Y;
     int nDown = s_nLatched;
     for (const Finger& f : s_Fingers)
@@ -451,8 +553,42 @@ static void OnEvent(const void* p)
 extern "C" void plat_SetInPlay(int bInPlay)
 {
     if (s_bInPlay != (bInPlay != 0))
+    {
         Release();
+#ifdef __ANDROID__
+        // The mouse held, so that it is motion with no edge of the screen to
+        // stop at, whether or not the game asks (DirectInput's way of asking
+        // is for a window that has the whole screen); let go in the menus.
+        SDL_SetRelativeMouseMode(bInPlay ? SDL_TRUE : SDL_FALSE);
+#endif
+    }
     s_bInPlay = bInPlay != 0;
+}
+
+// The commands that turn the view at one speed, as keys do: bits 1 left,
+// 2 right, 4 up, 8 down. Which of them to heed: none where the stick turns
+// it. Some handhelds send keys for a stick as well as the stick, and those
+// go all the way whichever way it leans; so on Android, once the right stick
+// has moved, the view is the stick's and the mouse's.
+extern "C" int plat_KeysLook(int nKeys)
+{
+    Uint32 nTime = s_nStickTime;
+#ifdef __ANDROID__
+    bool bIgnore = nTime != 0;
+#else
+    bool bIgnore = nTime && SDL_GetTicks() - nTime < 300;
+#endif
+    std::lock_guard<std::mutex> lock(s_SeenLock);
+    if (nKeys && nKeys != s_Seen.nKeys)
+    {
+        static int s_nLeft = 40;
+        if (s_nLeft-- > 0)
+            plat_Log("nolf: turn keys: %s%s%s%s%s", nKeys & 1 ? "left " : "", nKeys & 2 ? "right " : "",
+                nKeys & 4 ? "up " : "", nKeys & 8 ? "down " : "", bIgnore ? "(ignored)" : "");
+    }
+    s_Seen.nKeys = nKeys;
+    s_Seen.bIgnored = bIgnore;
+    return bIgnore ? 0 : nKeys;
 }
 
 // What turned the view, twice a second while something does: a controller
@@ -466,6 +602,13 @@ extern "C" void plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYa
 #endif
     static int   s_nLeft = 300;
     static DWORD s_nNext;
+    {
+        std::lock_guard<std::mutex> lock(s_SeenLock);
+        s_Seen.nMouseX = nMouseX, s_Seen.nMouseY = nMouseY;
+        s_Seen.nTurnX = nYaw, s_Seen.nTurnY = nPitch;
+    }
+    if (!nRX && !nRY && !nMouseX && !nMouseY && !nYaw && !nPitch)
+        return;
     DWORD nNow = GetTickCount();
     if (!s_bLog || s_nLeft <= 0 || (int)(nNow - s_nNext) < 0)
         return;
@@ -487,6 +630,11 @@ extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState)
         ReadTouch(&pad);
     s->nPacket = ++s_nPacket;
     s->pad = pad;
+    if (ReadoutOn())
+    {
+        std::lock_guard<std::mutex> lock(s_SeenLock);
+        s_Seen.pad = pad;
+    }
     return 0;
 }
 
@@ -495,7 +643,7 @@ extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState)
 bool plat_StickLooks()
 {
 #ifdef __ANDROID__
-    return s_nStickTime && SDL_GetTicks() - s_nStickTime < 500;
+    return s_nStickTime && SDL_GetTicks() - s_nStickTime < 250;
 #else
     return false;
 #endif

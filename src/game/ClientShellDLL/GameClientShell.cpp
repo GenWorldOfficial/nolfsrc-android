@@ -4621,12 +4621,22 @@ void CGameClientShell::UpdatePlayerFlags()
 
 	m_dwPlayerFlags = m_MoveMgr.GetControlFlags();
 
+#ifdef NOLFSRC_MODERN
+	// M-P7-03: not while the controller's stick turns the view
+    if (g_pLTClient->IsCommandOn(COMMAND_ID_LOOKUP) && P7Pad_KeysTurn(COMMAND_ID_LOOKUP))
+#else
     if (g_pLTClient->IsCommandOn(COMMAND_ID_LOOKUP))
+#endif
 	{
 		m_dwPlayerFlags |= BC_CFLG_LOOKUP;
 	}
 
+#ifdef NOLFSRC_MODERN
+	// M-P7-03: not while the controller's stick turns the view
+    if (g_pLTClient->IsCommandOn(COMMAND_ID_LOOKDOWN) && P7Pad_KeysTurn(COMMAND_ID_LOOKDOWN))
+#else
     if (g_pLTClient->IsCommandOn(COMMAND_ID_LOOKDOWN))
+#endif
 	{
 		m_dwPlayerFlags |= BC_CFLG_LOOKDOWN;
 	}

@@ -7,6 +7,13 @@
 struct PlatOverlayVertex { float x, y, a; };
 int  plat_TouchOverlay(int w, int h, const PlatOverlayVertex** ppVerts);
 
+// What a frame took, for the readout and nolf.log: draws made, primitives
+// given, triangles, texture changes; the picture's size and samples; in
+// milliseconds the whole frame, what of it went into OpenGL, and into
+// waiting for the screen (or for the GPU).
+struct PlatFrameStats { int nDraws, nPrims, nTris, nUploads, nWidth, nHeight, nSamples; float fFrame, fGL, fSwap; };
+void plat_FrameStats(const PlatFrameStats* p);
+
 // Before the window: the hints; after SDL starts: the controllers
 void plat_InitPad();
 // A finger as the mouse, in the window's coordinates: 1 down, 0 moved, -1 up

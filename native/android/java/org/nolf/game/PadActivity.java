@@ -26,11 +26,22 @@ public class PadActivity extends Activity {
         super.onCreate(state);
         sticks = new Sticks(this, s -> {});
         screen = new Screen(this);
-        screen.setOnClickListener(v -> {
-            sticks.choose(this, (sticks.chosen() + 1) % CHOICES.length);
+        screen.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() != MotionEvent.ACTION_DOWN)
+                return true;
+            if (e.getX() < v.getWidth() / 2f)
+                sticks.choose(this, (sticks.chosen() + 1) % CHOICES.length);
+            else
+                getSharedPreferences("nolf", MODE_PRIVATE).edit().putBoolean("readout", !readout()).commit();
             screen.invalidate();
+            return true;
         });
         setContentView(screen);
+    }
+
+    /** The same numbers written over the game. */
+    private boolean readout() {
+        return getSharedPreferences("nolf", MODE_PRIVATE).getBoolean("readout", true);
     }
 
     @Override
@@ -51,7 +62,7 @@ public class PadActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (!KeyEvent.isGamepadButton(e.getKeyCode()))
+        if (e.isSystem() && !KeyEvent.isGamepadButton(e.getKeyCode()))
             return super.dispatchKeyEvent(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN)
             key = KeyEvent.keyCodeToString(e.getKeyCode()).replace("KEYCODE_", "");
@@ -91,7 +102,8 @@ public class PadActivity extends Activity {
             for (String s : axes.split("\n"))
                 c.drawText(s, w * 0.75f, y += t * 1.2f, p);
             p.setColor(Color.rgb(255, 210, 0));
-            c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "   (tap the screen to change it)", t, h * 0.93f, p);
+            c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "  (tap here to change)", t, h * 0.93f, p);
+            c.drawText("Show numbers in the game: " + (readout() ? "on" : "off") + "  (tap here to change)", w * 0.5f, h * 0.93f, p);
         }
     }
 }

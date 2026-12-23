@@ -117,10 +117,18 @@ phone.
 
 ### M4. Adreno performance
 
-- **Batching.** The core draws through immediate mode, so the backend now
-  issues one draw per `rd_Begin`/`rd_End`. Batching consecutive primitives
-  that share state cuts draw calls, which cost more on a phone driver than
-  on a desktop.
+- **Batching: done, not yet timed on a phone.** The core draws through
+  immediate mode, a polygon at a time, and the backend made a draw, with
+  new buffer memory, of each `rd_Begin`/`rd_End`: 930 in the street that ran
+  at 20 frames a second on a Snapdragon 8 Gen 2. Primitives that follow each
+  other with nothing a draw depends on changed now go into one, through a
+  ring of buffer memory: 180 there, 260 of 1010 in mission 2's opening. The
+  game itself takes 2 to 6 ms of a frame on a PC.
+- **The processor.** The game's threads are kept off the small cores
+  (`KeepToFastCores`, `native/main.cpp`).
+- **Measuring.** The numbers written over the game (below) split a frame into
+  the game, OpenGL and the wait for the screen; `nolf.log` gets a line of them
+  every ten seconds.
 - **Textures.** Adreno has no S3TC, so the core decodes DXT textures to
   32-bit, four to eight times their size in memory. Transcode them to
   ETC2 or ASTC at load (or once, into a cache) instead.
@@ -152,7 +160,23 @@ was checked by its files' own rules, not yet side by side with Microsoft's.
 RZ, or RX and RY; the others may be the triggers, which at rest look like a
 stick held in a corner). The app "NOLF Controller", installed with the game,
 shows what is read and lets the right stick be chosen by hand; `nolf.log` has
-the axes and, while the view turns, what turned it.
+the axes, each kind of input the device sends (once) and, while the view turns,
+what turned it.
+
+Two things besides the sticks must not turn the view. Android makes arrow keys
+of a stick's motion that no one takes, and some handhelds send keys for a stick
+as well; the game's turning and looking keys go at one speed whichever way the
+stick leans. So `NolfActivity` takes every stick event, drops keys Android made
+up and keys no controller has when a controller sends them, and once the right
+stick has moved the turning and looking commands are not heeded
+(`plat_KeysLook`).
+
+A mouse is held (Android's pointer capture) while a level is played, so that
+its motion does not end at the edge of the screen, and let go in the menus.
+
+Over the picture the app writes what it reads: the sticks, the mouse, the
+turning keys, the last key and the device it came from, and the frame's times.
+"NOLF Controller" turns that off; on a PC `NOLF_READOUT=1` turns it on.
 
 ## State
 

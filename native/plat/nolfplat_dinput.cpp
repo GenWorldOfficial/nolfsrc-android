@@ -269,10 +269,13 @@ struct PlatDIDevice : public IDirectInputDevice2A {
             return S_FALSE;
         bAcquired = true;
         // the game's mouse look: the cursor held in the window, motion only
+        // (on Android while a level is played: plat_SetInPlay)
+#ifndef __ANDROID__
         if (bMouse && bExclusive && plat_CanHoldMouse())
             SDL_SetRelativeMouseMode(SDL_TRUE);
         else if (bMouse && bExclusive)
             SDL_ShowCursor(SDL_DISABLE);
+#endif
         return DI_OK;
     }
 
@@ -284,8 +287,10 @@ struct PlatDIDevice : public IDirectInputDevice2A {
         Events.clear();
         bOverflow = false;
         memset(Axis, 0, sizeof(Axis));
+#ifndef __ANDROID__
         if (bMouse && bExclusive)
             SDL_SetRelativeMouseMode(SDL_FALSE);
+#endif
         return DI_OK;
     }
 
