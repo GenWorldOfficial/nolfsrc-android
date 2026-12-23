@@ -4287,6 +4287,20 @@ void CPlayerStats::P3DrawHUD(HSURFACE hScreen, LTBOOL bShowStats)
 
 		int nAmmoX = (int) ((float)m_AmmoBasePos.x * xRatio);
 		int nAmmoY = (int) ((float)m_AmmoBasePos.y * yRatio);
+		char szAmmo[20] = "";
+		if (m_bUseAmmoText && !pW->bInfiniteAmmo)
+		{
+			int nAmmoInClip = pWeapon->GetAmmoInClip();
+			int nAmmo = m_pnAmmo[m_nCurrentAmmo] - nAmmoInClip;
+			sprintf(szAmmo,"%d/%d", nAmmoInClip, nAmmo < 0 ? 0 : nAmmo);
+
+			// M-P3-23: large numbers stay on the screen
+			HSTRING hAmmo = g_pLTClient->CreateString(szAmmo);
+			int nOver = nAmmoX + P3S(m_AmmoTextOffset.x) + g_pForeFont->GetTextExtents(hAmmo).x + P3S(6) -
+				(int)g_pInterfaceResMgr->GetScreenWidth();
+			g_pLTClient->FreeString(hAmmo);
+			if (nOver > 0) nAmmoX -= nOver;
+		}
 		if (m_bUseAmmoBar && !pW->bInfiniteAmmo && m_hHUDAmmo)
 		{
 			// right-aligned on its offset
@@ -4303,14 +4317,10 @@ void CPlayerStats::P3DrawHUD(HSURFACE hScreen, LTBOOL bShowStats)
 
 		if (m_bUseAmmoText && !pW->bInfiniteAmmo)
 		{
-			char str[20];
-			int nAmmoInClip = g_pGameClientShell->GetWeaponModel()->GetAmmoInClip();
-			int nAmmo = m_pnAmmo[m_nCurrentAmmo] - nAmmoInClip;
-			sprintf(str,"%d/%d", nAmmoInClip, nAmmo < 0 ? 0 : nAmmo);
 			int x = nAmmoX + P3S(m_AmmoTextOffset.x);
 			int y = nAmmoY + P3S(m_AmmoTextOffset.y);
-			g_pForeFont->Draw(str, hScreen, x+1, y+1, LTF_JUSTIFY_LEFT);
-			g_pForeFont->Draw(str, hScreen, x, y, LTF_JUSTIFY_LEFT,hAmmoTint);
+			g_pForeFont->Draw(szAmmo, hScreen, x+1, y+1, LTF_JUSTIFY_LEFT);
+			g_pForeFont->Draw(szAmmo, hScreen, x, y, LTF_JUSTIFY_LEFT,hAmmoTint);
 		}
 	}
 

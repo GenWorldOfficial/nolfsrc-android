@@ -22,6 +22,9 @@
 #include "ClientRes.h"
 #include "InterfaceResMgr.h"
 #include "VarTrack.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p7_panel.h"
+#endif
 
 VarTrack		g_vtMaxNumMessages;
 
@@ -226,6 +229,9 @@ void CMessageMgr::AddLine( HSTRING hMsg, eMessageType eType, HSURFACE hSurf )
 	if (eType == MMGR_PICKUP)
 		fDuration = GetConsoleFloat("PickupMessageDuration",m_fMessageTime);
 	if (fDuration <= 0.0f) return;
+#ifdef NOLFSRC_MODERN
+	P7Panel_AddLine(P7PANEL_MESSAGE, g_pLTClient->GetStringData(hMsg));	// M-P7-10
+#endif
 
 	Message *pMsg = &m_Messages[ m_nNextMessage ];
 

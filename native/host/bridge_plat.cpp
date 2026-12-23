@@ -168,6 +168,10 @@ extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState);
 extern "C" void  plat_SetInPlay(int bInPlay);
 extern "C" void  plat_TakeMouseMotion(int* pX, int* pY);
 extern "C" int   plat_KeysLook(int nKeys);
+extern "C" int   plat_PanelOn();
+extern "C" void  plat_PanelState(const char* pState);
+extern "C" void  plat_PanelPicture(const char* pName, int nWidth, int nHeight, const unsigned int* pPixels);
+extern "C" int   plat_PanelCommand(char* pBuf, int nSize);
 extern "C" void  plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch);
 #include "../plat/nolfplat_music.h"
 #include "../plat/nolfplat_bink.h"
@@ -189,6 +193,7 @@ uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGet
 
 static const Import s_List[] = {
     IMPORT(plat_SetInPlay), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_KeysLook),
+    IMPORT(plat_PanelOn), IMPORT(plat_PanelState), IMPORT(plat_PanelPicture), IMPORT(plat_PanelCommand),
     IMPORT(mus_Load), IMPORT(mus_StyleBand), IMPORT(mus_StyleMotif), IMPORT(mus_BandSegment), IMPORT(mus_Free), IMPORT(mus_Play),
     IMPORT(mus_Stop), IMPORT(mus_IsPlaying), IMPORT(mus_Notification), IMPORT(mus_SetVolume), IMPORT(mus_SetReverb),
     IMPORT(AdjustWindowRect), IMPORT(BeginPaint), IMPORT(ClipCursor), IMPORT(CloseHandle), IMPORT(CoCreateInstance),

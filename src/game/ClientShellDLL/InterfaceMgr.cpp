@@ -36,6 +36,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P3: menus and HUD at any resolution
 #include "cshell/p3_ui.h"
+#include "cshell/p7_panel.h"
 #endif
 #ifdef NOLFSRC_MODERN
 // M-P5-12: quick switch
@@ -1124,6 +1125,9 @@ void CInterfaceMgr::HideLoadScreen()
 void CInterfaceMgr::SetLoadLevelString(HSTRING hWorld)
 {
 	m_LoadingScreen.SetWorldName(hWorld);
+#ifdef NOLFSRC_MODERN
+	P7Panel_SetTitle(g_pLTClient->GetStringData(hWorld));	// M-P7-10
+#endif
 }
 
 // ----------------------------------------------------------------------- //

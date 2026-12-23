@@ -137,4 +137,8 @@ right of the app "NOLF Controller" sends both. The numbers written
 over the game show what each frame takes; the app "NOLF Controller" (lower right
 of its screen) turns them off, or adds what is read from the controller.
 
+On a handheld with two screens (AYN Thor) the second one shows the weapons,
+the objectives and what was said, and takes touches; the cross at its top
+right closes it until the next start, and "NOLF Controller" turns it off or on.
+
 On a PC, `NOLF_TOUCH=1` shows the touch controls, with the mouse as a finger.

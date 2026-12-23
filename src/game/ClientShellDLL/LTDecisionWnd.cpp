@@ -17,6 +17,7 @@
 #include "GameClientShell.h"
 #ifdef NOLFSRC_MODERN
 #include "cshell/p3_ui.h"
+#include "cshell/p7_panel.h"
 #endif
 extern CGameClientShell* g_pGameClientShell;
 
@@ -320,6 +321,10 @@ BOOL CLTDecisionWnd::DisplayText(CStringArray *pcollDecisions, CLTWnd* pWnd, BOO
 
 	// Set our number of decisions
 	m_nNumDecisions = pcollDecisions->GetSize();
+#ifdef NOLFSRC_MODERN
+	for (i = 0; i < m_nNumDecisions; i++)
+		P7Panel_SetChoice(i, (const char*)(LPCSTR)pcollDecisions->GetAt(i));	// M-P7-10
+#endif
 
 	// Set our size based on the extents of the text
 	int nWidth = ptMax.x + ptPos.x + ptPos.x;

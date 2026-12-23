@@ -62,6 +62,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P7: controller support
 #include "cshell/p7_pad.h"
+#include "cshell/p7_panel.h"
 #endif
 
 #ifdef STRICT
@@ -1716,6 +1717,9 @@ void CGameClientShell::Update()
 
 	// M-P7: the controller's sticks, and its keys in the menus
 	P7Pad_Update(m_fFrameTime);
+
+	// M-P7-10: the second screen
+	P7Panel_Update(m_fFrameTime);
 
 	// M-P5-19: the crouch toggle, on or off for where the player is
 	P5_UpdateCrouchToggle();

@@ -7,6 +7,9 @@
 #include "InterfaceMgr.h"
 #include "GameClientShell.h"
 #include "VarTrack.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p7_panel.h"
+#endif
 
 VarTrack	g_vtPopupAdjust;
 
@@ -127,6 +130,9 @@ void CPopupText::ShowText(int nStringId)
 
 	char* pText = g_pLTClient->GetStringData(hText);
 	if (!pText || !*pText) return;
+#ifdef NOLFSRC_MODERN
+	P7Panel_AddLine(P7PANEL_NOTE, pText);	// M-P7-10
+#endif
 
 	m_pos.x = (int)(g_pInterfaceResMgr->GetXRatio() * (LTFLOAT)m_rcRect.left);
 	m_pos.y = (int)(g_pInterfaceResMgr->GetYRatio() * (LTFLOAT)m_rcRect.top);

@@ -82,6 +82,13 @@ public:
 
     void        SetDrawAmmo(LTBOOL bVal=LTTRUE) { m_bDrawAmmo = bVal; }
     uint8       GetCurWeapon() const { return m_nCurrentWeapon; }
+#ifdef NOLFSRC_MODERN
+	// M-P7-10: for the second screen
+	uint32		GetHealth() const		{ return m_nHealth; }
+	uint32		GetArmor() const		{ return m_nArmor; }
+	uint32		GetMaxHealth() const	{ return m_nMaxHealth; }
+	uint32		GetMaxArmor() const		{ return m_nMaxArmor; }
+#endif
 
     uint8           GetMod(ModType eType);
     inline uint8    GetSilencer()   { return GetMod(SILENCER); }

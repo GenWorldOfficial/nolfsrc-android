@@ -19,6 +19,7 @@
 #include "GameClientShell.h"
 #ifdef NOLFSRC_MODERN
 #include "cshell/p3_ui.h"
+#include "cshell/p7_panel.h"
 #endif
 extern CGameClientShell* g_pGameClientShell;
 
@@ -434,6 +435,9 @@ BOOL CLTDialogueWnd::DisplayText(char *szText, char *szAvatar, BOOL bStayOpen, c
 	{
 		// Set the text
 		m_csText = szText;
+#ifdef NOLFSRC_MODERN
+		P7Panel_AddLine(P7PANEL_SPOKEN, szText);	// M-P7-10
+#endif
 
 		CRect rcClip;
 		GetWindowRect(&rcClip);

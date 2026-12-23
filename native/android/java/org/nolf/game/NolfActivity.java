@@ -3,9 +3,12 @@ package org.nolf.game;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
+import android.hardware.display.DisplayManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
+import android.util.DisplayMetrics;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -109,6 +112,99 @@ public class NolfActivity extends SDLActivity {
             nativeKey(name + (drop ? " : NOT USED" : ""));
         }
         return drop || super.dispatchKeyEvent(e);
+    }
+
+    // ---- the second screen (Panel)
+
+    private static native void nativePanel(boolean on);
+    private static native void nativePanelTouch(String s);
+
+    private Panel panel;
+    private boolean panelClosed;        // by hand, until the next start
+
+    private final DisplayManager.DisplayListener screens = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { openPanel(); }
+        @Override public void onDisplayRemoved(int id) { }
+        @Override public void onDisplayChanged(int id) { if (panel == null) openPanel(); }
+    };
+
+    /**
+     * The handheld's own second screen, if it has one. Not a television: that
+     * shows the game.
+     */
+    private Display secondScreen() {
+        Display mine = getWindowManager().getDefaultDisplay();
+        for (Display d : getSystemService(DisplayManager.class).getDisplays()) {
+            if (d.getDisplayId() == mine.getDisplayId() || d.getDisplayId() == Display.DEFAULT_DISPLAY
+                || d.getState() == Display.STATE_OFF || (d.getFlags() & Display.FLAG_PRIVATE) != 0)
+                continue;
+            int type = 0;               // Display.TYPE_...: 1 built in, 2 external, 4 simulated, 5 another app's
+            try {
+                type = (Integer) Display.class.getMethod("getType").invoke(d);
+            } catch (Exception e) {
+                // not to be had: its shape alone says what it is
+            }
+            DisplayMetrics m = new DisplayMetrics();
+            d.getRealMetrics(m);
+            float wide = Math.max(m.widthPixels, m.heightPixels) / (float) Math.max(1, Math.min(m.widthPixels, m.heightPixels));
+            boolean use = type == 1 || type == 4 || type != 5 && wide < 1.5f;
+            tell("screen " + d.getDisplayId() + ": " + d.getName() + ", " + m.widthPixels + "x" + m.heightPixels + ", type " + type
+                 + ", flags " + Integer.toHexString(d.getFlags()) + (use ? "" : ": not used"));
+            if (use)
+                return d;
+        }
+        return null;
+    }
+
+    private void openPanel() {
+        if (panel != null || panelClosed || !started || mBrokenLibraries
+            || getSharedPreferences("nolf", Context.MODE_PRIVATE).getInt("panel", 1) == 0)
+            return;
+        Display d = secondScreen();
+        if (d == null)
+            return;
+        try {
+            Panel p = new Panel(this, d, NolfActivity::nativePanelTouch, () -> { panelClosed = true; closePanel(); });
+            p.setOnDismissListener(x -> { if (panel == p) { panel = null; nativePanel(false); } });
+            p.show();
+            panel = p;
+            nativePanel(true);
+            tell("second screen: open");
+        } catch (RuntimeException e) {
+            tell("second screen: " + e);
+        }
+    }
+
+    private void closePanel() {
+        if (panel != null)
+            panel.dismiss();
+    }
+
+    private boolean started;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        started = true;
+        getSystemService(DisplayManager.class).registerDisplayListener(screens, null);
+        openPanel();
+    }
+
+    @Override
+    protected void onStop() {
+        started = false;
+        getSystemService(DisplayManager.class).unregisterDisplayListener(screens);
+        closePanel();
+        super.onStop();
+    }
+
+    /** From the game, on its own thread (nolfplat_panel.cpp). */
+    public void panelState(byte[] text) {
+        runOnUiThread(() -> { if (panel != null) panel.face.state(text); });
+    }
+
+    public void panelPicture(byte[] name, int w, int h, int[] pixels) {
+        runOnUiThread(() -> { if (panel != null) panel.face.picture(name, w, h, pixels); });
     }
 
     @Override

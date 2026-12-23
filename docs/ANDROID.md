@@ -199,6 +199,42 @@ Over the picture the app writes what a frame took. "NOLF Controller" turns that
 off, or adds what the game reads: the sticks, the mouse, the turning keys, the
 last key and the device it came from. On a PC it is `NOLF_READOUT=1`, or 2.
 
+### The second screen
+
+On a handheld with a second screen of its own (the AYN Thor) `Panel.java` puts
+there what the game otherwise keeps behind keys: health, armour and
+ammunition; the weapons and gadgets carried, and the ammunition for the one in
+hand, to change to by touch; the objectives; the last things said, read and
+announced; quick save and quick load (load asks for a second tap); and, in a
+conversation that wants an answer, the answers. It is an Android
+`Presentation`, open while the game is in front.
+
+- **The controller stays the game's.** On Android the buttons go to the screen
+  touched last. The panel's window cannot have the focus
+  (`FLAG_NOT_FOCUSABLE`), so touching it does not take them.
+- **Which screen.** One that is built in, or simulated for tests; of one
+  Android does not say is built in, only a squarish one, since a television
+  should go on showing the game (`NolfActivity.secondScreen`). `nolf.log` lists the
+  screens found. A device with one screen has no panel and does no work for it.
+- **What it says** is written by the game ten times a second as lines of text
+  and passed on when it has changed (`src/modern/cshell/p7_panel.cpp`,
+  `native/plat/nolfplat_panel.cpp`); the pictures are the game's own, sent once
+  each. What is touched comes back as text and is done on the game's thread by
+  the commands the player's own keys have.
+- **Off:** the cross at its top right, until the game's next start; or for good
+  in "NOLF Controller", which has the choice on a device with two screens.
+
+On a PC, `NOLF_PANEL=<folder>` writes the state to `<folder>/state`, and each line
+put in `<folder>/touch` is something touched. The emulator has a second screen
+after `adb shell settings put global overlay_display_devices 1240x1080/420`.
+
+### Text
+
+The game's letters are pictures made for 640x480. They are drawn again larger
+to go with the screen (M-P3-23 in `docs/MODERN.md`; `UITextScale` in
+`nolfcmds.txt` or the console sets how large, 1 being their old share of the
+screen). The English game asks Windows for no font of its own.
+
 ### The movies
 
 `native/plat/nolfplat_bink.cpp` is the `Binkw32.dll` the engine asks for, with

@@ -5,6 +5,13 @@
 #include "stdafx.h"
 #include "Subtitle.h"
 #include "InterfaceMgr.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p7_panel.h"
+
+// M-P7-10: a subtitle's text, for the second screen's list, until the player
+// is near enough to hear it.
+static char s_szP7Spoken[600];
+#endif
 
 VarTrack	g_vtSubtitles;
 VarTrack	g_vtSubtitleMaxDist;
@@ -90,6 +97,9 @@ void CSubtitle::Show(int nStringId, LTVector vSpeakerPos, LTFLOAT fRadius, LTFLO
 {
 	HSTRING hText = g_pLTClient->FormatString(nStringId);
 	if (!hText) return;
+#ifdef NOLFSRC_MODERN
+	strncpy(s_szP7Spoken, g_pLTClient->GetStringData(hText), sizeof(s_szP7Spoken) - 1);	// M-P7-10
+#endif
 
 	
 	m_vSpeakerPos = vSpeakerPos;
@@ -190,6 +200,23 @@ void CSubtitle::Clear()
 void CSubtitle::Draw()
 {
 	if (!m_bVisible) return;
+#ifdef NOLFSRC_MODERN
+	// M-P7-10 (whether or not subtitles are on)
+	if (s_szP7Spoken[0])
+	{
+		LTVector vEar;
+		LTBOOL bInClient;
+		LTRotation rEar;
+		g_pLTClient->GetListener(&bInClient, &vEar, &rEar);
+
+		LTVector vAway = m_vSpeakerPos - vEar;
+		if (m_vSpeakerPos == LTVector(0, 0, 0) || g_pGameClientShell->IsUsingExternalCamera() || vAway.Mag() <= m_fRadius)
+		{
+			P7Panel_AddLine(P7PANEL_SPOKEN, s_szP7Spoken);
+			s_szP7Spoken[0] = 0;
+		}
+	}
+#endif
 	if (g_vtSubtitles.GetFloat() == 0.0f) return;
 
 	// Show subtitles if conversations in range)...

@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -16,7 +17,8 @@ import android.widget.Toast;
 /**
  * "NOLF Controller": what the game reads from the controller, to see that it
  * is right, and to choose the right stick by hand where it is not. The game's
- * log is sent from here as well.
+ * log is sent from here as well, and what shows over the game and on a second
+ * screen is chosen here.
  */
 public class PadActivity extends Activity {
     private static final String[] CHOICES = { "automatic", "first pair", "second pair" };
@@ -34,6 +36,10 @@ public class PadActivity extends Activity {
                 return true;
             if (e.getY() < v.getHeight() * 0.14f && e.getX() > v.getWidth() * 0.7f)
                 sendLog();
+            else if (e.getY() < v.getHeight() * 0.8f)
+                return true;
+            else if (screens() > 1 && e.getY() < v.getHeight() * 0.9f)
+                getSharedPreferences("nolf", MODE_PRIVATE).edit().putInt("panel", 1 - panel()).commit();
             else if (e.getX() < v.getWidth() / 2f)
                 sticks.choose(this, (sticks.chosen() + 1) % CHOICES.length);
             else
@@ -56,6 +62,15 @@ public class PadActivity extends Activity {
     private static final String[] NUMBERS = { "off", "speed", "speed and controller" };
     private int numbers() {
         return getSharedPreferences("nolf", MODE_PRIVATE).getInt("numbers", 1);
+    }
+
+    /** Weapons, objectives and messages on the second screen (Panel), or not. */
+    private int panel() {
+        return getSharedPreferences("nolf", MODE_PRIVATE).getInt("panel", 1);
+    }
+
+    private int screens() {
+        return getSystemService(DisplayManager.class).getDisplays().length;
     }
 
     @Override
@@ -111,7 +126,7 @@ public class PadActivity extends Activity {
             c.drawText(device, t, t * 4, p);
             stick(c, "Left", w * 0.2f, h * 0.45f, h * 0.18f, o[Sticks.LX], o[Sticks.LY]);
             stick(c, "Right", w * 0.5f, h * 0.45f, h * 0.18f, o[Sticks.RX], o[Sticks.RY]);
-            c.drawText(String.format("Triggers  L %.2f   R %.2f      Button  %s", o[Sticks.LT], o[Sticks.RT], key), t, h * 0.83f, p);
+            c.drawText(String.format("Triggers  L %.2f   R %.2f      Button  %s", o[Sticks.LT], o[Sticks.RT], key), t, h * 0.78f, p);
             float y = t * 5.5f;
             for (String s : axes.split("\n"))
                 c.drawText(s, w * 0.75f, y += t * 1.2f, p);
@@ -119,9 +134,11 @@ public class PadActivity extends Activity {
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Send the log  (tap here)", w - t, t * 2, p);
             p.setTextAlign(Paint.Align.LEFT);
-            c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "  (tap to change)", t, h * 0.93f, p);
+            if (screens() > 1)
+                c.drawText("Second screen in the game: " + (panel() == 1 ? "on" : "off") + "  (tap to change)", t, h * 0.86f, p);
+            c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "  (tap to change)", t, h * 0.95f, p);
             p.setTextAlign(Paint.Align.RIGHT);
-            c.drawText("Numbers in the game: " + NUMBERS[numbers()] + "  (tap to change)", w - t, h * 0.93f, p);
+            c.drawText("Numbers in the game: " + NUMBERS[numbers()] + "  (tap to change)", w - t, h * 0.95f, p);
             p.setTextAlign(Paint.Align.LEFT);
         }
     }
