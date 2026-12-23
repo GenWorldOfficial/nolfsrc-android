@@ -128,7 +128,8 @@ phone.
   unsynchronised) and ran at 5 frames a second on the phone. Now the whole
   frame is noted and its vertices go to OpenGL in one piece, into a buffer the
   GPU is done with (`gu_Flush`, `gu_Upload` in `gles_device.cpp`), as PPSSPP
-  does on these GPUs. Not yet timed on a phone.
+  does on these GPUs. 60 frames a second at 1920x1080 on a Snapdragon 8 Gen 2:
+  2 to 6 ms of each is the game, under 1 OpenGL's, the rest waits for the screen.
 - **Measuring.** The numbers written over the game (below) split a frame into
   the game, OpenGL's parts and the wait for the screen; `nolf.log` gets a line
   of them every ten seconds.
@@ -156,6 +157,23 @@ What the game's files do not use is left out (embellishments, inversions,
 sequence tracks). `NOLF_MUSICLOG=1` tells what is played and when;
 `native/tests/music.cpp` plays a theme to a .wav file without the game. It
 was checked by its files' own rules, not yet side by side with Microsoft's.
+
+It runs on the sound's thread under a lock the game takes too, so a loop in it
+that does not end stops both, the picture and the sound at once. There was one:
+the time of the next pattern was kept as a sum with the segment's start, which
+may be any fraction, and rounding could leave it a hair before the change it had
+just gone up to. Times inside a segment are whole ticks now (`music <directory>
+check` tries every segment from many starts).
+
+### When it stops
+
+`nolf.log` has a crash's place (`OnCrash` in `native/host/image.cpp`) and, when
+the game has not asked for a message or read a file for ten seconds, where it
+and the sound's thread are (`Watch`). The last run's log is kept as
+`nolf-previous.log`; the new one begins with the app's version, the device, and
+how the last run ended as Android has it. Places in `libmain.so` are offsets:
+`llvm-symbolizer` with the unstripped one of the same version
+(`out/android/main`) names them.
 
 ### The controller on Android
 

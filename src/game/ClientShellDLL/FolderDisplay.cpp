@@ -481,6 +481,17 @@ RMode CFolderDisplay::GetRendererModeStruct(int nRendererIndex, int nResolutionI
 {
 	// Copy the renderer information from the renderer structure to the temporary RMode structure
 	RMode mode;
+#ifdef NOLFSRC_MODERN
+	// Nothing selected, on a screen smaller than every mode listed: the mode
+	// in use, which is then left as it is
+	if (nRendererIndex < 0 || nRendererIndex >= (int)m_rendererArray.GetSize() ||
+		nResolutionIndex < 0 || nResolutionIndex >= (int)m_rendererArray[nRendererIndex].m_resolutionArray.GetSize())
+	{
+		g_pLTClient->GetRenderMode(&mode);
+		mode.m_pNext = LTNULL;
+		return mode;
+	}
+#endif
 	mode.m_bHardware=m_rendererArray[nRendererIndex].m_bHardware;
 
 	_mbscpy((unsigned char*)mode.m_RenderDLL, (const unsigned char*)m_rendererArray[nRendererIndex].m_renderDll);
@@ -739,6 +750,14 @@ FolderDisplayResolution CFolderDisplay::GetCurrentSelectedResolution()
 	_ASSERT(nRendererIndex >= 0 && nResolutionIndex >= 0);
 	if (nRendererIndex >= 0 && nResolutionIndex >= 0)
 		return m_rendererArray[nRendererIndex].m_resolutionArray[nResolutionIndex];
+#ifdef NOLFSRC_MODERN
+	else if (m_rendererArray.GetSize() == 0 || m_rendererArray[0].m_resolutionArray.GetSize() == 0)
+	{
+		FolderDisplayResolution none;	// (no mode is listed)
+		memset(&none, 0, sizeof(none));
+		return none;
+	}
+#endif
 	else
 		return m_rendererArray[0].m_resolutionArray[0];
 }
@@ -748,6 +767,10 @@ FolderDisplayResolution CFolderDisplay::GetCurrentSelectedResolution()
 void CFolderDisplay::SetCurrentCtrlResolution(FolderDisplayResolution resolution)
 {
 	int nCurrentRenderer=m_pRendererCtrl->GetSelIndex();
+#ifdef NOLFSRC_MODERN
+	if (nCurrentRenderer < 0 || nCurrentRenderer >= (int)m_rendererArray.GetSize())
+		return;
+#endif
 
 	// Go through the resolutions searching for a match
 	unsigned int i;

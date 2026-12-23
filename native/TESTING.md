@@ -107,8 +107,9 @@ Get the source as in section 2, then:
     python3 native/tools/setupdata.py ~/nolf-game out/native64
     NOLF_DIR=~/nolf-game ./out/native64/nolf
 
-Saves and settings are shared with the 32-bit version. If it crashes, the
-end of `nolf.log` says where: send that.
+Saves and settings are shared with the 32-bit version. If it crashes, or
+stands still for ten seconds, the end of `nolf.log` says where: send that.
+Once the game is started again it is `nolf-previous.log`.
 
 ## 8. Android
 
@@ -129,7 +130,10 @@ On the device (Android 11 or later, 64-bit ARM):
 
 A controller works by itself (Options, Controls has its page). Touching the
 screen in a level brings up touch controls; using the controller puts them
-away. `nolf.log` in the game folder says what happened. The numbers written
+away. `nolf.log` in the game folder says what happened (and
+`nolf-previous.log` what did in the run before): where a crash was, and where
+the game was when it had not moved for ten seconds. "Send the log" at the top
+right of the app "NOLF Controller" sends both. The numbers written
 over the game show what each frame takes; the app "NOLF Controller" (lower right
 of its screen) turns them off, or adds what is read from the controller.
 

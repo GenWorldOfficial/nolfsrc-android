@@ -834,7 +834,10 @@ struct Event {
 
 struct Playing {                            // a track of patterns in a segment being played
     int                 nStyles, nCommands;
-    double              fNext;              // where the next pattern goes
+    int                 nNext;              // where the next pattern goes, from the segment's start: whole
+                                            // ticks, as every time in a segment is (a segment starts at
+                                            // any time at all, and a sum of the two rounds: a change that
+                                            // is always a hair ahead would be gone up to for ever)
 };
 
 struct State {                              // one playing of a segment
@@ -1171,7 +1174,7 @@ static void Compose(State& s, Style& style, Pattern& pat, double fAt, double fUn
         if (ref.nPart < 0)
             continue;
         const Part& part = style.parts[ref.nPart];
-        int nLength = part.nLength > 0 ? part.nLength : pat.nLength;
+        int nLength = std::max(part.nLength > 0 ? part.nLength : pat.nLength, 1);
         for (double fPart = fAt; fPart < fAt + pat.nLength && fPart < fUntil; fPart += nLength)
         {
             int nVar = -1, nOf = __builtin_popcount(part.nVariations);
@@ -1238,7 +1241,6 @@ static void Compose(State& s, Style& style, Pattern& pat, double fAt, double fUn
 static void ComposeAhead(State& s, double fUntil)
 {
     const Segment& seg = *s.pSeg;
-    double fPassEnd = s.fStart + seg.nLength;
     size_t nBefore = s.events.size();
 
     if (!s.bComposed)                       // at the start of each time through it
@@ -1247,7 +1249,7 @@ static void ComposeAhead(State& s, double fUntil)
         s.tracks.clear();
         for (size_t i = 0; i < seg.styles.size(); i++)
         {
-            Playing p{ (int)i, -1, s.fStart };
+            Playing p{ (int)i, -1, 0 };
             for (size_t k = 0; k < seg.commands.size(); k++)
                 if (seg.commands[k].nGroup & seg.styles[i].nGroup)
                 {
@@ -1266,22 +1268,22 @@ static void ComposeAhead(State& s, double fUntil)
         }
     }
     for (Playing& p : s.tracks)
-        while (p.fNext < fPassEnd && p.fNext < fUntil)
+        while (p.nNext < seg.nLength && s.fStart + p.nNext < fUntil)
         {
-            double t = p.fNext - s.fStart;
+            const int t = p.nNext;
             const StyleAt* pStyle = At(seg.styles[p.nStyles].items, t);
             if (!pStyle)
             {
-                p.fNext = fPassEnd;
+                p.nNext = seg.nLength;
                 break;
             }
             Style&   style = *pStyle->pStyle;
             Pattern* pPat = NULL;
             // it ends early when the style or the groove changes
-            double   fChange = fPassEnd;
+            int      nChange = seg.nLength;
             for (const StyleAt& i : seg.styles[p.nStyles].items)
                 if (i.nTime > t)
-                    fChange = std::min(fChange, s.fStart + i.nTime);
+                    nChange = std::min(nChange, (int)i.nTime);
             if (seg.nMotif >= 0)
                 pPat = &style.patterns[seg.nMotif];
             else
@@ -1294,7 +1296,7 @@ static void ComposeAhead(State& s, double fUntil)
                         nGroove = std::min(std::max(c->nGroove + Chance(c->nRange), 1), 100);
                     for (const Command& c : cmds)
                         if (c.nTime > t)
-                            fChange = std::min(fChange, s.fStart + c.nTime);
+                            nChange = std::min(nChange, (int)c.nTime);
                 }
                 std::vector<Pattern*> fit;
                 int nNear = 1000;
@@ -1316,11 +1318,11 @@ static void ComposeAhead(State& s, double fUntil)
             }
             if (!pPat)
             {
-                p.fNext = fChange;
+                p.nNext = nChange;
                 continue;
             }
-            Compose(s, style, *pPat, p.fNext, fChange);
-            p.fNext = std::min(p.fNext + pPat->nLength, fChange);
+            Compose(s, style, *pPat, s.fStart + p.nNext, s.fStart + nChange);
+            p.nNext = std::min(p.nNext + std::max(pPat->nLength, 1), nChange);
         }
     if (s.events.size() != nBefore)
         std::stable_sort(s.events.begin(), s.events.end(), [](const Event& a, const Event& b) { return a.fTime < b.fTime; });
@@ -1467,7 +1469,7 @@ static void Advance(double fTicks)
     while (!s_Primary.empty() && s_Primary[0]->fEnd <= fUntil)
     {
         State& s = *s_Primary[0];
-        if (s.fEnd < s.fStart + s.pSeg->nLength || s.nLeft)
+        if (s.fEnd < s.fStart + s.pSeg->nLength - 0.5 || s.nLeft)
             Cut(s);
         else
             Say(MUS_SEGEND, s.nID);

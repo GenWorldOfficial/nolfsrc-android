@@ -7,6 +7,12 @@
 // <intensity>@<s> changes to it after so many seconds, with the control
 // file's transition; "m:<style>:<motif>@<s>" plays a motif then. File names
 // in the directory are in capitals. NOLF_MUSICLOG=1 tells what is played.
+//
+//   music <directory> check
+//
+// composes each of its segments from many places in time, none of them a
+// whole tick: it once came to a place it could not go on from (alarm() ends
+// the program there).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,7 +21,9 @@
 #include "../plat/nolfplat_music.cpp"
 
 #include <fstream>
+#include <dirent.h>
 #include <iterator>
+#include <unistd.h>
 #include <sstream>
 
 static std::string s_Dir;
@@ -70,8 +78,46 @@ static int LoadFile(std::string sName)
     return s_Loaded[sName] = id;
 }
 
+static int Check()
+{
+    int n = 0;
+    std::vector<std::string> names;
+    if (DIR* d = opendir(s_Dir.c_str()))
+        while (dirent* e = readdir(d))
+            names.push_back(Upper(e->d_name));
+    for (auto& name : names)
+    {
+        if (name.size() < 4 || name.substr(name.size() - 4) != ".SGT" || !LoadFile(name))
+            continue;
+        auto pSeg = Find<Segment>(LoadFile(name));
+        n++;
+        fprintf(stderr, "%s\n", name.c_str());
+        alarm(20);
+        for (int i = 0; i < 200; i++)
+        {
+            State s;
+            s.nID = 1;
+            s.pSeg = pSeg;
+            s.fStart = 1000 + Random(1u << 31) / 977.0;
+            s.fEnd = s.fStart + pSeg->nLength;
+            for (double t = s.fStart; t < s.fEnd; t += PPQ)
+            {
+                ComposeAhead(s, t + LOOKAHEAD);
+                s.events.clear();
+            }
+        }
+    }
+    printf("%d segments: none stops\n", n);
+    return n ? 0 : 1;
+}
+
 int main(int argc, char** argv)
 {
+    if (argc == 3 && !strcmp(argv[2], "check"))
+    {
+        s_Dir = argv[1];
+        return Check();
+    }
     if (argc < 5)
         return 2;
     s_Dir = argv[1];

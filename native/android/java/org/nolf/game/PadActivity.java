@@ -2,6 +2,7 @@ package org.nolf.game;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -10,10 +11,12 @@ import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.Toast;
 
 /**
  * "NOLF Controller": what the game reads from the controller, to see that it
- * is right, and to choose the right stick by hand where it is not.
+ * is right, and to choose the right stick by hand where it is not. The game's
+ * log is sent from here as well.
  */
 public class PadActivity extends Activity {
     private static final String[] CHOICES = { "automatic", "first pair", "second pair" };
@@ -29,7 +32,9 @@ public class PadActivity extends Activity {
         screen.setOnTouchListener((v, e) -> {
             if (e.getActionMasked() != MotionEvent.ACTION_DOWN)
                 return true;
-            if (e.getX() < v.getWidth() / 2f)
+            if (e.getY() < v.getHeight() * 0.14f && e.getX() > v.getWidth() * 0.7f)
+                sendLog();
+            else if (e.getX() < v.getWidth() / 2f)
                 sticks.choose(this, (sticks.chosen() + 1) % CHOICES.length);
             else
                 getSharedPreferences("nolf", MODE_PRIVATE).edit().putInt("numbers", (numbers() + 1) % NUMBERS.length).commit();
@@ -37,6 +42,14 @@ public class PadActivity extends Activity {
             return true;
         });
         setContentView(screen);
+    }
+
+    private void sendLog() {
+        Intent i = LogProvider.send(this);
+        if (i != null)
+            startActivity(i);
+        else
+            Toast.makeText(this, "No log yet: start the game once first", Toast.LENGTH_LONG).show();
     }
 
     /** What is written over the game: nothing, its speed, that and the controller. */
@@ -94,7 +107,7 @@ public class PadActivity extends Activity {
             c.drawColor(Color.rgb(20, 40, 110));
             p.setTextSize(t);
             p.setColor(Color.WHITE);
-            c.drawText("What NOLF reads from the controller. Each dot should follow its stick and rest in the middle.", t, t * 2, p);
+            c.drawText("What NOLF reads from the controller: each dot follows its stick.", t, t * 2, p);
             c.drawText(device, t, t * 4, p);
             stick(c, "Left", w * 0.2f, h * 0.45f, h * 0.18f, o[Sticks.LX], o[Sticks.LY]);
             stick(c, "Right", w * 0.5f, h * 0.45f, h * 0.18f, o[Sticks.RX], o[Sticks.RY]);
@@ -103,8 +116,13 @@ public class PadActivity extends Activity {
             for (String s : axes.split("\n"))
                 c.drawText(s, w * 0.75f, y += t * 1.2f, p);
             p.setColor(Color.rgb(255, 210, 0));
-            c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "  (tap here to change)", t, h * 0.93f, p);
-            c.drawText("Numbers in the game: " + NUMBERS[numbers()] + "  (tap here to change)", w * 0.5f, h * 0.93f, p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            c.drawText("Send the log  (tap here)", w - t, t * 2, p);
+            p.setTextAlign(Paint.Align.LEFT);
+            c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "  (tap to change)", t, h * 0.93f, p);
+            p.setTextAlign(Paint.Align.RIGHT);
+            c.drawText("Numbers in the game: " + NUMBERS[numbers()] + "  (tap to change)", w - t, h * 0.93f, p);
+            p.setTextAlign(Paint.Align.LEFT);
         }
     }
 }

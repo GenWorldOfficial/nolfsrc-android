@@ -20,6 +20,10 @@
 #include <android/log.h>
 #endif
 
+volatile unsigned plat_nMoves;
+volatile int      plat_nSoundThread;
+volatile bool     plat_bWaiting;
+
 // ---- logging ---------------------------------------------------------------------------
 
 void plat_Log(const char* pFormat, ...)
@@ -34,8 +38,9 @@ void plat_Log(const char* pFormat, ...)
 #endif
     fprintf(stderr, "%s\n", buf);
     fflush(stderr);
-    // and nolf.log in the directory it runs in (the game directory), new each run
-    static FILE* s_pLog = fopen("nolf.log", "w");
+    // and nolf.log in the directory it runs in (the game directory), new each
+    // run: the last one's is kept beside it, to be read after a crash
+    static FILE* s_pLog = (rename("nolf.log", "nolf-previous.log"), fopen("nolf.log", "w"));
     if (s_pLog)
     {
         fprintf(s_pLog, "%s\n", buf);
@@ -74,6 +79,7 @@ int MessageBox(HWND, const char* pText, const char* pCaption, UINT nType)
     plat_Log("[%s] %s", pCaption ? pCaption : "", pText ? pText : "");
     if (getenv("NOLF_NOMSGBOX"))            // tests: nobody to press OK
         return (nType & 0x0F) == MB_YESNO ? IDYES : IDOK;
+    struct Waiting { Waiting() { plat_bWaiting = true; } ~Waiting() { plat_bWaiting = false; } } waiting;
     Uint32 flags = (nType & 0xF0) == MB_ICONSTOP ? SDL_MESSAGEBOX_ERROR :
                    (nType & 0xF0) == MB_ICONEXCLAMATION ? SDL_MESSAGEBOX_WARNING : SDL_MESSAGEBOX_INFORMATION;
     // Yes/no and the like get buttons; the answer is the first one's
@@ -505,6 +511,7 @@ extern "C" HANDLE CreateFileA(const char* pName, DWORD nAccess, DWORD, void*, DW
     case 5: flags |= O_TRUNC; break;                    // TRUNCATE_EXISTING
     default: break;                                     // OPEN_EXISTING
     }
+    plat_nMoves++;
     std::string p = plat_Path(pName);
     int fd = open(p.c_str(), flags, 0644);
     if (fd < 0)
@@ -538,6 +545,7 @@ extern "C" BOOL ReadFile(HANDLE h, void* pBuf, DWORD n, DWORD* pRead, void*)
     PlatHandle* ph = (PlatHandle*)h;
     if (!ph || h == INVALID_HANDLE_VALUE || ph->eKind != PlatHandle::FILE_)
         return FALSE;
+    plat_nMoves++;
     ssize_t r = read(((PlatFile*)ph)->fd, pBuf, n);
     if (pRead)
         *pRead = r > 0 ? (DWORD)r : 0;

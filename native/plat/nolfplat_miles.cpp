@@ -24,6 +24,10 @@
 #include <math.h>
 #include <map>
 #include <mutex>
+#ifdef __linux__
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
 #include <set>
 #include <string>
 #include <vector>
@@ -225,7 +229,8 @@ void Source::Decode()
             bEnd = true;
             return;
         }
-        raw.erase(raw.begin(), raw.begin() + info.frame_bytes);
+        // (never nothing: what asks for a frame asks until there is one)
+        raw.erase(raw.begin(), raw.begin() + (info.frame_bytes || raw.size() < 8192 ? info.frame_bytes : 1));
         if (n && info.channels == nChannels)
             out.insert(out.end(), pcm, pcm + n * nChannels);
     }
@@ -721,6 +726,9 @@ static void SDLCALL Mix(void*, Uint8* pOut, int nBytes)
 {
     static std::vector<float> mix, tmp;
     int nFrames = nBytes / 4;
+#ifdef __linux__
+    plat_nSoundThread = (int)syscall(SYS_gettid);
+#endif
     mix.assign(nFrames * 2, 0.0f);
     tmp.resize(nFrames * 2);
     float g;

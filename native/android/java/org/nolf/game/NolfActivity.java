@@ -1,11 +1,15 @@
 package org.nolf.game;
 
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.Context;
+import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
 import org.libsdl.app.SDLActivity;
@@ -22,10 +26,35 @@ public class NolfActivity extends SDLActivity {
             Os.setenv("TMPDIR", getCacheDir().getPath(), true);
             Os.setenv("NOLF_KEEPFOCUS", "1", true);     // SDL holds the game while it is away
             Os.setenv("NOLF_READOUT", "" + getSharedPreferences("nolf", Context.MODE_PRIVATE).getInt("numbers", 1), true);
+            Os.setenv("NOLF_ABOUT", about(), true);
+            Os.setenv("NOLF_LASTRUN", lastRun(), true);
         } catch (Exception e) {
             android.util.Log.e("nolf", "setenv", e);
         }
         super.onCreate(state);
+    }
+
+    private String about() throws Exception {
+        return "version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName + " on "
+            + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.HARDWARE + "), Android " + Build.VERSION.RELEASE
+            + ", " + new Date();
+    }
+
+    /** How the game's last run ended, as Android has it: a crash, no memory, closed by hand... */
+    private String lastRun() {
+        ActivityManager am = getSystemService(ActivityManager.class);
+        for (ApplicationExitInfo i : am.getHistoricalProcessExitReasons(getPackageName(), 0, 0)) {
+            if (!i.getProcessName().endsWith(":game"))
+                continue;
+            String[] why = { "unknown", "it left by itself", "signal", "low memory", "crash (Java)", "crash (native)",
+                             "not responding", "did not start", "permission changed", "too much used", "closed by the user",
+                             "stopped", "something it needs died", "other" };
+            int r = i.getReason();
+            return "ended " + new Date(i.getTimestamp()) + ": " + (r >= 0 && r < why.length ? why[r] : "reason " + r)
+                + ", status " + i.getStatus() + ", " + i.getPss() / 1024 + " MB"
+                + (i.getDescription() != null ? ", " + i.getDescription() : "");
+        }
+        return "none known";
     }
 
     private static native void nativeSticks(float lx, float ly, float rx, float ry, float lt, float rt);

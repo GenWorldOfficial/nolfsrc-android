@@ -37,6 +37,7 @@ extern "C" __attribute__((stdcall)) int WinMain(HINSTANCE hInstance, HINSTANCE h
 
 // the platform layer's (native/plat): a game-directory path in any case
 std::string plat_Path(const char* pWin);
+void plat_Log(const char* pFormat, ...);
 std::string plat_ExeDir();                      // the program's
 
 // nolfcmds.txt as one line, without the program's name it may start with.
@@ -146,6 +147,14 @@ int main(int argc, char** argv)
             fprintf(stderr, "nolf: cannot enter NOLF_DIR %s\n", dir);
             return 1;
         }
+
+#ifdef __ANDROID__
+    // what the log of a crash is read with (NolfActivity's)
+    if (const char* about = getenv("NOLF_ABOUT"))
+        plat_Log("nolf: %s", about);
+    if (const char* last = getenv("NOLF_LASTRUN"))
+        plat_Log("nolf: the last run (nolf-previous.log): %s", last);
+#endif
 
     std::string cmd;
     for (int i = 1; i < argc; i++)

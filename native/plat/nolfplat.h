@@ -24,6 +24,14 @@
 // Logging: stderr, and the Android log where there is one.
 void plat_Log(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
 
+// The report of a freeze (host/image.cpp's watch). The game moves while it
+// asks for messages and reads files; the thread that mixes the sound says
+// which it is; and there is nothing to watch while the app is away or a
+// message box waits.
+extern volatile unsigned plat_nMoves;
+extern volatile int      plat_nSoundThread;     // gettid's, or 0
+extern volatile bool     plat_bWaiting;
+
 // A Windows path ("Interface\\Menu\\x.pcx", "C:\\Games\\NOLF") as this
 // system's: backslashes made slashes, a drive letter dropped, and each part
 // matched to what exists without regard to case (as Windows matches it).

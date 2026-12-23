@@ -100,6 +100,7 @@ public class StartActivity extends Activity {
         if (started)
             return;
         started = true;
+        prefs().edit().putString("dir", dir.getPath()).apply();      // (for LogProvider, too)
         startActivity(new Intent(this, NolfActivity.class).putExtra("dir", dir.getPath())
                       .putExtra("args", getIntent().getStringExtra("args")));   // more for the engine: tests
         finish();

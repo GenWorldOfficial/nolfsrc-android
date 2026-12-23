@@ -4127,6 +4127,15 @@ void CInterfaceMgr::OnLButtonDown(int x, int y)
 			int relY = y - g_pInterfaceResMgr->GetYOffset();
 			m_FolderMgr.OnLButtonDown(relX,relY);
 		}	break;
+#ifdef NOLF_NATIVE
+	case GS_POPUP:
+		{
+			// A finger is the mouse here, and has only this button: a tap
+			// closes a popup
+			if (m_PopupText.IsVisible())
+				m_PopupText.Clear();
+		}	break;
+#endif
 	case GS_SPLASHSCREEN:
 		{
 			// They pressed a mouse button - end splash screen...

@@ -4,8 +4,10 @@
 #include "low.h"
 
 #include <algorithm>
+#include <atomic>
 #include <dlfcn.h>
 #include <elf.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <mutex>
 #include <pthread.h>
@@ -16,12 +18,17 @@
 #include <string>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
+#include <sys/uio.h>
 #include <ucontext.h>
 #include <unistd.h>
 #include <unordered_map>
 #include <vector>
 
 void plat_Log(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
+extern volatile unsigned plat_nMoves;       // (nolfplat.h)
+extern volatile int      plat_nSoundThread;
+extern volatile bool     plat_bWaiting;
 
 struct Image {
     std::string sFile, sName;
@@ -265,11 +272,13 @@ void* image_Symbol(Image* m, const char* pName)
 // ---- threads --------------------------------------------------------------------------------------
 
 static pthread_t s_GameThread;
+static int       s_nGameThread;             // gettid's
 
 struct RunLow { int (*pFn)(void*); void* pArg; int nResult; };
 static void* RunLowMain(void* p)
 {
     RunLow* r = (RunLow*)p;
+    s_nGameThread = (int)syscall(SYS_gettid);
     r->nResult = r->pFn(r->pArg);
     return NULL;
 }
@@ -348,30 +357,69 @@ bool image_Describe(uintptr_t n, char* pBuf, int nBuf)
     return false;
 }
 
-// SIGUSR1 only asks where the game is.
-static void OnCrash(int nSig, siginfo_t* si, void* pv)
+// Two words of memory that may not be there: a stack that is broken.
+static bool Peek(uintptr_t n, uintptr_t* p)
 {
-    if (nSig == SIGUSR1 && !pthread_equal(pthread_self(), s_GameThread))
-    {
-        pthread_kill(s_GameThread, nSig);
-        return;
-    }
-    if (nSig != SIGUSR1)
-        signal(nSig, SIG_DFL);
-    const ucontext_t* u = (const ucontext_t*)pv;
+    struct iovec to = { p, 2 * sizeof(*p) }, from = { (void*)n, 2 * sizeof(*p) };
+    if (process_vm_readv(getpid(), &to, 1, &from, 1, 0) == (ssize_t)(2 * sizeof(*p)))
+        return true;
+    if (errno != ENOSYS && errno != EPERM)
+        return false;
+    memcpy(p, (void*)n, 2 * sizeof(*p));    // (a system without it: on trust)
+    return true;
+}
+
+// Where a thread is, and what called that, and so on: from its signal
+// handler, so no more than reading.
+struct Where { uintptr_t pc[32]; int n; uintptr_t stack[4096]; int nStack; };
+static void Walk(const ucontext_t* u, Where* w)
+{
 #if defined(__x86_64__)
     uintptr_t pc = (uintptr_t)u->uc_mcontext.gregs[REG_RIP], fp = (uintptr_t)u->uc_mcontext.gregs[REG_RBP],
-              sp = (uintptr_t)u->uc_mcontext.gregs[REG_RSP];
+              sp = (uintptr_t)u->uc_mcontext.gregs[REG_RSP], lr = 0;
 #else
-    uintptr_t pc = u->uc_mcontext.pc, fp = u->uc_mcontext.regs[29], sp = u->uc_mcontext.sp;
+    uintptr_t pc = u->uc_mcontext.pc, fp = u->uc_mcontext.regs[29], sp = u->uc_mcontext.sp, lr = u->uc_mcontext.regs[30];
 #endif
-    if (nSig == SIGUSR1)
-        plat_Log("nolf: is at");
-    else
-        plat_Log("nolf: crashed: %s at address %p", strsignal(nSig), si->si_addr);
-    char buf[512];
-    for (int i = 0; i < 24; i++)
+    const uintptr_t mask = ((uintptr_t)1 << 48) - 1;    // (a return address may be signed)
+    const int nMax = sizeof(w->pc) / sizeof(w->pc[0]);
+    w->n = 0;
+    w->pc[w->n++] = pc;
+    for (uintptr_t f[2]; w->n < nMax; sp = fp, fp = f[0])
     {
+        // the frames are on the thread's stack; stop when one is not
+        if (fp < sp || fp - sp > (16u << 20) || (fp & 7) || !Peek(fp, f) || !f[1])
+            break;
+        // (a function that calls nothing has no frame: its caller is only in lr)
+        if (w->n == 1 && lr && (lr & mask) != (f[1] & mask) && (lr & mask) != pc)
+            w->pc[w->n++] = lr & mask;
+        if (w->n < nMax)
+            w->pc[w->n++] = f[1] & mask;
+    }
+    // the stack itself, for when that ends at once (in a library built without
+    // frame pointers): as much as there is, a page at a time
+    w->nStack = 0;
+#if defined(__x86_64__)
+    sp = (uintptr_t)u->uc_mcontext.gregs[REG_RSP] & ~(uintptr_t)7;
+#else
+    sp = u->uc_mcontext.sp & ~(uintptr_t)7;
+#endif
+    while (w->n < 6 && w->nStack < (int)(sizeof(w->stack) / sizeof(w->stack[0])))
+    {
+        size_t n = std::min<size_t>(4096 - (sp & 4095), sizeof(w->stack) - w->nStack * sizeof(w->stack[0]));
+        struct iovec to = { w->stack + w->nStack, n }, from = { (void*)sp, n };
+        if (process_vm_readv(getpid(), &to, 1, &from, 1, 0) != (ssize_t)n)
+            break;
+        w->nStack += n / sizeof(w->stack[0]);
+        sp += n;
+    }
+}
+
+static void LogWhere(const Where& w)
+{
+    char buf[512];
+    for (int i = 0; i < w.n; i++)
+    {
+        uintptr_t pc = w.pc[i];
         if (!image_Describe(pc, buf, sizeof(buf)))
         {
             Dl_info d;
@@ -382,28 +430,119 @@ static void OnCrash(int nSig, siginfo_t* si, void* pv)
                 snprintf(buf, sizeof(buf), "%p", (void*)pc);
         }
         plat_Log("  %s", buf);
-        // the frames are on the game's stack; stop when one is not
-        if (fp < sp || fp - sp > (8u << 20) || (fp & 7))
-            break;
-        pc = ((uintptr_t*)fp)[1];
-        sp = fp;
-        fp = ((uintptr_t*)fp)[0];
     }
-    if (nSig != SIGUSR1)
+    // whatever looks like one of our own places in the stack
+    Dl_info us, d;
+    if (!w.nStack || !dladdr((void*)&LogWhere, &us))
+        return;
+    int nTold = 0;
+    for (int i = 0; i < w.nStack && nTold < 24; i++)
+    {
+        uintptr_t pc = w.stack[i] & (((uintptr_t)1 << 48) - 1);
+        if (image_Describe(pc, buf, sizeof(buf)))
+            ;
+        else if (pc > (uintptr_t)us.dli_fbase && dladdr((void*)pc, &d) && d.dli_fbase == us.dli_fbase)
+            snprintf(buf, sizeof(buf), "%s+0x%lx", strrchr(d.dli_fname, '/') ? strrchr(d.dli_fname, '/') + 1 : d.dli_fname,
+                     (unsigned long)(pc - (uintptr_t)d.dli_fbase));
+        else
+            continue;
+        nTold++;
+        plat_Log("  perhaps %s", buf);
+    }
+}
+
+static struct sigaction s_Before[32];       // whose the signals were (Android's own report)
+
+static void OnCrash(int nSig, siginfo_t* si, void* pv)
+{
+    if (nSig < 32)
+        sigaction(nSig, &s_Before[nSig], NULL);
+    alarm(5);                               // (if the report gets stuck, as the game may have)
+    plat_Log("nolf: crashed: %s at address %p, thread %d%s", strsignal(nSig), si->si_addr, (int)syscall(SYS_gettid),
+             pthread_equal(pthread_self(), s_GameThread) ? " (the game's)" :
+             (int)syscall(SYS_gettid) == plat_nSoundThread ? " (the sound's)" : "");
+    static Where w;                         // (it is big, and the stack may be what ran out)
+    Walk((const ucontext_t*)pv, &w);
+    LogWhere(w);
+    alarm(0);
+    if (si->si_code <= 0)                   // sent, not met: it does not come again by itself
         raise(nSig);
 }
+
+// ---- freezes: where the game is when it has not moved for a while
+
+static Where             s_Where;
+static std::atomic<bool> s_bWhere;
+
+static void OnWhere(int, siginfo_t*, void* pv)
+{
+    int e = errno;
+    Walk((const ucontext_t*)pv, &s_Where);
+    s_bWhere = true;
+    errno = e;
+}
+
+static void LogThread(const char* pWhose, int nThread)
+{
+    s_bWhere = false;
+    if (!nThread || syscall(SYS_tgkill, getpid(), nThread, SIGUSR2) != 0)
+        return;
+    for (int i = 0; i < 100 && !s_bWhere; i++)
+        usleep(10000);
+    plat_Log("nolf: %s is at%s", pWhose, s_bWhere ? "" : " a place it does not say");
+    if (s_bWhere)
+        LogWhere(s_Where);
+}
+
+static std::atomic<bool> s_bAsked;          // SIGUSR1 asks where the game is, on a PC
+
+static void* Watch(void*)
+{
+    const int STILL = 10;                   // seconds
+    unsigned nLast = plat_nMoves;
+    int      nStill = 0, nTold = 0;
+    for (;;)
+    {
+        sleep(1);
+        if (s_bAsked.exchange(false))
+            LogThread("the game", s_nGameThread);
+        unsigned n = plat_nMoves;
+        if (n != nLast || plat_bWaiting || !n)
+        {
+            if (nStill >= STILL)
+                plat_Log("nolf: it goes on, after %d s", nStill);
+            nLast = n;
+            nStill = 0;
+        }
+        else if (++nStill == STILL && nTold < 5)
+        {
+            nTold++;
+            plat_Log("nolf: the game has not moved for %d s", STILL);
+            LogThread("the game", s_nGameThread);
+            LogThread("the sound", plat_nSoundThread);
+        }
+    }
+}
+
+#ifndef __ANDROID__                         // (Java's there)
+static void OnAsked(int) { s_bAsked = true; }
+#endif
 
 void image_CatchCrashes()
 {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
     sa.sa_sigaction = OnCrash;
-    sa.sa_flags = SA_SIGINFO | SA_RESTART;
-    static const int s_Sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP,
-#ifndef __ANDROID__                     // (Java's there)
-                                  SIGUSR1
-#endif
-    };
+    sa.sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK;
+    static const int s_Sigs[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP };
     for (int n : s_Sigs)
-        sigaction(n, &sa, NULL);
+        sigaction(n, &sa, &s_Before[n]);
+    sa.sa_sigaction = OnWhere;
+    sigaction(SIGUSR2, &sa, NULL);
+#ifndef __ANDROID__
+    signal(SIGUSR1, OnAsked);
+#endif
+    pthread_t t;
+    if (!pthread_create(&t, NULL, Watch, NULL))
+        pthread_detach(t);
 }

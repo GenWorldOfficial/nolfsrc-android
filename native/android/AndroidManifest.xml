@@ -30,5 +30,8 @@
         <activity android:name=".NolfActivity" android:exported="false" android:launchMode="singleInstance"
             android:process=":game" android:screenOrientation="sensorLandscape" android:preferMinimalPostProcessing="true"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|colorMode|touchscreen" />
+        <!-- nolf.log, for the app the player sends it with -->
+        <provider android:name=".LogProvider" android:authorities="org.nolf.game.log" android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

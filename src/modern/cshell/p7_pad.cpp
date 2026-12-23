@@ -90,6 +90,7 @@ namespace
 
 	// The menu keys: what is held, and the repeat timer.
 	WORD		s_wPrevButtons;
+	bool		s_bPopupSeen;		// a popup shows, and the buttons were let go since
 	int			s_nHeldKey;
 	float		s_fHeldTime;
 	float		s_fNextRepeat;
@@ -165,6 +166,8 @@ namespace
 
 		if (InPlay())
 		{
+			s_bPopupSeen = false;
+
 			if (wPressed & P7PAD_START)
 				PressKey(VK_ESCAPE);
 
@@ -184,6 +187,25 @@ namespace
 			s_nHeldKey = 0;
 			return;
 		}
+
+		// The text of something picked up: every button a hand would try closes
+		// it, the one that picked it up too (Activate: the game is paused, and
+		// that command is not read).
+		if (g_pInterfaceMgr && g_pInterfaceMgr->GetGameState() == GS_POPUP)
+		{
+			const WORD wClose = P7PAD_A | P7PAD_B | P7PAD_X | P7PAD_Y | P7PAD_START;
+
+			// (once the press that opened it is let go)
+			if (!(s_Pad.wButtons & wClose))
+				s_bPopupSeen = true;
+			else if (s_bPopupSeen && (wPressed & wClose))
+				PressKey(VK_ESCAPE);
+
+			s_nHeldKey = 0;
+			return;
+		}
+
+		s_bPopupSeen = false;
 
 		if (wPressed & P7PAD_A)
 			PressKey(VK_RETURN);

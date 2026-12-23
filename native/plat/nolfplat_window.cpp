@@ -541,8 +541,21 @@ static void plat_Translate(const SDL_Event& e)
     }
 }
 
+// SDL holds the game while the app is away: that is no freeze.
+static int SDLCALL Away(void*, SDL_Event* e)
+{
+    if (e->type == SDL_APP_DIDENTERBACKGROUND || e->type == SDL_APP_DIDENTERFOREGROUND)
+    {
+        plat_bWaiting = e->type == SDL_APP_DIDENTERBACKGROUND;
+        plat_Log("nolf: %s", plat_bWaiting ? "away" : "back");
+    }
+    return 0;
+}
+
 void plat_PumpEvents()
 {
+    static bool s_bWatched = (SDL_AddEventWatch(Away, NULL), true);
+    (void)s_bWatched;
     SDL_Event e;
     while (SDL_PollEvent(&e))
     {
@@ -554,6 +567,7 @@ void plat_PumpEvents()
 
 BOOL PeekMessage(MSG* pMsg, HWND, UINT, UINT, UINT nRemove)
 {
+    plat_nMoves++;
     if (s_Queue.empty())
         plat_PumpEvents();
     if (s_Queue.empty() && s_bQuitPosted)
