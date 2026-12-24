@@ -265,6 +265,10 @@ extern "C" void _endthread(void) { longjmp(s_EndThread, 1); }
 
 // ---- waiting and closing ----------------------------------------------------------------------
 
+// A wait of no time only looks: the engine asks its queues so in every frame.
+// Mingw-w64's wait_for measures by a clock that moves every 15.6 ms on Windows
+// (not under Wine), so waiting "until now" took to its next step: two of those
+// a frame held the game at 32 frames a second.
 static bool plat_WaitOne(PlatHandle* h, DWORD nMs)
 {
     std::chrono::milliseconds d(nMs);
@@ -272,7 +276,8 @@ static bool plat_WaitOne(PlatHandle* h, DWORD nMs)
     {
         PlatEvent* e = (PlatEvent*)h;
         std::unique_lock<std::mutex> lock(e->m);
-        bool ok = nMs == INFINITE ? (e->cv.wait(lock, [e] { return e->bSet; }), true)
+        bool ok = !nMs            ? e->bSet
+                : nMs == INFINITE ? (e->cv.wait(lock, [e] { return e->bSet; }), true)
                                   : e->cv.wait_for(lock, d, [e] { return e->bSet; });
         if (ok && !e->bManual)
             e->bSet = false;
@@ -282,7 +287,8 @@ static bool plat_WaitOne(PlatHandle* h, DWORD nMs)
     {
         PlatThread* t = (PlatThread*)h;
         std::unique_lock<std::mutex> lock(t->m);
-        return nMs == INFINITE ? (t->cv.wait(lock, [t] { return t->bDone; }), true)
+        return !nMs            ? t->bDone
+             : nMs == INFINITE ? (t->cv.wait(lock, [t] { return t->bDone; }), true)
                                : t->cv.wait_for(lock, d, [t] { return t->bDone; });
     }
     return true;
