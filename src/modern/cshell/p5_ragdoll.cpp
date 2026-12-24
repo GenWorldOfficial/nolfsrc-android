@@ -183,20 +183,24 @@ private:
 		Bone& bone = m_aBones[m_nBones++];
 		bone.a = a; bone.b = b; bone.fMin = fMin; bone.fMax = fMax;
 	}
-	float Dist(int a, int b) const { return Len(m_aPos[a] - m_aPos[b]); }
+	float Dist(int a, int b) const { return Len(m_aPos0[a] - m_aPos0[b]); }	// a bone's length
 	void Rigid(int a, int b) { float f = Dist(a, b); Add(a, b, f, f); }
 	void Step(float fTime);
 	void Solve();
 	void Knee(int nHip, int nKnee, int nFoot, const LTVector& vRight);
 	void Collide(int i, const LTVector& vWas);
+	void Rub(int i, const LTVector& vWas, const LTVector& vNormal, float fDepth);
+	void Untangle(int i);
 	void Pose();
 
 	HOBJECT		m_hBody;
 	int			m_nDoll;
 	LTVector	m_aPos[NUM_P], m_aVel[NUM_P];
-	bool		m_aGround[NUM_P];
+	bool		m_aGround[NUM_P], m_aTouch[NUM_P];	// lies on something, touches something
 	Bone		m_aBones[48];
 	int			m_nBones;
+	int			m_nNext;				// whose turn it is in Untangle
+	signed char	m_aTangled[NUM_P];
 	float		m_fAge, m_fStill;
 	bool		m_bDone;
 	float		m_fKnee;				// which way knees bend about the hips' axis
@@ -220,6 +224,8 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState)
 	m_hBody = hBody;
 	g_pLTClient->GetObjectScale(hBody, &vScale);
 	m_nBones = 0;
+	m_nNext = 0;
+	memset(m_aTangled, 0, sizeof(m_aTangled));
 	m_fAge = m_fStill = 0.0f;
 	m_bDone = false;
 	memset(m_aIndex, -1, sizeof(m_aIndex));
@@ -242,27 +248,37 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState)
 	for (i = 0; i < NUM_P; i++)
 	{
 		m_aPos[i] = m_aNodePos0[s_aPointNode[i]];
-		m_aGround[i] = false;
+		m_aGround[i] = m_aTouch[i] = false;
 	}
 
-	// the head's point is in its middle
-	m_aPos[P_HEAD] = m_aPos[P_HEAD] + Unit(m_aPos[P_HEAD] - m_aPos[P_NECK], LTVector(0, 1, 0)) * 4.0f;
+	// (the bones are as they were, whatever comes out of a wall below)
 	for (i = 0; i < NUM_P; i++)
 		m_aPos0[i] = m_aPos[i];
+	m_aPos0[P_HEAD] = m_aPos[P_HEAD] + Unit(m_aPos[P_HEAD] - m_aPos[P_NECK], LTVector(0, 1, 0)) * 4.0f;
+
+	// one that is inside a wall as he dies comes out of it
+	LTVector vMiddle, vNormal, vPoint;
+	g_pLTClient->GetObjectPos(hBody, &vMiddle);
+	for (i = 0; i < NUM_P; i++)
+		if (Ray(vMiddle, m_aPos[i], &vNormal, &vPoint))
+			m_aPos[i] = vPoint + vNormal * c_fRadius;
+
+	// the head's point is in its middle
+	m_aPos[P_HEAD] = m_aPos[P_HEAD] + Unit(m_aPos0[P_HEAD] - m_aPos0[P_NECK], LTVector(0, 1, 0)) * 4.0f;
 
 	if (Dist(P_HIPL, P_HIPR) < 1.0f || Dist(P_SHL, P_SHR) < 1.0f || Dist(P_HIPL, P_KNEEL) < 4.0f)
 		return false;
 
-	LTVector vHips = (m_aPos[P_HIPL] + m_aPos[P_HIPR]) * 0.5f;
-	m_mPelvis0 = Frame(m_aPos[P_HIPR] - m_aPos[P_HIPL], m_aPos[P_WAIST] - vHips).Transposed();
-	m_mChest0 = Frame(m_aPos[P_SHR] - m_aPos[P_SHL], m_aPos[P_NECK] - m_aPos[P_WAIST]).Transposed();
+	LTVector vHips = (m_aPos0[P_HIPL] + m_aPos0[P_HIPR]) * 0.5f;
+	m_mPelvis0 = Frame(m_aPos0[P_HIPR] - m_aPos0[P_HIPL], m_aPos0[P_WAIST] - vHips).Transposed();
+	m_mChest0 = Frame(m_aPos0[P_SHR] - m_aPos0[P_SHL], m_aPos0[P_NECK] - m_aPos0[P_WAIST]).Transposed();
 
 	// which way is forward
 	LTRotation rRot;
 	LTVector   vRight, vUp, vForward;
 	g_pLTClient->GetObjectRotation(hBody, &rRot);
 	g_pMathLT->GetRotationVectors(rRot, vRight, vUp, vForward);
-	m_fKnee = Dot(Cross(m_aPos[P_HIPR] - m_aPos[P_HIPL], LTVector(0, -1, 0)), vForward) >= 0 ? 1.0f : -1.0f;
+	m_fKnee = Dot(Cross(m_aPos0[P_HIPR] - m_aPos0[P_HIPL], LTVector(0, -1, 0)), vForward) >= 0 ? 1.0f : -1.0f;
 
 	// the bones
 	static const int s_aRigid[][2] =
@@ -299,12 +315,12 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState)
 	g_pLTClient->GetObjectPos(hBody, &m_vObject);
 	m_nDoll = plat_RagdollTake(&m_vObject.x, &vPush.x);
 
-	float fForce = (nBodyState == eBodyStateExplode ? 420.0f : 170.0f) * s_vtForce.GetFloat();
+	float fForce = (nBodyState == eBodyStateExplode ? 260.0f : 150.0f) * s_vtForce.GetFloat();
 	float fSpin = GetRandom(-0.25f, 0.25f);
 
 	vPush = vPush * fForce;
 	if (nBodyState == eBodyStateExplode)
-		vPush.y = vPush.y > 0 ? vPush.y + 260.0f : 260.0f;
+		vPush.y = vPush.y > 0 ? vPush.y + 220.0f : 220.0f;
 	else if (vPush.y > 60.0f)
 		vPush.y = 60.0f;
 
@@ -367,8 +383,11 @@ void CP5Ragdoll::Update(float fTime)
 			fFastest = Dot(m_aVel[i], m_aVel[i]);
 
 	m_fAge += fTime;
-	m_fStill = fFastest < 22.0f * 22.0f ? m_fStill + fTime : 0.0f;
-	m_bDone = m_fStill > 0.6f || m_fAge > c_fAge;
+	m_fStill = fFastest < 15.0f * 15.0f ? m_fStill + fTime : 0.0f;
+	bool bTouch = false;
+	for (i = 0; i < NUM_P; i++)
+		bTouch = bTouch || m_aTouch[i];
+	m_bDone = m_fStill > 0.7f || (m_fAge > c_fAge && bTouch) || m_fAge > c_fAge * 3.0f;
 	if (m_bDone)
 		m_fStill = 0.0f;
 	plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, m_bDone);
@@ -401,6 +420,21 @@ void CP5Ragdoll::Step(float fTime)
 	for (i = 0; i < NUM_P; i++)
 		Collide(i, aWas[i]);
 
+	// two of them a step
+	for (i = 0; i < 2; i++)
+	{
+		int nPoint = m_nNext;
+		m_nNext = (m_nNext + 1) % NUM_P;
+		LTVector vWas = m_aPos[nPoint];
+		Untangle(nPoint);
+		aWas[nPoint] = aWas[nPoint] + (m_aPos[nPoint] - vWas);		// (no speed from it)
+	}
+
+	// wedged somewhere it would twitch on: what touches something tires in time
+	float fCalm = m_fAge < 1.5f ? 1.0f : 1.0f - (m_fAge - 1.5f) * 4.0f * fTime;
+	if (fCalm < 0.5f)
+		fCalm = 0.5f;
+
 	for (i = 0; i < NUM_P; i++)
 	{
 		m_aVel[i] = (m_aPos[i] - aWas[i]) * (1.0f / fTime);
@@ -414,6 +448,8 @@ void CP5Ragdoll::Step(float fTime)
 			if (m_aVel[i].y > 0.0f)
 				m_aVel[i].y *= 0.5f;
 		}
+		if (m_aTouch[i])
+			m_aVel[i] = m_aVel[i] * fCalm;
 	}
 }
 
@@ -459,12 +495,24 @@ void CP5Ragdoll::Knee(int nHip, int nKnee, int nFoot, const LTVector& vRight)
 	}
 }
 
+// it goes along what it is pressed on by as much less as it is pressed: a body
+// stays on a slope
+void CP5Ragdoll::Rub(int i, const LTVector& vWas, const LTVector& vNormal, float fDepth)
+{
+	LTVector vAlong = m_aPos[i] - vWas;
+	vAlong = vAlong - vNormal * Dot(vAlong, vNormal);
+
+	float f = Len(vAlong), fLess = fDepth * 0.6f;
+	if (f > 0.0001f)
+		m_aPos[i] = m_aPos[i] - vAlong * (fLess < f ? fLess / f : 1.0f);
+}
+
 void CP5Ragdoll::Collide(int i, const LTVector& vWas)
 {
 	LTVector vNormal, vPoint;
 	int      nPass;
 
-	m_aGround[i] = false;
+	m_aGround[i] = m_aTouch[i] = false;
 	for (nPass = 0; nPass < 3; nPass++)
 	{
 		LTVector vMove = m_aPos[i] - vWas;
@@ -478,12 +526,14 @@ void CP5Ragdoll::Collide(int i, const LTVector& vWas)
 		float fDepth = c_fRadius - Dot(m_aPos[i] - vPoint, vNormal);
 		if (fDepth <= 0.0f)
 			break;
+		m_aTouch[i] = true;
 		if (nPass == 2)
 		{
 			m_aPos[i] = vWas;
 			break;
 		}
 		m_aPos[i] = m_aPos[i] + vNormal * fDepth;
+		Rub(i, vWas, vNormal, fDepth);
 		if (vNormal.y > 0.5f)
 			m_aGround[i] = true;
 	}
@@ -493,9 +543,37 @@ void CP5Ragdoll::Collide(int i, const LTVector& vWas)
 	{
 		float fDepth = c_fRadius - Dot(m_aPos[i] - vPoint, vNormal);
 		if (fDepth > 0.0f)
+		{
 			m_aPos[i] = m_aPos[i] + vNormal * fDepth;
-		m_aGround[i] = true;
+			Rub(i, vWas, vNormal, fDepth);
+		}
+		m_aGround[i] = m_aTouch[i] = true;
 	}
+}
+
+// The points are solid, the bones between them are not: a foot may hold on to
+// a ledge that the leg has gone through.  One that the world parts from the
+// next point towards the waist, twice in turn, comes to that one's side.
+void CP5Ragdoll::Untangle(int i)
+{
+	static const signed char s_aNext[NUM_P] =
+	{
+		P_WAIST, P_WAIST, -1, P_NECK, P_NECK, P_WAIST, P_NECK, P_SHL, P_SHR, P_ELL, P_ELR, P_HIPL, P_HIPR, P_KNEEL, P_KNEER
+	};
+	LTVector vNormal, vPoint;
+
+	if (s_aNext[i] < 0)
+		return;
+	if (!Ray(m_aPos[s_aNext[i]], m_aPos[i], &vNormal, &vPoint))
+	{
+		m_aTangled[i] = 0;
+		return;
+	}
+	if (++m_aTangled[i] < 2)
+		return;
+
+	m_aTangled[i] = 0;
+	m_aPos[i] = vPoint + vNormal * c_fRadius;
 }
 
 // the nodes' matrices from the points
@@ -575,6 +653,9 @@ CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState)
 
 	if (!s_vtRagdolls.IsInitted() || s_vtRagdolls.GetFloat() == 0.0f || !hBody || !g_pGameClientShell ||
 		g_pGameClientShell->GetGameType() != SINGLE)
+		return LTNULL;
+	// (scenes play as they were made)
+	if (g_pGameClientShell->IsUsingExternalCamera())
 		return LTNULL;
 	if (nBodyState != eBodyStateNormal && nBodyState != eBodyStateExplode && nBodyState != eBodyStateStairs)
 		return LTNULL;
