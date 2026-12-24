@@ -59,6 +59,7 @@ the modern build.
 | `BulletTimeSpeed`, `BulletTimeLength` | 0.35, 7 | Bullet time (D-pad right, or V): how fast the game goes on, and how many seconds a full meter lasts. |
 | `Ragdolls`, `RagdollForce` | 1, 1 | Bodies fall as they are pushed (0: the original death animations), and how hard. |
 | `RagdollMuscles`, `RagdollWeight` | 1, 1 | How long the dying stagger and hold their wounds (0: they drop at once), and how heavy bodies are. |
+| `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
 | `GyroAim`, `GyroSpeed` | 1, 1.5 | Aiming by turning the handheld (0: off), and how far the view turns for it. |
 | `QuickSwitch` | 0 | 1: next/previous weapon switch at once, without confirming. Game options: "Quick weapon switch". |

@@ -45,6 +45,7 @@ namespace
 	VarTrack	s_vtForce;
 	VarTrack	s_vtWeight;
 	VarTrack	s_vtMuscles;
+	VarTrack	s_vtLegs;
 
 	CP5Ragdoll*	s_pFirst;				// all there are
 
@@ -218,6 +219,9 @@ private:
 	void Bleed(float fTime);
 	void Feet(float fTime);
 	void Stiffen(float fTime);
+	bool Pelvis(LTVector* pRight, LTVector* pUp, LTVector* pFront) const;
+	void HoldLegs(float fTime);
+	void LimitLegs();
 	bool Floor(const LTVector& vAt, float* pY);
 	LTVector Middle(const LTVector* p) const { return (p[P_HIPL] + p[P_HIPR]) * 0.5f; }
 
@@ -246,6 +250,8 @@ private:
 	LTVector	m_aFoot[2], m_vStepFrom, m_vStepTo;
 	int			m_nStep, m_nSteps;		// the foot in the air, or -1; how many steps he has made
 	float		m_fStep;
+	float		m_fFall;				// seconds since his legs gave
+	float		m_aThigh[2], m_aShin[2];
 	LTVector	m_aGood[NUM_P];			// the last pose that was one
 
 	// M-P5-24: where he bleeds
@@ -399,7 +405,9 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState)
 	m_nWounds = 0;
 	m_fDrip = 0.0f;
 	m_bPool = false;
-	m_fStand = m_fStandAll = m_fHold = m_fStep = 0.0f;
+	m_fStand = m_fStandAll = m_fHold = m_fStep = m_fFall = 0.0f;
+	m_aThigh[0] = Dist(P_HIPL, P_KNEEL);	m_aThigh[1] = Dist(P_HIPR, P_KNEER);
+	m_aShin[0] = Dist(P_KNEEL, P_FOOTL);	m_aShin[1] = Dist(P_KNEER, P_FOOTR);
 	m_nHand = m_nStep = -1;
 	m_nSteps = 0;
 	m_nWound = nHit;
@@ -552,6 +560,7 @@ void CP5Ragdoll::Step(float fTime)
 	int      i;
 
 	Muscles(fTime);
+	HoldLegs(fTime);
 	Stiffen(fTime);
 	for (i = 0; i < NUM_P; i++)
 	{
@@ -632,6 +641,7 @@ void CP5Ragdoll::Solve()
 	LTVector vRight = Unit(m_aPos[P_HIPR] - m_aPos[P_HIPL], LTVector(1, 0, 0));
 	Knee(P_HIPL, P_KNEEL, P_FOOTL, vRight);
 	Knee(P_HIPR, P_KNEER, P_FOOTR, vRight);
+	LimitLegs();
 }
 
 // ----------------------------------------------------------------------- //
@@ -886,6 +896,115 @@ void CP5Ragdoll::Feet(float fTime)
 	}
 	m_aPos[P_FOOTL] = m_aFoot[0];
 	m_aPos[P_FOOTR] = m_aFoot[1];
+}
+
+// The pelvis's own right, up and front.
+bool CP5Ragdoll::Pelvis(LTVector* pRight, LTVector* pUp, LTVector* pFront) const
+{
+	LTVector vNone(0, 0, 0);
+
+	*pRight = Unit(m_aPos[P_HIPR] - m_aPos[P_HIPL], vNone);
+	*pUp = m_aPos[P_WAIST] - Middle(m_aPos);
+	*pUp = Unit(*pUp - *pRight * Dot(*pUp, *pRight), vNone);
+	*pFront = Cross(*pRight, *pUp * -1.0f) * m_fKnee;
+	return Dot(*pFront, *pFront) > 0.5f;
+}
+
+// M-P5-25: as he goes down there is some strength in his legs yet: they stay
+// beside each other, a little bent, and do not fly about.  It leaves him in
+// two seconds, and what one leg is pulled by, the hips are pulled back by.
+void CP5Ragdoll::HoldLegs(float fTime)
+{
+	LTVector vRight, vUp, vFront;
+	float    fLegs = s_vtLegs.GetFloat();
+
+	if (m_fStand > 0.0f)
+	{
+		m_fFall = 0.0f;
+		return;
+	}
+	m_fFall += fTime;
+
+	float f = (1.0f - m_fFall / 2.2f) * (fLegs > 3.0f ? 3.0f : fLegs);
+	if (f <= 0.0f || !Pelvis(&vRight, &vUp, &vFront))
+		return;
+
+	LTVector vHips = Middle(m_aVel);
+	for (int i = 0; i < 2; i++)
+	{
+		int      nHip = P_HIPL + i, nKnee = P_KNEEL + i, nFoot = P_FOOTL + i;
+		LTVector vSide = vRight * (i ? 0.09f : -0.09f);
+		LTVector vThigh = m_aPos[nHip] + Unit(vFront * 0.36f - vUp * 0.93f + vSide, vUp) * m_aThigh[i];
+		LTVector vShin = m_aPos[nKnee] + Unit(vFront * -0.12f - vUp * 0.99f + vSide * 0.5f, vUp) * m_aShin[i];
+		LTVector a = ((vThigh - m_aPos[nKnee]) * 85.0f - (m_aVel[nKnee] - vHips) * 9.0f) * (f * fTime);
+		LTVector b = ((vShin - m_aPos[nFoot]) * 60.0f - (m_aVel[nFoot] - m_aVel[nKnee]) * 7.0f) * (f * fTime);
+
+		m_aVel[nKnee] = m_aVel[nKnee] + a - b * (s_aLight[nKnee] / s_aLight[nFoot] * 0.5f);
+		m_aVel[nFoot] = m_aVel[nFoot] + b;
+		for (int k = P_HIPL; k <= P_HIPR; k++)
+			m_aVel[k] = m_aVel[k] - (a * (1.0f / s_aLight[nKnee]) + b * (0.5f / s_aLight[nFoot])) * (s_aLight[k] * 0.5f);
+	}
+}
+
+// How far hips and knees go at all: a thigh little to the side or back, far to
+// the front; a shin in line with it, folded back.  It takes hold over a third
+// of a second, since a step may have left the legs further apart.
+void CP5Ragdoll::LimitLegs()
+{
+	const float c_fDeg = 3.14159265f / 180.0f;
+	LTVector    vRight, vUp, vFront;
+	float       fHow = m_fFall / 0.35f;
+
+	if (m_fStand > 0.0f || s_vtLegs.GetFloat() <= 0.0f || !Pelvis(&vRight, &vUp, &vFront))
+		return;
+	fHow = 0.4f * (fHow > 1.0f ? 1.0f : fHow);
+
+	for (int i = 0; i < 2; i++)
+	{
+		int   nHip = P_HIPL + i, nKnee = P_KNEEL + i, nFoot = P_FOOTL + i;
+		float fSide = i ? 1.0f : -1.0f;
+
+		// the thigh: how far out, and how far forward of straight down
+		LTVector v = Unit(m_aPos[nKnee] - m_aPos[nHip], vUp * -1.0f);
+		float    fOut = Dot(v, vRight) * fSide, fAngle = (float)atan2(Dot(v, vFront), -Dot(v, vUp));
+		float    fOutTo = fOut < -0.14f ? -0.14f : fOut > 0.36f ? 0.36f : fOut;
+		float    fTo = fAngle;
+
+		if (fAngle < -100.0f * c_fDeg)	fTo = 100.0f * c_fDeg;		// (over the top: from the front)
+		else if (fAngle < -14.0f * c_fDeg)	fTo = -14.0f * c_fDeg;
+		else if (fAngle > 100.0f * c_fDeg)	fTo = 100.0f * c_fDeg;
+
+		float    fFlat = (float)sqrt(1.0f - fOutTo * fOutTo);
+		LTVector vTo = vRight * (fOutTo * fSide) + (vFront * (float)sin(fTo) - vUp * (float)cos(fTo)) * fFlat;
+		if (fOutTo != fOut || fTo != fAngle)
+		{
+			LTVector vMove = (m_aPos[nHip] + vTo * m_aThigh[i] - m_aPos[nKnee]) * fHow;
+
+			m_aPos[nKnee] = m_aPos[nKnee] + vMove * 0.75f;
+			m_aPos[nFoot] = m_aPos[nFoot] + vMove * 0.5f;
+			m_aPos[nHip] = m_aPos[nHip] - vMove * 0.2f;
+		}
+
+		// the shin: in the thigh's plane, folded back by up to 115 degrees
+		LTVector w = Unit(m_aPos[nFoot] - m_aPos[nKnee], vTo);
+		float    fOut2 = Dot(w, vRight) * fSide, fAngle2 = (float)atan2(Dot(w, vFront), -Dot(w, vUp));
+		float    fOut2To = fOut2 < fOutTo - 0.12f ? fOutTo - 0.12f : fOut2 > fOutTo + 0.12f ? fOutTo + 0.12f : fOut2;
+		float    fFold = fTo - fAngle2;
+
+		while (fFold > 3.14159265f)	 fFold -= 2.0f * 3.14159265f;
+		while (fFold < -3.14159265f) fFold += 2.0f * 3.14159265f;
+		float fFoldTo = fFold < -120.0f * c_fDeg ? 115.0f * c_fDeg : fFold < 0.0f ? 0.0f : fFold > 115.0f * c_fDeg ? 115.0f * c_fDeg : fFold;
+
+		if (fOut2To != fOut2 || fFoldTo != fFold)
+		{
+			float    fA = fTo - fFoldTo, fF = (float)sqrt(1.0f - fOut2To * fOut2To);
+			LTVector vShin = vRight * (fOut2To * fSide) + (vFront * (float)sin(fA) - vUp * (float)cos(fA)) * fF;
+			LTVector vMove = (m_aPos[nKnee] + vShin * m_aShin[i] - m_aPos[nFoot]) * fHow;
+
+			m_aPos[nFoot] = m_aPos[nFoot] + vMove * 0.75f;
+			m_aPos[nKnee] = m_aPos[nKnee] - vMove * 0.2f;
+		}
+	}
 }
 
 // The body moves as one, and what its parts do besides dies down: heavy flesh,
@@ -1178,6 +1297,7 @@ void P5Ragdoll_Init()
 	s_vtForce.Init(g_pLTClient, "RagdollForce", LTNULL, 1.0f);
 	s_vtWeight.Init(g_pLTClient, "RagdollWeight", LTNULL, 1.0f);
 	s_vtMuscles.Init(g_pLTClient, "RagdollMuscles", LTNULL, 1.0f);
+	s_vtLegs.Init(g_pLTClient, "RagdollLegs", LTNULL, 1.0f);
 }
 
 CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState)
