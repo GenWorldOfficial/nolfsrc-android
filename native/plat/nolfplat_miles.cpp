@@ -14,6 +14,7 @@
 // lock for as long as it needs it, and the engine leaves an unlock without
 // a lock in some of its error paths.
 
+extern "C" int plat_TimeScale();     // nolfplat_system.cpp
 #include "nolfplat.h"
 #include "nolfplat_bink.h"
 #include "nolfplat_music.h"
@@ -662,7 +663,7 @@ static void MixVoice(Voice* v, float* pMix, float* pTmp, int nFrames)
     }
     // glide to a new volume over the block: no clicks
     float dL = (gL - v->gL) / nFrames, dR = (gR - v->gR) / nFrames;
-    double step = (double)v->nRate / s_nOutRate;
+    double step = (double)v->nRate / s_nOutRate * plat_TimeScale() / 1000;     // (lower in bullet time)
     bool bEnd = false;
     int64_t have = -1;
     float a[2] = { 0, 0 }, b[2] = { 0, 0 };

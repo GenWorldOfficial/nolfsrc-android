@@ -50,6 +50,7 @@
 #include "SharedMovement.h"
 #include "VarTrack.h"
 #include "cshell/p7_pad.h"
+#include "cshell/p5_bullettime.h"
 #include "engine/p7_padread.h"
 
 #include <math.h>
@@ -259,13 +260,14 @@ void P7Pad_ApplyDefaultBindings()
 		{ "B Button", "Duck" }, { "X Button", "Activate" }, { "Y Button", "Reload" },
 		{ "Right Bumper", "NextWeapon" }, { "Left Bumper", "PrevWeapon" }, { "Back", "Mission" },
 		{ "Left Stick Click", "LeanLeft" }, { "Right Stick Click", "LeanRight" }, { "D-Pad Up", "NextAmmo" },
-		{ "D-Pad Down", "HolsterWeapon" }, { "D-Pad Left", "FlashLight" }, { "D-Pad Right", "Score" }
+		{ "D-Pad Down", "HolsterWeapon" }, { "D-Pad Left", "FlashLight" }, { "D-Pad Right", "BulletTime" }
 	};
 	int i;
 
 	g_pLTClient->RunConsoleString("AddAction ToggleZoom 81");
 	g_pLTClient->RunConsoleString("AddAction LeanLeft 82");
 	g_pLTClient->RunConsoleString("AddAction LeanRight 83");
+	g_pLTClient->RunConsoleString("AddAction BulletTime 84");
 	g_pLTClient->RunConsoleString("enabledevice \"##gamepad\"");
 	for (i = 0; i < (int)(sizeof(s_Defaults) / sizeof(s_Defaults[0])); i++)
 	{
@@ -298,19 +300,29 @@ void P7Pad_ApplyDefaultBindings()
 // M-P5-20: the sticks' clicks lean, where they still do what they did by
 // default before (Speed, which the stick's own travel has, and CenterView);
 // and, asked to, the keys Q and G, where they do nothing.
-void P7Pad_BindLean(bool bKeys)
+//
+// M-P5-21: likewise the d-pad's right (it was Score, which Tab has) and V for
+// bullet time.  nHave is what the config already has: 1 leaning.
+void P7Pad_BindLean(bool bKeys, int nHave)
 {
-	static const struct { int nDevice; const char *pDevice, *pTrigger, *pWas, *pLean; } s_Lean[] =
+	static const struct { int nDevice; const char *pDevice, *pTrigger, *pWas, *pLean, *pKey; int nNew; } s_Lean[] =
 	{
-		{ DEVICETYPE_JOYSTICK, "##gamepad", "Left Stick Click", "Speed", "LeanLeft" },
-		{ DEVICETYPE_JOYSTICK, "##gamepad", "Right Stick Click", "CenterView", "LeanRight" },
-		{ DEVICETYPE_KEYBOARD, "##keyboard", "##16", LTNULL, "LeanLeft" },
-		{ DEVICETYPE_KEYBOARD, "##keyboard", "##34", LTNULL, "LeanRight" }
+		{ DEVICETYPE_JOYSTICK, "##gamepad", "Left Stick Click", "Speed", "LeanLeft", "", 1 },
+		{ DEVICETYPE_JOYSTICK, "##gamepad", "Right Stick Click", "CenterView", "LeanRight", "", 1 },
+#ifdef NOLF_NATIVE
+		{ DEVICETYPE_JOYSTICK, "##gamepad", "D-Pad Right", "Score", "BulletTime", "", 2 },
+		{ DEVICETYPE_KEYBOARD, "##keyboard", "##47", LTNULL, "BulletTime", "V", 2 },
+#endif
+		{ DEVICETYPE_KEYBOARD, "##keyboard", "##16", LTNULL, "LeanLeft", "Q", 1 },
+		{ DEVICETYPE_KEYBOARD, "##keyboard", "##34", LTNULL, "LeanRight", "G", 1 }
 	};
 	int i;
 
-	for (i = 0; i < (bKeys ? 4 : 2); i++)
+	for (i = 0; i < (int)(sizeof(s_Lean) / sizeof(s_Lean[0])); i++)
 	{
+		if (s_Lean[i].nNew <= nHave || (!bKeys && !s_Lean[i].pWas))
+			continue;
+
 		DeviceBinding *pBindings = g_pLTClient->GetDeviceBindings(s_Lean[i].nDevice), *pBinding;
 		bool bBind = !s_Lean[i].pWas;
 		char szCmd[160];
@@ -327,7 +339,7 @@ void P7Pad_BindLean(bool bKeys)
 					!_stricmp(pBinding->strTriggerName, s_Lean[i].pTrigger))
 					bBind = !_stricmp(pBinding->pActionHead->strActionName, s_Lean[i].pWas);
 			}
-			else if (!_stricmp(pBinding->strTriggerName, i == 2 ? "Q" : "G") ||
+			else if (!_stricmp(pBinding->strTriggerName, s_Lean[i].pKey) ||
 				!_stricmp(pBinding->strTriggerName, s_Lean[i].pTrigger) ||
 				!_stricmp(pBinding->pActionHead->strActionName, s_Lean[i].pLean))
 			{
@@ -464,7 +476,8 @@ void P7Pad_AddLook(float* pOffsets)
 	if (fCurve < 1.0f)
 		fCurve = 1.0f;
 
-	fScale = (float)pow(fLen, fCurve) / fLen * ReadVar(s_vtLookSpeed, 1.0f) * s_fFrameTime;
+	// (M-P5-21: at the player's own pace in bullet time)
+	fScale = (float)pow(fLen, fCurve) / fLen * ReadVar(s_vtLookSpeed, 1.0f) * P5Bullet_RealTime(s_fFrameTime);
 
 	pOffsets[0] += s_fLookX * fScale * c_fYawRate;
 

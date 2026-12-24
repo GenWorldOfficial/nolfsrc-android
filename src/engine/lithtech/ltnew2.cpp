@@ -836,6 +836,10 @@ static uint32 g_StartTime = timeGetTime();
 extern "C" __declspec(dllimport) int __stdcall QueryPerformanceCounter(__int64* pCount);
 extern "C" __declspec(dllimport) int __stdcall QueryPerformanceFrequency(__int64* pFreq);
 
+#ifdef NOLF_NATIVE
+extern "C" void plat_GameClock(double* pTime);	// native/plat/nolfplat_system.cpp
+#endif
+
 static __int64 g_P1Start;
 static __int64 g_P1Freq;		// 0: not asked yet, -1: no counter
 
@@ -859,7 +863,14 @@ float time_GetTime()
 		return (float)(timeGetTime() - g_StartTime) * 0.001f;
 
 	QueryPerformanceCounter(&nNow);
+#ifdef NOLF_NATIVE
+	// M-P5-21: bullet time slows the game's clock
+	double fTime = (double)(nNow - g_P1Start) / (double)g_P1Freq;
+	plat_GameClock(&fTime);
+	return (float)fTime;
+#else
 	return (float)((double)(nNow - g_P1Start) / (double)g_P1Freq);
+#endif
 }
 #else
 float time_GetTime()

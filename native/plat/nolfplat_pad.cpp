@@ -183,6 +183,7 @@ static const TouchButton s_Buttons[] = {
     { "MENU", 0.9f, -0.8f, 0.55f, X_START, false }, { "GOALS", 2.3f, -0.8f, 0.55f, X_BACK, false },
     { "LIGHT", 3.7f, -0.8f, 0.55f, X_LEFT, false }, { "AMMO", 5.1f, -0.8f, 0.55f, X_UP, false },
     { "<LEAN", -1.3f, 6.2f, 0.65f, X_LS, false }, { "LEAN>", -3.3f, 6.2f, 0.65f, X_RS, false },
+    { "SLOW", 5.6f, 1.6f, 0.65f, X_RIGHT, false },
 };
 static const int NUM_BUTTONS = sizeof(s_Buttons) / sizeof(s_Buttons[0]);
 static const float STICK_X = 2.3f, STICK_Y = 3.2f, STICK_R = 1.5f;

@@ -74,6 +74,8 @@
 // M-P5-20: leaning around corners
 #define COMMAND_ID_LEAN_LEFT		82
 #define COMMAND_ID_LEAN_RIGHT		83
+// M-P5-21
+#define COMMAND_ID_BULLET_TIME		84
 #endif
 
 #ifdef NOLFSRC_MODERN

@@ -27,6 +27,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P3: menus and HUD at any resolution
 #include "cshell/p3_ui.h"
+#include "cshell/p5_bullettime.h"
 #endif
 #ifdef NOLFSRC_MODERN
 // M-P5-10: the ammo HUD surface
@@ -4176,6 +4177,7 @@ void CPlayerStats::P3DrawHUD(HSURFACE hScreen, LTBOOL bShowStats)
 #define P3S(v) ((int)((float)(v) * fScale))
 
 	P3DrawBoundWeapons(hScreen, fScale);
+	P5Bullet_Draw(hScreen, fScale);		// M-P5-21
 
 	CDamageFXMgr *pDFX = g_pGameClientShell->GetDamageFXMgr();
 	if (pDFX)

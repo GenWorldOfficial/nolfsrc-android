@@ -56,6 +56,7 @@ the modern build.
 | `CrouchToggle` | 0 | 1: one press of Duck crouches, the next stands up (Duck still works as a hold while swimming, on a ladder or on a vehicle). Game options: "Toggle crouch". |
 | `LeanToggle` | 1 | 1: one press of Lean left or Lean right leans, the next stands straight; 0: lean while it is held. Game options: "Toggle lean". |
 | `LeanDistance`, `LeanAngle`, `LeanTime` | 32, 15, 0.2 | How far one leans (units), how far the view tilts (degrees), and in how many seconds. |
+| `BulletTimeSpeed`, `BulletTimeLength` | 0.35, 7 | Bullet time (D-pad right, or V): how fast the game goes on, and how many seconds a full meter lasts. |
 | `QuickSwitch` | 0 | 1: next/previous weapon switch at once, without confirming. Game options: "Quick weapon switch". |
 | `PadLookSpeed` | 1 | Controller: right-stick turn rate (times 180 degrees a second across, 120 up and down). Controller options. |
 | `PadInvertY` | 0 | Controller: 1 inverts the right stick's up and down. Controller options. |

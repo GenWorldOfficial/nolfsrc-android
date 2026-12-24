@@ -64,6 +64,7 @@
 #include "cshell/p7_pad.h"
 #include "cshell/p7_panel.h"
 #include "cshell/p5_lean.h"
+#include "cshell/p5_bullettime.h"
 #endif
 
 #ifdef STRICT
@@ -1721,6 +1722,9 @@ void CGameClientShell::Update()
 
 	// M-P5-20: leaning around corners
 	P5Lean_Update(m_fFrameTime);
+
+	// M-P5-21: bullet time
+	P5Bullet_Update();
 
 	// M-P7-10: the second screen
 	P7Panel_Update(m_fFrameTime);
@@ -4376,6 +4380,12 @@ void CGameClientShell::OnCommandOn(int command)
 		}
 		break;
 
+		case COMMAND_ID_BULLET_TIME :	// M-P5-21
+		{
+			P5Bullet_Command();
+		}
+		break;
+
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{
 			OnCommandOn(P5_ToggleZoomCommand(m_nZoomView));
@@ -6900,6 +6910,7 @@ void CGameClientShell::FirstUpdate()
 	// M-P5-14: undo shadows lost to a cinematic before a save or a quit
 	P5_OnWorldStarted();
 	P5Lean_Reset();		// M-P5-20
+	P5Bullet_Reset();	// M-P5-21
 #endif
 }
 

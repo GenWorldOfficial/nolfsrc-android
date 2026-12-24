@@ -1,6 +1,6 @@
 --- a/defctrls.cfg
 +++ b/defctrls.cfg
-@@ -87,6 +87,10 @@
+@@ -87,6 +87,11 @@
  AddAction DecLayout 76
  AddAction TeamMessage 77
  AddAction Inventory 78
@@ -8,16 +8,18 @@
 +AddAction ToggleZoom 81
 +AddAction LeanLeft 82
 +AddAction LeanRight 83
++AddAction BulletTime 84
  AddAction LeaveUnassigned 99
  AddAction Axis3 -3
  AddAction Axis2 -2
-@@ -139,13 +143,33 @@
+@@ -139,13 +144,34 @@
  rangebind "##keyboard" "##11" 0.000000 0.000000 "Weapon_0" 
  rangebind "##keyboard" "##12" 0.000000 0.000000 "IncLayout" 
  rangebind "##keyboard" "##13" 0.000000 0.000000 "DecLayout" 
 +rangebind "##keyboard" "##41" 0.000000 0.000000 "ToggleConsole" 
 +rangebind "##keyboard" "##16" 0.000000 0.000000 "LeanLeft" 
 +rangebind "##keyboard" "##34" 0.000000 0.000000 "LeanRight" 
++rangebind "##keyboard" "##47" 0.000000 0.000000 "BulletTime" 
  
  enabledevice "##mouse"
  rangebind "##mouse" "##x-axis" 0.000000 0.000000 "Axis1" 
@@ -46,4 +48,4 @@
 +rangebind "##gamepad" "D-Pad Up" 0.000000 0.000000 "NextAmmo" 
 +rangebind "##gamepad" "D-Pad Down" 0.000000 0.000000 "HolsterWeapon" 
 +rangebind "##gamepad" "D-Pad Left" 0.000000 0.000000 "FlashLight" 
-+rangebind "##gamepad" "D-Pad Right" 0.000000 0.000000 "Score" 
++rangebind "##gamepad" "D-Pad Right" 0.000000 0.000000 "BulletTime" 

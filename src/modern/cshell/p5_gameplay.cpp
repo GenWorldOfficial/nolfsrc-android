@@ -22,6 +22,7 @@
 #include "VarTrack.h"
 #include "cshell/p5_gameplay.h"
 #include "cshell/p5_lean.h"
+#include "cshell/p5_bullettime.h"
 #include "cshell/p5_movement.h"
 #include "CMoveMgr.h"
 #include "VehicleMgr.h"
@@ -60,6 +61,7 @@ void P5_OnEngineInitialized()
 
 	// M-P5-20
 	P5Lean_Init();
+	P5Bullet_Init();	// M-P5-21
 }
 
 // ----------------------------------------------------------------------- //

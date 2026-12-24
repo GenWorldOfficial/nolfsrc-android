@@ -24,4 +24,8 @@
 #define IDS_P5_LEANTOGGLE               31410
 #define IDS_P5_HELP_LEANTOGGLE          31411
 
+// M-P5-21: bullet time (controls)
+#define IDS_P5_CONTROL_BULLET_TIME      31412
+#define IDS_P5_ACTIONSTRING_BULLET_TIME 31413
+
 #endif // __P5_STRINGS_H__

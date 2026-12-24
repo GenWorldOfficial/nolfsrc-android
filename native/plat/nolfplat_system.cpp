@@ -5,6 +5,7 @@
 #include "nolfplat.h"
 
 #include <SDL.h>
+#include <atomic>
 #include <dirent.h>
 #include <fcntl.h>
 #include <map>
@@ -58,6 +59,28 @@ void OutputDebugString(const char* p)
     plat_Log("%.*s", (int)n, p);
 }
 void OutputDebugStringA(const char* p) { OutputDebugString(p); }
+
+// ---- the game's clock -----------------------------------------------------------------------------
+//
+// Bullet time (src/modern/cshell/p5_bullettime.cpp) sets its pace; the engine
+// asks it what its own time is (time_GetTime), the mixer how fast sounds go.
+
+static std::atomic<int> s_nTimeScale{1000};
+static std::mutex s_ClockLock;
+static double s_fClockReal, s_fClockGame;
+
+extern "C" void plat_SetTimeScale(int nThousandths) { s_nTimeScale = nThousandths; }
+extern "C" int  plat_TimeScale() { return s_nTimeScale; }
+extern "C" void plat_GameClock(double* pTime)
+{
+    std::lock_guard<std::mutex> lock(s_ClockLock);
+    if (*pTime > s_fClockReal)
+    {
+        s_fClockGame += (*pTime - s_fClockReal) * s_nTimeScale / 1000;
+        s_fClockReal = *pTime;
+    }
+    *pTime = s_fClockGame;
+}
 
 void DebugBreak(void)
 {
