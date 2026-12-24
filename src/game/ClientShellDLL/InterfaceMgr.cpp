@@ -70,6 +70,9 @@ CInterfaceMgr*  g_pInterfaceMgr = LTNULL;
 #define MOVIE_FOX_LOGO		1
 #define MOVIE_MONOLITH_LOGO	2
 #define MOVIE_LITHTECH_LOGO	3
+#ifdef NOLF_NATIVE
+#define MOVIE_GENWORLD_LOGO	4
+#endif
 
 LTFLOAT      g_fSplashSndDuration = 0.0f;
 LTFLOAT      g_fFailScreenDuration = 0.0f;
@@ -5332,6 +5335,22 @@ void CInterfaceMgr::NextMovie()
 
 	char* pMovie = GetCurrentMovie();
 
+#ifdef NOLF_NATIVE
+	// a movie the player's folder does not have is passed over: this port's
+	// own logo, the last, is in the program
+	while (pMovie && pVideoMgr->StartOnScreenVideo(pMovie, PLAYBACK_FULLSCREEN, m_hMovie) != LT_OK)
+	{
+		m_hMovie = LTNULL;
+		m_nCurMovie++;
+		pMovie = GetCurrentMovie();
+	}
+	if (pMovie)
+	{
+		m_nCurMovie++;
+		return;
+	}
+#endif
+
 	if (!pMovie || pVideoMgr->StartOnScreenVideo(pMovie, PLAYBACK_FULLSCREEN, m_hMovie) != LT_OK)
 	{
 		m_nCurMovie = 0;
@@ -5372,6 +5391,12 @@ char* CInterfaceMgr::GetCurrentMovie()
 		case MOVIE_LITHTECH_LOGO :
 			pMovie = "Movies\\LTLogo.bik";
 		break;
+
+#ifdef NOLF_NATIVE
+		case MOVIE_GENWORLD_LOGO :
+			pMovie = "Movies\\GenWorld";		// (nolfplat_bink.cpp)
+		break;
+#endif
 
 		default : break;
 	}

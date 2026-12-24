@@ -417,6 +417,11 @@ else()
     endif()
 endif()
 target_link_libraries(nolfplat PRIVATE nolf_bink)
+# this project's own logo, where there is one (nolfplat_bink.cpp)
+if(EXISTS ${NATIVE}/media/intro.webm)
+    target_compile_definitions(nolfplat PRIVATE NOLF_INTRO="${NATIVE}/media/intro.webm")
+    set_property(SOURCE ${NATIVE}/plat/nolfplat_bink.cpp APPEND PROPERTY OBJECT_DEPENDS ${NATIVE}/media/intro.webm)
+endif()
 endif()
 
 # ---- 5. the renderer (src/modern/render) ----------------------------------------------------

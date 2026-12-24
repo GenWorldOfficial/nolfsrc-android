@@ -33,10 +33,10 @@ if [ ! -f "$O/ffmpeg/lib/libavformat.a" ]; then
     mkdir -p "$O/ffmpeg-build"
     (cd "$O/ffmpeg-build"
      "$FFMPEG_SOURCE/configure" --prefix="$O/ffmpeg" --enable-cross-compile --target-os=mingw32 --arch=x86_64 \
-        --cross-prefix=$C- --disable-x86asm --enable-static --disable-shared --disable-debug --disable-everything \
+        --cross-prefix=$C- $(command -v nasm > /dev/null || echo --disable-x86asm) --enable-static --disable-shared --disable-debug --disable-everything \
         --disable-autodetect --disable-programs --disable-doc --disable-network --disable-avdevice --disable-avfilter \
-        --disable-swresample --disable-swscale --enable-decoder=bink,binkaudio_rdft,binkaudio_dct \
-        --enable-demuxer=bink --enable-protocol=file > "$O/ffmpeg.log"
+        --disable-swresample --disable-swscale --enable-decoder=bink,binkaudio_rdft,binkaudio_dct,vp9,vorbis \
+        --enable-demuxer=bink,matroska --enable-protocol=file > "$O/ffmpeg.log"
      make -j"$(nproc)" install >> "$O/ffmpeg.log" 2>&1)
 fi
 # Khronos' headers alone, not the rest of this system's
@@ -59,6 +59,8 @@ rule rc
 rule link
   command = $C-g++ -static -mwindows -Wl,--high-entropy-va,--dynamicbase,--nxcompat -o \$out \$in $O/sdl/lib/libSDL2.a $O/ffmpeg/lib/libavformat.a $O/ffmpeg/lib/libavcodec.a $O/ffmpeg/lib/libavutil.a -lws2_32 -lbcrypt -lsetupapi -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luser32 -lshell32 -ladvapi32 -luuid -lcfgmgr32
 EOF
+# this project's own logo, where there is one (nolfplat_bink.cpp)
+[ -f "$N/media/intro.webm" ] && FLAGS+=("-DNOLF_INTRO=\"$N/media/intro.webm\"")
 OBJS=()
 for f in "$N/main.cpp" "$N"/host/*.cpp "$N"/plat/*.cpp "$N/plat/nolfplat_wchar16.c" "$MR/gles/gles_device.cpp" "$MR/gles/sdl_platform.cpp"; do
     o=$O/obj/$(basename "$f").o; OBJS+=("$o")

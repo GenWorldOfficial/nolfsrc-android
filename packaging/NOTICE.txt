@@ -37,11 +37,13 @@ WHAT THE PROGRAMS ARE MADE OF
   The native versions   changes and additions by GenWorldOfficial and nolfsrc's
                         contributors. No licence declared.
   SDL 2                 (C) Sam Lantinga and others. zlib licence.
-  FFmpeg                its Bink movie decoders only. (C) the FFmpeg developers.
+  FFmpeg                its Bink, VP9 and Vorbis decoders. (C) the FFmpeg developers.
                         LGPL 2.1 or later. Source: https://ffmpeg.org, and how it is
                         built: native/tools/ffmpeg.sh.
   minimp3               CC0 (public domain).
   zlib                  (C) Jean-loup Gailly and Mark Adler. zlib licence.
+  The GENWORLD logo     GenWorldOfficial's. The music in it is Microsoft's, from
+                        Windows XP: all rights in that are reserved to Microsoft.
   Mingw-w64, libstdc++  in the Windows and Linux programs, under their own licences
                         (GPL 3 with the GCC runtime library exception; public domain
                         and MIT-like parts).

@@ -163,7 +163,7 @@ The scripts are `native/android/build.sh`, `native/linux/build.sh` and
   section IV.
 - The engine is the reconstruction by [nolffan/nolfsrc](https://github.com/nolffan/nolfsrc),
   which this is a fork of. Thank you to everyone who worked on it.
-- SDL 2 (zlib licence), FFmpeg's Bink decoders (LGPL 2.1 or later), minimp3 (CC0) and zlib
+- SDL 2 (zlib licence), FFmpeg's Bink, VP9 and Vorbis decoders (LGPL 2.1 or later), minimp3 (CC0) and zlib
   belong to their authors.
 - All other names and trademarks belong to their owners, and are used only to say what this
   works with.

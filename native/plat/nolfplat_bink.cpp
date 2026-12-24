@@ -70,6 +70,93 @@ static double Elapsed(const Player& p)
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - p.Start).count();
 }
 
+// ---- the file, or the movie in the program ----------------------------------------------------------
+//
+// "Movies\\GenWorld" is this project's own logo, the last of those at the
+// start. native/media/intro.webm, where there was one when this was built, is
+// in the program (NOLF_INTRO): there is no file for the player to copy.
+
+#ifdef NOLF_INTRO
+__asm__(
+#ifdef _WIN32
+    ".section .rdata,\"dr\"\n"
+#else
+    ".pushsection .rodata\n"
+#endif
+    ".balign 16\n"
+    ".globl nolf_intro\nnolf_intro:\n.incbin \"" NOLF_INTRO "\"\n"
+    ".globl nolf_introend\nnolf_introend:\n.byte 0\n"
+#ifdef _WIN32
+    ".text\n");
+#else
+    ".popsection\n");
+#endif
+extern "C" const uint8_t nolf_intro[] __attribute__((visibility("hidden")));
+extern "C" const uint8_t nolf_introend[] __attribute__((visibility("hidden")));
+
+static int ReadIntro(void* pAt, uint8_t* pBuf, int n)
+{
+    int64_t& nAt = *(int64_t*)pAt;
+    int64_t nLeft = nolf_introend - nolf_intro - nAt;
+    if (nLeft <= 0)
+        return AVERROR_EOF;
+    if (n > nLeft)
+        n = (int)nLeft;
+    memcpy(pBuf, nolf_intro + nAt, n);
+    nAt += n;
+    return n;
+}
+static int64_t SeekIntro(void* pAt, int64_t n, int nFrom)
+{
+    int64_t nSize = nolf_introend - nolf_intro;
+    if (nFrom & AVSEEK_SIZE)
+        return nSize;
+    n += nFrom == SEEK_CUR ? *(int64_t*)pAt : nFrom == SEEK_END ? nSize : 0;
+    return n < 0 || n > nSize ? -1 : (*(int64_t*)pAt = n);
+}
+#endif
+
+static bool IsIntro(const char* pPath)
+{
+    const char* p = strrchr(pPath, '/');
+    return !strncasecmp(p ? p + 1 : pPath, "genworld", 8);
+}
+
+static int OpenMovie(AVFormatContext** pp, const char* pPath)
+{
+    if (!IsIntro(pPath))
+        return avformat_open_input(pp, pPath, NULL, NULL);
+#ifdef NOLF_INTRO
+    int64_t* pAt = (int64_t*)av_mallocz(sizeof(int64_t));
+    uint8_t* pBuf = (uint8_t*)av_malloc(32768);
+    *pp = avformat_alloc_context();
+    (*pp)->pb = avio_alloc_context(pBuf, 32768, 0, pAt, ReadIntro, NULL, SeekIntro);
+    AVIOContext* pIO = (*pp)->pb;
+    int r = avformat_open_input(pp, NULL, NULL, NULL);
+    if (r < 0)                          // (the format is freed, not this)
+    {
+        av_freep(&pIO->buffer);
+        av_free(pIO->opaque);
+        avio_context_free(&pIO);
+    }
+    return r;
+#else
+    return -1;
+#endif
+}
+
+static void CloseMovie(AVFormatContext** pp)
+{
+    AVIOContext* pIO = *pp && ((*pp)->flags & AVFMT_FLAG_CUSTOM_IO) ? (*pp)->pb : NULL;
+    avformat_close_input(pp);
+    if (pIO)
+    {
+        av_freep(&pIO->buffer);
+        av_free(pIO->opaque);
+        avio_context_free(&pIO);
+    }
+}
+
 // ---- the sound ------------------------------------------------------------------------------------
 
 static bool AddSound(const AVFrame* f, std::vector<int16_t>* pOut)
@@ -112,7 +199,7 @@ static AVCodecContext* OpenCodec(AVStream* s)
 static void OpenSound(Player* p, const char* pPath, uint32_t nTrack)
 {
     AVFormatContext* f = NULL;
-    if (avformat_open_input(&f, pPath, NULL, NULL) < 0)
+    if (OpenMovie(&f, pPath) < 0)
         return;
     int nStream = -1;
     uint32_t nSeen = 0;
@@ -142,7 +229,7 @@ static void OpenSound(Player* p, const char* pPath, uint32_t nTrack)
     av_frame_free(&fr);
     av_packet_free(&k);
     avcodec_free_context(&c);
-    avformat_close_input(&f);
+    CloseMovie(&f);
     if (p->nHz > 0 && (p->nChannels == 1 || p->nChannels == 2))
         p->Sound.swap(pcm);
 }
@@ -240,7 +327,7 @@ static void Free(Player* p)
     av_frame_free(&p->pFrame);
     av_packet_free(&p->pPacket);
     avcodec_free_context(&p->pVideo);
-    avformat_close_input(&p->pFormat);
+    CloseMovie(&p->pFormat);
     std::lock_guard<std::mutex> lock(s_Lock);
     p->Sound = std::vector<int16_t>();
     p->bPlaying = p->bUsed = false;
@@ -266,7 +353,7 @@ void* plat_BinkOpen(const char* pName, unsigned int nFlags)
     p->fAt = 0;
     p->bUsed = true;
     av_log_set_level(AV_LOG_QUIET);
-    int r = avformat_open_input(&p->pFormat, path.c_str(), NULL, NULL);
+    int r = OpenMovie(&p->pFormat, path.c_str());
     p->nStream = r < 0 ? -1 : av_find_best_stream(p->pFormat, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
     AVStream* s = p->nStream >= 0 ? p->pFormat->streams[p->nStream] : NULL;
     p->pVideo = s ? OpenCodec(s) : NULL;
@@ -282,9 +369,13 @@ void* plat_BinkOpen(const char* pName, unsigned int nFlags)
     }
     // (the demuxer's unit of time is a frame)
     p->fRate = s->time_base.num > 0 && s->time_base.den > 0 ? (double)s->time_base.den / s->time_base.num : 15.0;
+    if (IsIntro(path.c_str()) && s->avg_frame_rate.num > 0 && s->avg_frame_rate.den > 0)
+        p->fRate = (double)s->avg_frame_rate.num / s->avg_frame_rate.den;     // (not this one's)
     b->Width = (uint32_t)s->codecpar->width;
     b->Height = (uint32_t)s->codecpar->height;
     b->Frames = (uint32_t)(s->nb_frames > 0 ? s->nb_frames : s->duration > 0 ? s->duration : 1);
+    if (IsIntro(path.c_str()))
+        b->Frames = (uint32_t)(p->pFormat->duration * p->fRate / AV_TIME_BASE + 0.5);
     b->FrameNum = 1;
     b->nPlayer = (uint32_t)(p - s_Players);
     if (!((nFlags & 0x4000) && nTrack == 0xFFFFFFFF))           // BINKSNDTRACK, of track -1: silent

@@ -240,9 +240,13 @@ screen). The English game asks Windows for no font of its own.
 `native/plat/nolfplat_bink.cpp` is the `Binkw32.dll` the engine asks for, with
 FFmpeg's Bink decoders behind it (as `src/modern/binkw32` is on Windows) and its
 sound in the platform layer's mixer. `native/tools/ffmpeg.sh` builds FFmpeg
-with nothing but those; `native/android/build.sh` runs it when `FFMPEG_SOURCE`
+with nothing but those and WebM's (VP9, Vorbis); `native/android/build.sh` runs it when `FFMPEG_SOURCE`
 says where the source is. The movies are the player's own, in the game folder's
-`Movies`; without them the game goes on to its menu.
+`Movies`; one that is not there is passed over.
+
+After them comes this project's own logo (M-P7-13), which is in the program: any
+WebM (VP9 and Vorbis, 4:2:0) put at `native/media/intro.webm` before building.
+That file is not in the repository; without it there is no fifth movie.
 
 ## State
 
