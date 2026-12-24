@@ -3,6 +3,7 @@
 // registry and ini files the game keeps its settings in.
 
 #include "nolfplat.h"
+#include "nolfplat_vr.h"
 
 #include <SDL.h>
 #include <atomic>
@@ -460,6 +461,9 @@ std::string plat_Path(const char* pWin)
             cur = result.empty() ? "." : result.substr(0, result.size() - (result.size() > 1 ? 1 : 0));
             continue;
         }
+        // a headset's game keeps settings of its own
+        if (vr_Wanted() && pos > s.size() && !strcasecmp(part.c_str(), "autoexec.cfg"))
+            part = "autoexec-vr.cfg";
         const std::string* pReal = bExists ? plat_MatchName(cur, part) : NULL;
         if (!pReal)
             bExists = false;

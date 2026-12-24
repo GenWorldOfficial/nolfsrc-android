@@ -54,6 +54,32 @@ and off.
 It needs a graphics driver with OpenGL ES 3 or OpenGL 4.3, which those for any
 graphics card of the last ten years or so have.
 
+### VR (Windows, early test)
+
+The first of five steps: the game around you in 3D, with your head to look and the
+controllers used as a gamepad. The gun still follows your head. Holding it in your
+hands, and reloading by hand, come next.
+
+1. Connect the headset to the PC with Virtual Desktop (its OpenXR runtime set to
+   VDXR) or SteamVR.
+2. Start **No One Lives Forever VR (unofficial)** from the desktop.
+
+| | Touch controllers |
+|---|---|
+| Move, turn | left stick, right stick |
+| Fire, zoom | right trigger, left trigger |
+| Jump, duck | A, B |
+| Use, reload or kick | X, Y |
+| Next, previous weapon | right grip, left grip |
+| Other ammunition, holster | right stick up, down |
+| Bullet time, objectives | press the left stick, the right stick |
+| Menu | the menu button |
+| In menus | point and pull the trigger; B goes back |
+
+Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
+its own settings (`autoexec-vr.cfg`); the normal game's are not touched. It has been
+tested with a simulated headset only so far.
+
 ### Steam Deck and Linux
 
 1. On the Steam Deck, hold the power button and choose **Switch to Desktop**. Copy your
@@ -135,7 +161,8 @@ Any of it can be turned off or tuned:
 | | |
 |---|---|
 | Android | Played on an AYN Thor (Snapdragon 8 Gen 2, Android 13). Other devices: not yet tried. |
-| Windows | New. Tested on Linux with Wine: menus, seven levels, saving and loading. **Not yet tried on a Windows PC.** |
+| Windows | Played on a Windows PC, at 120 frames a second. |
+| VR | **Not yet tried in a headset**: only with a simulated one. |
 | Linux | Played on a PC. **Not yet tried on a Steam Deck.** |
 
 The Game of the Year Edition is what it is made for. Leaning, bullet time and ragdolls are

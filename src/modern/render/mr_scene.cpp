@@ -84,6 +84,7 @@ static void mr_SetupCamera(SceneDesc* pScene, MRCamera* pCam)
     // horizontal field of view is for a 4:3 view; a wider rect sees more.
     pCam->m_fTanX = tanf(pScene->m_xFov * 0.5f) * ((float)w / (float)h) / (4.0f / 3.0f);
     pCam->m_fTanY = tanf(pScene->m_yFov * 0.5f);
+    pCam->m_fShiftX = pCam->m_fShiftY = 0.0f;
 
     pCam->m_fNear = 7.0f;
     float fFar = pScene->m_FarZ;
@@ -96,11 +97,12 @@ static void mr_SetupCamera(SceneDesc* pScene, MRCamera* pCam)
 static void mr_SetupFrustum(MRCamera* pCam)
 {
     float tx = pCam->m_fTanX, ty = pCam->m_fTanY;
+    float sx = pCam->m_fShiftX, sy = pCam->m_fShiftY;
     float cam[6][4] = {
         { 0, 0, 1, pCam->m_fNear },          // near: z >= near
         { 0, 0, -1, -pCam->m_fFar },         // far: -z >= -far
-        { 1, 0, tx, 0 }, { -1, 0, tx, 0 },   // left, right: x/z >= -tan, <= tan
-        { 0, 1, ty, 0 }, { 0, -1, ty, 0 },   // bottom, top
+        { 1, 0, tx - sx, 0 }, { -1, 0, tx + sx, 0 },   // left, right: x/z >= -tan, <= tan
+        { 0, 1, ty - sy, 0 }, { 0, -1, ty + sy, 0 },   // bottom, top
     };
     const float (*R)[3] = pCam->m_R;
     for (int i = 0; i < 6; i++)
@@ -138,7 +140,7 @@ void mr_LoadCamera(const MRCamera* pCam)
     float P[16] = {
         1.0f / pCam->m_fTanX, 0, 0, 0,
         0, 1.0f / pCam->m_fTanY, 0, 0,
-        0, 0, (f + n) / (f - n), 1,
+        -pCam->m_fShiftX / pCam->m_fTanX, -pCam->m_fShiftY / pCam->m_fTanY, (f + n) / (f - n), 1,
         0, 0, -2.0f * f * n / (f - n), 0,
     };
     rd_MatrixMode(RD_PROJECTION);
@@ -1325,7 +1327,16 @@ static void mr_ScreenPasses(SceneDesc* pScene)
 
 // ---- RenderScene ---------------------------------------------------------------------
 
-LTBOOL mr_RenderScene(SceneDesc* pScene)
+static void mr_EyeCamera(const float* p, MRCamera* pCam)
+{
+    pCam->m_Pos.x = p[0];
+    pCam->m_Pos.y = p[1];
+    pCam->m_Pos.z = p[2];
+    memcpy(pCam->m_R, p + 3, sizeof(pCam->m_R));
+}
+
+// pEye: a headset's (rd_VREyes), in place of the scene's camera
+static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* pEye, int nEyeW, int nEyeH)
 {
     if (!g.bContext || !pScene)
         return 0;
@@ -1345,6 +1356,23 @@ LTBOOL mr_RenderScene(SceneDesc* pScene)
     g_Frame.m_pScene = pScene;
     g_Frame.m_pContext = pContext;
     mr_SetupCamera(pScene, &g_Frame.m_Cam);
+    if (pEye)
+    {
+        MRCamera* pCam = &g_Frame.m_Cam;
+        pCam->m_nViewX = pCam->m_nViewY = 0;
+        pCam->m_nViewW = nEyeW;
+        pCam->m_nViewH = nEyeH;
+        pCam->m_fNear = 3.0f;           // (a face gets nearer to things than a screen does)
+        mr_EyeCamera(pEye, pCam);
+        pCam->m_fTanX = (pEye[12] + pEye[13]) * 0.5f;
+        pCam->m_fShiftX = (pEye[13] - pEye[12]) * 0.5f;
+        pCam->m_fTanY = (pEye[14] + pEye[15]) * 0.5f;
+        pCam->m_fShiftY = (pEye[14] - pEye[15]) * 0.5f;
+        g_Frame.m_bEye = true;
+    }
+    g_Frame.m_Head = g_Frame.m_Cam;
+    if (pEye)
+        mr_EyeCamera(pHead, &g_Frame.m_Head);
     mr_SetupFrustum(&g_Frame.m_Cam);
     if (pContext)
     {
@@ -1440,4 +1468,24 @@ LTBOOL mr_RenderScene(SceneDesc* pScene)
     mr_ScreenPasses(pScene);
     rd_PopAttrib();
     return 0;
+}
+
+LTBOOL mr_RenderScene(SceneDesc* pScene)
+{
+#ifdef NOLF_NATIVE
+    float p[12 + 2 * 16];
+    int   w, h;
+    if (pScene && g.bContext && pScene->m_DrawMode == DRAWMODE_NORMAL && rd_VREyes(p, &w, &h))
+    {
+        LTBOOL r = 0;
+        for (int i = 0; i < 2; i++)
+        {
+            rd_VRTarget(i);
+            r = mr_RenderView(pScene, p, p + 12 + i * 16, w, h);
+        }
+        rd_VRTarget(-1);
+        return r;
+    }
+#endif
+    return mr_RenderView(pScene, NULL, NULL, 0, 0);
 }

@@ -26,7 +26,7 @@ file(GLOB SOURCES ${NATIVE}/plat/*.cpp ${NATIVE}/plat/*.c ${NATIVE}/host/*.cpp)
 add_library(main SHARED ${NATIVE}/main.cpp ${SOURCES} ${MR}/gles/gles_device.cpp ${MR}/gles/sdl_platform.cpp)
 set_target_properties(main PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS ON)
 target_include_directories(main SYSTEM BEFORE PRIVATE ${AINC})
-target_include_directories(main PRIVATE ${NATIVE}/plat ${MR} ${CMAKE_BINARY_DIR}/gen)
+target_include_directories(main PRIVATE ${NATIVE}/plat ${NATIVE}/third_party ${MR} ${CMAKE_BINARY_DIR}/gen)
 target_compile_definitions(main PRIVATE NOLF_NATIVE NDEBUG NO_PRAGMA_LIBS NOLFSRC_MODERN NOLF_SDL NOLF_REALPATHS
     __stdcall= __cdecl= __fastcall= __thiscall= export=nolf_export)
 target_compile_options(main PRIVATE -O2 -g -fno-strict-aliasing -fwrapv -fsigned-char -fno-omit-frame-pointer -w

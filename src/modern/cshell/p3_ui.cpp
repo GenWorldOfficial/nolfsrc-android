@@ -9,6 +9,7 @@
 #include "FolderMgr.h"
 #include "FXStructs.h"
 #include "cshell/p3_ui.h"
+#include "cshell/p8_vr.h"
 
 VarTrack g_vtP3UIScale;
 VarTrack g_vtP3ShowFramerate;
@@ -314,6 +315,9 @@ int P3_TextLayout(int n)
 float P3_HUDScale()
 {
 	float fScale = g_vtP3UIScale.GetFloat(0.5f);
+#ifdef NOLF_NATIVE
+	if (P8VR_On() && fScale < 1.4f) fScale = 1.4f;	// M-P8-01: a headset's picture is coarser
+#endif
 	if (fScale > 4.0f) fScale = 4.0f;
 	fScale *= g_pInterfaceResMgr->GetYRatio();
 

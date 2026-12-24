@@ -63,6 +63,7 @@ typedef int   EGLint;
 SDL_Window* plat_SDLWindow();           // native/plat
 void plat_Log(const char* pFormat, ...);
 #include "../../../../native/plat/nolfplat_pad.h"
+#include "../../../../native/plat/nolfplat_vr.h"
 static SDL_GLContext s_SDLContext;
 #endif
 #include <math.h>
@@ -120,7 +121,7 @@ static GLuint s_nReadFBO, s_nReadColor;                 // a back-buffer read, w
 static bool   s_bHwDepthClamp;          // EXT_depth_clamp
 static bool   s_bClipDistance;          // EXT_clip_cull_distance
 
-enum { GU_BUFFERS = 6 };                // more than there are frames on their way at once
+enum { GU_BUFFERS = 24 };               // more than there are frames on their way at once
 static struct { GLuint nVAO, nVBO, nIBO; size_t nV, nI; } s_Buf[GU_BUFFERS];    // and their sizes
 static int    s_nBuf;
 
@@ -352,7 +353,7 @@ static GUState s_S;
 // What GL itself was last given, so a draw changes only what differs.
 struct GUApplied {
     bool     bValid;
-    bool     bBlend, bDepthTest, bScissor, bCull, bHwClamp, bClip;
+    bool     bBlend, bDepthTest, bScissor, bCull, bHwClamp, bClip, bLayer;
     GLenum   nBlendSrc, nBlendDst, nDepthFunc;
     bool     bDepthMask, bColorMask;
     int      Viewport[4];
@@ -361,6 +362,7 @@ struct GUApplied {
     GLuint   nProg;
 };
 static GUApplied s_A;
+static bool      s_bLayer;              // the flat picture over a headset's view: its alpha counts
 static int       s_nGLActive;           // GL's active texture unit
 static uint32_t  s_GLTex[GU_UNITS];     // what GL has bound on each
 
@@ -805,6 +807,10 @@ static void gu_MakeSource(const GUKey& k, std::string& vs, std::string& fs)
               "    prev.rgb = mix(uFogColor, prev.rgb, f);\n";
     if (k.nGlobal & 1)
         fs += "    if (prev.a <= uAlphaRef)\n        discard;\n";
+    if (k.nGlobal & 32)
+        fs += "    prev.a = 1.0;\n";
+    if (k.nGlobal & 64)
+        fs += "    prev.a = max(prev.r, max(prev.g, prev.b));\n";
     fs += "    oColor = prev;\n}\n";
 }
 
@@ -958,9 +964,16 @@ static GUProgram* gu_ApplyDrawState(const GUDraw& D)
 
     gu_Toggle(GL_BLEND, S.bBlend, s_A.bBlend);
     GLenum nSrc = s_BlendGL[S.eBlendSrc], nDst = s_BlendGL[S.eBlendDst];
-    if (!s_A.bValid || s_A.nBlendSrc != nSrc || s_A.nBlendDst != nDst)
+    if (!s_A.bValid || s_A.nBlendSrc != nSrc || s_A.nBlendDst != nDst || s_A.bLayer != s_bLayer)
     {
-        glBlendFunc(nSrc, nDst);
+        // over a headset's view the alpha is how much of the view it hides:
+        // what adds light hides none
+        bool bHides = nDst == GL_ONE_MINUS_SRC_ALPHA || nDst == GL_ONE_MINUS_SRC_COLOR || nDst == GL_ZERO;
+        if (s_bLayer)
+            glBlendFuncSeparate(nSrc, nDst, bHides ? GL_ONE : GL_ZERO, bHides ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE);
+        else
+            glBlendFunc(nSrc, nDst);
+        s_A.bLayer = s_bLayer;
         s_A.nBlendSrc = nSrc;
         s_A.nBlendDst = nDst;
     }
@@ -1017,7 +1030,9 @@ static GUProgram* gu_ApplyDrawState(const GUDraw& D)
     GUKey k;
     for (int u = 0; u < GU_UNITS; u++)
         k.Units[u] = u < g_RDCaps.nTextureUnits ? gu_UnitKey(S.Units[u]) : 0;
-    k.nGlobal = (S.bAlphaTest ? 1u : 0u) | (S.bFog ? 2u : 0u) | (uint32_t)nDepth << 2 | (bClip ? 16u : 0u);
+    k.nGlobal = (S.bAlphaTest ? 1u : 0u) | (S.bFog ? 2u : 0u) | (uint32_t)nDepth << 2 | (bClip ? 16u : 0u) |
+                (s_bLayer && (!S.bBlend || nDst == GL_ZERO) ? 32u : 0u) |
+                (s_bLayer && S.bBlend && nDst == GL_ONE_MINUS_SRC_COLOR ? 64u : 0u);
     GUProgram* p = gu_Program(k);
     if (!p->nProg)
         return NULL;
@@ -1090,6 +1105,216 @@ static void gu_ForgetList(void)
     s_Index.clear();
     s_nList++;
 }
+
+#ifdef NOLF_SDL
+// ---- a headset ------------------------------------------------------------------------
+//
+// With one (native/plat/nolfplat_vr.cpp) the player's own view is drawn once
+// for each eye, into a target of the headset's size, and handed over; the
+// draw target then is emptied for what is flat and lies over the view. The
+// monitor shows the left eye's picture.
+
+static GLuint s_nEyeFBO, s_nEyeColor, s_nEyeDepth;      // what an eye draws into
+static GLuint s_nGiveFBO;                               // the runtime's image, to copy into
+static GLuint s_nPlainFBO, s_nPlainColor;                // an eye's picture without its samples
+static GLuint s_nMirrorFBO, s_nMirrorColor;
+static int    s_nEyeW, s_nEyeH, s_nMirrorH;
+static int    s_nEye = -1;                              // the one being drawn
+static bool   s_bEyes;                                  // this frame has them
+static struct { GLuint nFBO; int w, h; } s_Flat;        // the draw target, meanwhile
+
+static void gu_ForgetGL(void)           // someone else has used the context
+{
+    s_A.bValid = false;
+    s_A.nProg = 0;
+    s_nGLActive = -1;
+    for (uint32_t& n : s_GLTex)
+        n = 0xffffffffu;
+}
+
+static void gu_StopVR(void)
+{
+    vr_Stop();
+    GLuint fbos[4] = { s_nEyeFBO, s_nGiveFBO, s_nMirrorFBO, s_nPlainFBO };
+    GLuint rbs[4] = { s_nEyeColor, s_nEyeDepth, s_nMirrorColor, s_nPlainColor };
+    glDeleteFramebuffers(4, fbos);
+    glDeleteRenderbuffers(4, rbs);
+    s_nEyeFBO = s_nGiveFBO = s_nMirrorFBO = s_nPlainFBO = s_nEyeColor = s_nEyeDepth = s_nMirrorColor = s_nPlainColor = 0;
+    s_nEye = -1;
+    s_bEyes = s_bLayer = false;
+}
+
+// The runtime's images are sRGB, which is what the game's colours are already:
+// they go there byte by byte.  Drawn or blitted there, OpenGL ES would take
+// them for linear light and lift the darks.
+#ifdef _WIN32
+#define GU_STDCALL __stdcall
+#else
+#define GU_STDCALL
+#endif
+typedef void (GU_STDCALL *GUCopyImage)(GLuint, GLenum, GLint, GLint, GLint, GLint, GLuint, GLenum, GLint, GLint, GLint, GLint,
+                                       GLsizei, GLsizei, GLsizei);
+static GUCopyImage s_pCopyImage;
+static bool        s_bCopyImage;
+
+static void gu_Give(GLuint nTex, GLuint nFBO, GLuint nColor, int w, int h)
+{
+    if (s_bCopyImage)
+    {
+        while (glGetError() != GL_NO_ERROR)
+            ;
+        s_pCopyImage(nColor, GL_RENDERBUFFER, 0, 0, 0, 0, nTex, GL_TEXTURE_2D, 0, 0, 0, 0, w, h, 1);
+        static bool s_bTried;
+        if (s_bTried)
+            return;
+        s_bTried = true;
+        GLenum e = glGetError();
+        if (e == GL_NO_ERROR)
+            return;
+        gu_Log("gles.ren: VR: no copying of images (0x%x)", e);
+        s_bCopyImage = false;
+    }
+    const GLenum GLX_FRAMEBUFFER_SRGB = 0x8DB9;
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GLX_FRAMEBUFFER_SRGB);        // where it can be: EXT_sRGB_write_control, OpenGL
+    while (glGetError() != GL_NO_ERROR)
+        ;
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_nGiveFBO);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, nTex, 0);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, nFBO);
+    glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+}
+
+static void gu_StartVR(void)
+{
+    if (!vr_Wanted())
+        return;
+    glFinish();
+    bool ok = vr_Start(s_nWidth, s_nHeight);
+    gu_ForgetGL();
+    if (!ok)
+        return;
+    vr_EyeSize(&s_nEyeW, &s_nEyeH);
+    s_bCopyImage = false;
+    for (const char* p : { "glCopyImageSubData", "glCopyImageSubDataEXT", "glCopyImageSubDataOES" })
+        if (!s_bCopyImage && (s_pCopyImage = (GUCopyImage)SDL_GL_GetProcAddress(p)) != NULL)
+            s_bCopyImage = true;
+    GLint nMax = 1;
+    glGetIntegerv(GL_MAX_SAMPLES, &nMax);
+    int nSamples = s_nSamples > 4 ? s_nSamples : 4;
+    if (nSamples > nMax)
+        nSamples = nMax;
+    glGenFramebuffers(1, &s_nEyeFBO);
+    glGenFramebuffers(1, &s_nGiveFBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
+    glGenRenderbuffers(1, &s_nEyeColor);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nEyeColor);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, nSamples, GL_RGBA8, s_nEyeW, s_nEyeH);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, s_nEyeColor);
+    glGenRenderbuffers(1, &s_nEyeDepth);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nEyeDepth);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, nSamples, GL_DEPTH24_STENCIL8, s_nEyeW, s_nEyeH);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, s_nEyeDepth);
+    GLenum nStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glGenFramebuffers(1, &s_nPlainFBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nPlainFBO);
+    glGenRenderbuffers(1, &s_nPlainColor);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nPlainColor);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, s_nEyeW, s_nEyeH);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, s_nPlainColor);
+    // a smaller copy of an eye's picture, for the monitor: the draw target's width
+    s_nMirrorH = (int)((int64_t)s_nWidth * s_nEyeH / s_nEyeW);
+    glGenFramebuffers(1, &s_nMirrorFBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nMirrorFBO);
+    glGenRenderbuffers(1, &s_nMirrorColor);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nMirrorColor);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, s_nWidth, s_nMirrorH);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, s_nMirrorColor);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    plat_Log("nolf: VR: %d samples%s", nSamples, nStatus == GL_FRAMEBUFFER_COMPLETE ? "" : "; the target is not complete");
+    SDL_GL_SetSwapInterval(0);          // the headset sets the pace
+    vr_BeginFrame();
+    gu_ForgetGL();
+}
+
+static void gu_DrawDark(float f);
+
+// The eye drawn, given to the headset.
+static void gu_FinishEye(void)
+{
+    gu_Flush();
+    if (vr_Fade() > 0.004f)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
+        gu_DrawDark(vr_Fade());
+    }
+    if (GLuint nTex = vr_Acquire(s_nEye))
+    {
+        glDisable(GL_SCISSOR_TEST);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_nPlainFBO);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nEyeFBO);
+        glBlitFramebuffer(0, 0, s_nEyeW, s_nEyeH, 0, 0, s_nEyeW, s_nEyeH, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        if (!s_nEye)
+        {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nPlainFBO);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_nMirrorFBO);
+            glBlitFramebuffer(0, 0, s_nEyeW, s_nEyeH, 0, 0, s_Flat.w, s_nMirrorH, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        }
+        gu_Give(nTex, s_nPlainFBO, s_nPlainColor, s_nEyeW, s_nEyeH);
+        glFlush();
+        vr_Release(s_nEye);
+        gu_ForgetGL();
+    }
+}
+
+int rd_VREyes(float* p, int* pW, int* pH)
+{
+    if (s_eglContext == EGL_NO_CONTEXT || !vr_Running() || !s_nEyeFBO || !vr_TakeScene(p))
+        return 0;
+    *pW = s_nEyeW;
+    *pH = s_nEyeH;
+    return 2;
+}
+
+void rd_VRTarget(int nEye)
+{
+    if (s_nEye < 0)
+    {
+        gu_Flush();
+        s_Flat = { s_nDrawFBO, s_nWidth, s_nHeight };
+    }
+    else
+        gu_FinishEye();
+    s_nEye = nEye;
+    if (nEye >= 0)
+    {
+        s_nDrawFBO = s_nEyeFBO;
+        s_nWidth = s_nEyeW;
+        s_nHeight = s_nEyeH;
+    }
+    else
+    {
+        s_nDrawFBO = s_Flat.nFBO;
+        s_nWidth = s_Flat.w;
+        s_nHeight = s_Flat.h;
+        s_bEyes = s_bLayer = true;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
+    s_A.bValid = false;
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glDepthMask(GL_TRUE);
+    glClearColor(0.0f, 0.0f, 0.0f, nEye >= 0 ? 1.0f : 0.0f);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+    s_bNewFrame = false;
+}
+#else
+int  rd_VREyes(float*, int*, int*) { return 0; }
+void rd_VRTarget(int) {}
+#endif
 
 bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindowed, int nSwapInterval,
                      int nSamples)
@@ -1197,6 +1422,10 @@ bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindow
     glClearStencil(0);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
+#ifdef NOLF_SDL
+    gu_StartVR();
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
+#endif
     gu_Log("gles.ren: %s, %dx%d, %dx antialiasing, depth clamp %s, clip distance %s", rd_Describe(), s_nWidth,
            s_nHeight, s_nSamples, s_bHwDepthClamp ? "hardware" : "shader", s_bClipDistance ? "yes" : "no");
     return true;
@@ -1216,6 +1445,9 @@ void rd_DestroyDevice(void)
         }
         memset(s_Buf, 0, sizeof(s_Buf));
         gu_ForgetList();
+#ifdef NOLF_SDL
+        gu_StopVR();
+#endif
         gu_DestroyTargets();
     }
     gu_DestroyContext();
@@ -1227,12 +1459,8 @@ void rd_DestroyDevice(void)
 #ifdef NOLF_SDL
 // The platform layer's touch controls and numbers, straight onto the window.
 // What GL was given before is then given again at the next draw.
-static void gu_DrawOverlay(int w, int h)
+static void gu_DrawTriangles(int w, int h, const PlatOverlayVertex* v, int n)
 {
-    const PlatOverlayVertex* v;
-    int n = plat_TouchOverlay(w, h, &v);
-    if (!n)
-        return;
     static GLuint s_nVAO2, s_nVBO2;
     if (!s_nOverlayProgram)
     {
@@ -1266,6 +1494,19 @@ static void gu_DrawOverlay(int w, int h)
     s_A.bValid = false;
     s_A.nProg = 0;
 }
+static void gu_DrawOverlay(int w, int h)
+{
+    const PlatOverlayVertex* v;
+    if (int n = plat_TouchOverlay(w, h, &v))
+        gu_DrawTriangles(w, h, v, n);
+}
+static void gu_DrawDark(float f)
+{
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    const PlatOverlayVertex v[3] = { { -1, -1, -f }, { 3, -1, -f }, { -1, 3, -f } };
+    gu_DrawTriangles(s_nEyeW, s_nEyeH, v, 3);
+}
 #endif
 
 void rd_Present(void)
@@ -1298,6 +1539,19 @@ void rd_Present(void)
     eglQuerySurface(s_eglDisplay, s_eglSurface, EGL_WIDTH, &nWinW);
     eglQuerySurface(s_eglDisplay, s_eglSurface, EGL_HEIGHT, &nWinH);
 #endif
+#ifdef NOLF_SDL
+    if (vr_Running())
+    {
+        if (GLuint nTex = vr_Acquire(2))
+        {
+            gu_Give(nTex, nPicture, nPicture == s_nFrontFBO ? s_nFrontColor : s_nDrawColor, s_nWidth, s_nHeight);
+            glFlush();
+            vr_Release(2);
+        }
+        vr_EndFrame();
+        gu_ForgetGL();
+    }
+#endif
     int nW = nWinW, nH = (int)((int64_t)nWinW * s_nHeight / s_nWidth);
     if (nH > nWinH)
     {
@@ -1312,12 +1566,27 @@ void rd_Present(void)
     s_A.bColorMask = true;
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+#ifdef NOLF_SDL
+    if (s_bEyes)
+    {
+        int nCut = s_nMirrorH > s_nHeight ? (s_nMirrorH - s_nHeight) / 2 : 0;
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nMirrorFBO);
+        glBlitFramebuffer(0, nCut, s_nWidth, s_nMirrorH - nCut, x, y, x + nW, y + nH, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    }
+    else
+#endif
     glBlitFramebuffer(0, 0, s_nWidth, s_nHeight, x, y, x + nW, y + nH, GL_COLOR_BUFFER_BIT,
                       nW == s_nWidth && nH == s_nHeight ? GL_NEAREST : GL_LINEAR);
 #ifdef NOLF_SDL
     gu_DrawOverlay(nWinW, nWinH);
     uint64_t nSwap = gu_Now();
     SDL_GL_SwapWindow(plat_SDLWindow());
+    s_bEyes = s_bLayer = false;
+    if (vr_Wanted())
+    {
+        vr_BeginFrame();                // (waits for the headset)
+        gu_ForgetGL();
+    }
     static uint64_t s_nLast;
     uint64_t nEnd = gu_Now();
     PlatFrameStats f = { s_Count.nDraws, s_Count.nPrims, s_Count.nTris, s_Count.nUploads, s_nWidth, s_nHeight, s_nSamples,

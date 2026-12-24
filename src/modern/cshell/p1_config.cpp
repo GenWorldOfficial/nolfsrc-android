@@ -20,6 +20,7 @@
 
 #include "stdafx.h"
 #include "VarTrack.h"
+#include "cshell/p8_vr.h"
 #include "ClientUtilities.h"
 #include "cshell/p1_modern.h"
 #include "cshell/p7_pad.h"
@@ -213,6 +214,10 @@ void P1Config_AfterInit()
 
 int P1Config_FramerateLimit()
 {
+#ifdef NOLF_NATIVE
+	if (P8VR_On())
+		return 0;			// M-P8-01: a headset sets the pace
+#endif
 	int nLimit = s_vtFramerateLimit.IsInitted() ? (int)s_vtFramerateLimit.GetFloat() : 240;
 	return nLimit < 0 ? 0 : nLimit;
 }

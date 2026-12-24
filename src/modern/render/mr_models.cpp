@@ -680,7 +680,7 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         world.m[r][1] *= pInst->m_Scale.y;
         world.m[r][2] *= pInst->m_Scale.z;
     }
-    const MRCamera& cam = g_Frame.m_Cam;
+    const MRCamera& cam = g_Frame.m_Head;
     // A really-close model (the view model) lives in camera space: its node
     // matrices are made there (d3d.ren's base is the camera-space object
     // matrix, so the game's node-control callback sees them so) and it is
@@ -947,7 +947,7 @@ void mr_BeginReallyClose(LTObject* pObj)
     else
         close.m_fNear = 0.01f;
     ModelView model = { pObj->m_ObjectType == OT_MODEL ? rd<void*>(pObj, 0x1dc) : NULL };
-    if (model.m_p && model.bFovOffset())
+    if (model.m_p && model.bFovOffset() && !g_Frame.m_bEye)     // (an eye sees it as it is)
     {
         SceneDesc* pScene = g_Frame.m_pScene;
         float fx = pScene->m_xFov + model.FovXOffset(), fy = pScene->m_yFov + model.FovYOffset();

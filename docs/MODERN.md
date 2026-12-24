@@ -101,6 +101,7 @@ typed as `+Name value`; see `VARIABLES.md`.
 | `LeanControls` | int | 0 | what the config's controls have been given: 1 leaning, 2 bullet time as well | M-P5-20, M-P5-21 |
 | `BulletTimeSpeed`, `BulletTimeLength` | float | 0.35, 7 | the pace of the game in bullet time (0.1 to 1), and how many seconds a full meter lasts | M-P5-21 |
 | `ReloadKicks`, `KickTime` | int, float | 1, 0.8 | Reload kicks when there is nothing to reload (0: it does not); the least seconds between two kicks | M-P5-27 |
+| `VRScale`, `VRSnapTurn`, `VRTurnSpeed` | float | 59, 45, 140 | in a headset: units of the game a metre; degrees a push of the right stick turns (0: smoothly); degrees a second, smoothly | M-P8-01 |
 | `Ragdolls`, `RagdollForce` | int, float | 1, 1 | 0: bodies play their death animation, as in retail; how hard they are pushed | M-P5-22 |
 | `RagdollMuscles`, `RagdollWeight` | float | 1, 1 | how long the dying keep some strength (0: they drop at once; at most 3 times as long); how heavy and stiff bodies are | M-P5-23 |
 | `RagdollLegs` | float | 1 | how much a falling body holds its legs (0: not at all, nor the limits of its hips and knees; at most 3) | M-P5-25 |
@@ -397,6 +398,16 @@ command, `NOLFSRC_PADTEST`); not yet on real hardware.
 | M-P7-11 | Weapon keys on the second screen | feature | A row for the keys 1 to 9 and a holster button, on every page. | -- (ours) | `cshell/p7_panel.cpp`, `Panel.java`, `PlayerStats.h` | -- | M-P7-10 | done. A tap takes the weapon; a key held down for 0.6 s takes the weapon in hand, as the weapon controls menu would set it |
 | M-P7-12 | Gyro aiming | feature | Turning and tilting the handheld aims, at all times, beside the right stick. | -- (ours) | `Gyro.java`, `NolfActivity.java`, `native/plat/nolfplat_pad.cpp`, `cshell/p7_pad.cpp`, `cshell/p7_foldercontroller.*` | P7 strings 31614-31617 | M-P7-03 | done, native port only. Left and right go by what is up in the room (the gravity sensor), so it is the same however the handheld is held; up and down by the screen. Slower than 1.5 degrees a second counts for less, against tremble. Bullet time does not slow it, a zoom does as it does the stick. Not in menus, scenes or on vehicles |
 | M-P7-13 | The project's logo | feature | One more movie after the four at the start, and a missing one no longer ends the row. | -- (ours) | `InterfaceMgr.cpp` (`NextMovie`, `GetCurrentMovie`), `native/plat/nolfplat_bink.cpp` | `native/media/intro.webm`, not in the repository | -- | done, native port only. Built into the program where the file is there. Skipped like the others |
+
+## P8 -- virtual reality (native port, Windows)
+
+| ID | Title | Kind | What and why | Modernizer source | Our files | Data / strings | Depends | Status |
+|---|---|---|---|---|---|---|---|---|
+| M-P8-01 | See it | feature | `nolf -vr`: the player's own view in a headset, once for each eye, looked around in with the head; everything flat is a picture before the player. | -- (ours) | `native/plat/nolfplat_vr.*` (OpenXR), `cshell/p8_vr.*`, `gles_device.cpp` (`rd_VREyes`, `rd_VRTarget`), `mr_scene.cpp` (`mr_EyeCamera`, `mr_RenderScene`), `native/main.cpp` | -- | -- | tested with a stand-in runtime only, not yet in a headset. The controllers are a pad so far, and the weapon goes with the head. Menus, movies, cut-scenes, scopes, vehicles and death are flat. Settings of its own: `autoexec-vr.cfg`. |
+| M-P8-02 | Hold it | feature | Both hands tracked, the weapon in one, steadied by the other; shots go where it points. | -- (ours) | | | M-P8-01 | not started |
+| M-P8-03 | Reload it | feature | A pouch at the waist; magazines out and in, slides pulled. | -- (ours) | | | M-P8-02 | not started |
+| M-P8-04 | Touch it | feature | Holsters on the body, picking things up, doors, punches. | -- (ours) | | | M-P8-02 | not started |
+| M-P8-05 | Polish | feature | Cut-scenes, scopes, gadgets, vehicles, comfort. | -- (ours) | | | M-P8-01 | not started |
 ---
 
 ## Not ported

@@ -5,12 +5,12 @@
 #define NOLF_GLES_WIN_H
 #define NOLF_GL_LIST(X) \
     X(glActiveTexture) X(glAttachShader) X(glBindBuffer) X(glBindFramebuffer) X(glBindRenderbuffer) X(glBindTexture) \
-    X(glBindVertexArray) X(glBlendFunc) X(glBlitFramebuffer) X(glBufferData) X(glBufferSubData) \
+    X(glBindVertexArray) X(glBlendFunc) X(glBlendFuncSeparate) X(glFramebufferTexture2D) X(glBlitFramebuffer) X(glBufferData) X(glBufferSubData) \
     X(glCheckFramebufferStatus) X(glClear) X(glClearColor) X(glClearDepthf) X(glClearStencil) X(glColorMask) \
     X(glCompileShader) X(glCompressedTexImage2D) X(glCreateProgram) X(glCreateShader) X(glCullFace) X(glDeleteBuffers) \
     X(glDeleteFramebuffers) X(glDeleteProgram) X(glDeleteRenderbuffers) X(glDeleteShader) X(glDeleteTextures) \
     X(glDeleteVertexArrays) X(glDepthFunc) X(glDepthMask) X(glDepthRangef) X(glDisable) X(glDrawArrays) \
-    X(glDrawElements) X(glEnable) X(glEnableVertexAttribArray) X(glFinish) X(glFramebufferRenderbuffer) X(glFrontFace) \
+    X(glDrawElements) X(glEnable) X(glEnableVertexAttribArray) X(glFinish) X(glFlush) X(glFramebufferRenderbuffer) X(glFrontFace) \
     X(glGenBuffers) X(glGenFramebuffers) X(glGenRenderbuffers) X(glGenTextures) X(glGenVertexArrays) X(glGetError) \
     X(glGetFloatv) X(glGetIntegerv) X(glGetProgramInfoLog) X(glGetProgramiv) X(glGetShaderInfoLog) X(glGetShaderiv) \
     X(glGetString) X(glGetStringi) X(glGetUniformLocation) X(glInvalidateFramebuffer) X(glLinkProgram) X(glPixelStorei) \
@@ -35,6 +35,8 @@ static const char* gles_Load(void* (*pGet)(const char*))
 #define glBindTexture p_glBindTexture
 #define glBindVertexArray p_glBindVertexArray
 #define glBlendFunc p_glBlendFunc
+#define glBlendFuncSeparate p_glBlendFuncSeparate
+#define glFramebufferTexture2D p_glFramebufferTexture2D
 #define glBlitFramebuffer p_glBlitFramebuffer
 #define glBufferData p_glBufferData
 #define glBufferSubData p_glBufferSubData
@@ -65,6 +67,7 @@ static const char* gles_Load(void* (*pGet)(const char*))
 #define glEnable p_glEnable
 #define glEnableVertexAttribArray p_glEnableVertexAttribArray
 #define glFinish p_glFinish
+#define glFlush p_glFlush
 #define glFramebufferRenderbuffer p_glFramebufferRenderbuffer
 #define glFrontFace p_glFrontFace
 #define glGenBuffers p_glGenBuffers

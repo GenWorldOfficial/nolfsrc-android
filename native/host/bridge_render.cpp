@@ -56,7 +56,7 @@ static GAMEABI uint64_t g_PrintInfo(uint32_t pPrint)
 }
 
 static const Import s_List[] = {
-    IMPORT(rd_DestroyDevice), IMPORT(rd_Present), IMPORT(rd_Describe), IMPORT(rd_Enable), IMPORT(rd_Disable),
+    IMPORT(rd_VREyes), IMPORT(rd_VRTarget), IMPORT(rd_DestroyDevice), IMPORT(rd_Present), IMPORT(rd_Describe), IMPORT(rd_Enable), IMPORT(rd_Disable),
     IMPORT(rd_CullBack), IMPORT(rd_BlendFunc), IMPORT(rd_AlphaGreater), IMPORT(rd_DepthFunc), IMPORT(rd_DepthMask),
     IMPORT(rd_ColorMask), IMPORT(rd_FogColor), IMPORT(rd_FogRange), IMPORT(rd_Viewport), IMPORT(rd_DepthRange),
     IMPORT(rd_NearDepth), IMPORT(rd_Scissor), IMPORT(rd_PushAttrib), IMPORT(rd_PopAttrib), IMPORT(rd_ActiveTexture),

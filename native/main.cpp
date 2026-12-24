@@ -2,6 +2,7 @@
 // command line put back together from the arguments.
 //
 //   nolf [arguments]         run in the game directory (or NOLF_DIR=<dir>)
+//   nolf -vr [arguments]     in a headset, with settings of its own (autoexec-vr.cfg)
 //
 // With no arguments it runs with those in nolfcmds.txt, as the launcher
 // does, when the game directory has that file (but for the launcher's display
@@ -46,6 +47,7 @@ extern "C" __attribute__((stdcall)) int WinMain(HINSTANCE hInstance, HINSTANCE h
 std::string plat_Path(const char* pWin);
 void plat_Log(const char* pFormat, ...);
 std::string plat_ExeDir();                      // the program's
+#include "plat/nolfplat_vr.h"
 void plat_ForgetPaths();                        // (the working directory changed)
 
 // nolfcmds.txt as one line, without the program's name it may start with.
@@ -151,6 +153,45 @@ static void KeepSettings()
     fclose(in);
 }
 
+// The headset's settings start as the player's own.
+static bool StartVR()
+{
+    if (const char* p = vr_Probe())
+    {
+        plat_Log("nolf: VR: %s", p);
+        Complain(p);
+        return false;
+    }
+    std::string vr = plat_Path("autoexec-vr.cfg");
+    if (access(vr.c_str(), F_OK) != 0)
+    {
+        FILE* in = fopen(plat_Path("autoexec.cfg").c_str(), "rb");
+        FILE* out = in ? fopen(vr.c_str(), "wb") : NULL;
+        char buf[4096];
+        size_t n;
+        while (out && (n = fread(buf, 1, sizeof(buf), in)) > 0)
+            fwrite(buf, 1, n, out);
+        if (out)
+            fclose(out);
+        if (in)
+            fclose(in);
+        plat_ForgetPaths();
+    }
+    vr_Want(true);
+    return true;
+}
+// Its flat picture: menus, the HUD. The headset has its own size for the rest.
+static std::string VRArgs()
+{
+    SDL_DisplayMode dm;
+    int w = 1600, h = 900;
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && SDL_GetDesktopDisplayMode(0, &dm) == 0 && (dm.w < 1700 || dm.h < 1000))
+        w = 1280, h = 720;
+    char b[200];
+    snprintf(b, sizeof(b), " ++windowed 1 ++screenwidth %d ++screenheight %d ++bitdepth 32", w, h);
+    return b;
+}
+
 static std::string DataDir()
 {
     std::string beside = plat_Path("nolfdata");         // in the game directory, or
@@ -241,6 +282,15 @@ int main(int argc, char** argv)
         plat_Log("nolf: the last run (nolf-previous.log): %s", last);
 #endif
 
+    bool bVR = false;
+#ifndef __ANDROID__
+    if (argc > 1 && !strcasecmp(argv[1], "-vr"))
+    {
+        bVR = true;
+        argc--;
+        argv++;
+    }
+#endif
     std::string cmd;
     for (int i = 1; i < argc; i++)
     {
@@ -267,14 +317,18 @@ int main(int argc, char** argv)
 #ifdef __ANDROID__
     const bool bScreen = true;
 #else
-    const bool bScreen = argc < 2 && FirstRun();
+    const bool bScreen = argc < 2 && FirstRun() && !bVR;
 #endif
     KeepSettings();
+    if (bVR && !StartVR())
+        return 1;
     std::string data = DataDir();
     if (!data.empty())
         cmd += " -rez \"" + data + "\"";
     if (bScreen)
         cmd += ScreenArgs();
+    if (bVR)
+        cmd += VRArgs();
     if (const char* more = getenv("NOLF_ARGS"))
         cmd += std::string(" ") + more;
     int r = Run(cmd.c_str());

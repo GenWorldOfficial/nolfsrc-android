@@ -52,6 +52,16 @@ bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindow
                      int nSamples);
 void rd_DestroyDevice(void);        // waits for drawing to finish first
 void rd_Present(void);
+#ifdef NOLF_NATIVE
+// A headset (native/plat/nolfplat_vr.cpp). Whether the scene about to be
+// drawn is the player's own view, for the eyes; how many there are: 2, or 0.
+// p gets 12 floats of the head's camera (its place, the rows of its rotation)
+// and 16 of each eye's (as many, then the tangents left, right, up, down).
+int  rd_VREyes(float* p, int* pWidth, int* pHeight);
+// Draws go into that eye's picture; -1: back to the screen, emptied for what
+// lies flat over the view.
+void rd_VRTarget(int nEye);
+#endif
 // What the device is ("AMD Radeon ... (4.6 Mesa 24.0)"), for the console,
 // and its details for the "info" render command.
 const char* rd_Describe(void);

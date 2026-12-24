@@ -287,7 +287,12 @@ The same native game runs on PCs, with its installers in `packaging/`:
   `native/windows/winsys.*` has what POSIX has elsewhere: memory, sockets, the
   report of a crash. Drawing is with OpenGL ES 3, or OpenGL 4.3 where a driver has
   no ES. `packaging/windows/nolf.nsi` is the installer (NSIS).
-  Tried under Wine so far.
+  Played on a Windows PC.
+- **VR** (`nolf -vr`, Windows): `native/plat/nolfplat_vr.cpp` loads the OpenXR
+  runtime itself and has the session, the pictures and the controllers;
+  `src/modern/cshell/p8_vr.cpp` is the player's camera. `NOLF_VR_SCALE=0.8` draws the
+  eyes smaller. The Linux program has the code, but no way yet to give a runtime its
+  window's OpenGL.
 
 A game folder with no `nolfcmds.txt` is started with the retail archives in it.
 

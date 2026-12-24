@@ -90,6 +90,7 @@ struct MRCamera {
     LTVector m_Pos;
     float    m_R[3][3];                 // camera -> world: columns right, up, forward
     float    m_fTanX, m_fTanY;          // tan of the half field of view
+    float    m_fShiftX, m_fShiftY;      // its middle's: a headset's eyes see farther out than in
     float    m_fNear, m_fFar;
     float    m_fScale;                  // view scale (the sky's SkyScale)
     int      m_nViewX, m_nViewY, m_nViewW, m_nViewH;   // viewport, from the screen's top left
@@ -101,6 +102,8 @@ struct MRFrame {
     MRContext* m_pContext;
     MRCamera   m_Cam;
     MRCamera   m_SkyCam;               // while sky objects draw
+    MRCamera   m_Head;                 // camera space's: m_Cam, or between a headset's eyes
+    bool       m_bEye;                 // m_Cam is one of those
     uint16_t    m_WorldFrameCode;
     uint32_t    m_ObjectFrameCode;
     uint32_t    m_nSkyPolys;            // visible sky polygons: the sky pass runs if any

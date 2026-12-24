@@ -13,6 +13,7 @@
 
 #include "nolfplat.h"
 #include "nolfplat_pad.h"
+#include "nolfplat_vr.h"
 
 #include <SDL.h>
 #include <algorithm>
@@ -743,7 +744,29 @@ extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState)
     XPad pad;
     if (nUser)
         return 1167;                    // ERROR_DEVICE_NOT_CONNECTED
-    if (!ReadPad(&pad) && !s_bTouch)
+    if (vr_Running() && !s_bInPlay)
+    {
+        static DWORD s_nPointed;        // (asked twice a frame)
+        if (GetTickCount() != s_nPointed)
+            vr_Menu();
+        s_nPointed = GetTickCount();
+    }
+    bool bPad = ReadPad(&pad);
+    // a headset's controllers, pressing together with it
+    VRPad vr;
+    if (vr_ReadPad(&vr, s_bInPlay))
+    {
+        auto S = [](float f) { return (SHORT)((f < -1 ? -1 : f > 1 ? 1 : f) * 32767); };
+        bPad = true;
+        pad.wButtons |= (WORD)vr.nButtons;
+        if (fabsf(vr.lx) > .1f || fabsf(vr.ly) > .1f)
+            pad.lx = S(vr.lx), pad.ly = S(vr.ly);
+        if (fabsf(vr.rx) > .1f || fabsf(vr.ry) > .1f)
+            pad.rx = S(vr.rx), pad.ry = S(vr.ry);
+        pad.bLT = std::max(pad.bLT, (BYTE)(vr.lt * 255));
+        pad.bRT = std::max(pad.bRT, (BYTE)(vr.rt * 255));
+    }
+    if (!bPad && !s_bTouch)
         return 1167;
     if (s_bTouch && s_bInPlay)
         ReadTouch(&pad);

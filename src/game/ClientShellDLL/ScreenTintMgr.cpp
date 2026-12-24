@@ -11,6 +11,9 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#ifdef NOLF_NATIVE
+#include "cshell/p8_vr.h"
+#endif
 #include "screentintmgr.h"
 #include "GameClientShell.h"
 extern CGameClientShell* g_pGameClientShell;
@@ -50,6 +53,10 @@ void CScreenTintMgr::Update()
 #ifdef NOLFSRC_MODERN
 	// M-P1-10: switching between the camera tint and the overlay redoes it
 	LTBOOL bP1Overlay = P1Config_ScreenTinting() ? LTFALSE : LTTRUE;
+#ifdef NOLF_NATIVE
+	if (P8VR_On())
+		bP1Overlay = LTFALSE;			// M-P8-01: the eyes, not the picture over them
+#endif
 	if (bP1Overlay != m_bP1Overlay)
 	{
 		m_bP1Overlay = bP1Overlay;

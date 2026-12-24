@@ -178,6 +178,32 @@ void win_ExePath(char* pBuf, size_t nBuf)
 }
 void win_MessageBox(const char* pText) { MessageBoxA(NULL, pText, "No One Lives Forever", MB_OK | MB_ICONERROR); }
 
+// ---- a headset (nolfplat_vr.cpp)
+extern "C" {
+// what the system names as the OpenXR runtime in use
+bool win_ActiveRuntime(char* pBuf, size_t nBuf)
+{
+    DWORD n = (DWORD)nBuf;
+    return RegGetValueA(HKEY_LOCAL_MACHINE, "SOFTWARE\\Khronos\\OpenXR\\1", "ActiveRuntime", RRF_RT_REG_SZ, NULL, pBuf, &n) ==
+           ERROR_SUCCESS;
+}
+void* win_LoadRuntime(const char* pPath)
+{
+    HMODULE h = LoadLibraryExA(pPath, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+    return (void*)h;
+}
+void* win_RuntimeSymbol(void* h, const char* pName) { return (void*)GetProcAddress((HMODULE)h, pName); }
+void win_GLContext(void** ppDC, void** ppRC)
+{
+    HMODULE h = GetModuleHandleA("opengl32.dll");
+    typedef void* (WINAPI *Fn)(void);
+    Fn pDC = h ? (Fn)(void*)GetProcAddress(h, "wglGetCurrentDC") : NULL;
+    Fn pRC = h ? (Fn)(void*)GetProcAddress(h, "wglGetCurrentContext") : NULL;
+    *ppDC = pDC ? pDC() : NULL;
+    *ppRC = pRC ? pRC() : NULL;
+}
+}
+
 bool win_Module(uintptr_t n, char* pBuf, size_t nBuf)
 {
     HMODULE h;

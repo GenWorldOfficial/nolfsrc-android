@@ -65,6 +65,7 @@
 #include "cshell/p7_panel.h"
 #include "cshell/p5_lean.h"
 #include "cshell/p5_kick.h"
+#include "cshell/p8_vr.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
 #endif
@@ -2713,6 +2714,16 @@ void CGameClientShell::UpdateCameraPosition()
 
 	if (m_PlayerCamera.IsFirstPerson())
 	{
+#ifdef NOLF_NATIVE
+		// M-P8-01: in a headset only the player's own head moves it
+		if (P8VR_On() && !m_bCameraAttachedToHead)
+		{
+			vPos.y	+= m_fCamDuck;
+			P8VR_Camera(vPos);
+		}
+		else
+		{
+#endif
 		m_HeadBobMgr.AdjustCameraPos(vPos);
 
 		vPos.y	+= m_fCamDuck;
@@ -2721,6 +2732,9 @@ void CGameClientShell::UpdateCameraPosition()
 		// M-P5-20
 		if (!m_bCameraAttachedToHead)
 			P5Lean_AdjustCamera(vPos);
+#endif
+#ifdef NOLF_NATIVE
+		}
 #endif
 
 		// Special case of camera being attached to the player's head
@@ -2768,6 +2782,13 @@ void CGameClientShell::CalculateCameraRotation()
 
 	// M-P7-03: and the controller's right stick
 	P7Pad_AddLook(offsets);
+#ifdef NOLF_NATIVE
+	// M-P8-01: or the player's head and nothing else
+	if (P8VR_Look(&m_fYaw, &m_fPitch, offsets))
+	{
+		offsets[0] = offsets[1] = offsets[2] = 0.0f;
+	}
+#endif
 #else
     g_pLTClient->GetAxisOffsets(offsets);
 #endif
@@ -2916,6 +2937,14 @@ LTBOOL CGameClientShell::UpdateCameraRotation()
 #ifdef NOLF_NATIVE
 			fPitch += P5Kick_Pitch();	// M-P5-27
 			fRoll += P5Kick_Roll();
+
+			// M-P8-01: nothing shakes a headset, and shots go where it looks
+			if (P8VR_View())
+			{
+				fPitch = m_fPitch;
+				fYaw = m_fYaw;
+				fRoll = 0.0f;
+			}
 #endif
 #endif
 
@@ -7158,6 +7187,9 @@ void CGameClientShell::RenderCamera(LTBOOL bDrawInterface)
 	m_FlashLight.Update();
 
     g_pLTClient->Start3D();
+#ifdef NOLF_NATIVE
+	P8VR_BeginScene(m_hCamera);		// M-P8-01
+#endif
     g_pLTClient->RenderCamera(m_hCamera);
     g_pLTClient->StartOptimized2D();
 #ifdef NOLFSRC_MODERN

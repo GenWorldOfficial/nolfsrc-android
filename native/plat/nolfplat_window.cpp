@@ -12,6 +12,7 @@
 
 #include "nolfplat.h"
 #include "nolfplat_pad.h"
+#include "nolfplat_vr.h"
 
 #include <SDL.h>
 #include <deque>
@@ -131,7 +132,7 @@ HWND CreateWindowEx(DWORD, LPCSTR pClass, LPCSTR pTitle, DWORD dwStyle, int x, i
     // the graphics driver's own OpenGL, which every one has at its best
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, vr_Wanted() ? 5 : 3);    // (a headset's runtime uses 4.5's)
 #else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -172,6 +173,8 @@ BOOL DestroyWindow(HWND hWnd)
         return FALSE;
     if (pw->pProc)
         CallWindowProc(pw->pProc, hWnd, WM_DESTROY, 0, 0);
+    if (pw == s_pMain)
+        vr_Stop();                      // (it draws with this window's OpenGL)
     if (pw->pSDL)
         SDL_DestroyWindow(pw->pSDL);
     pw->pSDL = NULL;
@@ -218,7 +221,7 @@ HWND SetFocus(HWND hWnd) { return hWnd; }
 BOOL SetForegroundWindow(HWND) { return TRUE; }
 HWND GetForegroundWindow(void)
 {
-    return s_pMain && s_pMain->pSDL && (SDL_GetWindowFlags(s_pMain->pSDL) & SDL_WINDOW_INPUT_FOCUS) ? (HWND)s_pMain : NULL;
+    return s_pMain && s_pMain->pSDL && (vr_Wanted() || (SDL_GetWindowFlags(s_pMain->pSDL) & SDL_WINDOW_INPUT_FOCUS)) ? (HWND)s_pMain : NULL;
 }
 HWND SetCapture(HWND hWnd) { return hWnd; }
 BOOL ReleaseCapture(void) { return TRUE; }
@@ -449,7 +452,8 @@ static void plat_Translate(const SDL_Event& e)
             // NOLF_KEEPFOCUS=1 keeps the game running in the background
             // (handy with a debugger); the engine otherwise drops its
             // renderer on losing focus, as on Windows
-            if (!getenv("NOLF_KEEPFOCUS"))
+            // (nor with a headset on: nobody sees which window has it)
+            if (!getenv("NOLF_KEEPFOCUS") && !vr_Wanted())
                 plat_Post(WM_ACTIVATEAPP, FALSE, 0);
             break;
         case SDL_WINDOWEVENT_CLOSE:

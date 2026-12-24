@@ -392,7 +392,7 @@ if(NOLF64)
 else()
     add_library(nolfplat SHARED ${PLAT_SRC} ${MODSTR})
 endif()
-target_include_directories(nolfplat PRIVATE ${NATIVE}/plat ${CMAKE_BINARY_DIR}/gen/plat)
+target_include_directories(nolfplat PRIVATE ${NATIVE}/plat ${NATIVE}/third_party ${CMAKE_BINARY_DIR}/gen/plat)
 target_link_libraries(nolfplat PRIVATE PkgConfig::SDL2 pthread dl)
 # the platform layer is new code: today's C++
 set_target_properties(nolfplat PROPERTIES NOLF_PLAT ON CXX_STANDARD 17)

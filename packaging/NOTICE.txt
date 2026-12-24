@@ -40,6 +40,7 @@ WHAT THE PROGRAMS ARE MADE OF
   FFmpeg                its Bink, VP9 and Vorbis decoders. (C) the FFmpeg developers.
                         LGPL 2.1 or later. Source: https://ffmpeg.org, and how it is
                         built: native/tools/ffmpeg.sh.
+  OpenXR headers        (C) The Khronos Group Inc. Apache License 2.0 or MIT.
   minimp3               CC0 (public domain).
   zlib                  (C) Jean-loup Gailly and Mark Adler. zlib licence.
   The GENWORLD logo     GenWorldOfficial's. The music in it is Microsoft's, from

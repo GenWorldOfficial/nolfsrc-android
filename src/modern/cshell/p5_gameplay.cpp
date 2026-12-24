@@ -26,6 +26,7 @@
 #include "cshell/p5_ragdoll.h"
 #include "cshell/p5_blood.h"
 #include "cshell/p5_kick.h"
+#include "cshell/p8_vr.h"
 #include "cshell/p5_movement.h"
 #include "CMoveMgr.h"
 #include "VehicleMgr.h"
@@ -69,6 +70,7 @@ void P5_OnEngineInitialized()
 	P5Ragdoll_Init();	// M-P5-22
 	P5Blood_Init();		// M-P5-24
 	P5Kick_Init();		// M-P5-27
+	P8VR_Init();		// M-P8-01
 #endif
 }
 

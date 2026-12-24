@@ -47,7 +47,7 @@ MR=$ROOT/src/modern/render
 FLAGS=(-O2 -g1 -fno-strict-aliasing -fwrapv -fsigned-char -fno-omit-frame-pointer -w -D_FILE_OFFSET_BITS=64
     -DNOLF_NATIVE -DNDEBUG -DNO_PRAGMA_LIBS -DNOLFSRC_MODERN -DNOLF_SDL -DNOLF_REALPATHS -DNOLF_BINK -Dexport=nolf_export
     -D__stdcall= -D__cdecl= -D__fastcall= -D__thiscall=
-    -I"$N/include" -I"$N/plat" -I"$MR" -I"$O/gen" -I"$O/khr" -I"$O/sdl/include/SDL2" -I"$O/ffmpeg/include"
+    -I"$N/include" -I"$N/plat" -I"$N/third_party" -I"$MR" -I"$O/gen" -I"$O/khr" -I"$O/sdl/include/SDL2" -I"$O/ffmpeg/include"
     -include "$N/include/nolfcrt.h")
 cat > "$O/build.ninja" <<EOF
 rule cc

@@ -12,6 +12,9 @@
 
 #include "stdafx.h"
 #include "InterfaceMgr.h"
+#ifdef NOLF_NATIVE
+#include "cshell/p8_vr.h"
+#endif
 #include "GameClientShell.h"
 #include "MsgIDs.h"
 #include "ClientRes.h"
@@ -4763,6 +4766,9 @@ void CInterfaceMgr::UpdateScreenFade()
         LTRect rcDest;
 		rcDest.Init(0, 0, dwWidth, dwHeight);
 
+#ifdef NOLF_NATIVE
+		if (!P8VR_Fade(fAlpha))			// M-P8-01
+#endif
         g_pLTClient->ScaleSurfaceToSurfaceTransparent(hScreen, m_hFadeSurface, &rcDest, &rcSrc, hTransColor);
 
         m_fCurFadeTime -= (g_pGameClientShell->GetFrameTime() < MAX_FRAME_DELTA ? g_pGameClientShell->GetFrameTime() : MAX_FRAME_DELTA);
@@ -4792,6 +4798,9 @@ void CInterfaceMgr::UpdateScreenFade()
 			// (and not set m_bScreenFade so we'll be called to
 			// clear the screen every frame until we fade back in)...
 
+#ifdef NOLF_NATIVE
+			P8VR_Fade(1.0f);			// M-P8-01
+#endif
             g_pLTClient->ClearScreen(LTNULL, CLEARSCREEN_SCREEN);
 
 

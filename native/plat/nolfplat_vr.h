@@ -1,0 +1,38 @@
+// nolfplat_vr.h -- the headset (nolfplat_vr.cpp): OpenXR for the renderer's
+// device (gles_device.cpp), the pads (nolfplat_pad.cpp) and the game
+// (src/modern/cshell/p8_vr.cpp).
+#ifndef NOLFPLAT_VR_H
+#define NOLFPLAT_VR_H
+
+#include <stdint.h>
+
+void vr_Want(bool b);
+bool vr_Wanted();                       // the program was started for it (-vr)
+// Before the window: whether there is a runtime and a headset. What is wrong, for the player, or NULL.
+const char* vr_Probe();
+
+// With the device: the session. nWidth x nHeight: the flat picture's size
+bool vr_Start(int nWidth, int nHeight);
+void vr_Stop();
+bool vr_Running();                      // frames go to the headset
+void vr_EyeSize(int* w, int* h);
+
+// A frame: vr_BeginFrame waits for the headset, and reads the head and hands.
+void vr_BeginFrame();
+void vr_EndFrame();
+// The images to draw into: 0 and 1 the eyes, 2 the flat picture
+unsigned vr_Acquire(int nChain);
+void vr_Release(int nChain);
+
+// Where the eyes are, for a scene the game asked for (plat_VRScene), once:
+// 12 floats of the head and 16 of each eye: place, rows of the rotation
+// (columns right, up, forward), and an eye's tangents left, right, up, down.
+bool  vr_TakeScene(float* p);
+float vr_Fade();                        // how dark the scene is to be
+
+// The controllers as a pad; false: none
+struct VRPad { unsigned nButtons; float lt, rt, lx, ly, rx, ry; };
+bool vr_ReadPad(VRPad* p, bool bInPlay);
+void vr_Menu();                         // a menu shows: the hand points at it
+
+#endif
