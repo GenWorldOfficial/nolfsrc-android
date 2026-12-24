@@ -1874,11 +1874,22 @@ LTBOOL CInterfaceMgr::OnMessage(uint8 messageID, HMESSAGEREAD hMessage)
 			{
 				HSTRING hWorldPath = g_pLTClient->ReadFromMessageHString(hMessage);
 				char szWorldPath[256];
+#ifdef NOLFSRC_MODERN
+				// M-P6-17: whatever a server sends; ".pcx" is added below
+				char* pPath = hWorldPath ? g_pLTClient->GetStringData(hWorldPath) : LTNULL;
+				strncpy(szWorldPath, pPath ? pPath : "", sizeof(szWorldPath) - 5);
+				szWorldPath[sizeof(szWorldPath) - 5] = '\0';
+#else
 				strcpy(szWorldPath,g_pLTClient->GetStringData(hWorldPath));
+#endif
 				g_pLTClient->FreeString(hWorldPath);
 
 				char *pWorld = strrchr(szWorldPath,'\\');
+#ifdef NOLFSRC_MODERN
+				pWorld = pWorld ? pWorld + 1 : szWorldPath;
+#else
 				pWorld++;
+#endif
 
 				HSTRING hWorld = g_pLTClient->CreateString(pWorld);
 				m_LoadingScreen.SetWorldName(hWorld);

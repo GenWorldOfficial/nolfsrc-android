@@ -5572,6 +5572,11 @@ int cc_RunConsoleString(ConsoleState* pState, char* pString);   // 0x10028fc6
 
 int sub_1002a0f2(CServerMgr* pMgr, ServerMessage* pMsg, Client* pClient)
 {
+#ifdef NOLFSRC_MODERN
+	if (!pClient)
+		return 0;
+
+#endif
 	if (pClient->m_ClientFlags & 2)
 		return cc_RunConsoleString(&pMgr->m_ConsoleState,
 			((CMsgStringReader*)pMsg)->ReadStringInPlace());
@@ -5615,6 +5620,11 @@ LTRESULT sm_GiveMessageToShell(CServerMgr* pMgr, ServerMessage* pMsg,
 // 0x00469390 row.
 int sub_1002a167(CServerMgr* pMgr, ServerMessage* pMsg, Client* pClient)
 {
+#ifdef NOLFSRC_MODERN
+	if (!pClient)
+		return 0;
+
+#endif
 	if (!((CPacket*)pMsg)->ReadType((uint8*)0))
 		pClient->m_Unknown3BC = 1;
 	else
@@ -5648,7 +5658,17 @@ public:
 
 int sub_1002a193(CServerMgr* pMgr, ServerMessage* pMsg, Client* pClient)
 {
+#ifdef NOLFSRC_MODERN
+	// M-P6-17: once each (more were never freed), and no longer than it is
+	if (!pClient || pClient->m_pClientData)
+		return 0;
+
+#endif
 	pClient->m_ClientDataLen = ((CPacket*)pMsg)->ReadType((uint16*)0);
+#ifdef NOLFSRC_MODERN
+	if ((int)pClient->m_ClientDataLen > (int)pMsg->m_Unknown34 - (int)pMsg->m_Unknown38)
+		pClient->m_ClientDataLen = 0;
+#endif
 
 	if (pClient->m_ClientDataLen)
 	{
@@ -10583,7 +10603,12 @@ LTRESULT sm_ReadClientCommands(CServerMgr* pMgr, ServerMessage* pMsg,
 
 			do
 			{
-#ifdef LT_SERVER_BUILD
+#ifdef NOLFSRC_MODERN
+				// M-P6-17: a command past the last wrote after the array
+				uint8 nCommand = pMsg->ReadByte(0);
+				if (nCommand < MAX_CLIENTCOMMANDS)
+					pNext[nCommand] = 1;
+#elif defined(LT_SERVER_BUILD)
 				pNext[pMsg->ReadByte(0)] = 1;
 #else
 				pNext[((CPacket*)pMsg)->ReadType((uint8*)0)] = 1;

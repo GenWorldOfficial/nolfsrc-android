@@ -193,6 +193,18 @@ BOOL CGameSpyMgr::OnQuery(char* sAddr, DWORD dwPort, char* sData, int nLen)
 	memcpy(sQuery, sData, nLen);
 	sQuery[nLen] = '\0';
 
+#ifdef NOLFSRC_MODERN
+	// M-P6-17: the sender's address is whatever they wrote, so a server can be
+	// made to pour its answers on someone else. Each part of an answer is given
+	// once (a packet could ask for all of it two hundred times), and only so
+	// many questions a second are answered.
+	static DWORD s_dwSecond = 0;
+	static int   s_nAnswers = 0;
+	DWORD dwNow = GetTickCount();
+	if (dwNow - s_dwSecond >= 1000) { s_dwSecond = dwNow; s_nAnswers = 0; }
+	if (++s_nAnswers > 40) return(FALSE);
+	BOOL bBasic = FALSE, bInfo = FALSE, bRules = FALSE, bPlayers = FALSE, bEcho = FALSE;
+#endif
 	StartResponse(sAddr, dwPort);
 
 	BOOL bAnswered = FALSE;
@@ -209,6 +221,19 @@ BOOL CGameSpyMgr::OnQuery(char* sAddr, DWORD dwPort, char* sData, int nLen)
 
 	while (!sToken.IsEmpty())
 	{
+#ifdef NOLFSRC_MODERN
+		BOOL bStatus = (sToken.CompareNoCase("status") == 0);
+		if (bStatus && (bBasic || bInfo || bRules || bPlayers)) { sToken = GetNextQueryToken(); continue; }
+		BOOL* pAsked = (sToken.CompareNoCase("basic") == 0)   ? &bBasic   :
+		               (sToken.CompareNoCase("info") == 0)    ? &bInfo    :
+		               (sToken.CompareNoCase("rules") == 0)   ? &bRules   :
+		               (sToken.CompareNoCase("players") == 0) ? &bPlayers :
+		               (sToken.CompareNoCase("echo") == 0)    ? &bEcho    : NULL;
+		if (pAsked && *pAsked) { sToken = GetNextQueryToken(); continue; }
+		if (pAsked) *pAsked = TRUE;
+		if (bStatus) bBasic = bInfo = bRules = bPlayers = TRUE;
+
+#endif
 		if (sToken.CompareNoCase("basic") == 0)
 		{
 			bAnswered |= OnBasicQuery();

@@ -68,7 +68,11 @@ public:
 	template<class T>
 	T ReadType(T *dummy)
 	{
+#ifdef NOLFSRC_MODERN
+		T val = 0;		// M-P6-17: what a read past the end gives, not whatever was there
+#else
 		T val;
+#endif
 
 		if (m_Pos + sizeof(T) < m_Data.m_nElements && m_Pos + sizeof(T) <= m_DataLen)
 		{

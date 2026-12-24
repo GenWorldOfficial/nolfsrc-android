@@ -1050,7 +1050,11 @@ void CNodeController::HandleNodeConrolLipSync(HSTRING hSound, LTFLOAT fRadius)
 	int iCtrl = FindNodeControl(eModelNode, eControlLipSync);
 
 	char szSound[128];
+#ifdef NOLFSRC_MODERN
+    SAFE_STRCPY(szSound, hSound ? g_pLTClient->GetStringData(hSound) : "");	// M-P6-17
+#else
     strcpy(szSound, g_pLTClient->GetStringData(hSound));
+#endif
     g_pLTClient->FreeString(hSound);
 
 	// Check to make sure all the info is ok...
@@ -1190,7 +1194,11 @@ void CNodeController::HandleNodeControlHeadFollowObjMessage(HMESSAGEREAD hMessag
 	if(iCtrl == -1) iCtrl = FindNodeControl(eModelNode, eControlHeadFollowPos);
 
 	char szFollowObjNode[64];
+#ifdef NOLFSRC_MODERN
+    SAFE_STRCPY(szFollowObjNode, hFollowObjNode ? g_pLTClient->GetStringData(hFollowObjNode) : "");	// M-P6-17
+#else
     strcpy(szFollowObjNode, g_pLTClient->GetStringData(hFollowObjNode));
+#endif
     g_pLTClient->FreeString(hFollowObjNode);
 
 	// Check to make sure all the info is ok...

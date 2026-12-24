@@ -1932,6 +1932,10 @@ LTRESULT cc_ReadObjectPacketQ478(void* pShell, uint16 nChangeFlags,
 
 			if (nID == 0xffff)                           // 0x00478e9e
 				break;
+#ifdef NOLFSRC_MODERN
+			if (pPacket->m_Flags & PACKETFLAG_READOVERFLOW)	// M-P6-17: cut short, it never ended
+				break;
+#endif
 
 			nData      = pPacket->ReadType((uint32*)0);  // 0x00478ea9
 			vOffset.x  = pPacket->ReadType((float*)0);   // 0x00478f19

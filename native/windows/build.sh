@@ -49,13 +49,16 @@ FLAGS=(-O2 -g1 -fno-strict-aliasing -fwrapv -fsigned-char -fno-omit-frame-pointe
     -D__stdcall= -D__cdecl= -D__fastcall= -D__thiscall=
     -I"$N/include" -I"$N/plat" -I"$N/third_party" -I"$MR" -I"$O/gen" -I"$O/khr" -I"$O/sdl/include/SDL2" -I"$O/ffmpeg/include"
     -include "$N/include/nolfcrt.h")
+# the version, one for every system
+V=$(cat "$ROOT/VERSION")
+printf '#define NOLF_VER "%s"\n#define NOLF_VER4 %s,0\n' "$V" "${V//./,}" > "$O/version.h"
 cat > "$O/build.ninja" <<EOF
 rule cc
   command = clang++ --target=x86_64-w64-windows-gnu -femulated-tls $G -MD -MF \$out.d \$flags -c \$in -o \$out
   depfile = \$out.d
   deps = gcc
 rule rc
-  command = $C-windres -I $W \$in \$out
+  command = $C-windres -I $W -I $O \$in \$out
 rule link
   command = $C-g++ -static -mwindows -Wl,--high-entropy-va,--dynamicbase,--nxcompat -o \$out \$in $O/sdl/lib/libSDL2.a $O/ffmpeg/lib/libavformat.a $O/ffmpeg/lib/libavcodec.a $O/ffmpeg/lib/libavutil.a -lws2_32 -lbcrypt -lsetupapi -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luser32 -lshell32 -ladvapi32 -luuid -lcfgmgr32
 EOF

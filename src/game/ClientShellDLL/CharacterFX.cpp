@@ -622,7 +622,11 @@ void CCharacterFX::HandleDialogueMsg(HMESSAGEREAD hMessage)
 
 	if (hSound)
 	{
+#ifdef NOLFSRC_MODERN
+		SAFE_STRCPY(szSound, g_pLTClient->GetStringData(hSound));	// M-P6-17
+#else
 		strcpy(szSound, g_pLTClient->GetStringData(hSound));
+#endif
 	    g_pLTClient->FreeString(hSound);
 	}
 

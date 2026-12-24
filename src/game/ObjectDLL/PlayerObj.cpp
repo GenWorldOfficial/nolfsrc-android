@@ -3348,8 +3348,22 @@ LTBOOL CPlayerObj::MultiplayerInit(HMESSAGEREAD hMessage)
 
     HSTRING hstrSkin = g_pLTServer->ReadFromMessageHString(hMessage);
     HSTRING hstrHead = g_pLTServer->ReadFromMessageHString(hMessage);
+#ifdef NOLFSRC_MODERN
+	// M-P6-17: as long as the client likes; and a message may lack them
+	if (!hstr || !hmod || !hstrSkin || !hstrHead)
+	{
+		FREE_HSTRING(hstr);
+		FREE_HSTRING(hmod);
+		FREE_HSTRING(hstrSkin);
+		FREE_HSTRING(hstrHead);
+		return LTFALSE;
+	}
+	SAFE_STRCPY(m_szMultiplayerSkin, g_pLTServer->GetStringData(hstrSkin));
+	SAFE_STRCPY(m_szMultiplayerHead, g_pLTServer->GetStringData(hstrHead));
+#else
 	strcpy(m_szMultiplayerSkin, g_pLTServer->GetStringData(hstrSkin));
 	strcpy(m_szMultiplayerHead, g_pLTServer->GetStringData(hstrHead));
+#endif
 
     char* pStr = g_pLTServer->GetStringData(hstr);
 	if (pStr)

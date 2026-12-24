@@ -32,3 +32,6 @@ __pycache__/
 *.log
 # this project's logo movie: built in where it is, not in the repository (whose music it has)
 /native/media/
+# signing keys
+*.jks
+/lineage

@@ -496,6 +496,9 @@ void CMissionData::ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hMessage)
     m_nLevel   = (int) pInterface->ReadFromMessageFloat(hMessage);
 
     int nSize = (int) pInterface->ReadFromMessageDWord(hMessage);
+#ifdef NOLFSRC_MODERN
+    if (nSize < 0 || nSize > 256) return;	// M-P6-17: ids are bytes
+#endif
 
     int i;
 	CWeaponData Weapon;
@@ -506,6 +509,9 @@ void CMissionData::ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hMessage)
 	}
 
     nSize = (int) pInterface->ReadFromMessageDWord(hMessage);
+#ifdef NOLFSRC_MODERN
+    if (nSize < 0 || nSize > 256) return;	// M-P6-17: ids are bytes
+#endif
 
 	CAmmoData Ammo;
 	for (i = 0; i < nSize; i++)
@@ -515,6 +521,9 @@ void CMissionData::ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hMessage)
 	}
 
     nSize = (int) pInterface->ReadFromMessageDWord(hMessage);
+#ifdef NOLFSRC_MODERN
+    if (nSize < 0 || nSize > 256) return;	// M-P6-17: ids are bytes
+#endif
 
 	CModData Mod;
 	for (i = 0; i < nSize; i++)
@@ -524,6 +533,9 @@ void CMissionData::ReadFromMessage(ILTCSBase *pInterface, HMESSAGEREAD hMessage)
 	}
 
     nSize = (int) pInterface->ReadFromMessageDWord(hMessage);
+#ifdef NOLFSRC_MODERN
+    if (nSize < 0 || nSize > 256) return;	// M-P6-17: ids are bytes
+#endif
 
 	CGearData Gear;
 	for (i = 0; i < nSize; i++)

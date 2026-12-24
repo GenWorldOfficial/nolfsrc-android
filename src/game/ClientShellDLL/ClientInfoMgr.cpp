@@ -636,11 +636,21 @@ void CClientInfoMgr::UpdateFragDisplay ()
 
 	char strTeam1[32];
 	char strTeam2[32];
+#ifdef NOLFSRC_MODERN
+	char strPlayer[32];
+	// M-P6-17: the name is the server's, of any length
+	sprintf(strTeam1,"%.15s: %d ",m_Teams[0].szName,m_Teams[0].nScore);
+	sprintf(strTeam2,"%.15s: %d ",m_Teams[1].szName,m_Teams[1].nScore);
+	strPlayer[0] = '\0';
+	if (pLocal->hstrName)
+		sprintf(strPlayer,"%.15s: %d ",g_pLTClient->GetStringData(pLocal->hstrName),pLocal->nFrags);
+#else
 	char strPlayer[32];
 	sprintf(strTeam1,"%s: %d ",m_Teams[0].szName,m_Teams[0].nScore);
 	sprintf(strTeam2,"%s: %d ",m_Teams[1].szName,m_Teams[1].nScore);
 	if (pLocal->hstrName)
 		sprintf(strPlayer,"%s: %d ",g_pLTClient->GetStringData(pLocal->hstrName),pLocal->nFrags);
+#endif
 	if (pLocal->team == 1)
 	{
 		m_hFragString = g_pLTClient->CreateString(strPlayer);

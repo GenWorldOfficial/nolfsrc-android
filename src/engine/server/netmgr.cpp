@@ -2043,6 +2043,13 @@ int CNetMgrSendView::sub_100235e8(NetConnection* pConn, ServerMessage* pMsg)
 		// the count byte as ReadType expands it (1723). So shipped spent more
 		// before sub-type 3 than any spelling here does. The rest of the
 		// diff is register allocation that follows from this.
+#ifdef NOLFSRC_MODERN
+		// M-P6-17: a record has four slots. Any other index, which anyone
+		// who can reach the port could send, wrote outside it.
+		if (nIndex >= 4)
+			return 1;
+
+#endif
 		nFragID = ((CPacket*)pMsg)->ReadType((uint32*)0);
 
 		pRec = sub_100233ad(nFragID, pConn);

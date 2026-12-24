@@ -16,6 +16,10 @@ Since the first public release:
   the Steam Deck: host or join from any of them. The LAN search and the
   internet list work there, and a server can be joined by typing its address
   (Join LAN). (M-P6-15, M-P6-16)
+- **Safer multiplayer.** What other players and servers send is checked in
+  many more places, and a hosted game takes orders such as pausing, saving
+  or changing the options from its host alone. Please update before hosting
+  for people you do not know. (M-P6-17)
 - **The internet server list asks 333networks** instead of OpenSpy, which
   closed, and tries a second master server when the first does not answer.
   (M-P6-02)

@@ -254,7 +254,11 @@ void CMusic::ProcessMusicMessage(char* pMessage)
 					{
 						if (parse.m_Args[2] != NULL)
 						{
+#ifdef NOLFSRC_MODERN
+							SAFE_STRCPY(m_State.szSecondary, parse.m_Args[2]);	// M-P6-17
+#else
 							strcpy(m_State.szSecondary, parse.m_Args[2]);
+#endif
 
 							// figure out the enact time (optional parameter)
 							m_State.nSecondaryEnact = LTDMEnactDefault;
@@ -273,8 +277,13 @@ void CMusic::ProcessMusicMessage(char* pMessage)
 					{
 						if ((parse.m_Args[2] != NULL) && (parse.m_Args[3] != NULL))
 						{
+#ifdef NOLFSRC_MODERN
+							SAFE_STRCPY(m_State.szMotifStyle, parse.m_Args[2]);	// M-P6-17
+							SAFE_STRCPY(m_State.szMotifName, parse.m_Args[3]);
+#else
 							strcpy(m_State.szMotifStyle, parse.m_Args[2]);
 							strcpy(m_State.szMotifName, parse.m_Args[3]);
+#endif
 
 							// figure out the enact time (optional parameter)
 							m_State.nMotifEnact = LTDMEnactDefault;

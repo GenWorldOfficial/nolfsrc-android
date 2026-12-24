@@ -3,6 +3,7 @@ package org.nolf.game;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -101,8 +102,10 @@ public class StartActivity extends Activity {
             return;
         started = true;
         prefs().edit().putString("dir", dir.getPath()).apply();      // (for LogProvider, too)
-        startActivity(new Intent(this, NolfActivity.class).putExtra("dir", dir.getPath())
-                      .putExtra("args", getIntent().getStringExtra("args")));   // more for the engine: tests
+        Intent game = new Intent(this, NolfActivity.class).putExtra("dir", dir.getPath());
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
+            game.putExtra("args", getIntent().getStringExtra("args"));  // more for the engine: tests only, any app can send them
+        startActivity(game);
         finish();
     }
 

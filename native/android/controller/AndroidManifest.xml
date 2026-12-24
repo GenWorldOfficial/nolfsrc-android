@@ -5,7 +5,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.nolf.controller">
     <queries><package android:name="org.nolf.game" /></queries>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <application android:label="NOLF Controller" android:icon="@drawable/icon" android:hasCode="true">
+    <application android:label="NOLF Controller" android:icon="@drawable/icon" android:hasCode="true" android:allowBackup="false">
         <activity android:name=".OpenActivity" android:exported="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>

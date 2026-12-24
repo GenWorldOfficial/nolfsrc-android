@@ -51,7 +51,7 @@ folder() {
     case $GUI in
     kdialog) kdialog --title "$1" --getexistingdirectory "$HOME";;
     zenity) zenity --file-selection --directory --title="$1" 2>/dev/null;;
-    *) [ -t 0 ] || return 1; read -r -e -p "$1: " d; eval "d=${d/#\~/\$HOME}" 2>/dev/null; echo "$d";;
+    *) [ -t 0 ] || return 1; read -r -e -p "$1: " d; echo "${d/#\~/$HOME}";;
     esac
 }
 # the game's main archive is there, in any case, and whole

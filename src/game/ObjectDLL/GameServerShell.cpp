@@ -887,8 +887,60 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef NOLFSRC_MODERN
+// M-P6-17: what a player at another machine may ask for. Retail obeys any
+// message of any client, before it knows them: pause, end the level, change
+// the options, run commands and triggers, write a saved game of any name.
+static LTBOOL IsAllowedFromRemote(CPlayerObj* pPlayer, uint8 messageID, LTBOOL bSummary)
+{
+	switch (messageID)
+	{
+		case MID_HANDSHAKE :
+			return LTTRUE;
+
+		case MID_PLAYER_UPDATE :
+		case MID_WEAPON_FIRE :
+		case MID_WEAPON_SOUND :
+		case MID_WEAPON_CHANGE :
+		case MID_PLAYER_ACTIVATE :
+		case MID_PLAYER_CLIENTMSG :
+		case MID_FRAG_SELF :
+		case MID_PLAYER_RESPAWN :
+		case MID_PLAYER_TAUNT :
+		case MID_MULTIPLAYER_UPDATE :
+		case MID_PLAYER_MULTIPLAYER_INIT :
+		case MID_PLAYER_MULTIPLAYER_CHANGE :
+		case MID_PLAYER_INITVARS :
+		case MID_PLAYER_MESSAGE :
+		case MID_PLAYER_TEAMMESSAGE :
+		case MID_PLAYER_GHOSTMESSAGE :
+		case MID_PLAYER_CHATMODE :
+		case MID_PLAYER_SUMMARY :
+		case MID_PLAYER_CHANGETEAM :
+			break;
+
+		case MID_PLAYER_EXITLEVEL :		// "ready", on the summary
+			if (!bSummary) return LTFALSE;
+			break;
+
+		default :
+			return LTFALSE;
+	}
+
+	// ... and only once they are let in (the version, the files, the password)
+	return pPlayer && pPlayer->HasDoneHandshake();
+}
+#endif
+
 void CGameServerShell::OnMessage(HCLIENT hSender, uint8 messageID, HMESSAGEREAD hMessage)
 {
+#ifdef NOLFSRC_MODERN
+	if (GetGameType() != SINGLE && !(g_pLTServer->GetClientInfoFlags(hSender) & CIF_LOCAL) &&
+		!IsAllowedFromRemote((CPlayerObj*)g_pLTServer->GetClientUserData(hSender), messageID, m_bShowMultiplayerSummary))
+	{
+		return;
+	}
+#endif
 	switch (messageID)
 	{
 #ifdef NOLFSRC_MODERN
@@ -1135,7 +1187,7 @@ void CGameServerShell::OnMessage(HCLIENT hSender, uint8 messageID, HMESSAGEREAD 
 			CPlayerObj* pPlayer = (CPlayerObj*)pData;
 
 			//do nothing if player isn't on a team
-			if (!pPlayer->GetTeamID()) return;
+			if (!pPlayer || !pPlayer->GetTeamID()) return;
 
 
 			// retrieve the string they sent
@@ -1175,7 +1227,7 @@ void CGameServerShell::OnMessage(HCLIENT hSender, uint8 messageID, HMESSAGEREAD 
 			CPlayerObj* pPlayer = (CPlayerObj*)pData;
 
 			//do nothing if player isn't a ghost
-			if (pPlayer->GetState() != PS_GHOST) return;
+			if (!pPlayer || pPlayer->GetState() != PS_GHOST) return;
 
 
 			// retrieve the string they sent
