@@ -13,6 +13,7 @@
 #include "stdafx.h"
 #include "WeaponFX.h"
 #include "cshell/p5_blood.h"	// M-P5-24
+#include "cshell/p5_ragdoll.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
 #include "WeaponFXTypes.h"
@@ -906,6 +907,12 @@ void CWeaponFX::CreateTracer()
 
 void CWeaponFX::CreateWeaponSpecificFX()
 {
+#ifdef NOLF_NATIVE
+	// M-P5-26
+	if (m_pAmmo->nAreaDamage > 0 && m_pAmmo->eAreaDamageType == DT_EXPLODE)
+		P5Ragdoll_Blast(m_vPos, (LTFLOAT)m_pAmmo->nAreaDamageRadius);
+#endif
+
 	// Do fire fx beam fx...
 
 	if (m_pAmmo->pFireFX && m_pAmmo->pFireFX->nNumBeamFX > 0)

@@ -12,6 +12,7 @@
 
 #include "stdafx.h"
 #include "ExplosionFX.h"
+#include "cshell/p5_ragdoll.h"
 #include "FXButeMgr.h"
 #include "ClientServerShared.h"
 
@@ -69,6 +70,9 @@ LTBOOL CExplosionFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 LTBOOL CExplosionFX::CreateObject(ILTClient *pClientDE)
 {
     if (!CSpecialFX::CreateObject(pClientDE)) return LTFALSE;
+#ifdef NOLF_NATIVE
+	P5Ragdoll_Blast(m_cs.vPos, m_cs.fDamageRadius);		// M-P5-26
+#endif
 
 	// Create the specified explosion...
 

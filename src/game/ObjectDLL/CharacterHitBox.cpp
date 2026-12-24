@@ -12,6 +12,9 @@
 
 #include "stdafx.h"
 #include "CharacterHitBox.h"
+#ifdef NOLF_NATIVE
+extern "C" int plat_RagdollMeets(int nDoll, const float* pFrom, const float* pDir);	// native/plat/nolfplat_system.cpp
+#endif
 #include "Character.h"
 #include "Body.h"
 #include "Projectile.h"
@@ -222,6 +225,23 @@ LTBOOL CCharacterHitBox::HandleImpact(CProjectile* pProj, IntersectInfo & iInfo,
 	{
 		vFrom = iInfo.m_Point + vDir*5.0f;
 		return LTFALSE;
+	}
+#endif
+
+#ifdef NOLF_NATIVE
+	// M-P5-26: a body's box is far larger than the body: what goes past its
+	// ragdoll goes on
+	if (IsBody(m_hModel))
+	{
+		Body*    pBody = (Body*)g_pLTServer->HandleToObject(m_hModel);
+		LTVector vUnit = vDir;
+
+		vUnit.Norm();
+		if (pBody && plat_RagdollMeets(pBody->GetRagdoll(), &vFrom.x, &vUnit.x) == 0)
+		{
+			vFrom = iInfo.m_Point + vUnit*5.0f;
+			return LTFALSE;
+		}
 	}
 #endif
 

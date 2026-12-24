@@ -87,32 +87,35 @@ extern "C" void plat_GameClock(double* pTime)
 // What the server's bodies (ObjectDLL/Body.cpp) and the client's ragdolls
 // (src/modern/cshell/p5_ragdoll.cpp) tell each other: they are one process.
 
-struct RagdollNote { int nDoll, nState; float aPos[3], aPush[3]; char szNode[40]; };     // 0 made, 1 falls, 2 lies
-static RagdollNote s_aDolls[64];
+struct RagdollNote { int nDoll, nState; float aPos[3], aPush[3]; char szNode[40]; int nParts; float aParts[28][3]; };     // 0 made, 1 falls, 2 lies
+static RagdollNote s_aDolls[1024];          // (as many bodies as a level may hold)
 static int s_nDolls;
 static std::mutex s_DollLock;
 
 extern "C" int plat_RagdollNote(const float* pPos, const float* pPush, const char* pNode)
 {
     std::lock_guard<std::mutex> lock(s_DollLock);
-    RagdollNote& d = s_aDolls[++s_nDolls % 64];
+    RagdollNote& d = s_aDolls[++s_nDolls % 1024];
     d.nDoll = s_nDolls;
     d.nState = 0;
+    d.nParts = 0;
     memcpy(d.aPos, pPos, sizeof(d.aPos));
     memcpy(d.aPush, pPush, sizeof(d.aPush));
     snprintf(d.szNode, sizeof(d.szNode), "%s", pNode ? pNode : "");
     return d.nDoll;
 }
 
-extern "C" int plat_RagdollTake(const float* pPos, float* pPush, char* pNode, int nNode)
+extern "C" int plat_RagdollTake(const float* pPos, float* pPush, char* pNode, int nNode, int bRest)
 {
+    // bRest: one that lies there already, whose note says "@rest" if the
+    // server made it for that, or was never taken when he died
     std::lock_guard<std::mutex> lock(s_DollLock);
     RagdollNote* pBest = nullptr;
     float fBest = 100.0f * 100.0f;
     for (RagdollNote& d : s_aDolls)
     {
         float x = d.aPos[0] - pPos[0], y = d.aPos[1] - pPos[1], z = d.aPos[2] - pPos[2], f = x * x + y * y + z * z;
-        if (d.nDoll && !d.nState && f < fBest) { fBest = f; pBest = &d; }
+        if (d.nDoll && !d.nState && f < fBest && (bRest || strcmp(d.szNode, "@rest"))) { fBest = f; pBest = &d; }
     }
     if (!pBest)
         return 0;
@@ -125,17 +128,46 @@ extern "C" int plat_RagdollTake(const float* pPos, float* pPush, char* pNode, in
 extern "C" void plat_RagdollMoved(int nDoll, const float* pPos, int bDone)
 {
     std::lock_guard<std::mutex> lock(s_DollLock);
-    RagdollNote& d = s_aDolls[(unsigned)nDoll % 64];
+    RagdollNote& d = s_aDolls[(unsigned)nDoll % 1024];
     if (!nDoll || d.nDoll != nDoll)
         return;
     memcpy(d.aPos, pPos, sizeof(d.aPos));
     d.nState = bDone ? 2 : 1;
 }
 
+// Where all of it is, points close enough together to be a body, and whether
+// a line meets one: 1, 0, or -1 for no such ragdoll.
+extern "C" void plat_RagdollParts(int nDoll, const float* pParts, int nParts)
+{
+    std::lock_guard<std::mutex> lock(s_DollLock);
+    RagdollNote& d = s_aDolls[(unsigned)nDoll % 1024];
+    if (!nDoll || d.nDoll != nDoll || nParts > 28)
+        return;
+    d.nParts = nParts;
+    memcpy(d.aParts, pParts, sizeof(float) * 3 * nParts);
+}
+
+extern "C" int plat_RagdollMeets(int nDoll, const float* pFrom, const float* pDir)
+{
+    std::lock_guard<std::mutex> lock(s_DollLock);
+    RagdollNote& d = s_aDolls[(unsigned)nDoll % 1024];
+    if (!nDoll || d.nDoll != nDoll || !d.nState || !d.nParts)
+        return -1;
+    for (int i = 0; i < d.nParts; i++)
+    {
+        float v[3] = { d.aParts[i][0] - pFrom[0], d.aParts[i][1] - pFrom[1], d.aParts[i][2] - pFrom[2] };
+        float t = v[0] * pDir[0] + v[1] * pDir[1] + v[2] * pDir[2];
+        float f = v[0] * v[0] + v[1] * v[1] + v[2] * v[2] - t * t;
+        if (f < 9.5f * 9.5f)
+            return 1;
+    }
+    return 0;
+}
+
 extern "C" int plat_RagdollWhere(int nDoll, float* pPos)
 {
     std::lock_guard<std::mutex> lock(s_DollLock);
-    RagdollNote& d = s_aDolls[(unsigned)nDoll % 64];
+    RagdollNote& d = s_aDolls[(unsigned)nDoll % 1024];
     if (!nDoll || d.nDoll != nDoll || !d.nState)
         return 0;
     memcpy(pPos, d.aPos, sizeof(d.aPos));

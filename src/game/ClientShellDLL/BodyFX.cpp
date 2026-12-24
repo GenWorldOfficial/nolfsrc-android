@@ -51,6 +51,7 @@ CBodyFX::CBodyFX()
 #ifdef NOLF_NATIVE
 	m_pRagdoll = LTNULL;		// M-P5-22
 	m_bRagdollAsked = false;
+	m_fRagdollWait = 0.5f;
 #endif
 }
 
@@ -166,6 +167,13 @@ LTBOOL CBodyFX::Update()
 	{
 		m_bRagdollAsked = true;
 		m_pRagdoll = P5Ragdoll_Start(m_hServerObject, m_bs.eBodyState);
+	}
+	else if (!m_pRagdoll && (m_fRagdollWait -= g_pGameClientShell->GetFrameTime()) <= 0.0f)
+	{
+		// M-P5-26: it plays its death out, or did before the game was saved;
+		// then it can be moved like the others
+		m_fRagdollWait = 0.5f;
+		m_pRagdoll = P5Ragdoll_Rest(m_hServerObject, m_bs.eBodyState);
 	}
 	if (m_pRagdoll)
 	{

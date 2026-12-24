@@ -78,6 +78,9 @@ class Body : public Prop
 		CAttachments*	GetAttachments() { return m_pAttachments; }
 
 		HOBJECT			GetHitBox()			const { return m_hHitBox; }
+#ifdef NOLF_NATIVE
+		int				GetRagdoll()		const { return m_nRagdoll; }
+#endif
 
 		LTFLOAT			GetLifetime() { return m_fLifetime; }
 		LTFLOAT			GetStarttime() { return m_fStartTime; }
@@ -115,6 +118,9 @@ class Body : public Prop
 		// M-P5-22: the ragdoll this body has on the client, or 0
 		LTBOOL UpdateRagdoll();
 		int m_nRagdoll;
+		LTBOOL m_bRagdollOffset;	// M-P5-26: where this is from the ragdoll is known,
+		LTVector m_vRagdollOffset;	// namely here
+		LTBOOL m_bSettled;		// M-P5-26: at rest, and only asked whether the ragdoll moved
 #endif
 
 		// Handling methods

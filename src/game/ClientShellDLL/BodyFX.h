@@ -73,6 +73,7 @@ class CBodyFX : public CSpecialFX
 		// M-P5-22
 		class CP5Ragdoll*	m_pRagdoll;
 		bool				m_bRagdollAsked;
+		LTFLOAT				m_fRagdollWait;		// M-P5-26: until asked again
 #endif
 };
 

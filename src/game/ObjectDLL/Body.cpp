@@ -64,6 +64,7 @@ Body::Body() : Prop()
 	VEC_SET(m_vDeathDir, 0.0f, -1.0f, 0.0f);
 #ifdef NOLF_NATIVE
 	m_nRagdoll = 0;		// M-P5-22
+	m_bSettled = m_bRagdollOffset = LTFALSE;
 #endif
 
 	m_eDeathType	= CD_NORMAL;
@@ -620,6 +621,9 @@ void Body::SetState(BodyState eBodyState, LTBOOL bLoad /* = LTFALSE */)
 {
 	m_eBodyStatePrevious = m_eBodyState;
 	m_eBodyState = eBodyState;
+#ifdef NOLF_NATIVE
+	m_bSettled = m_bRagdollOffset = LTFALSE;		// M-P5-26
+#endif
 
 	if ( m_pState )
 	{
@@ -831,6 +835,23 @@ void Body::Update()
 	}
 
 
+#ifdef NOLF_NATIVE
+	// M-P5-26: one at rest has nothing to do but to come along when its
+	// ragdoll is shot, kicked or blown about
+	if ( m_bSettled )
+	{
+		if ( !m_nRagdoll )
+		{
+			// (from a saved game: tell the client that it is here)
+			LTVector vNone(0, 0, 0);
+			m_nRagdoll = plat_RagdollNote(&vPos.x, &vNone.x, "@rest");
+		}
+		SetNextUpdate(UpdateRagdoll() ? s_fUpdateDelta : 0.25f);
+		UpdateHitBox();
+		return;
+	}
+#endif
+
 	// Update the animator
 
 	m_Animator.Update();
@@ -915,6 +936,13 @@ void Body::Update()
 		}
 
 		SetNextUpdate(0.0f);
+#ifdef NOLF_NATIVE
+		if ( g_pGameServerShell->GetGameType() == SINGLE )
+		{
+			m_bSettled = LTTRUE;
+			SetNextUpdate(0.25f);
+		}
+#endif
 	}
 
 	if ( m_pState )
@@ -948,19 +976,28 @@ LTBOOL Body::UpdateRagdoll()
 	g_pLTServer->GetObjectPos(m_hObject, &vPos);
 	g_pLTServer->GetObjectDims(m_hObject, &vDims);
 
+	if (m_bSettled)
+	{
+		// from where the two were to each other when it came to rest
+		if (!m_bRagdollOffset)
+		{
+			m_vRagdollOffset = vPos - vDoll;
+			m_bRagdollOffset = LTTRUE;
+		}
+		vDoll += m_vRagdollOffset;
+		if (VEC_DISTSQR(vDoll, vPos) > 4.0f)
+			g_pLTServer->MoveObject(m_hObject, &vDoll);
+		return nState == 1;
+	}
+
 	vDoll.y += vDims.y - 4.0f;
 	if (vDoll.y > vPos.y) vDoll.y = vPos.y;		// (falling is its own affair)
 
-	if (VEC_DISTSQR(vDoll, vPos) > 4.0f)
+	LTVector vMove = vDoll - vPos;
+	if (vMove.x * vMove.x + vMove.z * vMove.z > 4.0f || fabs(vMove.y) > 2.0f)
 		g_pLTServer->MoveObject(m_hObject, &vDoll);
 
-	if (nState == 2)
-	{
-		m_nRagdoll = 0;
-		return LTFALSE;
-	}
-
-	return LTTRUE;
+	return nState == 1;
 }
 #endif
 
@@ -1210,6 +1247,16 @@ void Body::Load(HMESSAGEREAD hRead, uint32 dwLoadFlags)
 	{
 		m_pState->Load(hRead);
 	}
+
+#ifdef NOLF_NATIVE
+	// M-P5-26: it lies there still
+	if ( !m_bFirstUpdate && g_pLTServer->GetTime() > m_fStartTime + 2.5f && (!m_pState || m_pState->CanDeactivate()) &&
+		g_pGameServerShell->GetGameType() == SINGLE )
+	{
+		m_bSettled = LTTRUE;
+		SetNextUpdate(0.25f);
+	}
+#endif
 
 	LTBOOL bAttachments;
 	LOAD_BOOL(bAttachments);

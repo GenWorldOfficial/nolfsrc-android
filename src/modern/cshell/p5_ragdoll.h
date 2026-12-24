@@ -10,6 +10,8 @@ class CP5Ragdoll;
 
 void        P5Ragdoll_Init();								// console variables
 CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState);	// LTNULL: this body keeps its death animation
+CP5Ragdoll* P5Ragdoll_Rest(HOBJECT hBody, int nBodyState);	// one that lies there already: likewise
+void        P5Ragdoll_Blast(const LTVector& vAt, float fRadius);	// an explosion
 void        P5Ragdoll_Update(CP5Ragdoll* pDoll);			// once a frame
 void        P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);	// the player's bullet
 void        P5Ragdoll_End(CP5Ragdoll* pDoll);				// the body goes
