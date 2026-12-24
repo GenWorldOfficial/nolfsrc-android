@@ -62,6 +62,9 @@ public:
 	void		SetMultiplayerObjectives(HMESSAGEREAD hMessage);
 
     void        UpdateWeaponBindings();
+#ifdef NOLF_NATIVE
+	int			P7BoundWeapon(int nKey) const { return m_nBoundWeapons[nKey]; }	// M-P7-11: the keys 1 to 9 are 0 to 8
+#endif
 
 
 	void		ShowObjectives();

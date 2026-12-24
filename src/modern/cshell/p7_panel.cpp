@@ -15,6 +15,7 @@
 //             health  now, most           armor   now, most
 //             clip    in the clip, besides, icon, name   (the weapon in hand)
 //             weapon  id, name, icon, in hand, count (-1 none to count), gadget
+//             key     number, id, name, icon, in hand, count, carried   (M-P7-11: keys 1 to 9)
 //             ammo    id, name, icon, in use, count      (for the weapon in hand)
 //             goal    done, text
 //             choice  text                               (mode talk)
@@ -23,7 +24,8 @@
 //           An icon is a picture's file name; the pictures go over once
 //           each, as pixels.  What is touched comes back as text too:
 //
-//             weapon <id>, ammo <id>, choice <n>, save, load
+//             weapon <id>, ammo <id>, choice <n>, save, load, holster,
+//             key <n> (the weapon in hand goes on that key)
 //
 //           and is done as the player's own keys would do it, by the
 //           commands bound to them.
@@ -56,6 +58,7 @@ namespace
 {
 	const float	c_fEvery	= 0.1f;		// seconds
 	const int	c_nLines	= 40;
+	const int	c_nKeys		= 9;
 	const int	c_nLineLen	= 600;
 	const int	c_nChoices	= 9;
 	const int	c_nPictures	= 160;
@@ -206,6 +209,59 @@ namespace
 			Put("goal\t%d\t%s\n", bDone, Text(pGoals->dwObjectives[i]));
 	}
 
+	int WeaponCount(CPlayerStats* pStats, WEAPON* pWeapon)
+	{
+		int nCount = 0;
+
+		if (pWeapon->bInfiniteAmmo)
+			return -1;
+
+		for (int i = 0; i < pWeapon->nNumAmmoTypes; i++)
+			nCount += pStats->GetAmmoCount(pWeapon->aAmmoTypes[i]);
+
+		return nCount;
+	}
+
+	// M-P7-11: what is on the keys 1 to 9
+	void PutKeys(CPlayerStats* pStats, int nHand)
+	{
+		for (int i = 0; i < c_nKeys; i++)
+		{
+			int     nId = pStats->P7BoundWeapon(i);
+			WEAPON* pWeapon = g_pWeaponMgr->IsValidWeapon(nId) ? g_pWeaponMgr->GetWeapon(nId) : LTNULL;
+
+			if (!pWeapon)
+				continue;
+
+			const char* pIcon = Picture(pWeapon->szIcon);
+			Put("key\t%d\t%d\t%s\t%s\t%d\t%d\t%d\n", i + 1, nId, Text(pWeapon->nNameId), pIcon, nId == nHand,
+				WeaponCount(pStats, pWeapon), pStats->HaveWeapon(nId) ? 1 : 0);
+		}
+	}
+
+	// As the menu for it does (CFolderWeaponControls::WriteBindings).
+	void SetKey(int nKey, int nWeapon)
+	{
+		int            nNumber = 1 + g_pWeaponMgr->GetCommandId(nWeapon) - COMMAND_ID_WEAPON_BASE;
+		DeviceBinding* pBindings;
+		char           szCmd[160];
+
+		if (nNumber < 1 || nNumber > 1 + COMMAND_ID_WEAPON_MAX - COMMAND_ID_WEAPON_BASE)
+			return;
+
+		pBindings = g_pLTClient->GetDeviceBindings(DEVICETYPE_KEYBOARD);
+		if (!pBindings)
+			return;
+
+		_snprintf(szCmd, sizeof(szCmd) - 1, "rangebind \"%s\" \"%d\" 0 0 \"Weapon_%d\"", pBindings->strDeviceName, nKey,
+			nNumber == 10 ? 0 : nNumber);
+		szCmd[sizeof(szCmd) - 1] = '\0';
+		g_pLTClient->FreeDeviceBindings(pBindings);
+		g_pLTClient->RunConsoleString(szCmd);
+		g_pGameClientShell->GetPlayerStats()->UpdateWeaponBindings();
+		g_pLTClient->WriteConfigFile("autoexec.cfg");
+	}
+
 	void PutWeapons(CPlayerStats* pStats, CWeaponModel* pModel)
 	{
 		int nHand = pModel->GetWeaponId();
@@ -276,6 +332,7 @@ namespace
 			Put("title\t%s\n", s_szTitle);
 			Put("health\t%d\t%d\n", (int)pStats->GetHealth(), (int)pStats->GetMaxHealth());
 			Put("armor\t%d\t%d\n", (int)pStats->GetArmor(), (int)pStats->GetMaxArmor());
+			PutKeys(pStats, pModel->GetWeaponId());
 			PutWeapons(pStats, pModel);
 			PutGoals(pStats->GetObjectives(), 0);
 			PutGoals(pStats->GetCompletedObjectives(), 1);
@@ -343,6 +400,16 @@ namespace
 				for (i = 0; i < n; i++) PressKey(VK_DOWN);
 				PressKey(VK_RETURN);
 			}
+		}
+		else if (!strcmp(pCommand, "holster"))
+		{
+			if (bPlay && pModel && !pModel->IsDisabled())
+				DoCommand(COMMAND_ID_HOLSTER);
+		}
+		else if (sscanf(pCommand, "key %d", &n) == 1)
+		{
+			if (bPlay && pModel && n >= 1 && n <= c_nKeys && g_pWeaponMgr->IsValidWeapon(pModel->GetWeaponId()))
+				SetKey(n, pModel->GetWeaponId());
 		}
 		else if (!strcmp(pCommand, "save"))
 		{

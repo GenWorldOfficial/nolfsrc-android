@@ -35,15 +35,19 @@
 extern CGameClientShell*	g_pGameClientShell;
 
 // native/plat/nolfplat_system.cpp
-extern "C" int  plat_RagdollTake(const float* pPos, float* pPush);			// its number, or 0
+extern "C" int  plat_RagdollTake(const float* pPos, float* pPush, char* pNode, int nNode);			// its number, or 0
 extern "C" void plat_RagdollMoved(int nDoll, const float* pPos, int bDone);
 
 namespace
 {
 	VarTrack	s_vtRagdolls;
 	VarTrack	s_vtForce;
+	VarTrack	s_vtWeight;
+	VarTrack	s_vtMuscles;
 
-	const float c_fGravity	= 1100.0f;
+	CP5Ragdoll*	s_pFirst;				// all there are
+
+	const float c_fGravity	= 1300.0f;
 	const float c_fRadius	= 4.5f;
 	const float c_fMaxSpeed	= 1400.0f;
 	const float c_fAge		= 9.0f;		// seconds, at most
@@ -75,6 +79,19 @@ namespace
 		N_LEGUL, N_LEGUR, N_CHEST, N_ARMUL, N_ARMUR, N_NECK, N_HEAD, N_ARMLL, N_ARMLR, N_HANDL, N_HANDR,
 		N_LEGLL, N_LEGLR, N_FOOTL, N_FOOTR
 	};
+
+	// what each point weighs, the other way round: the trunk leads, the limbs follow
+	const float s_aLight[NUM_P] = { 0.5f, 0.5f, 0.45f, 0.5f, 0.5f, 0.5f, 0.8f, 1.1f, 1.1f, 1.4f, 1.4f, 0.8f, 0.8f, 1.1f, 1.1f };
+
+	// the parts of a body a bullet meets, and the node each is
+	const struct { int a, b, nNode; float fRadius; } s_aParts[] =
+	{
+		{ P_NECK, P_HEAD, N_HEAD, 6.5f }, { P_WAIST, P_NECK, N_CHEST, 9.5f }, { P_SHL, P_SHR, N_CHEST, 7.0f },
+		{ P_HIPL, P_WAIST, N_PELVIS, 7.5f }, { P_HIPR, P_WAIST, N_PELVIS, 7.5f },
+		{ P_SHL, P_ELL, N_ARMUL, 4.0f }, { P_ELL, P_HANDL, N_ARMLL, 4.0f }, { P_SHR, P_ELR, N_ARMUR, 4.0f }, { P_ELR, P_HANDR, N_ARMLR, 4.0f },
+		{ P_HIPL, P_KNEEL, N_LEGUL, 5.5f }, { P_KNEEL, P_FOOTL, N_LEGLL, 4.5f }, { P_HIPR, P_KNEER, N_LEGUR, 5.5f }, { P_KNEER, P_FOOTR, N_LEGLR, 4.5f }
+	};
+	const int c_nParts = sizeof(s_aParts) / sizeof(s_aParts[0]);
 
 	struct Mat3
 	{
@@ -167,6 +184,8 @@ class CP5Ragdoll
 public:
 	bool Start(HOBJECT hBody, int nBodyState);
 	void Update(float fTime);
+	void Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);
+	CP5Ragdoll* m_pNext;
 	void End() { g_pLTClient->ModelNodeControl(m_hBody, LTNULL, LTNULL); plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, 1); }
 
 private:
@@ -192,6 +211,12 @@ private:
 	void Rub(int i, const LTVector& vWas, const LTVector& vNormal, float fDepth);
 	void Untangle(int i);
 	void Pose();
+	void Hit(int nNode, const LTVector& vAt, const LTVector& vPush, bool bFirst);
+	void Muscles(float fTime);
+	void Feet(float fTime);
+	void Stiffen(float fTime);
+	bool Floor(const LTVector& vAt, float* pY);
+	LTVector Middle(const LTVector* p) const { return (p[P_HIPL] + p[P_HIPR]) * 0.5f; }
 
 	HOBJECT		m_hBody;
 	int			m_nDoll;
@@ -205,6 +230,20 @@ private:
 	bool		m_bDone;
 	float		m_fKnee;				// which way knees bend about the hips' axis
 	LTVector	m_vObject;
+
+	// M-P5-23: what life is left in him
+	float		m_fStand, m_fStandAll;	// seconds he still stands, of how many
+	float		m_fHold;				// seconds he still holds the wound
+	int			m_nHand;				// with which hand, or -1
+	int			m_nWound;				// the node it is on, and where on it
+	LTVector	m_vWound;
+	LTVector	m_vRight;				// which way his hips face
+	LTVector	m_vWay;					// where the shots push him
+	float		m_fTall, m_fAnkle;		// his hips above his feet, his feet above the floor
+	LTVector	m_aFoot[2], m_vStepFrom, m_vStepTo;
+	int			m_nStep, m_nSteps;		// the foot in the air, or -1; how many steps he has made
+	float		m_fStep;
+	LTVector	m_aGood[NUM_P];			// the last pose that was one
 
 	// the pose it started from, and as it is
 	signed char	m_aIndex[128];			// the model's node -> N_*
@@ -312,12 +351,16 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState)
 	Add(P_ELL, P_NECK, fHalf * 1.15f, fFar);		Add(P_ELR, P_NECK, fHalf * 1.15f, fFar);
 
 	// the push: most of it at the chest, a little of it a turn
+	char szNode[40] = "";
 	g_pLTClient->GetObjectPos(hBody, &m_vObject);
-	m_nDoll = plat_RagdollTake(&m_vObject.x, &vPush.x);
+	m_nDoll = plat_RagdollTake(&m_vObject.x, &vPush.x, szNode, sizeof(szNode));
 
-	float fForce = (nBodyState == eBodyStateExplode ? 260.0f : 150.0f) * s_vtForce.GetFloat();
-	float fSpin = GetRandom(-0.25f, 0.25f);
+	bool  bExplode = nBodyState == eBodyStateExplode;
+	float fForce = (bExplode ? 260.0f : 135.0f) * s_vtForce.GetFloat();
+	float fSpin = bExplode ? GetRandom(-0.25f, 0.25f) : 0.0f;
 
+	if (!(Dot(vPush, vPush) < 100.0f))		// (a NaN too)
+		vPush = LTVector(0, 0, 0);
 	vPush = vPush * fForce;
 	if (nBodyState == eBodyStateExplode)
 		vPush.y = vPush.y > 0 ? vPush.y + 220.0f : 220.0f;
@@ -336,6 +379,55 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState)
 	}
 
 	Pose();
+
+	// M-P5-23: how long he has
+	int nHit = N_CHEST;
+	for (i = 0; i < NUM_N; i++)
+		if (!_stricmp(szNode, s_aNodes[i]))
+			nHit = i;
+
+	m_fStand = m_fStandAll = m_fHold = m_fStep = 0.0f;
+	m_nHand = m_nStep = -1;
+	m_nSteps = 0;
+	m_nWound = nHit;
+	m_vRight = m_aPos[P_HIPR] - m_aPos[P_HIPL];
+	m_vRight.y = 0.0f;
+	m_vRight = Unit(m_vRight, vRight);
+	m_aFoot[0] = m_aPos[P_FOOTL];
+	m_aFoot[1] = m_aPos[P_FOOTR];
+	m_fTall = Middle(m_aPos).y - (m_aFoot[0].y + m_aFoot[1].y) * 0.5f;
+	m_vWay = LTVector(vPush.x, 0, vPush.z);
+	m_vWay = Unit(m_vWay, vForward * -1.0f);
+
+	bool bHead = nHit == N_HEAD || nHit == N_NECK;
+	if (!bExplode && s_vtMuscles.GetFloat() > 0.0f)
+	{
+		bool  bLeg = nHit >= N_LEGUL && nHit <= N_LEGLR || nHit == N_FOOTL || nHit == N_FOOTR || nHit == N_LEGPL || nHit == N_LEGPR;
+		float fFloorL, fFloorR;
+
+		// where on him it is: the side it came in by, or his front if that was his back
+		LTVector vAt = m_aNodePos[nHit], vOut = m_vWay * -1.0f;
+		for (i = c_nParts - 1; i >= 0; i--)
+			if (s_aParts[i].nNode == nHit)
+				vAt = (m_aPos[s_aParts[i].a] + m_aPos[s_aParts[i].b]) * 0.5f;
+		if (Dot(m_vWay, vForward) > 0.3f)
+			vOut = m_vWay;
+		if (!bHead)
+			Hit(nHit, vAt + vOut * (nHit <= N_CLAVR ? 7.0f : 3.0f), vPush, true);
+
+		// one hit in the head, or who does not stand to begin with, just drops
+		if (!bHead && m_fTall > fLeg * 0.7f && Floor(m_aFoot[0], &fFloorL) && Floor(m_aFoot[1], &fFloorR))
+		{
+			m_fAnkle = (m_aFoot[0].y - fFloorL + m_aFoot[1].y - fFloorR) * 0.5f;
+			if (m_fAnkle < c_fRadius) m_fAnkle = c_fRadius;
+			if (m_fAnkle > 14.0f) m_fAnkle = 14.0f;
+			m_fStandAll = bLeg ? GetRandom(0.4f, 0.8f) : GetRandom(1.1f, 2.2f);
+			m_fStandAll *= s_vtMuscles.GetFloat() > 3.0f ? 3.0f : s_vtMuscles.GetFloat();
+			m_fStand = m_fStandAll;
+		}
+		m_fHold = bHead ? 0.0f : m_fStand + GetRandom(1.5f, 2.8f);
+	}
+
 	return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;
 }
 
@@ -372,18 +464,38 @@ void CP5Ragdoll::Update(float fTime)
 	if (fTime > 0.1f)
 		fTime = 0.1f;
 
+	memcpy(m_aGood, m_aPos, sizeof(m_aGood));
 	nSteps = (int)(fTime * 75.0f) + 1;
 	for (i = 0; i < nSteps; i++)
+	{
 		Step(fTime / nSteps);
+		if (m_fHold > 0.0f)
+			Pose();			// (the wound is where the body is)
+	}
 	Pose();
+
+	// whatever may go wrong in there, a body stays a body
+	for (i = 0; i < NUM_P; i++)
+	{
+		LTVector v = m_aPos[i] - m_aGood[i];
+		if (Dot(v, v) < 400.0f * 400.0f)
+			continue;
+		memcpy(m_aPos, m_aGood, sizeof(m_aPos));
+		for (i = 0; i < NUM_P; i++)
+			m_aVel[i] = LTVector(0, 0, 0);
+		m_fStand = m_fHold = 0.0f;
+		Pose();
+		break;
+	}
 
 	float fFastest = 0.0f;
 	for (i = 0; i < NUM_P; i++)
 		if (Dot(m_aVel[i], m_aVel[i]) > fFastest)
 			fFastest = Dot(m_aVel[i], m_aVel[i]);
 
-	m_fAge += fTime;
-	m_fStill = fFastest < 15.0f * 15.0f ? m_fStill + fTime : 0.0f;
+	if (m_fHold <= 0.0f)
+		m_fAge += fTime;
+	m_fStill = fFastest < 15.0f * 15.0f && m_fHold <= 0.0f ? m_fStill + fTime : 0.0f;
 	bool bTouch = false;
 	for (i = 0; i < NUM_P; i++)
 		bTouch = bTouch || m_aTouch[i];
@@ -399,6 +511,8 @@ void CP5Ragdoll::Step(float fTime)
 	LTVector aWas[NUM_P];
 	int      i;
 
+	Muscles(fTime);
+	Stiffen(fTime);
 	for (i = 0; i < NUM_P; i++)
 	{
 		aWas[i] = m_aPos[i];
@@ -411,6 +525,7 @@ void CP5Ragdoll::Step(float fTime)
 		m_aPos[i] = m_aPos[i] + m_aVel[i] * fTime;
 	}
 
+	Feet(fTime);
 	for (i = 0; i < 10; i++)
 		Solve();
 	for (i = 0; i < NUM_P; i++)
@@ -465,14 +580,335 @@ void CP5Ragdoll::Solve()
 		if (f == fWant || f < 0.001f)
 			continue;
 
-		v = v * ((f - fWant) / f * 0.5f);
-		m_aPos[bone.a] = m_aPos[bone.a] + v;
-		m_aPos[bone.b] = m_aPos[bone.b] - v;
+		// a foot he stands on does not give
+		float fA = m_fStand > 0.0f && bone.a >= P_FOOTL ? 0.03f : s_aLight[bone.a];
+		float fB = m_fStand > 0.0f && bone.b >= P_FOOTL ? 0.03f : s_aLight[bone.b];
+
+		v = v * ((f - fWant) / f / (fA + fB));
+		m_aPos[bone.a] = m_aPos[bone.a] + v * fA;
+		m_aPos[bone.b] = m_aPos[bone.b] - v * fB;
 	}
 
 	LTVector vRight = Unit(m_aPos[P_HIPR] - m_aPos[P_HIPL], LTVector(1, 0, 0));
 	Knee(P_HIPL, P_KNEEL, P_FOOTL, vRight);
 	Knee(P_HIPR, P_KNEER, P_FOOTR, vRight);
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	M-P5-23: he does not just drop.  For a second or two after a shot that
+//	is not to the head there is some strength left: his trunk is held over
+//	his feet, he steps after his balance where the shot pushes him, a hand
+//	goes to the wound.  Then the legs give, and he holds on a while, lying.
+//
+// ----------------------------------------------------------------------- //
+
+bool CP5Ragdoll::Floor(const LTVector& vAt, float* pY)
+{
+	LTVector vNormal, vPoint;
+
+	if (!Ray(vAt + LTVector(0, 26.0f, 0), vAt - LTVector(0, 34.0f, 0), &vNormal, &vPoint) || vNormal.y < 0.6f)
+		return false;
+	*pY = vPoint.y;
+	return true;
+}
+
+// He is hit at vAt, on nNode: pushed there most, and that is what he holds.
+void CP5Ragdoll::Hit(int nNode, const LTVector& vAt, const LTVector& vPush, bool bFirst)
+{
+	int i;
+
+	for (i = 0; i < NUM_P; i++)
+	{
+		float f = Len(m_aPos[i] - vAt) / 20.0f;
+		m_aVel[i] = m_aVel[i] + vPush * ((bFirst ? 0.5f : 1.0f) * (float)exp(-f * f));
+	}
+
+	LTVector vIn = vAt - m_aNodePos[nNode];
+	const Mat3& r = m_aNodeRot[nNode];
+	float fScale = Dot(r.x, r.x);
+	m_nWound = nNode;
+	m_vWound = fScale > 0.0001f ? r.Transposed().Mul(vIn) * (1.0f / fScale) : LTVector(0, 0, 0);
+
+	// the hand that is free (the right one has the gun), unless it is its own arm
+	m_nHand = nNode == N_ARMUL || nNode == N_ARMLL || nNode == N_HANDL || nNode == N_CLAVL ? P_HANDR : P_HANDL;
+	if (nNode == N_LEGLL || nNode == N_LEGLR || nNode == N_FOOTL || nNode == N_FOOTR || nNode == N_HEAD || nNode == N_NECK)
+		m_nHand = -1;		// (out of reach)
+}
+
+void CP5Ragdoll::Muscles(float fTime)
+{
+	int i;
+
+	if (m_fHold <= 0.0f)
+		return;
+	m_fHold -= fTime;
+
+	// the hand to the wound
+	if (m_nHand >= 0)
+	{
+		LTVector vTo = m_aNodePos[m_nWound] + m_aNodeRot[m_nWound].Mul(m_vWound) - m_aPos[m_nHand];
+		LTVector vWant = vTo * 14.0f;
+		float    f = Len(vWant), fGrip = m_fHold > 0.8f ? 1.0f : m_fHold / 0.8f;
+
+		if (f > 330.0f)
+			vWant = vWant * (330.0f / f);
+		vWant = vWant + m_aVel[P_WAIST];
+		f = 16.0f * fTime * fGrip;
+		m_aVel[m_nHand] = m_aVel[m_nHand] + (vWant - m_aVel[m_nHand]) * (f < 1.0f ? f : 1.0f);
+		m_aVel[m_nHand].y += c_fGravity * fTime * fGrip;
+		m_aVel[m_nHand - 2].y += c_fGravity * 0.6f * fTime * fGrip;
+	}
+
+	if (m_fStand <= 0.0f)
+	{
+		// lying, he draws up a knee and lets it go
+		int   nKnee = m_nWound == N_LEGUR || m_nWound == N_LEGLR ? P_KNEER : P_KNEEL;
+		float f = (float)sin(m_fHold * 3.5f) * (m_fHold > 1.0f ? 1.0f : m_fHold);
+
+		if (f > 0.0f && m_aGround[P_HIPL] && m_aGround[P_HIPR])
+			m_aVel[nKnee] = m_aVel[nKnee] + Unit(m_aPos[P_WAIST] - m_aPos[nKnee], LTVector(0, 1, 0)) * (f * 900.0f * fTime);
+		return;
+	}
+
+	static const int s_aTrunk[7] = { P_HIPL, P_HIPR, P_WAIST, P_SHL, P_SHR, P_NECK, P_HEAD };
+	LTVector vHips = Middle(m_aPos), vVel(0, 0, 0), vFeet;
+
+	m_fStand -= fTime;
+	for (i = 0; i < 5; i++)
+		vVel = vVel + m_aVel[s_aTrunk[i]] * 0.2f;
+
+	// what he stands on, and where his weight is going
+	vFeet = m_nStep < 0 ? (m_aFoot[0] + m_aFoot[1]) * 0.5f : m_aFoot[1 - m_nStep];
+	LTVector vGoing = vHips + vVel * 0.25f - vFeet;
+	vGoing.y = 0.0f;
+	float fOff = Len(vGoing), fTall = vHips.y - vFeet.y;
+
+	if (m_nStep < 0 && fOff > 9.0f)
+	{
+		// the foot that is behind goes there
+		int      n = Dot(m_aFoot[0] - m_aFoot[1], vGoing) < 0.0f ? 0 : 1;
+		LTVector vSide = m_vRight * ((n ? 0.6f : -0.6f) * Dist(P_HIPL, P_HIPR));
+		LTVector vTo = vHips + vVel * 0.38f + vSide, vStep, vNormal, vPoint;
+		float    fFloor;
+
+		vTo.y = m_aFoot[n].y;
+		vStep = vTo - m_aFoot[n];
+		fOff = Len(vStep);
+		if (fOff > 46.0f)
+			vTo = m_aFoot[n] + vStep * (46.0f / fOff);
+		if (Ray(vHips, LTVector(vTo.x, vHips.y - 12.0f, vTo.z), &vNormal, &vPoint))
+			vTo = LTVector(vPoint.x + vNormal.x * 9.0f, vTo.y, vPoint.z + vNormal.z * 9.0f);
+
+		if (++m_nSteps > 6 || !Floor(vTo, &fFloor))
+			m_fStand = 0.0f;			// (nothing to step on)
+		else
+		{
+			m_nStep = n;
+			m_fStep = 0.0f;
+			m_vStepFrom = m_aFoot[n];
+			m_vStepTo = LTVector(vTo.x, fFloor + m_fAnkle, vTo.z);
+		}
+	}
+
+	if (m_fStand <= 0.0f || fTall < m_fTall * 0.5f || fTall > m_fTall * 1.4f)
+	{
+		// the legs give, and over he goes
+		m_fStand = 0.0f;
+		for (i = 0; i < 7; i++)
+			m_aVel[s_aTrunk[i]] = m_aVel[s_aTrunk[i]] + m_vWay * (s_aTrunk[i] < P_SHL ? 15.0f : 45.0f);
+		return;
+	}
+
+	// his strength goes in the second half
+	float s = m_fStand / m_fStandAll * 2.0f;
+	if (s > 1.0f) s = 1.0f;
+
+	// his feet push against where his weight goes, as far as they reach
+	LTVector vPress = vHips + vVel * 0.25f - vFeet;
+	vPress.y = 0.0f;
+	vPress = vPress * 2.0f;
+	fOff = Len(vPress);
+	if (fOff > 9.0f)
+		vPress = vPress * (9.0f / fOff);
+
+	LTVector vPull = vHips - vFeet - vPress;
+	vPull = vPull * 16.0f - vVel * 1.5f;
+	vPull.y = c_fGravity + ((m_fTall * (0.72f + 0.25f * s) - fTall) * 170.0f - vVel.y * 22.0f) * (0.4f + 0.6f * s);
+	for (i = 0; i < 7; i++)
+		m_aVel[s_aTrunk[i]] = m_aVel[s_aTrunk[i]] + vPull * fTime;
+
+	// upright, bent over the wound a little, more as he weakens
+	LTVector vFront = Cross(m_vRight, LTVector(0, -1, 0)) * m_fKnee;
+	LTVector vUp = Unit(LTVector(0, 1, 0) + vFront * (0.18f + 0.35f * (1.0f - s)), LTVector(0, 1, 0));
+	LTVector vBack = (vHips + LTVector(0, 1, 0) * Len(m_aPos[P_WAIST] - vHips) - m_aPos[P_WAIST]) * 150.0f - (m_aVel[P_WAIST] - Middle(m_aVel)) * 14.0f;
+	LTVector vNeck = (m_aPos[P_WAIST] + vUp * Dist(P_WAIST, P_NECK) - m_aPos[P_NECK]) * 110.0f - (m_aVel[P_NECK] - m_aVel[P_WAIST]) * 11.0f;
+	LTVector vHead = (m_aPos[P_NECK] + vUp * Dist(P_NECK, P_HEAD) - m_aPos[P_HEAD]) * 110.0f - (m_aVel[P_HEAD] - m_aVel[P_NECK]) * 11.0f;
+
+	m_aVel[P_WAIST] = m_aVel[P_WAIST] + vBack * (fTime * s);
+	m_aVel[P_NECK] = m_aVel[P_NECK] + vNeck * (fTime * s);
+	m_aVel[P_SHL] = m_aVel[P_SHL] + vNeck * (fTime * s);
+	m_aVel[P_SHR] = m_aVel[P_SHR] + vNeck * (fTime * s);
+	m_aVel[P_HEAD] = m_aVel[P_HEAD] + (vHead + vNeck) * (fTime * s);
+
+	// (that is his own doing and moves him nowhere; the shot does)
+	LTVector vNone = (vBack + vNeck * 4.0f + vHead) * (s / 7.0f) - m_vWay * 50.0f;
+	vNone.y = 0.0f;
+	for (i = 0; i < 7; i++)
+		m_aVel[s_aTrunk[i]] = m_aVel[s_aTrunk[i]] - vNone * fTime;
+
+	// facing as he did, the shoulders less so
+	static const int s_aPair[2][2] = { { P_HIPL, P_HIPR }, { P_SHL, P_SHR } };
+	for (i = 0; i < 2; i++)
+	{
+		int      a = s_aPair[i][0], b = s_aPair[i][1];
+		LTVector v = (m_vRight * Dist(a, b) - (m_aPos[b] - m_aPos[a])) * (i ? 45.0f : 90.0f) - (m_aVel[b] - m_aVel[a]) * (i ? 6.0f : 9.0f);
+
+		v = v * (0.5f * fTime * s);
+		m_aVel[a] = m_aVel[a] - v;
+		m_aVel[b] = m_aVel[b] + v;
+	}
+}
+
+// the feet, while he stands: where they were put, or on their way
+void CP5Ragdoll::Feet(float fTime)
+{
+	if (m_fStand <= 0.0f)
+		return;
+
+	if (m_nStep >= 0)
+	{
+		m_fStep += fTime / 0.24f;
+		if (m_fStep >= 1.0f)
+		{
+			m_aFoot[m_nStep] = m_vStepTo;
+			m_nStep = -1;
+		}
+		else
+		{
+			float f = m_fStep * m_fStep * (3.0f - 2.0f * m_fStep);
+			m_aFoot[m_nStep] = m_vStepFrom + (m_vStepTo - m_vStepFrom) * f + LTVector(0, (float)sin(m_fStep * 3.14159f) * 8.0f, 0);
+		}
+	}
+	m_aPos[P_FOOTL] = m_aFoot[0];
+	m_aPos[P_FOOTR] = m_aFoot[1];
+}
+
+// The body moves as one, and what its parts do besides dies down: heavy flesh,
+// not a string of beads.  How it goes and turns as a whole stays as it is.
+void CP5Ragdoll::Stiffen(float fTime)
+{
+	LTVector vMid(0, 0, 0), vVel(0, 0, 0), vTurn(0, 0, 0);
+	float    fAll = 0.0f, xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
+	int      i;
+
+	for (i = 0; i < NUM_P; i++)
+	{
+		float m = 1.0f / s_aLight[i];
+		vMid = vMid + m_aPos[i] * m;
+		vVel = vVel + m_aVel[i] * m;
+		fAll += m;
+	}
+	vMid = vMid * (1.0f / fAll);
+	vVel = vVel * (1.0f / fAll);
+
+	for (i = 0; i < NUM_P; i++)
+	{
+		float    m = 1.0f / s_aLight[i];
+		LTVector r = m_aPos[i] - vMid;
+		vTurn = vTurn + Cross(r, m_aVel[i] - vVel) * m;
+		xx += m * (r.y * r.y + r.z * r.z); yy += m * (r.x * r.x + r.z * r.z); zz += m * (r.x * r.x + r.y * r.y);
+		xy -= m * r.x * r.y; xz -= m * r.x * r.z; yz -= m * r.y * r.z;
+	}
+
+	LTVector a(xx, xy, xz), b(xy, yy, yz), c(xz, yz, zz);
+	float    fDet = Dot(a, Cross(b, c));
+	if (fDet < 1.0f)
+		return;
+	vTurn = (Cross(b, c) * vTurn.x + Cross(c, a) * vTurn.y + Cross(a, b) * vTurn.z) * (1.0f / fDet);
+
+	float f = 6.0f * s_vtWeight.GetFloat() * (m_fStand > 0.0f ? 0.4f : 1.0f) * fTime;
+	if (f > 0.6f) f = 0.6f;
+	if (f < 0.0f) f = 0.0f;
+
+	// once down it lies: the more of it touches the ground, the less it rolls on
+	float fDown = 0.0f;
+	if (m_fStand <= 0.0f)
+	{
+		for (i = 0; i < NUM_P; i++)
+			if (m_aGround[i])
+				fDown += 1.6f * s_vtWeight.GetFloat() * fTime;
+		if (fDown > 0.4f) fDown = 0.4f;
+		if (fDown < 0.0f) fDown = 0.0f;
+	}
+	LTVector vSlow(vVel.x * fDown, vVel.y > 0.0f ? vVel.y * fDown : 0.0f, vVel.z * fDown);
+
+	for (i = 0; i < NUM_P; i++)
+	{
+		LTVector vRoll = Cross(vTurn, m_aPos[i] - vMid);
+		m_aVel[i] = m_aVel[i] + (vVel + vRoll - m_aVel[i]) * f - vRoll * fDown - vSlow;
+	}
+}
+
+// The player's bullet: the engine's own idea of where the body is does not
+// know the ragdoll, so what it meets is looked for here.
+void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage)
+{
+	LTVector vAt, vNormal, vPoint;
+	float    fBest = fRange;
+	int      i, nBest = -1;
+
+	for (i = 0; i < c_nParts; i++)
+	{
+		// the nearest the line and the bone come to each other
+		LTVector a = m_aPos[s_aParts[i].a], u = m_aPos[s_aParts[i].b] - a, w = a - vFrom;
+		float    uu = Dot(u, u), ud = Dot(u, vDir), uw = Dot(u, w), dw = Dot(vDir, w), k = uu - ud * ud;
+		float    t = k > 0.001f ? (ud * dw - uw) / k : 0.0f;
+
+		t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+		LTVector p = a + u * t;
+		float    d = Dot(p - vFrom, vDir);
+		if (d > 0.0f && d < fBest && Len(vFrom + vDir * d - p) < s_aParts[i].fRadius)
+		{
+			fBest = d;
+			nBest = i;
+			vAt = p;
+		}
+	}
+	if (nBest < 0 || Ray(vFrom, vAt, &vNormal, &vPoint))
+		return;
+
+	float f = fDamage / 40.0f;
+	f = (f < 0.6f ? 0.6f : f > 2.0f ? 2.0f : f) * 170.0f * s_vtForce.GetFloat();
+
+	bool bStood = m_fStand > 0.0f, bHeld = m_fHold > 0.0f;
+	int  nWound = m_nWound, nHand = m_nHand, nNode = s_aParts[nBest].nNode;
+	LTVector vWound = m_vWound;
+
+	Hit(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.7f), vDir * f, false);
+	if (bStood)
+	{
+		// each takes from what he has left, one in the head all of it
+		for (i = P_HIPL; i <= P_HEAD; i++)
+			m_aVel[i] = m_aVel[i] + LTVector(vDir.x, 0, vDir.z) * (f * 0.3f);
+		m_vWay = Unit(LTVector(vDir.x, 0, vDir.z), m_vWay);
+		m_fStand -= 0.25f;
+		if (nNode == N_HEAD || m_fStand <= 0.0f)
+			m_fStand = 0.0f;
+		if (nNode == N_HEAD)
+			m_fHold = 0.0f;
+	}
+	if (!bHeld || m_nHand < 0)
+	{
+		m_nWound = nWound;
+		m_nHand = nHand;
+		m_vWound = vWound;
+	}
+
+	m_bDone = false;
+	m_fStill = 0.0f;
+	if (m_fAge > 1.0f)
+		m_fAge = 1.0f;
 }
 
 // a knee bends one way only
@@ -644,6 +1080,8 @@ void P5Ragdoll_Init()
 {
 	s_vtRagdolls.Init(g_pLTClient, "Ragdolls", LTNULL, 1.0f);
 	s_vtForce.Init(g_pLTClient, "RagdollForce", LTNULL, 1.0f);
+	s_vtWeight.Init(g_pLTClient, "RagdollWeight", LTNULL, 1.0f);
+	s_vtMuscles.Init(g_pLTClient, "RagdollMuscles", LTNULL, 1.0f);
 }
 
 CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState)
@@ -671,6 +1109,11 @@ CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState)
 		debug_delete(pDoll);
 		pDoll = LTNULL;
 	}
+	if (pDoll)
+	{
+		pDoll->m_pNext = s_pFirst;
+		s_pFirst = pDoll;
+	}
 	return pDoll;
 }
 
@@ -680,10 +1123,21 @@ void P5Ragdoll_Update(CP5Ragdoll* pDoll)
 		pDoll->Update(g_pGameClientShell->GetFrameTime());
 }
 
+void P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage)
+{
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		pDoll->Shot(vFrom, vDir, fRange, fDamage);
+}
+
 void P5Ragdoll_End(CP5Ragdoll* pDoll)
 {
 	if (pDoll)
 	{
+		CP5Ragdoll** ppDoll = &s_pFirst;
+		while (*ppDoll && *ppDoll != pDoll)
+			ppDoll = &(*ppDoll)->m_pNext;
+		if (*ppDoll)
+			*ppDoll = pDoll->m_pNext;
 		pDoll->End();
 		debug_delete(pDoll);
 	}

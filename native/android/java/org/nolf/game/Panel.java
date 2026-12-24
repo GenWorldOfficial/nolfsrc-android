@@ -65,14 +65,14 @@ class Panel extends Presentation {
         private static final String[] TABS = { "Weapons", "Objectives", "Messages" };
         private static final int SPOKEN = 0, NOTE = 1;
 
-        private static class Item { int id, count; String name, icon; boolean on, gadget; }
+        private static class Item { int id, count, key; String name, icon; boolean on, gadget, have = true; }
         private static class Goal { boolean done; String text; }
         private static class Line { int kind, number; String text; }
         private static class Spot { final RectF r; final String act; Spot(RectF r, String act) { this.r = r; this.act = act; } }
 
         private String mode = "menu", title = "", clipIcon = "";
         private int health, maxHealth = 100, armor, maxArmor = 100, clip = -1, rest;
-        private List<Item> weapons = new ArrayList<>(), ammo = new ArrayList<>();
+        private List<Item> weapons = new ArrayList<>(), ammo = new ArrayList<>(), keys = new ArrayList<>();
         private List<Goal> goals = new ArrayList<>();
         private List<String> choices = new ArrayList<>();
         private List<Line> lines = new ArrayList<>();
@@ -92,6 +92,21 @@ class Panel extends Presentation {
         private Spot down;
         private float downY, lastY;
         private boolean dragging;
+        /** A key held down takes the weapon in hand. */
+        private final Runnable hold = this::held;
+
+        private void held() {
+            if (down == null || dragging || !down.act.startsWith("slot ") || !mode.equals("play"))
+                return;
+            String s = "key " + down.act.substring(5);
+            down = null;
+            removeCallbacks(disarm);
+            armed = "";
+            flash = s;
+            postDelayed(disarm, 1000);
+            touched.accept(s);
+            invalidate();
+        }
 
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final TextPaint t = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -116,7 +131,7 @@ class Panel extends Presentation {
         void state(byte[] text) {
             String[] rows = new String(text, LATIN).split("\n");
             String was = mode;
-            List<Item> w = new ArrayList<>(), a = new ArrayList<>();
+            List<Item> w = new ArrayList<>(), a = new ArrayList<>(), k = new ArrayList<>();
             List<Goal> g = new ArrayList<>();
             List<String> ch = new ArrayList<>();
             List<Line> l = new ArrayList<>();
@@ -141,6 +156,18 @@ class Panel extends Presentation {
                         i.count = num(f[5]);
                         i.gadget = f.length > 6 && f[6].equals("1");
                         (f[0].equals("weapon") ? w : a).add(i);
+                        break;
+                    }
+                    case "key": {
+                        Item i = new Item();
+                        i.key = num(f[1]);
+                        i.id = num(f[2]);
+                        i.name = f[3].replace("<", "").replace(">", "");
+                        i.icon = f[4].toLowerCase();
+                        i.on = f[5].equals("1");
+                        i.count = num(f[6]);
+                        i.have = f[7].equals("1");
+                        k.add(i);
                         break;
                     }
                     case "goal": {
@@ -168,6 +195,7 @@ class Panel extends Presentation {
             }
             weapons = w;
             ammo = a;
+            keys = k;
             goals = g;
             choices = ch;
             boolean atEnd = scroll[TALK] >= scrollMax[TALK] - 1;
@@ -273,7 +301,8 @@ class Panel extends Presentation {
             }
             float m = 20 * u, head = at.top + 168 * u, foot = at.bottom - 148 * u;
             header(c, m, head);
-            RectF body = new RectF(at.left + m, head + m, at.right - m, foot - m * .6f);
+            float row = choices.isEmpty() ? keys(c, m, head + m * .5f) : 0;
+            RectF body = new RectF(at.left + m, head + m + row, at.right - m, foot - m * .6f);
             if (!choices.isEmpty())
                 talk(c, body);
             else {
@@ -337,6 +366,40 @@ class Panel extends Presentation {
                 e -= text(c, "" + clip, e, bottom - 18 * u, 72, YELLOW, bold, Paint.Align.RIGHT, 0);
                 icon(c, clipIcon, e - 56 * u, y + 31 * u, 72 * u, 255);
             }
+        }
+
+        /** The weapons on the keys 1 to 9, and the holster; the height they take. */
+        private float keys(Canvas c, float m, float top) {
+            boolean live = mode.equals("play");
+            float gap = 8 * u, h = 138 * u, w = (at.width() - 2 * m - 9 * gap) / 10;
+            for (int n = 1; n <= 10; n++) {
+                float x = at.left + m + (n - 1) * (w + gap);
+                RectF r = new RectF(x, top, x + w, top + h);
+                if (n == 10) {
+                    box(c, r, pressed("holster") && live ? ORANGE : BLUE, 14);
+                    text(c, "HOLSTER", r.centerX(), r.centerY() + 10 * u, 27, live ? WHITE : LINE, bold, Paint.Align.CENTER, 0);
+                    if (live)
+                        spots.add(new Spot(r, "holster"));
+                    break;
+                }
+                Item i = null;
+                for (Item k : keys)
+                    if (k.key == n)
+                        i = k;
+                boolean have = i != null && i.have, on = have && i.on, set = flash.equals("key " + n);
+                String act = "slot " + n;
+                box(c, r, set ? GREEN : on ? ORANGE : pressed(act) && live ? BLUE : CELL, 14);
+                int ink = set || on ? INK : have ? WHITE : GREY;
+                text(c, "" + n, r.left + 10 * u, r.top + 34 * u, 34, ink, bold, Paint.Align.LEFT, 0);
+                if (have) {
+                    icon(c, i.icon, r.centerX(), r.bottom - 50 * u, 88 * u, live || on ? 255 : 120);
+                    if (i.count >= 0)
+                        text(c, "" + i.count, r.right - 9 * u, r.top + 31 * u, 27, set || on ? INK : YELLOW, bold, Paint.Align.RIGHT, 0);
+                }
+                if (live)
+                    spots.add(new Spot(r, act));
+            }
+            return h + gap;
         }
 
         private void footer(Canvas c, float m, float top) {
@@ -532,6 +595,9 @@ class Panel extends Presentation {
                         down = s;
                 downY = lastY = e.getY();
                 dragging = false;
+                removeCallbacks(hold);
+                if (down != null && down.act.startsWith("slot "))
+                    postDelayed(hold, 600);
                 invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE:
@@ -545,12 +611,14 @@ class Panel extends Presentation {
                 lastY = e.getY();
                 return true;
             case MotionEvent.ACTION_UP:
+                removeCallbacks(hold);
                 if (down != null && !dragging && down.r.contains(e.getX(), e.getY()))
                     act(down.act);
                 down = null;
                 invalidate();
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                removeCallbacks(hold);
                 down = null;
                 invalidate();
                 return true;
@@ -574,6 +642,12 @@ class Panel extends Presentation {
             }
             if (s.equals("close")) {
                 close.run();
+                return;
+            }
+            if (s.startsWith("slot ")) {
+                for (Item i : keys)
+                    if (i.have && s.equals("slot " + i.key))
+                        touched.accept("weapon " + i.id);
                 return;
             }
             if (s.equals("save")) {

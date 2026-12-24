@@ -31,6 +31,7 @@
 #include "CharacterFX.h"
 #ifdef NOLFSRC_MODERN
 #include "cshell/p5_gameplay.h"	// M-P5-18
+#include "cshell/p5_ragdoll.h"	// M-P5-23
 #endif
 
 extern CGameClientShell* g_pGameClientShell;
@@ -2785,6 +2786,12 @@ void CWeaponModel::ClientFire(LTVector & vPath, LTVector & vFirePos)
 		DoGadget();
 		return;
 	}
+
+#ifdef NOLF_NATIVE
+	// M-P5-23: bodies feel it
+	if (m_pAmmo->eType == VECTOR)
+		P5Ragdoll_Shot(vFirePos, vPath, (float)m_pWeapon->nRange, (float)m_pAmmo->nInstDamage);
+#endif
 
 	// Only process the rest of these if this is a multiplayer game...
 

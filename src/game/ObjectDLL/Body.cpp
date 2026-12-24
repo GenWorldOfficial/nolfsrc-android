@@ -30,7 +30,7 @@
 #include "WeaponItems.h"
 #ifdef NOLF_NATIVE
 // M-P5-22: native/plat/nolfplat_system.cpp
-extern "C" int plat_RagdollNote(const float* pPos, const float* pPush);
+extern "C" int plat_RagdollNote(const float* pPos, const float* pPush, const char* pNode);
 extern "C" int plat_RagdollWhere(int nDoll, float* pPos);
 #endif
 
@@ -495,10 +495,23 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		LTVector vBodyPos;
 		LTFLOAT  fPush = VEC_MAG(m_vDeathDir);
 
+		// (no direction, made a unit's length above, is a NaN)
+		if (!(fPush < 1000.0f))
+		{
+			m_vDeathDir.Init();
+			fPush = 0.0f;
+		}
+
 		g_pLTServer->GetObjectPos(m_hObject, &vBodyPos);
 		if (fPush > 2.0f)
 			VEC_MULSCALAR(m_vDeathDir, m_vDeathDir, 2.0f / fPush);
-		m_nRagdoll = plat_RagdollNote(&vBodyPos.x, &m_vDeathDir.x);
+
+		// M-P5-23: and where he was hit
+		ModelNode   eHit = bi.pCharacter->GetModelNodeLastHit();
+		const char* pHit = eHit != eModelNodeInvalid && m_eDamageType != DT_EXPLODE ?
+			g_pModelButeMgr->GetSkeletonNodeName(m_eModelSkeleton, eHit) : LTNULL;
+
+		m_nRagdoll = plat_RagdollNote(&vBodyPos.x, &m_vDeathDir.x, pHit);
 	}
 #endif
 

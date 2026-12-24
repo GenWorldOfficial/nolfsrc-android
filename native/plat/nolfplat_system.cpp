@@ -87,12 +87,12 @@ extern "C" void plat_GameClock(double* pTime)
 // What the server's bodies (ObjectDLL/Body.cpp) and the client's ragdolls
 // (src/modern/cshell/p5_ragdoll.cpp) tell each other: they are one process.
 
-struct RagdollNote { int nDoll, nState; float aPos[3], aPush[3]; };     // 0 made, 1 falls, 2 lies
+struct RagdollNote { int nDoll, nState; float aPos[3], aPush[3]; char szNode[40]; };     // 0 made, 1 falls, 2 lies
 static RagdollNote s_aDolls[64];
 static int s_nDolls;
 static std::mutex s_DollLock;
 
-extern "C" int plat_RagdollNote(const float* pPos, const float* pPush)
+extern "C" int plat_RagdollNote(const float* pPos, const float* pPush, const char* pNode)
 {
     std::lock_guard<std::mutex> lock(s_DollLock);
     RagdollNote& d = s_aDolls[++s_nDolls % 64];
@@ -100,10 +100,11 @@ extern "C" int plat_RagdollNote(const float* pPos, const float* pPush)
     d.nState = 0;
     memcpy(d.aPos, pPos, sizeof(d.aPos));
     memcpy(d.aPush, pPush, sizeof(d.aPush));
+    snprintf(d.szNode, sizeof(d.szNode), "%s", pNode ? pNode : "");
     return d.nDoll;
 }
 
-extern "C" int plat_RagdollTake(const float* pPos, float* pPush)
+extern "C" int plat_RagdollTake(const float* pPos, float* pPush, char* pNode, int nNode)
 {
     std::lock_guard<std::mutex> lock(s_DollLock);
     RagdollNote* pBest = nullptr;
@@ -117,6 +118,7 @@ extern "C" int plat_RagdollTake(const float* pPos, float* pPush)
         return 0;
     pBest->nState = 1;
     memcpy(pPush, pBest->aPush, sizeof(pBest->aPush));
+    snprintf(pNode, nNode, "%s", pBest->szNode);
     return pBest->nDoll;
 }
 
