@@ -35,6 +35,8 @@ namespace
 CFolderController::CFolderController()
 {
 	m_nLookSpeed = 100;
+	m_bGyro = LTTRUE;
+	m_nGyroSpeed = 150;
 	m_bInvertLook = LTFALSE;
 	m_nLookDeadZone = 15;
 	m_nMoveDeadZone = 20;
@@ -63,6 +65,18 @@ LTBOOL CFolderController::Build()
 	CToggleCtrl *pToggle = AddToggle(IDS_P7_INVERT_LOOK, IDS_P7_HELP_INVERT_LOOK, kGap, &m_bInvertLook);
 	pToggle->SetOnString(IDS_YES);
 	pToggle->SetOffString(IDS_NO);
+
+#ifdef NOLF_NATIVE
+	// M-P7-12
+	pToggle = AddToggle(IDS_P7_GYRO, IDS_P7_HELP_GYRO, kGap, &m_bGyro);
+	pToggle->SetOnString(IDS_ON);
+	pToggle->SetOffString(IDS_OFF);
+
+	pSlider = AddSlider(IDS_P7_GYRO_SPEED, IDS_P7_HELP_GYRO_SPEED, kGap, kWidth, &m_nGyroSpeed);
+	pSlider->SetSliderRange(25, 400);
+	pSlider->SetSliderIncrement(25);
+	pSlider->SetNumericDisplay(LTTRUE);
+#endif
 
 	pSlider = AddSlider(IDS_P7_LOOK_DEADZONE, IDS_P7_HELP_LOOK_DEADZONE, kGap, kWidth, &m_nLookDeadZone);
 	pSlider->SetSliderRange(0, 50);
@@ -111,6 +125,8 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 	{
 		m_nLookSpeed = Percent("PadLookSpeed", 1.0f);
 		m_bInvertLook = (GetConsoleInt("PadInvertY", 0) != 0);
+		m_bGyro = (GetConsoleInt("GyroAim", 1) != 0);
+		m_nGyroSpeed = Percent("GyroSpeed", 1.5f);
 		m_nLookDeadZone = Percent("PadLookDeadZone", 0.15f);
 		m_nMoveDeadZone = Percent("PadMoveDeadZone", 0.2f);
 
@@ -122,6 +138,10 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 
 		WriteConsoleFloat("PadLookSpeed", (LTFLOAT)m_nLookSpeed / 100.0f);
 		WriteConsoleInt("PadInvertY", m_bInvertLook ? 1 : 0);
+#ifdef NOLF_NATIVE
+		WriteConsoleInt("GyroAim", m_bGyro ? 1 : 0);
+		WriteConsoleFloat("GyroSpeed", (LTFLOAT)m_nGyroSpeed / 100.0f);
+#endif
 		WriteConsoleFloat("PadLookDeadZone", (LTFLOAT)m_nLookDeadZone / 100.0f);
 		WriteConsoleFloat("PadMoveDeadZone", (LTFLOAT)m_nMoveDeadZone / 100.0f);
 

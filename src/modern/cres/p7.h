@@ -20,4 +20,10 @@
 #define IDS_P7_HELP_RESTORE             31612
 #define IDS_P7_CONFIRM_RESTORE          31613
 
+// M-P7-12: aiming by turning the handheld
+#define IDS_P7_GYRO                     31614
+#define IDS_P7_HELP_GYRO                31615
+#define IDS_P7_GYRO_SPEED               31616
+#define IDS_P7_HELP_GYRO_SPEED          31617
+
 #endif // __P7_STRINGS_H__

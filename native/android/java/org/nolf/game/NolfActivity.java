@@ -114,6 +114,28 @@ public class NolfActivity extends SDLActivity {
         return drop || super.dispatchKeyEvent(e);
     }
 
+    // ---- aiming by turning the handheld (Gyro)
+
+    private static native void nativeGyro(float right, float down);
+    private Gyro gyro;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (mBrokenLibraries)
+            return;
+        if (gyro == null)
+            gyro = new Gyro(this, getWindowManager().getDefaultDisplay(), NolfActivity::nativeGyro, this::tell);
+        gyro.start();
+    }
+
+    @Override
+    protected void onPause() {
+        if (gyro != null)
+            gyro.stop();
+        super.onPause();
+    }
+
     // ---- the second screen (Panel)
 
     private static native void nativePanel(boolean on);

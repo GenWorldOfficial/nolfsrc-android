@@ -59,6 +59,7 @@ the modern build.
 | `BulletTimeSpeed`, `BulletTimeLength` | 0.35, 7 | Bullet time (D-pad right, or V): how fast the game goes on, and how many seconds a full meter lasts. |
 | `Ragdolls`, `RagdollForce` | 1, 1 | Bodies fall as they are pushed (0: the original death animations), and how hard. |
 | `RagdollMuscles`, `RagdollWeight` | 1, 1 | How long the dying stagger and hold their wounds (0: they drop at once), and how heavy bodies are. |
+| `GyroAim`, `GyroSpeed` | 1, 1.5 | Aiming by turning the handheld (0: off), and how far the view turns for it. |
 | `QuickSwitch` | 0 | 1: next/previous weapon switch at once, without confirming. Game options: "Quick weapon switch". |
 | `PadLookSpeed` | 1 | Controller: right-stick turn rate (times 180 degrees a second across, 120 up and down). Controller options. |
 | `PadInvertY` | 0 | Controller: 1 inverts the right stick's up and down. Controller options. |

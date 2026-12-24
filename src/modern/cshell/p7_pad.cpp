@@ -45,6 +45,7 @@
 
 #include "stdafx.h"
 #include "GameClientShell.h"
+#include "VehicleMgr.h"
 #include "InterfaceMgr.h"
 #include "CommandIDs.h"
 #include "SharedMovement.h"
@@ -61,6 +62,7 @@ extern HWND					g_hMainWnd;			// GameClientShell.cpp
 #ifdef NOLF_NATIVE
 extern "C" void plat_SetInPlay(int bInPlay);	// native/plat: for the touch controls
 extern "C" int  plat_KeysLook(int nKeys);
+extern "C" void plat_TakeGyro(float* pRight, float* pDown);
 extern "C" void plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch);
 #endif
 
@@ -71,6 +73,10 @@ namespace
 	VarTrack	s_vtLookDeadZone;
 	VarTrack	s_vtMoveDeadZone;
 	VarTrack	s_vtInvertY;
+#ifdef NOLF_NATIVE
+	VarTrack	s_vtGyro;
+	VarTrack	s_vtGyroSpeed;
+#endif
 
 	const float	c_fYawRate		= 3.14159265f;			// 180 degrees a second
 	const float	c_fPitchRate	= 3.14159265f * 2 / 3;	// 120
@@ -245,6 +251,10 @@ void P7Pad_InitVars()
 	s_vtLookDeadZone.Init(g_pLTClient, "PadLookDeadZone", LTNULL, 0.15f);
 	s_vtMoveDeadZone.Init(g_pLTClient, "PadMoveDeadZone", LTNULL, 0.2f);
 	s_vtInvertY.Init(g_pLTClient, "PadInvertY", LTNULL, 0.0f);
+#ifdef NOLF_NATIVE
+	s_vtGyro.Init(g_pLTClient, "GyroAim", LTNULL, 1.0f);
+	s_vtGyroSpeed.Init(g_pLTClient, "GyroSpeed", LTNULL, 1.5f);
+#endif
 }
 
 void P7Pad_ApplyDefaultBindings()
@@ -459,6 +469,20 @@ void P7Pad_AddLook(float* pOffsets)
 	float fScale, fCurve;
 #ifdef NOLF_NATIVE
 	int nMouseX = (int)(pOffsets[0] * 10000), nMouseY = (int)(pOffsets[1] * 10000);
+
+	// M-P7-12: turning the handheld aims, always, beside the stick and by the
+	// player's own time; up is up, however the mouse has it.  A vehicle is
+	// steered by hand.
+	float fRight = 0.0f, fDown = 0.0f;
+
+	plat_TakeGyro(&fRight, &fDown);
+	if (ReadVar(s_vtGyro, 1.0f) != 0.0f && !g_pGameClientShell->GetMoveMgr()->GetVehicleMgr()->IsVehiclePhysics())
+	{
+		float fSpeed = ReadVar(s_vtGyroSpeed, 1.5f);
+
+		pOffsets[0] += fRight * fSpeed;
+		pOffsets[1] += g_pInterfaceMgr->GetSettings()->MouseInvertY() ? -fDown * fSpeed : fDown * fSpeed;
+	}
 
 	if (fLen <= 0.0f)
 	{

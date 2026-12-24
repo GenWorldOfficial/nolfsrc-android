@@ -20,7 +20,9 @@ public:
 	void	ConfirmRestore(LTBOOL bYes);
 
 protected:
-	int		m_nLookSpeed;		// PadLookSpeed, in percent
+	int		m_nLookSpeed;
+	LTBOOL	m_bGyro;
+	int		m_nGyroSpeed;		// PadLookSpeed, in percent
 	LTBOOL	m_bInvertLook;		// PadInvertY
 	int		m_nLookDeadZone;	// PadLookDeadZone, in percent
 	int		m_nMoveDeadZone;	// PadMoveDeadZone, in percent

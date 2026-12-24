@@ -19,4 +19,8 @@ BEGIN
     IDS_P7_RESTORE                  "Restore controller defaults"
     IDS_P7_HELP_RESTORE             "Put the controller's buttons back as they were. The keyboard and mouse are left as they are."
     IDS_P7_CONFIRM_RESTORE          "Restore the controller's default buttons?"
+    IDS_P7_GYRO                     "Gyro aiming"
+    IDS_P7_HELP_GYRO                "Turn and tilt the handheld to aim. Works together with the right stick."
+    IDS_P7_GYRO_SPEED               "Gyro speed"
+    IDS_P7_HELP_GYRO_SPEED          "How far the view turns when the handheld does. 100 is as far."
 END

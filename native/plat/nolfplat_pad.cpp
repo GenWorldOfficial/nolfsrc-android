@@ -82,6 +82,47 @@ extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeLog(JNIE
 }
 #endif
 
+// ---- the gyroscope -----------------------------------------------------------------------------------
+//
+// How far the handheld was turned since the game last asked (Gyro.java), in
+// radians, right and down positive. What came while it did not ask, in a
+// menu or a scene, is forgotten. On a PC, for tests: NOLF_GYRO=<file> with
+// how fast it turns, a second.
+
+static std::mutex s_GyroLock;
+static float s_fGyroRight, s_fGyroDown;
+#ifdef __ANDROID__
+extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeGyro(JNIEnv*, jclass, jfloat fRight, jfloat fDown)
+{
+    std::lock_guard<std::mutex> lock(s_GyroLock);
+    s_fGyroRight += fRight;
+    s_fGyroDown += fDown;
+}
+#endif
+
+extern "C" void plat_TakeGyro(float* pRight, float* pDown)
+{
+    static Uint32 s_nLast;
+    Uint32 nNow = SDL_GetTicks(), nSince = nNow - s_nLast;
+    s_nLast = nNow;
+    std::lock_guard<std::mutex> lock(s_GyroLock);
+#ifndef __ANDROID__
+    static const char* s_pFile = getenv("NOLF_GYRO");
+    if (s_pFile)
+        if (FILE* f = fopen(s_pFile, "r"))
+        {
+            float r = 0, d = 0;
+            if (fscanf(f, "%f %f", &r, &d) == 2)
+                s_fGyroRight = r * nSince / 1000, s_fGyroDown = d * nSince / 1000;
+            fclose(f);
+        }
+#endif
+    bool bFresh = nSince < 250;
+    *pRight = bFresh ? s_fGyroRight : 0;
+    *pDown = bFresh ? s_fGyroDown : 0;
+    s_fGyroRight = s_fGyroDown = 0;
+}
+
 // ---- the controller -------------------------------------------------------------------------------
 
 static void OpenPads()
