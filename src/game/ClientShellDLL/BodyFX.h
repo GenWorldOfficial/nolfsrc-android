@@ -69,6 +69,11 @@ class CBodyFX : public CSpecialFX
 		// M-P2-10: big head mode's node control is installed on this body
 		LTBOOL				m_bBigHeadControl;
 #endif
+#ifdef NOLF_NATIVE
+		// M-P5-22
+		class CP5Ragdoll*	m_pRagdoll;
+		bool				m_bRagdollAsked;
+#endif
 };
 
 #endif

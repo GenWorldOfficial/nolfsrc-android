@@ -28,6 +28,11 @@
 #include "BodyState.h"
 #include "PlayerObj.h"
 #include "WeaponItems.h"
+#ifdef NOLF_NATIVE
+// M-P5-22: native/plat/nolfplat_system.cpp
+extern "C" int plat_RagdollNote(const float* pPos, const float* pPush);
+extern "C" int plat_RagdollWhere(int nDoll, float* pPos);
+#endif
 
 // Externs
 
@@ -57,6 +62,9 @@ Body::Body() : Prop()
 {
 	VEC_INIT(m_vColor);
 	VEC_SET(m_vDeathDir, 0.0f, -1.0f, 0.0f);
+#ifdef NOLF_NATIVE
+	m_nRagdoll = 0;		// M-P5-22
+#endif
 
 	m_eDeathType	= CD_NORMAL;
 	m_bFirstUpdate	= LTTRUE;
@@ -481,6 +489,19 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		VEC_MULSCALAR(m_vDeathDir, m_vDeathDir, 1.0f + (pDest->GetDeathDamage() / pDest->GetMaxHitPoints()));
 	}
 
+#ifdef NOLF_NATIVE
+	// M-P5-22: what pushes the ragdoll (cshell/p5_ragdoll.cpp)
+	{
+		LTVector vBodyPos;
+		LTFLOAT  fPush = VEC_MAG(m_vDeathDir);
+
+		g_pLTServer->GetObjectPos(m_hObject, &vBodyPos);
+		if (fPush > 2.0f)
+			VEC_MULSCALAR(m_vDeathDir, m_vDeathDir, 2.0f / fPush);
+		m_nRagdoll = plat_RagdollNote(&vBodyPos.x, &m_vDeathDir.x);
+	}
+#endif
+
 	LTFLOAT fHitPts = pDest->GetMaxHitPoints();
 	m_damage.Reset(fHitPts, 0.0f);
 	m_damage.SetHitPoints(fHitPts);
@@ -801,6 +822,11 @@ void Body::Update()
 
 	m_Animator.Update();
 
+#ifdef NOLF_NATIVE
+	// M-P5-22: go where the ragdoll went
+	LTBOOL bRagdoll = UpdateRagdoll();
+#endif
+
 	// Make sure our hit box is in the correct position...
 
 	UpdateHitBox();
@@ -815,7 +841,11 @@ void Body::Update()
 
 	// We keep the body active to update dims for 2.0 seconds
 
+#ifdef NOLF_NATIVE
+	LTBOOL bUpdatingDims = bRagdoll || g_pLTServer->GetTime() < m_fStartTime + 2.0f;
+#else
 	LTBOOL bUpdatingDims = g_pLTServer->GetTime() < m_fStartTime + 2.0f;
+#endif
 
 	// The deactivate-check, update, activate-check is ordered so that
 	// deactivation will always happen one update after you enter a state,
@@ -884,6 +914,42 @@ void Body::Update()
 	    SetNextUpdate(s_fUpdateDelta);
 	}
 }
+
+#ifdef NOLF_NATIVE
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	Body::UpdateRagdoll()
+//
+//	PURPOSE:	M-P5-22: follow the client's ragdoll, so that the body is
+//				found and searched where it is seen. True while it moves.
+//
+// ----------------------------------------------------------------------- //
+
+LTBOOL Body::UpdateRagdoll()
+{
+	LTVector vDoll, vPos, vDims;
+	int      nState = m_nRagdoll ? plat_RagdollWhere(m_nRagdoll, &vDoll.x) : 0;
+
+	if (!nState) return LTFALSE;
+
+	g_pLTServer->GetObjectPos(m_hObject, &vPos);
+	g_pLTServer->GetObjectDims(m_hObject, &vDims);
+
+	vDoll.y += vDims.y - 4.0f;
+	if (vDoll.y > vPos.y) vDoll.y = vPos.y;		// (falling is its own affair)
+
+	if (VEC_DISTSQR(vDoll, vPos) > 4.0f)
+		g_pLTServer->MoveObject(m_hObject, &vDoll);
+
+	if (nState == 2)
+	{
+		m_nRagdoll = 0;
+		return LTFALSE;
+	}
+
+	return LTTRUE;
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //

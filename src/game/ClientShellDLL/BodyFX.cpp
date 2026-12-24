@@ -22,6 +22,10 @@
 // M-P2-10: big head mode
 #include "cshell/p2_bighead.h"
 #endif
+#ifdef NOLF_NATIVE
+// M-P5-22: ragdolls
+#include "cshell/p5_ragdoll.h"
+#endif
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -44,6 +48,10 @@ CBodyFX::CBodyFX()
 	// M-P2-10
 	m_bBigHeadControl = LTFALSE;
 #endif
+#ifdef NOLF_NATIVE
+	m_pRagdoll = LTNULL;		// M-P5-22
+	m_bRagdollAsked = false;
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -57,6 +65,10 @@ CBodyFX::CBodyFX()
 CBodyFX::~CBodyFX()
 {
 	RemoveMarker();
+
+#ifdef NOLF_NATIVE
+	P5Ragdoll_End(m_pRagdoll);	// M-P5-22
+#endif
 
 	if ( m_hServerObject )
 	{
@@ -148,6 +160,19 @@ LTBOOL CBodyFX::Update()
 	{
 		UpdateMarker();
 	}
+#ifdef NOLF_NATIVE
+	// M-P5-22: ragdolls, which see to big heads themselves
+	if (!m_bRagdollAsked)
+	{
+		m_bRagdollAsked = true;
+		m_pRagdoll = P5Ragdoll_Start(m_hServerObject, m_bs.eBodyState);
+	}
+	if (m_pRagdoll)
+	{
+		P5Ragdoll_Update(m_pRagdoll);
+		return LTTRUE;
+	}
+#endif
 #ifdef NOLFSRC_MODERN
 	// M-P2-10: bodies keep their big heads
 	P2BigHead_UpdateBody(m_hServerObject, &m_bBigHeadControl);

@@ -82,6 +82,64 @@ extern "C" void plat_GameClock(double* pTime)
     *pTime = s_fClockGame;
 }
 
+// ---- ragdolls -------------------------------------------------------------------------------------
+//
+// What the server's bodies (ObjectDLL/Body.cpp) and the client's ragdolls
+// (src/modern/cshell/p5_ragdoll.cpp) tell each other: they are one process.
+
+struct RagdollNote { int nDoll, nState; float aPos[3], aPush[3]; };     // 0 made, 1 falls, 2 lies
+static RagdollNote s_aDolls[64];
+static int s_nDolls;
+static std::mutex s_DollLock;
+
+extern "C" int plat_RagdollNote(const float* pPos, const float* pPush)
+{
+    std::lock_guard<std::mutex> lock(s_DollLock);
+    RagdollNote& d = s_aDolls[++s_nDolls % 64];
+    d.nDoll = s_nDolls;
+    d.nState = 0;
+    memcpy(d.aPos, pPos, sizeof(d.aPos));
+    memcpy(d.aPush, pPush, sizeof(d.aPush));
+    return d.nDoll;
+}
+
+extern "C" int plat_RagdollTake(const float* pPos, float* pPush)
+{
+    std::lock_guard<std::mutex> lock(s_DollLock);
+    RagdollNote* pBest = nullptr;
+    float fBest = 100.0f * 100.0f;
+    for (RagdollNote& d : s_aDolls)
+    {
+        float x = d.aPos[0] - pPos[0], y = d.aPos[1] - pPos[1], z = d.aPos[2] - pPos[2], f = x * x + y * y + z * z;
+        if (d.nDoll && !d.nState && f < fBest) { fBest = f; pBest = &d; }
+    }
+    if (!pBest)
+        return 0;
+    pBest->nState = 1;
+    memcpy(pPush, pBest->aPush, sizeof(pBest->aPush));
+    return pBest->nDoll;
+}
+
+extern "C" void plat_RagdollMoved(int nDoll, const float* pPos, int bDone)
+{
+    std::lock_guard<std::mutex> lock(s_DollLock);
+    RagdollNote& d = s_aDolls[(unsigned)nDoll % 64];
+    if (!nDoll || d.nDoll != nDoll)
+        return;
+    memcpy(d.aPos, pPos, sizeof(d.aPos));
+    d.nState = bDone ? 2 : 1;
+}
+
+extern "C" int plat_RagdollWhere(int nDoll, float* pPos)
+{
+    std::lock_guard<std::mutex> lock(s_DollLock);
+    RagdollNote& d = s_aDolls[(unsigned)nDoll % 64];
+    if (!nDoll || d.nDoll != nDoll || !d.nState)
+        return 0;
+    memcpy(pPos, d.aPos, sizeof(d.aPos));
+    return d.nState;
+}
+
 void DebugBreak(void)
 {
     plat_Log("nolf: DebugBreak");

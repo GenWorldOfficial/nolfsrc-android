@@ -1,0 +1,18 @@
+// p5_ragdoll.h -- M-P5-22 (MODERN.md): bodies fall as they are pushed.
+// See p5_ragdoll.cpp.  Native port only (NOLF_NATIVE).
+
+#ifndef __P5_RAGDOLL_H__
+#define __P5_RAGDOLL_H__
+
+#ifdef NOLF_NATIVE
+
+class CP5Ragdoll;
+
+void        P5Ragdoll_Init();								// console variables
+CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState);	// LTNULL: this body keeps its death animation
+void        P5Ragdoll_Update(CP5Ragdoll* pDoll);			// once a frame
+void        P5Ragdoll_End(CP5Ragdoll* pDoll);				// the body goes
+
+#endif
+
+#endif // __P5_RAGDOLL_H__

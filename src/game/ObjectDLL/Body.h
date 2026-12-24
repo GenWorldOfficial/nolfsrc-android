@@ -111,6 +111,11 @@ class Body : public Prop
 		// Hitbox message
 		void CreateHitBox(const BODYINITSTRUCT& bi);
 		void UpdateHitBox();
+#ifdef NOLF_NATIVE
+		// M-P5-22: the ragdoll this body has on the client, or 0
+		LTBOOL UpdateRagdoll();
+		int m_nRagdoll;
+#endif
 
 		// Handling methods
 
