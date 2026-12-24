@@ -101,6 +101,7 @@ typed as `+Name value`; see `VARIABLES.md`.
 | `LeanControls` | int | 0 | what the config's controls have been given: 1 leaning, 2 bullet time as well | M-P5-20, M-P5-21 |
 | `BulletTimeSpeed`, `BulletTimeLength` | float | 0.35, 7 | the pace of the game in bullet time (0.1 to 1), and how many seconds a full meter lasts | M-P5-21 |
 | `ReloadKicks`, `KickTime` | int, float | 1, 0.8 | Reload kicks when there is nothing to reload (0: it does not); the least seconds between two kicks | M-P5-27 |
+| M-P5-28 | The kick's leg | feature | The kick only moved the view. Her left leg comes up, in what she wears in that mission, and what it meets is hit when the foot is there (0.11 seconds). | -- (ours) | `cshell/p5_kickleg.cpp`, `cshell/p5_kick.*`; `CMoveMgr.cpp` (what she looks like), `GameClientShell.cpp` | -- (the player's own model) | M-P5-27 | done. Posed from code; drawn as the weapon is, and in the world for a headset. |
 | `VRScale`, `VRSnapTurn`, `VRTurnSpeed` | float | 59, 45, 140 | in a headset: units of the game a metre; degrees a push of the right stick turns (0: smoothly); degrees a second, smoothly | M-P8-01 |
 | `Ragdolls`, `RagdollForce` | int, float | 1, 1 | 0: bodies play their death animation, as in retail; how hard they are pushed | M-P5-22 |
 | `RagdollMuscles`, `RagdollWeight` | float | 1, 1 | how long the dying keep some strength (0: they drop at once; at most 3 times as long); how heavy and stiff bodies are | M-P5-23 |

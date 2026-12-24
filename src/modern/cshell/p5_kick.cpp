@@ -37,7 +37,9 @@ namespace
 	VarTrack	s_vtTime;
 
 	const float	c_fView = 0.32f;		// seconds the view moves
+	const float	c_fLands = 0.11f;		// and until the foot is there
 	float		s_fLast = -100.0f;		// when the last one was, game time
+	bool		s_bOut;					// it is on its way
 
 	bool Allowed()
 	{
@@ -102,7 +104,14 @@ void P5Kick_Command()
 	if (!Allowed() || (fNow >= s_fLast && fNow - s_fLast < fTime))
 		return;
 	s_fLast = fNow;
+	s_bOut = true;
+	g_pClientSoundMgr->PlaySoundLocal("Guns\\Snd\\Karatechop\\fire.wav", SOUNDPRIORITY_PLAYER_HIGH, 0, 80, 0.8f);
+	P5Leg_Start();
+}
 
+// The foot is there: what it meets is what is there now
+static void Land()
+{
 	LTRotation rRot;
 	LTVector   vUp, vRight, vForward, vPos = g_pGameClientShell->GetPlayerCamera()->GetPos();
 
@@ -114,8 +123,32 @@ void P5Kick_Command()
 	g_pLTClient->WriteToMessageVector(hMessage, &vForward);
 	g_pLTClient->EndMessage(hMessage);
 
-	g_pClientSoundMgr->PlaySoundLocal("Guns\\Snd\\Karatechop\\fire.wav", SOUNDPRIORITY_PLAYER_HIGH, 0, 80, 0.8f);
 	P5Ragdoll_Kick(vPos, vForward);
+}
+
+void P5Kick_Update()
+{
+	float fSince = g_pLTClient->GetTime() - s_fLast;
+
+	if (!Allowed())
+	{
+		// (a menu only holds it up)
+		if (!g_pInterfaceMgr || g_pInterfaceMgr->GetGameState() == GS_PLAYING)
+			P5Kick_Reset();
+		return;
+	}
+	if (s_bOut && fSince >= c_fLands)
+	{
+		s_bOut = false;
+		Land();
+	}
+	P5Leg_Update();
+}
+
+void P5Kick_Reset()
+{
+	s_bOut = false;
+	P5Leg_End();
 }
 
 void P5Kick_Reload()

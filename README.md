@@ -145,7 +145,7 @@ keys you had.
 **The game**
 
 - **Bullet time:** the world slows down, you aim at full speed. A meter refills it.
-- **Kick:** Reload kicks when the weapon is full. It makes enemies stumble, and knocks down those who are staggering already. Kick can have a button of its own in the controls.
+- **Kick:** Reload kicks when the weapon is full, and you see her leg do it. It makes enemies stumble, and knocks down those who are staggering already. Kick can have a button of its own in the controls.
 - **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Leaning** around corners, as in Rainbow Six Siege.

@@ -30,6 +30,7 @@
 // M-P7-04: analog movement
 #include "cshell/p7_pad.h"
 #include "cshell/p5_lean.h"
+#include "cshell/p5_kick.h"
 #endif
 
 #define SPECTATOR_ACCELERATION			100000.0f
@@ -2175,6 +2176,10 @@ void CMoveMgr::OnPhysicsUpdate(HMESSAGEREAD hRead)
 		hRead->ReadStringFL(theStruct.m_Filename, sizeof(theStruct.m_Filename));
 		hRead->ReadStringFL(theStruct.m_SkinNames[0], sizeof(theStruct.m_SkinNames[0]));
 		hRead->ReadStringFL(theStruct.m_SkinNames[1], sizeof(theStruct.m_SkinNames[1]));
+
+#ifdef NOLF_NATIVE
+		P5Leg_Model(theStruct.m_Filename, theStruct.m_SkinNames[0], theStruct.m_SkinNames[1]);	// M-P5-28
+#endif
 
 		// Save off if we are using one of the Cate models or not...
 

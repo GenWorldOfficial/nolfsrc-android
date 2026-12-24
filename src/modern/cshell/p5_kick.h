@@ -11,6 +11,14 @@ void  P5Kick_Command();		// Kick pressed
 void  P5Kick_Reload();		// Reload pressed, with nothing to reload
 float P5Kick_Pitch();		// what the view does meanwhile, radians
 float P5Kick_Roll();
+void  P5Kick_Update();		// once the camera is where it is this frame
+void  P5Kick_Reset();		// a world ends
+
+// M-P5-28: the leg, p5_kickleg.cpp
+void  P5Leg_Model(const char* pModel, const char* pSkin1, const char* pSkin2);	// what the player looks like
+void  P5Leg_Start();
+void  P5Leg_Update();
+void  P5Leg_End();
 
 #endif
 

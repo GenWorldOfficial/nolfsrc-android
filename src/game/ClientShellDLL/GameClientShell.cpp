@@ -1640,6 +1640,7 @@ void CGameClientShell::OnExitWorld()
 	m_sfxMgr.RemoveAll();					// Remove all the sfx
 #ifdef NOLF_NATIVE
 	P5Blood_Reset();						// M-P5-24
+	P5Kick_Reset();							// M-P5-27
 #endif
     m_PlayerCamera.AttachToObject(LTNULL);   // Detatch camera
 
@@ -1898,6 +1899,9 @@ void CGameClientShell::UpdatePlaying()
 	// Update the camera's position...
 
 	UpdateCamera();
+#ifdef NOLF_NATIVE
+	P5Kick_Update();		// M-P5-27
+#endif
 
 
 	// Update any overlays...
