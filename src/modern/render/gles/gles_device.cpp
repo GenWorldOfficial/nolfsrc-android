@@ -47,8 +47,17 @@
 
 #include "../rdev.h"
 
+#ifndef _WIN32
 #include <EGL/egl.h>
+#else
+typedef void* EGLContext;               // (SDL's context, as elsewhere with NOLF_SDL)
+typedef int   EGLint;
+#define EGL_NO_CONTEXT NULL
+#endif
 #include <GLES3/gl3.h>
+#ifdef _WIN32
+#include "../../../../native/windows/gles_win.h"
+#endif
 #ifdef NOLF_SDL
 #include <SDL.h>
 SDL_Window* plat_SDLWindow();           // native/plat
@@ -95,8 +104,10 @@ enum { GU_UNITS = 4 };
 
 // ---- the context and its targets -----------------------------------------------
 
+#ifndef NOLF_SDL
 static EGLDisplay s_eglDisplay = EGL_NO_DISPLAY;
 static EGLSurface s_eglSurface = EGL_NO_SURFACE;
+#endif
 static EGLContext s_eglContext = EGL_NO_CONTEXT;
 
 static int    s_nWidth, s_nHeight;      // the target's size: the engine's mode
@@ -226,8 +237,7 @@ static void gu_DestroyContext(void)
     }
     s_SDLContext = NULL;
     s_eglContext = EGL_NO_CONTEXT;
-    return;
-#endif
+#else
     if (s_eglDisplay == EGL_NO_DISPLAY)
         return;
     eglMakeCurrent(s_eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
@@ -239,6 +249,7 @@ static void gu_DestroyContext(void)
     s_eglDisplay = EGL_NO_DISPLAY;
     s_eglSurface = EGL_NO_SURFACE;
     s_eglContext = EGL_NO_CONTEXT;
+#endif
 }
 
 static bool gu_CreateContext(void* hWnd)
@@ -246,14 +257,31 @@ static bool gu_CreateContext(void* hWnd)
 #ifdef NOLF_SDL
     (void)hWnd;
     s_SDLContext = plat_SDLWindow() ? SDL_GL_CreateContext(plat_SDLWindow()) : NULL;
+#ifndef __ANDROID__
+    if (!s_SDLContext && plat_SDLWindow())
+    {
+        // no OpenGL ES here: OpenGL 4.3 has all of ES 3 in it
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+        s_SDLContext = SDL_GL_CreateContext(plat_SDLWindow());
+    }
+#endif
     if (!s_SDLContext)
     {
         gu_Log("gles.ren: could not make an OpenGL ES 3 context: %s", SDL_GetError());
         return false;
     }
+#ifdef _WIN32
+    if (const char* pNone = gles_Load([](const char* p) { return SDL_GL_GetProcAddress(p); }))
+    {
+        gu_Log("gles.ren: this driver has no %s", pNone);
+        return false;
+    }
+#endif
     s_eglContext = (EGLContext)s_SDLContext;   // the "have a context" test elsewhere
     return true;
-#endif
+#else
     s_eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (s_eglDisplay == EGL_NO_DISPLAY || !eglInitialize(s_eglDisplay, NULL, NULL))
     {
@@ -290,6 +318,7 @@ static bool gu_CreateContext(void* hWnd)
         return false;
     }
     return true;
+#endif
 }
 
 // ---- the fixed-function state ------------------------------------------------------

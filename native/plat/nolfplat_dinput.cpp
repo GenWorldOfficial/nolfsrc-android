@@ -519,7 +519,7 @@ bool plat_CanHoldMouse()
         s_nCan = !plat_MouseIsFinger();
         if (const char* p = getenv("NOLF_HOLDMOUSE"))
             s_nCan = atoi(p) != 0;
-        else if (FILE* f = fopen("/proc/version", "r"))
+        else if (FILE* f = fopen("/proc/version", "r"))        // (WSL's mouse; Windows itself has no such file)
         {
             char b[512] = "";
             if (fgets(b, sizeof(b), f) && (strstr(b, "icrosoft") || strstr(b, "WSL")))

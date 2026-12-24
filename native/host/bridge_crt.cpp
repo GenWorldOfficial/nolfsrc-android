@@ -16,15 +16,34 @@
 #include <ctype.h>
 #include <errno.h>
 #include <math.h>
+#ifdef _WIN32
+#include "../windows/winsys.h"
+#define socket      win_socket
+#define close       win_close
+#define bind        win_bind
+#define connect     win_connect
+#define listen      win_listen
+#define accept      win_accept
+#define recv        win_recv
+#define send        win_send
+#define recvfrom    win_recvfrom
+#define sendto      win_sendto
+#define getsockname win_getsockname
+#define setsockopt  win_setsockopt
+#define shutdown    win_shutdown
+#define gethostname win_gethostname
+#define inet_addr   win_inet_addr
+#else
 #include <netdb.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string>
 #include <sys/ioctl.h>
 #include <sys/select.h>
 #include <sys/socket.h>
+#endif
+#include <stdio.h>
+#include <stdlib.h>
+#include <string>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -161,7 +180,7 @@ typedef uint32_t P;                         // a pointer, as it comes
 template<class T> static T* At(P n) { return (T*)(uintptr_t)n; }
 static uint64_t N(int64_t n) { return (uint32_t)n; }
 
-static uint64_t g_vsprintf(P pOut, P pFormat, P pArgs)
+static GAMEABI uint64_t g_vsprintf(P pOut, P pFormat, P pArgs)
 {
     std::string s;
     FormatV(s, At<char>(pFormat), At<uint32_t>(pArgs));
@@ -169,7 +188,7 @@ static uint64_t g_vsprintf(P pOut, P pFormat, P pArgs)
     return N(s.size());
 }
 // Microsoft's: when it does not fit, what fits, no terminator, and -1
-static uint64_t g_vsnprintf(P pOut, uint32_t nSize, P pFormat, P pArgs)
+static GAMEABI uint64_t g_vsnprintf(P pOut, uint32_t nSize, P pFormat, P pArgs)
 {
     if (!pOut || !nSize)
         return N(-1);
@@ -184,17 +203,17 @@ static uint64_t g_vsnprintf(P pOut, uint32_t nSize, P pFormat, P pArgs)
     return N(s.size());
 }
 // and the C library's
-static uint64_t g_c99vsnprintf(P pOut, uint32_t nSize, P pFormat, P pArgs)
+static GAMEABI uint64_t g_c99vsnprintf(P pOut, uint32_t nSize, P pFormat, P pArgs)
 {
     return N(low_Format(At<char>(pOut), nSize, At<char>(pFormat), At<uint32_t>(pArgs)));
 }
-static uint64_t g_vfprintf(P f, P pFormat, P pArgs)
+static GAMEABI uint64_t g_vfprintf(P f, P pFormat, P pArgs)
 {
     std::string s;
     FormatV(s, At<char>(pFormat), At<uint32_t>(pArgs));
     return N(fwrite(s.data(), 1, s.size(), (FILE*)low_From(f)));
 }
-static uint64_t g_printf(P pFormat, P pArgs) { return g_vfprintf(low_To(stdout), pFormat, pArgs); }
+static GAMEABI uint64_t g_printf(P pFormat, P pArgs) { return g_vfprintf(low_To(stdout), pFormat, pArgs); }
 
 // ---- scanf ----------------------------------------------------------------------------------------
 
@@ -261,12 +280,12 @@ struct ScanArgs {
 };
 #pragma GCC diagnostic ignored "-Wformat-security"
 #pragma GCC diagnostic ignored "-Wformat-nonliteral"
-static uint64_t g_sscanf(P pIn, P pFormat, P pArgs)
+static GAMEABI uint64_t g_sscanf(P pIn, P pFormat, P pArgs)
 {
     ScanArgs s(At<char>(pFormat), pArgs);
     return N(sscanf(At<char>(pIn), ScanFormat(At<char>(pFormat)).c_str(), SCAN_ARGS(s.a)));
 }
-static uint64_t g_fscanf(P f, P pFormat, P pArgs)
+static GAMEABI uint64_t g_fscanf(P f, P pFormat, P pArgs)
 {
     ScanArgs s(At<char>(pFormat), pArgs);
     return N(fscanf((FILE*)low_From(f), ScanFormat(At<char>(pFormat)).c_str(), SCAN_ARGS(s.a)));
@@ -275,7 +294,7 @@ static uint64_t g_fscanf(P f, P pFormat, P pArgs)
 // ---- memory and strings ---------------------------------------------------------------------------
 
 extern "C" int nolf_NewFailed(size_t n);    // nolfplat_crt.cpp: the game's handler; whether to try again
-static uint64_t g_new(uint32_t n)
+static GAMEABI uint64_t g_new(uint32_t n)
 {
     for (;;)
     {
@@ -285,38 +304,39 @@ static uint64_t g_new(uint32_t n)
             return 0;
     }
 }
-static uint64_t g_memchr(P p, uint32_t c, uint32_t n) { return (uintptr_t)memchr(At<void>(p), (int)c, n); }
-static uint64_t g_strchr(P p, uint32_t c) { return (uintptr_t)strchr(At<char>(p), (int)c); }
-static uint64_t g_strrchr(P p, uint32_t c) { return (uintptr_t)strrchr(At<char>(p), (int)c); }
-static uint64_t g_strstr(P p, P q) { return (uintptr_t)strstr(At<char>(p), At<char>(q)); }
-static uint64_t g_strpbrk(P p, P q) { return (uintptr_t)strpbrk(At<char>(p), At<char>(q)); }
+static GAMEABI uint64_t g_memchr(P p, uint32_t c, uint32_t n) { return (uintptr_t)memchr(At<void>(p), (int)c, n); }
+static GAMEABI uint64_t g_strchr(P p, uint32_t c) { return (uintptr_t)strchr(At<char>(p), (int)c); }
+static GAMEABI uint64_t g_strrchr(P p, uint32_t c) { return (uintptr_t)strrchr(At<char>(p), (int)c); }
+static GAMEABI uint64_t g_strstr(P p, P q) { return (uintptr_t)strstr(At<char>(p), At<char>(q)); }
+static GAMEABI uint64_t g_strpbrk(P p, P q) { return (uintptr_t)strpbrk(At<char>(p), At<char>(q)); }
 
-static uint64_t g_strtol(P p, P ppEnd, uint32_t nBase)
+static GAMEABI uint64_t g_strtol(P p, P ppEnd, uint32_t nBase)
 {
     char* e;
-    long n = strtol(At<char>(p), &e, (int)nBase);
+    long long n = strtoll(At<char>(p), &e, (int)nBase);
     if (ppEnd)
         *At<uint32_t>(ppEnd) = (uint32_t)(uintptr_t)e;
-    return N(n > 0x7fffffffL ? 0x7fffffffL : n < -0x80000000L ? -0x80000000L : n);
+    return N(n > 0x7fffffffLL ? 0x7fffffffLL : n < -0x80000000LL ? -0x80000000LL : n);
 }
-static uint64_t g_strtoul(P p, P ppEnd, uint32_t nBase)
+static GAMEABI uint64_t g_strtoul(P p, P ppEnd, uint32_t nBase)
 {
     char* e;
-    unsigned long n = strtoul(At<char>(p), &e, (int)nBase);
+    unsigned long long n = strtoull(At<char>(p), &e, (int)nBase);
     if (ppEnd)
         *At<uint32_t>(ppEnd) = (uint32_t)(uintptr_t)e;
     // (a minus sign gives the number's complement, in 32 bits as in 64)
-    return n > 0xffffffffUL && n < 0xffffffff00000001UL ? 0xffffffffu : (uint32_t)n;
+    return n > 0xffffffffULL && n < 0xffffffff00000001ULL ? 0xffffffffu : (uint32_t)n;
 }
 
 // The comparison is the game's, so what it is given has to stay where the
 // game can see it: a merge sort, which keeps equals in order, as the 32-bit
 // C library's does.
-static uint64_t g_qsort(P pBase, uint32_t n, uint32_t nSize, P pCompare)
+static GAMEABI uint64_t g_qsort(P pBase, uint32_t n, uint32_t nSize, P pCompare)
 {
     if (n < 2 || !nSize)
         return 0;
-    int (*fn)(void*, void*) = (int (*)(void*, void*))(uintptr_t)pCompare;
+    typedef int (GAMEABI *Fn)(void*, void*);
+    Fn fn = (Fn)(uintptr_t)pCompare;
     char* a = At<char>(pBase);
     char* t = (char*)low_malloc((size_t)n * nSize);
     if (!t)
@@ -346,7 +366,7 @@ static uint64_t g_qsort(P pBase, uint32_t n, uint32_t nSize, P pCompare)
 
 // ---- errno, character classes ----------------------------------------------------------------------
 
-static uint64_t g_errno()
+static GAMEABI uint64_t g_errno()
 {
     static thread_local int* s_p;
     if (!s_p)
@@ -364,12 +384,12 @@ template<class T> static uint32_t LowTable(const T* p)
     return (uint32_t)(uintptr_t)pp;
 }
 #ifdef __GLIBC__
-static uint64_t g_ctype_b() { static uint32_t s = LowTable(*__ctype_b_loc()); return s; }
-static uint64_t g_ctype_toupper() { static uint32_t s = LowTable(*__ctype_toupper_loc()); return s; }
-static uint64_t g_ctype_tolower() { static uint32_t s = LowTable(*__ctype_tolower_loc()); return s; }
+static GAMEABI uint64_t g_ctype_b() { static uint32_t s = LowTable(*__ctype_b_loc()); return s; }
+static GAMEABI uint64_t g_ctype_toupper() { static uint32_t s = LowTable(*__ctype_toupper_loc()); return s; }
+static GAMEABI uint64_t g_ctype_tolower() { static uint32_t s = LowTable(*__ctype_tolower_loc()); return s; }
 #else
 // glibc's tables, which its headers have the game's code look in
-static uint64_t g_ctype_b()
+static GAMEABI uint64_t g_ctype_b()
 {
     static uint32_t s;
     if (!s)
@@ -394,20 +414,20 @@ static uint32_t CaseTable(bool bUp)
     }
     return LowTable(t + 128);
 }
-static uint64_t g_ctype_toupper() { static uint32_t s = CaseTable(true); return s; }
-static uint64_t g_ctype_tolower() { static uint32_t s = CaseTable(false); return s; }
+static GAMEABI uint64_t g_ctype_toupper() { static uint32_t s = CaseTable(true); return s; }
+static GAMEABI uint64_t g_ctype_tolower() { static uint32_t s = CaseTable(false); return s; }
 #endif
 
 // ---- time, files -------------------------------------------------------------------------------------
 
-static uint64_t g_time(P p)
+static GAMEABI uint64_t g_time(P p)
 {
     int32_t t = (int32_t)time(NULL);
     if (p)
         *At<int32_t>(p) = t;
     return (uint32_t)t;
 }
-static uint64_t g_localtime(P p)
+static GAMEABI uint64_t g_localtime(P p)
 {
     static uint32_t s_Tm;
     if (!s_Tm)
@@ -419,7 +439,7 @@ static uint64_t g_localtime(P p)
     memcpy(At<void>(s_Tm), &tm, 9 * sizeof(int));
     return s_Tm;
 }
-static uint64_t g_ctime(P p)
+static GAMEABI uint64_t g_ctime(P p)
 {
     static uint32_t s_Buf;
     if (!s_Buf)
@@ -432,7 +452,7 @@ static uint64_t g_ctime(P p)
 
 std::string plat_Path(const char* pWin);
 // The 32-bit C library's struct stat64
-static uint64_t g_stat(P pName, P pOut)
+static GAMEABI uint64_t g_stat(P pName, P pOut)
 {
     struct stat st;
     if (stat(plat_Path(At<char>(pName)).c_str(), &st))
@@ -458,11 +478,51 @@ extern "C" int   nolf_rename(const char* a, const char* b);
 
 // ---- sockets -------------------------------------------------------------------------------------------
 
-static uint64_t g_ioctl(uint32_t fd, uint32_t nRequest, P pArgs)
+#ifdef _WIN32
+static GAMEABI uint64_t g_ioctl(uint32_t s, uint32_t nRequest, P pArgs)
+{
+    return N(win_ioctl((int)s, nRequest, At<uint32_t>(*At<uint32_t>(pArgs))));
+}
+static GAMEABI uint64_t g_select(uint32_t n, P r, P w, P e, P pTime)
+{
+    return N(win_select((int)n, At<uint32_t>(r), At<uint32_t>(w), At<uint32_t>(e), At<int32_t>(pTime)));
+}
+static GAMEABI uint64_t g_gethostbyname(P pName)
+{
+    static uint32_t* s_p;               // as below
+    uint32_t a[8];
+    int n = win_hostaddrs(At<char>(pName), a, 8);
+    if (!n)
+        return 0;
+    if (!s_p)
+        s_p = (uint32_t*)low_malloc(512);
+    uint32_t b = (uint32_t)(uintptr_t)s_p;
+    memset(s_p, 0, 512);
+    snprintf((char*)s_p + 256, 256, "%s", At<char>(pName));
+    s_p[0] = b + 256;
+    s_p[1] = b + 20;
+    s_p[2] = 2;
+    s_p[3] = 4;
+    s_p[4] = b + 24;
+    for (int i = 0; i < n; i++)
+    {
+        s_p[6 + i] = b + 64 + i * 16;
+        s_p[16 + i * 4] = a[i];
+    }
+    return b;
+}
+static GAMEABI uint64_t g_inet_ntoa(uint32_t n)
+{
+    char s[20];
+    snprintf(s, sizeof(s), "%u.%u.%u.%u", n & 255, n >> 8 & 255, n >> 16 & 255, n >> 24);
+    return low_String(s);
+}
+#else
+static GAMEABI uint64_t g_ioctl(uint32_t fd, uint32_t nRequest, P pArgs)
 {
     return N(ioctl((int)fd, nRequest, At<void>(*At<uint32_t>(pArgs))));
 }
-static uint64_t g_select(uint32_t n, P r, P w, P e, P pTime)
+static GAMEABI uint64_t g_select(uint32_t n, P r, P w, P e, P pTime)
 {
     struct timeval tv;
     if (pTime)
@@ -472,7 +532,7 @@ static uint64_t g_select(uint32_t n, P r, P w, P e, P pTime)
     }
     return N(select((int)n, At<fd_set>(r), At<fd_set>(w), At<fd_set>(e), pTime ? &tv : NULL));
 }
-static uint64_t g_gethostbyname(P pName)
+static GAMEABI uint64_t g_gethostbyname(P pName)
 {
     static uint32_t* s_p;               // the structure, its lists, addresses, the name
     struct hostent* h = gethostbyname(At<char>(pName));
@@ -495,20 +555,41 @@ static uint64_t g_gethostbyname(P pName)
     }
     return b;
 }
-static uint64_t g_inet_ntoa(uint32_t n)
+static GAMEABI uint64_t g_inet_ntoa(uint32_t n)
 {
     struct in_addr a;
     memcpy(&a, &n, 4);
     return low_String(inet_ntoa(a));
 }
+#endif
 
 // ---- the list ---------------------------------------------------------------------------------------------
 
+#ifdef _WIN32
+// (Windows' functions write above their return address: not the game's to give)
+template<double (*F)(double)> GAMEABI double Math1(double x) { return F(x); }
+template<double (*F)(double, double)> GAMEABI double Math2(double x, double y) { return F(x, y); }
+template<float (*F)(float)> GAMEABI float Math1F(float x) { return F(x); }
+template<float (*F)(float, float)> GAMEABI float Math2F(float x, float y) { return F(x, y); }
+static GAMEABI double g_modf(double x, double* p) { return modf(x, p); }
+static GAMEABI void g_exit(int n) { exit(n); }
+static GAMEABI void g_abort() { abort(); }
+#define MATH1(name) { #name, (void*)Math1<(double (*)(double))name> }
+#define MATH2(name) { #name, (void*)Math2<(double (*)(double, double))name> }
+#define MATH1F(name) { #name, (void*)Math1F<(float (*)(float))name> }
+#define MATH2F(name) { #name, (void*)Math2F<(float (*)(float, float))name> }
+static char* stpcpy(char* d, const char* s) { size_t n = strlen(s); memcpy(d, s, n + 1); return d + n; }
+#else
+#define g_modf  (double (*)(double, double*))modf
+#define g_exit  exit
+#define g_abort abort
 #define MATH1(name) { #name, (void*)(double (*)(double))name }
 #define MATH2(name) { #name, (void*)(double (*)(double, double))name }
 #define MATH1F(name) { #name, (void*)(float (*)(float))name }
-static void g_sincos(double x, double* s, double* c) { *s = sin(x); *c = cos(x); }
-static void g_sincosf(float x, float* s, float* c) { *s = sinf(x); *c = cosf(x); }
+#define MATH2F(name) { #name, (void*)(float (*)(float, float))name }
+#endif
+static GAMEABI void g_sincos(double x, double* s, double* c) { *s = sin(x); *c = cos(x); }
+static GAMEABI void g_sincosf(float x, float* s, float* c) { *s = sinf(x); *c = cosf(x); }
 
 static const Import s_List[] = {
     // mathematics: called as they are (ir32.py's MATHS)
@@ -517,8 +598,7 @@ static const Import s_List[] = {
     MATH2(atan2), MATH2(fmod), MATH2(pow),
     MATH1F(acosf), MATH1F(asinf), MATH1F(atanf), MATH1F(ceilf), MATH1F(cosf), MATH1F(expf), MATH1F(floorf),
     MATH1F(logf), MATH1F(log10f), MATH1F(sinf), MATH1F(sqrtf), MATH1F(tanf),
-    { "atan2f", (void*)(float (*)(float, float))atan2f }, { "fmodf", (void*)(float (*)(float, float))fmodf },
-    { "powf", (void*)(float (*)(float, float))powf }, { "modf", (void*)(double (*)(double, double*))modf },
+    MATH2F(atan2f), MATH2F(fmodf), MATH2F(powf), { "modf", (void*)g_modf },
     { "sincos", (void*)g_sincos }, { "sincosf", (void*)g_sincosf },
 
     IMPORT_RAW(printf, g_printf), IMPORT_RAW(fprintf, g_vfprintf), IMPORT_RAW(sprintf, g_vsprintf),
@@ -546,7 +626,7 @@ static const Import s_List[] = {
     IMPORT_RAW(__ctype_b_loc, g_ctype_b), IMPORT_RAW(__ctype_toupper_loc, g_ctype_toupper),
     IMPORT_RAW(__ctype_tolower_loc, g_ctype_tolower), IMPORT_RAW(__errno_location, g_errno),
 
-    IMPORT(nolf_rand), IMPORT(nolf_srand), { "exit", (void*)exit }, { "abort", (void*)abort }, IMPORT(getenv), IMPORT(getcwd),
+    IMPORT(nolf_rand), IMPORT(nolf_srand), { "exit", (void*)g_exit }, { "abort", (void*)g_abort }, IMPORT(getenv), IMPORT(getcwd),
     IMPORT_RAW(time, g_time), IMPORT_RAW(localtime, g_localtime), IMPORT_RAW(ctime, g_ctime),
 
     IMPORT(nolf_fopen), IMPORT(nolf_access), IMPORT(nolf_chdir), IMPORT(nolf_unlink), IMPORT(nolf_rename),

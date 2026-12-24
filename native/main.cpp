@@ -4,9 +4,11 @@
 //   nolf [arguments]         run in the game directory (or NOLF_DIR=<dir>)
 //
 // With no arguments it runs with those in nolfcmds.txt, as the launcher
-// does, when the game directory has that file: the Windows build's game
-// directory (with its .rez archives, nolfcmds.txt, autoexec.cfg and the
-// custom/ folder) is the one this runs from.
+// does, when the game directory has that file (but for the launcher's display
+// settings, which are for Windows' renderers: the game's own menu has them),
+// and otherwise with the retail archives that are there.
+//
+// The game directory is where it is started, or where the program is.
 //
 // A folder nolfdata beside the program (native/tools/setupdata.py makes it)
 // is loaded after the game's own archives. NOLF_ARGS=<arguments> adds to
@@ -15,15 +17,20 @@
 #include <windows.h>
 
 #include <stdio.h>
+#define SDL_MAIN_HANDLED
 #ifdef __ANDROID__
+#undef SDL_MAIN_HANDLED
+#endif
 #include <SDL.h>
 #include <algorithm>
+#ifdef _WIN32
+#include "windows/winsys.h"
 #endif
 #include <stdlib.h>
 #include <string>
 #include <unistd.h>
 
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
 #include "host/image.h"
 #include "host/low.h"
 void bridge_Crt();
@@ -39,6 +46,7 @@ extern "C" __attribute__((stdcall)) int WinMain(HINSTANCE hInstance, HINSTANCE h
 std::string plat_Path(const char* pWin);
 void plat_Log(const char* pFormat, ...);
 std::string plat_ExeDir();                      // the program's
+void plat_ForgetPaths();                        // (the working directory changed)
 
 // nolfcmds.txt as one line, without the program's name it may start with.
 static std::string ReadCmdFile()
@@ -61,6 +69,67 @@ static std::string ReadCmdFile()
             return "";
     }
     return s.substr(b);
+}
+
+// Without the settings the launcher made for a renderer and a screen
+// ("++screenwidth 640"): the first run takes this screen's size, and then
+// autoexec.cfg has what the player chose.
+static std::string WithoutDisplay(const std::string& s)
+{
+    static const char* const s_Names[] = { "++renderdll", "++carddesc", "++renderer", "++screenwidth", "++screenheight",
+                                           "++bitdepth", "++windowed" };
+    std::string out;
+    bool bDrop = false;
+    for (size_t i = 0; i < s.size();)
+    {
+        if (s[i] == ' ')
+        {
+            i++;
+            continue;
+        }
+        size_t b = i;
+        for (bool q = false; i < s.size() && (q || s[i] != ' '); i++)
+            if (s[i] == '"')
+                q = !q;
+        std::string w = s.substr(b, i - b);
+        if (bDrop)
+        {
+            bDrop = false;
+            continue;
+        }
+        for (const char* p : s_Names)
+            if (!strcasecmp(p, w.c_str()))
+                bDrop = true;
+        if (!bDrop)
+            out += (out.empty() ? "" : " ") + w;
+    }
+    return out;
+}
+
+// The retail game's archives, those of them that are here: what the launcher
+// would have written.
+static std::string Archives()
+{
+    static const char* const s_Names[] = { "nolf.rez", "nolf2.rez", "nolfdll.rez", "nolfl.rez", "custom", "nolfu003.rez",
+                                           "nolfcres003.rez", "nolfgoty.rez" };
+    std::string s;
+    for (const char* p : s_Names)
+        if (access(plat_Path(p).c_str(), R_OK) == 0)
+            s += std::string(s.empty() ? "" : " ") + "-rez " + p;
+    return access(plat_Path("nolf.rez").c_str(), R_OK) == 0 ? s : "";
+}
+
+static bool FirstRun() { return access(plat_Path("autoexec.cfg.before-native").c_str(), F_OK) != 0; }
+
+static void Complain(const char* p)
+{
+    fprintf(stderr, "nolf: %s\n", p);
+#ifdef _WIN32
+    win_MessageBox(p);
+#elif !defined(__ANDROID__)
+    if (getenv("DISPLAY") || getenv("WAYLAND_DISPLAY"))
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "No One Lives Forever", p, NULL);
+#endif
 }
 
 // The engine writes autoexec.cfg when it ends, and the game directory may be
@@ -87,27 +156,21 @@ static std::string DataDir()
     std::string beside = plat_Path("nolfdata");         // in the game directory, or
     if (access(beside.c_str(), R_OK) == 0)
         return beside;
-    char exe[4096];
-    ssize_t n = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
-    if (n <= 0)
-        return "";
-    exe[n] = 0;
-    std::string d = exe;
-    d = d.substr(0, d.rfind('/')) + "/nolfdata";
+    std::string d = plat_ExeDir() + "/nolfdata";
     return access(d.c_str(), R_OK) == 0 ? d : "";
 }
 
 // The game, on its own thread in the 64-bit builds: they keep 32-bit
 // pointers in it (native/tools/ir32.py), to its stack as well.
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
 static int RunGame(void* pCmd)
 {
     std::string exe = plat_ExeDir() + "/libnolf_engine.so";
     Image* pEngine = image_Open(exe.c_str());
     if (!pEngine)
         return 1;
-    int (*pWinMain)(uint64_t, uint64_t, uint64_t, uint64_t) =
-        (int (*)(uint64_t, uint64_t, uint64_t, uint64_t))image_Symbol(pEngine, "WinMain");
+    typedef int (GAMEABI *Fn)(uint64_t, uint64_t, uint64_t, uint64_t);
+    Fn pWinMain = (Fn)image_Symbol(pEngine, "WinMain");
     return pWinMain(low_To(GetModuleHandle(NULL)), 0, (uintptr_t)low_strdup((const char*)pCmd), SW_SHOWNORMAL);
 }
 static int Run(const char* pCmd)
@@ -123,8 +186,6 @@ static int Run(const char* pCmd)
 static int Run(const char* pCmd) { return WinMain(GetModuleHandle(NULL), NULL, (char*)pCmd, SW_SHOWNORMAL); }
 #endif
 
-#ifdef __ANDROID__
-// NolfActivity starts this on SDL's thread, with NOLF_DIR set.
 static std::string ScreenArgs()
 {
     SDL_DisplayMode dm;
@@ -135,9 +196,10 @@ static std::string ScreenArgs()
     snprintf(b, sizeof(b), " ++windowed 0 ++screenwidth %d ++screenheight %d ++bitdepth 32", w, h);
     return b;
 }
+#ifdef __ANDROID__
+// NolfActivity starts this on SDL's thread, with NOLF_DIR set.
 extern "C" int SDL_main(int argc, char** argv)
 #else
-static std::string ScreenArgs() { return ""; }
 int main(int argc, char** argv)
 #endif
 {
@@ -147,6 +209,28 @@ int main(int argc, char** argv)
             fprintf(stderr, "nolf: cannot enter NOLF_DIR %s\n", dir);
             return 1;
         }
+#ifndef __ANDROID__
+    SDL_SetMainReady();
+    // started from elsewhere (a menu, Steam): where the program is
+    if (!getenv("NOLF_DIR") && access(plat_Path("nolf.rez").c_str(), R_OK) != 0 && chdir(plat_ExeDir().c_str()) == 0)
+        plat_ForgetPaths();
+#endif
+#ifdef _WIN32
+    _fmode = _O_BINARY;                 // files are as they are, as everywhere else
+    // the paths the game makes have no drive (plat_Path): its own folder for
+    // its temporary files, on the same one
+    {
+        char cwd[1024];
+        if (getcwd(cwd, sizeof(cwd)))
+        {
+            std::string t = cwd[0] && cwd[1] == ':' ? cwd + 2 : cwd;
+            std::replace(t.begin(), t.end(), '\\', '/');
+            t += t.empty() || t[t.size() - 1] != '/' ? "/temp" : "temp";
+            mkdir(t.c_str(), 0755);
+            setenv("TMPDIR", t.c_str(), 1);
+        }
+    }
+#endif
 
 #ifdef __ANDROID__
     // what the log of a crash is read with (NolfActivity's)
@@ -168,20 +252,28 @@ int main(int argc, char** argv)
             cmd += a;
     }
     if (argc < 2)
-        cmd = ReadCmdFile();
+    {
+        cmd = WithoutDisplay(ReadCmdFile());
+        if (cmd.find("-rez") == std::string::npos && !Archives().empty())
+            cmd = Archives() + (cmd.empty() ? "" : " ") + cmd;
+    }
     if (cmd.empty())
     {
-        fprintf(stderr,
-                "nolf: run it in the game directory (or set NOLF_DIR), which needs nolfcmds.txt,\n"
-                "      or give the engine's arguments, as nolfcmds.txt has them:\n"
-                "      -rez nolf.rez -rez nolf2.rez -rez nolfu003.rez -rez nolfgoty.rez -rez custom ...\n");
+        Complain("The game's own files are not here. Copy the folder of your installed copy of No One Lives Forever "
+                 "(NOLF.REZ, NOLF2.REZ and the rest) into this program's folder, or run the installer again.");
         return 1;
     }
+#ifdef __ANDROID__
+    const bool bScreen = true;
+#else
+    const bool bScreen = argc < 2 && FirstRun();
+#endif
     KeepSettings();
     std::string data = DataDir();
     if (!data.empty())
         cmd += " -rez \"" + data + "\"";
-    cmd += ScreenArgs();
+    if (bScreen)
+        cmd += ScreenArgs();
     if (const char* more = getenv("NOLF_ARGS"))
         cmd += std::string(" ") + more;
     int r = Run(cmd.c_str());

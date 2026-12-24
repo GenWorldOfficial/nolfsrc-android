@@ -182,7 +182,7 @@ void DebugBreak(void)
 
 static bool plat_HasScreen()
 {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(_WIN32)
     return true;
 #else
     return getenv("DISPLAY") || getenv("WAYLAND_DISPLAY");
@@ -405,6 +405,12 @@ static void plat_ForgetDir(const std::string& path)
     s_DirCache.erase(path);
 }
 
+void plat_ForgetPaths()
+{
+    std::lock_guard<std::mutex> lock(s_PathLock);
+    s_DirCache.clear();
+}
+
 std::string plat_Path(const char* pWin)
 {
     if (!pWin)
@@ -509,7 +515,8 @@ void GetLocalTime(SYSTEMTIME* p)
     struct timeval tv;
     gettimeofday(&tv, NULL);
     struct tm t;
-    localtime_r(&tv.tv_sec, &t);
+    time_t n = tv.tv_sec;
+    localtime_r(&n, &t);
     plat_TimeToSystem(t, tv.tv_usec / 1000, p);
 }
 
@@ -518,7 +525,8 @@ void GetSystemTime(SYSTEMTIME* p)
     struct timeval tv;
     gettimeofday(&tv, NULL);
     struct tm t;
-    gmtime_r(&tv.tv_sec, &t);
+    time_t n = tv.tv_sec;
+    gmtime_r(&n, &t);
     plat_TimeToSystem(t, tv.tv_usec / 1000, p);
 }
 
@@ -768,7 +776,12 @@ UINT GetWindowsDirectory(char* pBuf, UINT nSize) { snprintf(pBuf, nSize, "%s", p
 BOOL GetComputerName(char* pBuf, LPDWORD pSize)
 {
     char host[256] = "nolf";
+#ifdef _WIN32
+    if (const char* p = getenv("COMPUTERNAME"))
+        snprintf(host, sizeof(host), "%s", p);
+#else
     gethostname(host, sizeof(host));
+#endif
     snprintf(pBuf, *pSize, "%s", host);
     *pSize = (DWORD)strlen(pBuf);
     return TRUE;
@@ -777,6 +790,8 @@ BOOL GetComputerName(char* pBuf, LPDWORD pSize)
 BOOL GetUserName(char* pBuf, LPDWORD pSize)
 {
     const char* u = getenv("USER");
+    if (!u)
+        u = getenv("USERNAME");             // (Windows')
     snprintf(pBuf, *pSize, "%s", u ? u : "player");
     *pSize = (DWORD)strlen(pBuf) + 1;
     return TRUE;

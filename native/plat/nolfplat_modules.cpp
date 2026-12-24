@@ -23,9 +23,12 @@
 #include "nolfplat.h"
 #include "nolfplat_bink.h"
 
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
 // the game's modules have 32-bit pointers: the system's loader cannot open them
 #include "../host/image.h"
+#ifdef _WIN32
+#include "../windows/winsys.h"
+#endif
 #ifdef __ANDROID__
 #include <dlfcn.h>
 #endif
@@ -60,7 +63,7 @@ void plat_RegisterModule(const char* pName, void* (*pLookup)(const char* pProc))
 }
 
 // A file's bytes, which the game reads its resources from.
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
 template<class T> struct LowAllocator {
     typedef T value_type;
     T*   allocate(size_t n) { return (T*)low_malloc(n * sizeof(T)); }
@@ -237,10 +240,14 @@ std::string plat_ExeDir()
     if (dladdr((void*)plat_ExeDir, &d) && d.dli_fname && strchr(d.dli_fname, '/'))
         return std::string(d.dli_fname).substr(0, std::string(d.dli_fname).rfind('/'));
 #endif
+#ifdef _WIN32
+    win_ExePath(buf, sizeof(buf));
+#else
     ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
     if (n <= 0)
         return ".";
     buf[n] = 0;
+#endif
     std::string s = buf;
     size_t slash = s.rfind('/');
     return slash == std::string::npos ? "." : s.substr(0, slash);
@@ -276,7 +283,7 @@ static void* plat_XInput(const char* pProc)
 {
     if (strcmp(pProc, "XInputGetState"))
         return NULL;
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
     extern uint32_t bridge_XInput();
     return (void*)(uintptr_t)bridge_XInput();
 #else

@@ -104,8 +104,10 @@ struct PlatThread : PlatHandle {
     void*                   pParam;
     bool                    bDone, bSuspended, bJoined;
     DWORD                   nExit;
+    void*                   pStack;         // on Windows, which wants to make them itself
+    size_t                  nStack;
     PlatThread() : PlatHandle(THREAD), pStart(NULL), pParam(NULL), bDone(false), bSuspended(false), bJoined(false),
-                   nExit(STILL_ACTIVE) {}
+                   nExit(STILL_ACTIVE), pStack(NULL), nStack(0) {}
 };
 
 static thread_local DWORD s_nThreadId;
@@ -113,9 +115,31 @@ static DWORD s_nNextThreadId = 1;
 
 // where _endthread goes: pthread_exit would look for the way out through the
 // game's frames, which have nothing to tell it
+#ifdef _WIN32
+// (nor would Windows' longjmp get through them)
+#include "../windows/winsys.h"
+static thread_local WinJump s_EndThread;
+#undef setjmp
+#undef longjmp
+#define setjmp(b)       win_SetJump(&b)
+#define longjmp(b, n)   win_Jump(&b)
+#else
 static thread_local jmp_buf s_EndThread;
+#endif
 
-static void* plat_ThreadMain(void* p)
+// (a function of its own: what the caller keeps in registers is on this one's
+// stack when _endthread jumps back to it)
+static __attribute__((noinline)) DWORD plat_CallThread(PlatThread* t)
+{
+    DWORD r = 0;
+    if (!setjmp(s_EndThread))
+        r = NOLF_CALL(t->pStart, t->pParam);
+    else
+        r = 0;
+    return r;
+}
+
+static void* plat_ThreadBody(void* p)
 {
     PlatThread* t = (PlatThread*)p;
     {
@@ -123,14 +147,25 @@ static void* plat_ThreadMain(void* p)
         t->cv.wait(lock, [t] { return !t->bSuspended; });
     }
     s_nThreadId = __sync_add_and_fetch(&s_nNextThreadId, 1);
-    DWORD r = 0;
-    if (!setjmp(s_EndThread))
-        r = NOLF_CALL(t->pStart, t->pParam);
+    DWORD r = plat_CallThread(t);
     std::lock_guard<std::mutex> lock(t->m);
     t->nExit = r;
     t->bDone = true;
     t->cv.notify_all();
     return NULL;
+}
+
+static void* plat_ThreadMain(void* p)
+{
+#ifdef _WIN32
+    PlatThread* t = (PlatThread*)p;
+    if (t->pStack)
+    {
+        win_OnStack(t->pStack, t->nStack, [](void* q) { plat_ThreadBody(q); }, p);
+        return NULL;
+    }
+#endif
+    return plat_ThreadBody(p);
 }
 
 HANDLE CreateThread(void*, size_t nStack, LPTHREAD_START_ROUTINE pStart, LPVOID pParam, DWORD nFlags, LPDWORD pId)
@@ -144,10 +179,17 @@ HANDLE CreateThread(void*, size_t nStack, LPTHREAD_START_ROUTINE pStart, LPVOID 
     // Windows' default stack is 1 MB; the loaders recurse
     if (nStack < 0x100000)
         nStack = 0x100000;
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
     // the game's pointers reach its stack too (kept: threads are few)
     if (void* pStack = low_Map(nStack))
+#ifdef _WIN32
+    {
+        t->pStack = pStack;
+        t->nStack = (nStack + 0xffff) & ~(size_t)0xffff;
+    }
+#else
         pthread_attr_setstack(&attr, pStack, nStack);
+#endif
 #else
     pthread_attr_setstacksize(&attr, nStack);
 #endif

@@ -10,7 +10,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <string>
+#ifdef _WIN32
+#include "../windows/winsys.h"
+#else
 #include <sys/mman.h>
+#endif
 #include <unordered_map>
 
 #ifndef MAP_FIXED_NOREPLACE
@@ -35,6 +39,11 @@ void* low_Map(size_t nBytes, bool bExec, bool bUnder2GB)
         for (int nPass = 0; nPass < 2; nPass++)
             for (uintptr_t at = nPass ? 0x10000000 : s_nNext; at + nBytes <= nLimit; at += 0x400000)
             {
+#ifdef _WIN32
+                void* p = win_Map(at, nBytes, bExec);
+                if (!p)
+                    continue;
+#else
                 void* p = mmap((void*)at, nBytes, PROT_READ | PROT_WRITE | (bExec ? PROT_EXEC : 0),
                                MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
                 if (p == MAP_FAILED)
@@ -44,6 +53,7 @@ void* low_Map(size_t nBytes, bool bExec, bool bUnder2GB)
                     munmap(p, nBytes);
                     continue;
                 }
+#endif
                 s_nNext = ((uintptr_t)p + nBytes + 0x3fffff) & ~(uintptr_t)0x3fffff;
                 return p;
             }

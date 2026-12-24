@@ -11,7 +11,7 @@
 #include <string>
 
 // Memory whose contents the game reads or frees.
-#ifdef __LP64__                     // below 4 GB (host/low.h)
+#if defined(__LP64__) || defined(_WIN64)                     // below 4 GB (host/low.h)
 #define plat_Malloc low_malloc
 #define plat_Calloc low_calloc
 #define plat_Free   low_free

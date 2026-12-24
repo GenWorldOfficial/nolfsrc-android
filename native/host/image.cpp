@@ -5,22 +5,27 @@
 
 #include <algorithm>
 #include <atomic>
+#ifndef _WIN32
 #include <dlfcn.h>
 #include <elf.h>
+#include <signal.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
+#include <sys/uio.h>
+#include <ucontext.h>
+#else
+#include "../windows/elf.h"
+#include "../windows/winsys.h"
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <mutex>
 #include <pthread.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <string>
-#include <sys/mman.h>
 #include <sys/stat.h>
-#include <sys/syscall.h>
-#include <sys/uio.h>
-#include <ucontext.h>
 #include <unistd.h>
 #include <unordered_map>
 #include <vector>
@@ -55,7 +60,7 @@ static void* FindImport(const char* pName)
 }
 
 // The import nothing here provides: named when it is called.
-static void Missing()
+static GAMEABI void Missing()
 {
     plat_Log("nolf: the game called a function this build does not have (see the names above)");
     abort();
@@ -90,7 +95,11 @@ static bool Fail(Image* m, int fd, const char* pWhy)
     if (fd >= 0)
         close(fd);
     if (m->pBase)
+#ifdef _WIN32
+        win_Unmap(m->pBase);
+#else
         munmap(m->pBase, m->nSize);
+#endif
     delete m;
     return false;
 }
@@ -101,9 +110,16 @@ enum { MACHINE = EM_X86_64, REL_RELATIVE = 8, REL_32 = 10, REL_64 = 1, REL_RELAT
 enum { MACHINE = EM_AARCH64, REL_RELATIVE = 183, REL_32 = 1, REL_64 = -1, REL_RELATIVE64 = -1 };
 #endif
 
+#ifdef _WIN32
+static int pread(int fd, void* p, size_t n, long long nAt)
+{
+    return _lseeki64(fd, nAt, SEEK_SET) < 0 ? -1 : read(fd, p, (unsigned)n);
+}
+#endif
+
 static bool Load(Image*& m)
 {
-    int fd = open(m->sFile.c_str(), O_RDONLY | O_CLOEXEC);
+    int fd = open(m->sFile.c_str(), O_RDONLY | O_CLOEXEC | O_BINARY);
     Elf32_Ehdr eh;
     if (fd < 0 || pread(fd, &eh, sizeof(eh), 0) != sizeof(eh))
         return Fail(m, fd, "cannot be read");
@@ -112,7 +128,11 @@ static bool Load(Image*& m)
         return Fail(m, fd, "is not code for this processor");
     Elf32_Phdr ph[32];
     pread(fd, ph, eh.e_phnum * sizeof(ph[0]), eh.e_phoff);
+#ifdef _WIN32
+    const uint32_t nPage = 4096;
+#else
     const uint32_t nPage = (uint32_t)sysconf(_SC_PAGESIZE);
+#endif
     uint32_t nLow = 0xffffffff, nHigh = 0;
     for (int i = 0; i < eh.e_phnum; i++)
         if (ph[i].p_type == PT_LOAD)
@@ -125,7 +145,9 @@ static bool Load(Image*& m)
     m->pBase = (char*)low_Map(m->nSize);
     if (!m->pBase)
         return Fail(m, fd, "there is no room for it below 4 GB");
+#ifndef _WIN32
     mprotect(m->pBase, m->nSize, PROT_NONE);
+#endif
     char* b = m->pBase - nLow;
     const Elf32_Dyn* pDyn = NULL;
     for (int i = 0; i < eh.e_phnum; i++)
@@ -135,6 +157,11 @@ static bool Load(Image*& m)
             pDyn = (const Elf32_Dyn*)(b + p.p_vaddr);
         if (p.p_type != PT_LOAD)
             continue;
+#ifdef _WIN32
+        // (read, not mapped: the file's pieces are not at Windows' 64 KB steps)
+        if (p.p_filesz && pread(fd, b + p.p_vaddr, p.p_filesz, p.p_offset) != (int)p.p_filesz)
+            return Fail(m, fd, "cannot be read");
+#else
         int nProt = (p.p_flags & PF_R ? PROT_READ : 0) | (p.p_flags & PF_W ? PROT_WRITE : 0) |
                     (p.p_flags & PF_X ? PROT_EXEC : 0);
         uint32_t at = p.p_vaddr & ~(nPage - 1), nSkew = p.p_vaddr - at;
@@ -152,6 +179,7 @@ static bool Load(Image*& m)
                 mprotect(b + at + nFrom, nMemPages - nFrom, nProt);
             }
         }
+#endif
     }
     if (!pDyn)
         return Fail(m, fd, "is not a shared library");
@@ -198,6 +226,14 @@ static bool Load(Image*& m)
             return Fail(m, fd, why);
         }
     }
+#ifdef _WIN32
+    for (int i = 0; i < eh.e_phnum; i++)
+        if (ph[i].p_type == PT_LOAD && !(ph[i].p_flags & PF_W))
+        {
+            uint32_t at = ph[i].p_vaddr & ~(nPage - 1);
+            win_Protect(b + at, ph[i].p_vaddr + ph[i].p_memsz - at, false, (ph[i].p_flags & PF_X) != 0);
+        }
+#endif
     uint32_t nSyms = ((const uint32_t*)(b + nHash))[1];
     for (uint32_t i = 1; i < nSyms; i++)
         if (pSym[i].st_shndx != SHN_UNDEF)
@@ -232,7 +268,7 @@ static bool Load(Image*& m)
     {
         uint32_t fn = ((const uint32_t*)(b + nInit))[i];
         if (fn && fn != 0xffffffff)
-            ((void (*)())(uintptr_t)fn)();
+            ((void (GAMEABI *)())(uintptr_t)fn)();
     }
     return true;
 }
@@ -241,7 +277,7 @@ Image* image_Open(const char* pFile)
 {
     Image* m = new Image;
     m->sFile = pFile;
-    m->sName = m->sFile.substr(m->sFile.rfind('/') + 1);
+    m->sName = m->sFile.substr(m->sFile.rfind('/') + 1);     // (npos + 1 is 0)
     m->pBase = NULL;
     m->nSize = 0;
     if (!Load(m))
@@ -254,12 +290,16 @@ Image* image_Open(const char* pFile)
 void image_Close(Image* m)
 {
     if (void* p = image_Symbol(m, "nolf_image_fini"))
-        ((void (*)())p)();
+        ((void (GAMEABI *)())p)();
     {
         std::lock_guard<std::mutex> lock(s_Lock);
         s_Images.erase(std::remove(s_Images.begin(), s_Images.end(), m), s_Images.end());
     }
+#ifdef _WIN32
+    win_Unmap(m->pBase);
+#else
     munmap(m->pBase, m->nSize);
+#endif
     delete m;
 }
 
@@ -278,7 +318,11 @@ struct RunLow { int (*pFn)(void*); void* pArg; int nResult; };
 static void* RunLowMain(void* p)
 {
     RunLow* r = (RunLow*)p;
+#ifdef _WIN32
+    s_nGameThread = win_ThreadId();
+#else
     s_nGameThread = (int)syscall(SYS_gettid);
+#endif
     r->nResult = r->pFn(r->pArg);
     return NULL;
 }
@@ -288,6 +332,17 @@ int image_RunLow(int (*pFn)(void*), void* pArg)
     const size_t nStack = 16 << 20;
     RunLow r = { pFn, pArg, 1 };
     void* pStack = low_Map(nStack);
+#ifdef _WIN32
+    // (on this thread, which made nothing yet: Windows wants a window's
+    // messages read by the thread that made it, and this one is as good)
+    if (!pStack)
+    {
+        plat_Log("nolf: no stack for the game below 4 GB");
+        return 1;
+    }
+    win_OnStack(pStack, nStack, [](void* p) { RunLowMain(p); }, &r);
+    return r.nResult;
+#else
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_t t;
@@ -300,6 +355,7 @@ int image_RunLow(int (*pFn)(void*), void* pArg)
     pthread_attr_destroy(&attr);
     pthread_join(t, NULL);
     return r.nResult;
+#endif
 }
 
 // ---- crashes --------------------------------------------------------------------------------------
@@ -357,6 +413,39 @@ bool image_Describe(uintptr_t n, char* pBuf, int nBuf)
     return false;
 }
 
+#ifdef _WIN32
+
+static void OnCrash(unsigned nCode, uintptr_t nAddress, const uintptr_t* pPC, int nPC, bool bOurs)
+{
+    char buf[512];
+    plat_Log("nolf: crashed: exception %08x at address %p, thread %d%s", nCode, (void*)nAddress, win_ThreadId(),
+             win_ThreadId() == s_nGameThread ? " (the game's)" : "");
+    bool bPerhaps = false;
+    for (int i = 0; i < nPC; i++)
+    {
+        if (!pPC[i])
+        {
+            bPerhaps = true;
+            continue;
+        }
+        if (!image_Describe(pPC[i], buf, sizeof(buf)) && !win_Module(pPC[i], buf, sizeof(buf)))
+            snprintf(buf, sizeof(buf), "%p", (void*)pPC[i]);
+        plat_Log(bPerhaps ? "  perhaps %s" : "  %s", buf);
+    }
+    if (!getenv("NOLF_NOMSGBOX"))
+        win_MessageBox("The game has stopped working.\n\nThe file nolf.log in the game's folder says where. "
+                       "Please send it along when you report this.");
+}
+static bool IsGame(uintptr_t n)
+{
+    for (Image* m : s_Images)
+        if (n >= (uintptr_t)m->pBase && n < (uintptr_t)m->pBase + m->nSize)
+            return true;
+    return false;
+}
+void image_CatchCrashes() { win_CatchCrashes(OnCrash, IsGame); }
+
+#else
 // Two words of memory that may not be there: a stack that is broken.
 static bool Peek(uintptr_t n, uintptr_t* p)
 {
@@ -546,3 +635,4 @@ void image_CatchCrashes()
     if (!pthread_create(&t, NULL, Watch, NULL))
         pthread_detach(t);
 }
+#endif

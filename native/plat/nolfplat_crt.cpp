@@ -7,7 +7,9 @@
 #include <algorithm>
 #include <dirent.h>
 #include <fcntl.h>
+#ifndef _WIN32
 #include <fnmatch.h>
+#endif
 #include <map>
 #include <mutex>
 #include <new>

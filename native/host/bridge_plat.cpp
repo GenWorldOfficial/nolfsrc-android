@@ -44,21 +44,21 @@ template<class T> struct Pointer<T, std::enable_if_t<std::is_base_of_v<IUnknown,
 
 template<auto M, class T = decltype(M)> struct Method;
 template<auto M, class R, class C, class... A> struct Method<M, R (C::*)(A...)> {
-    static auto Call(uint32_t self, typename Arg<A>::In... in)
+    static GAMEABI auto Call(uint32_t self, typename Arg<A>::In... in)
     {
         return Return<R>([&]() -> R { return (Pointer<C>::From(self)->*M)(Arg<A>(in).Get()...); });
     }
 };
 
 // Every interface an object here has is the same object.
-static uint64_t com_QueryInterface(uint32_t self, uint32_t riid, uint32_t ppv)
+static GAMEABI uint64_t com_QueryInterface(uint32_t self, uint32_t riid, uint32_t ppv)
 {
     void* p = NULL;
     HRESULT r = Pointer<IUnknown>::From(self)->QueryInterface(*(const GUID*)(uintptr_t)riid, &p);
     *(uint32_t*)(uintptr_t)ppv = p ? self : 0;
     return (uint32_t)r;
 }
-static uint64_t com_Release(uint32_t self)
+static GAMEABI uint64_t com_Release(uint32_t self)
 {
     ComProxy* x = (ComProxy*)(uintptr_t)self;
     IUnknown* p = x->pReal;
@@ -120,7 +120,7 @@ template<> uint32_t com_Table<IDirectInputDeviceA>() { return com_Table<IDirectI
 
 // ---- by hand ---------------------------------------------------------------------------------------
 
-static uint64_t g_WaitForMultipleObjects(uint32_t n, uint32_t pHandles, uint32_t bAll, uint32_t nMs)
+static GAMEABI uint64_t g_WaitForMultipleObjects(uint32_t n, uint32_t pHandles, uint32_t bAll, uint32_t nMs)
 {
     HANDLE h[64];
     if (n > 64)
@@ -129,17 +129,17 @@ static uint64_t g_WaitForMultipleObjects(uint32_t n, uint32_t pHandles, uint32_t
         h[i] = low_From(((const uint32_t*)(uintptr_t)pHandles)[i]);
     return WaitForMultipleObjects(n, h, (BOOL)bAll, nMs);
 }
-static uint64_t g_findfirst(uint32_t pSpec, uint32_t pData)
+static GAMEABI uint64_t g_findfirst(uint32_t pSpec, uint32_t pData)
 {
     return low_To((void*)_findfirst((const char*)(uintptr_t)pSpec, (struct _finddata_t*)(uintptr_t)pData));
 }
-static uint64_t g_findnext(uint32_t h, uint32_t pData)
+static GAMEABI uint64_t g_findnext(uint32_t h, uint32_t pData)
 {
     return (uint32_t)_findnext((intptr_t)low_From(h), (struct _finddata_t*)(uintptr_t)pData);
 }
-static uint64_t g_findclose(uint32_t h) { return (uint32_t)_findclose((intptr_t)low_From(h)); }
+static GAMEABI uint64_t g_findclose(uint32_t h) { return (uint32_t)_findclose((intptr_t)low_From(h)); }
 extern "C" uintptr_t _beginthread(void (*pStart)(void*), unsigned nStack, void* pParam);
-static uint64_t g_beginthread(uint32_t pStart, uint32_t nStack, uint32_t pParam)
+static GAMEABI uint64_t g_beginthread(uint32_t pStart, uint32_t nStack, uint32_t pParam)
 {
     return low_To((void*)_beginthread((void (*)(void*))(uintptr_t)pStart, nStack, (void*)(uintptr_t)pParam));
 }
@@ -158,10 +158,12 @@ int    MultiByteToWideChar(unsigned int, unsigned int, const char* pIn, int nIn,
 void   _endthread(void);
 int    nolf_purecall(void);
 void   nolf_unresolved(const char* pName);
+#ifndef _WIN32                          // (there they stay nolfwin.h's other names for the plain ones)
 #undef LoadStringA
 #undef FormatMessageA
 int    LoadStringA(HINSTANCE h, UINT nID, char* pBuf, int nMax);
 DWORD  FormatMessageA(DWORD nFlags, LPCVOID pSource, DWORD nId, DWORD nLang, char* pBuf, DWORD nSize, va_list* pArgs);
+#endif
 }
 
 extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState);

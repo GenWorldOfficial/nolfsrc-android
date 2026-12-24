@@ -102,13 +102,13 @@ template<class R, class F> inline auto Return(F fn)
 
 template<auto F, class T = decltype(F)> struct Thunk;
 template<auto F, class R, class... A> struct Thunk<F, R (*)(A...)> {
-    static auto Call(typename Arg<A>::In... in)
+    static GAMEABI auto Call(typename Arg<A>::In... in)
     {
         return Return<R>([&]() -> R { return F(Arg<A>(in).Get()...); });
     }
 };
 template<auto F, class R, class... A> struct Thunk<F, R (*)(A...) noexcept> {
-    static auto Call(typename Arg<A>::In... in)
+    static GAMEABI auto Call(typename Arg<A>::In... in)
     {
         return Return<R>([&]() -> R { return F(Arg<A>(in).Get()...); });
     }

@@ -14,7 +14,6 @@
 #include "nolfplat_pad.h"
 
 #include <SDL.h>
-#include <SDL_syswm.h>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -132,6 +131,17 @@ HWND CreateWindowEx(DWORD, LPCSTR pClass, LPCSTR pTitle, DWORD dwStyle, int x, i
     pw->pSDL = SDL_CreateWindow(pw->sTitle.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                 w > 0 ? w : 640, h > 0 ? h : 480,
                                 SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+#ifndef __ANDROID__
+    if (!pw->pSDL)
+    {
+        // no OpenGL ES here: OpenGL 4.3 has all of ES 3 in it (gles_device.cpp)
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+        pw->pSDL = SDL_CreateWindow(pw->sTitle.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w > 0 ? w : 640,
+                                    h > 0 ? h : 480, SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+    }
+#endif
     if (!pw->pSDL)
     {
         plat_Log("nolf: SDL_CreateWindow: %s", SDL_GetError());

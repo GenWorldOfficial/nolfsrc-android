@@ -14,7 +14,8 @@ static void PrintTo(uint32_t pPrint, const char* pFormat, va_list a)
     vsnprintf(p, 1024, pFormat, a);
     uint32_t* pArgs = (uint32_t*)low_malloc(4);
     *pArgs = (uint32_t)(uintptr_t)p;
-    ((void (*)(uint64_t, uint64_t))(uintptr_t)pPrint)(low_String("%s"), (uintptr_t)pArgs);
+    typedef void (GAMEABI *Fn)(uint64_t, uint64_t);
+    ((Fn)(uintptr_t)pPrint)(low_String("%s"), (uintptr_t)pArgs);
     low_free(pArgs);
     low_free(p);
 }
@@ -30,7 +31,7 @@ void mr_Print(const char* pFormat, ...)
 }
 
 // (the core has a copy of g_RDCaps: native/emit/rdcaps.cpp)
-static uint64_t g_CreateDevice(uint32_t hWnd, uint32_t w, uint32_t h, uint32_t bWindowed, uint32_t nSwap,
+static GAMEABI uint64_t g_CreateDevice(uint32_t hWnd, uint32_t w, uint32_t h, uint32_t bWindowed, uint32_t nSwap,
                                uint32_t nSamples, uint32_t pCaps, uint32_t pPrint)
 {
     s_pConsole = pPrint;
@@ -47,7 +48,7 @@ static void Print(const char* pFormat, ...)
     PrintTo(s_pPrint, pFormat, a);
     va_end(a);
 }
-static uint64_t g_PrintInfo(uint32_t pPrint)
+static GAMEABI uint64_t g_PrintInfo(uint32_t pPrint)
 {
     s_pPrint = pPrint;
     rd_PrintInfo(Print);

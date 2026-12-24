@@ -43,7 +43,7 @@
 /* The 64-bit builds: the game's own code still has 32-bit pointers
    (tools/ir32.py), so where the platform layer, which has 64-bit ones,
    shares a structure with it, the pointers in it are 32 bits. */
-#if defined(__LP64__) && defined(__cplusplus)
+#if (defined(__LP64__) || defined(_WIN64)) && defined(__cplusplus)
 #include "../host/low.h"
 #define NOLF_PTR(T) Ptr32<T>
 #define NOLF_CALL(fn, ...) low_Call(fn, __VA_ARGS__)    /* a function the game gave */
@@ -108,7 +108,7 @@ typedef int*                LPINT;
 typedef UINT*               LPUINT;
 typedef LONG                HRESULT;
 /* 32 bits everywhere, as the game has them */
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
 typedef int32_t             LPARAM;
 typedef uint32_t            WPARAM;
 typedef int32_t             LRESULT;

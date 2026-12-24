@@ -10,6 +10,9 @@
 #ifndef NOLFCRT_H
 #define NOLFCRT_H
 
+#ifdef _WIN32                   /* the platform layer on Windows (native/windows) */
+#include "../windows/nolfcrt_win.h"
+#else
 #include <alloca.h>
 #include <ctype.h>
 #include <errno.h>
@@ -25,6 +28,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#endif
 
 #ifdef __cplusplus
 #define NOLFCRT_EXTERN extern "C"
@@ -75,6 +79,7 @@
 #define _alloca         alloca
 #define __min(a, b)     (((a) < (b)) ? (a) : (b))
 #define __max(a, b)     (((a) > (b)) ? (a) : (b))
+#ifndef _WIN32                  /* (there they are real) */
 #define _S_IFDIR        S_IFDIR
 #define _S_IFREG        S_IFREG
 #define _S_IREAD        S_IRUSR
@@ -82,6 +87,7 @@
 #define _O_BINARY       0
 #define O_BINARY        0
 #define _O_TEXT         0
+#endif
 
 NOLFCRT_EXTERN int   nolf_snprintf(char* pBuf, size_t nSize, const char* pFormat, ...);
 NOLFCRT_EXTERN int   nolf_vsnprintf(char* pBuf, size_t nSize, const char* pFormat, va_list args);
@@ -112,7 +118,7 @@ NOLFCRT_EXTERN long  filelength(int fd);
 #define _A_ARCH     0x20
 struct _finddata_t {
     unsigned attrib;
-#ifdef __LP64__                 /* the game's time_t is 32 bits (host/) */
+#if defined(__LP64__) || defined(_WIN64)                 /* the game's time_t is 32 bits (host/) */
     int32_t  time_create, time_access, time_write;
 #else
     time_t   time_create, time_access, time_write;

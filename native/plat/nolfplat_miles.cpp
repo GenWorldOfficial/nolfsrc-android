@@ -26,7 +26,9 @@ extern "C" int plat_TimeScale();     // nolfplat_system.cpp
 #include <map>
 #include <mutex>
 #ifdef __linux__
+#ifdef __linux__
 #include <sys/syscall.h>
+#endif
 #include <unistd.h>
 #endif
 #include <set>
@@ -1341,6 +1343,6 @@ API void AIL_set_3D_sample_preference(void*, const char*, const void*) {}
 API void AIL_set_3D_user_data(void* h, unsigned int i, uint32_t n) { AIL_set_sample_user_data(h, i, n); }
 API unsigned int AIL_3D_user_data(void* h, unsigned int i) { return AIL_sample_user_data(h, i); }
 
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
 #include "../host/bridge_miles.inc"
 #endif

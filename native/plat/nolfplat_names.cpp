@@ -4,6 +4,8 @@
 
 #include "nolfplat.h"
 
+#ifndef _WIN32                          // (Windows has these names itself; nobody asks for ours)
+
 #undef LoadStringA
 #undef FormatMessageA
 #undef LoadIconA
@@ -31,3 +33,4 @@ extern "C" UINT GetTempFileNameA(LPCSTR pPath, LPCSTR pPrefix, UINT nUnique, cha
 {
     return GetTempFileName(pPath, pPrefix, nUnique, pOut);
 }
+#endif

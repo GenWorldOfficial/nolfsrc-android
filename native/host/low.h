@@ -8,6 +8,14 @@
 #include <stdint.h>
 #include <type_traits>
 
+// The game's code passes arguments as Linux does (it is the same code
+// everywhere); on Windows what it calls here, and calls to it, have to say so.
+#ifdef _WIN32
+#define GAMEABI __attribute__((sysv_abi))
+#else
+#define GAMEABI
+#endif
+
 // Pages below 4 GB (below 2 GB while there are any), or NULL.
 void* low_Map(size_t nBytes, bool bExec = false, bool bUnder2GB = false);
 // The game's heap: malloc and the rest, below 4 GB.
@@ -73,7 +81,8 @@ template<class R, class... A, class... B> static inline R low_Call(R (*pFn)(A...
 {
     if ((uintptr_t)pFn > 0xffffffffu)       // one of this side's own
         return pFn(args...);
-    return ((R (*)(decltype(low_Pass((A)args))...))pFn)(low_Pass((A)args)...);
+    typedef R (GAMEABI *Fn)(decltype(low_Pass((A)args))...);
+    return ((Fn)pFn)(low_Pass((A)args)...);
 }
 
 #endif

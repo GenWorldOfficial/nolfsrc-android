@@ -29,7 +29,7 @@ extern "C" {
 #include <mutex>
 #include <string>
 #include <vector>
-#ifdef __LP64__
+#if defined(__LP64__) || defined(_WIN64)
 #include "../host/low.h"
 #else
 #define low_calloc calloc
@@ -375,7 +375,7 @@ void plat_BinkRestoreCursor(int) {}
 
 bool plat_HasBink() { return true; }
 
-#ifndef __LP64__
+#if !defined(__LP64__) && !defined(_WIN64)
 void* plat_Bink(const char* pProc)
 {
     static const struct { const char* pName; void* pFn; } s_List[] = {
