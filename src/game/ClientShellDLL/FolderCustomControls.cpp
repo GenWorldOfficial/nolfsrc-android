@@ -705,6 +705,12 @@ LTBOOL CFolderCustomControls::KeyRemappable (DeviceInput* pInput)
 
 //*********************************************************************************
 	uint8 nDIK = (uint8)pInput->m_ControlName[63];
+#ifdef NOLFSRC_MODERN
+	// M-P7-14: that is a key's code on a keyboard only.  On a controller it is
+	// the button's number, and B's is Escape's.
+	if (pInput->m_DeviceType != DEVICETYPE_KEYBOARD)
+		return LTTRUE;
+#endif
 	if (nDIK == DIK_ESCAPE)
         return LTFALSE;
 	if (nDIK == DIK_PAUSE)
