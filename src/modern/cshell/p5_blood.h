@@ -1,0 +1,20 @@
+// p5_blood.h -- M-P5-24 (MODERN.md): blood in the air and on the ground.
+// See p5_blood.cpp.  Native port only (NOLF_NATIVE).
+
+#ifndef __P5_BLOOD_H__
+#define __P5_BLOOD_H__
+
+#ifdef NOLF_NATIVE
+void  P5Blood_Init();
+void  P5Blood_Update(float fTime);			// once a frame
+void  P5Blood_Reset();						// a level ends or begins
+float P5Blood_Amount();						// 0: none is wanted
+void  P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody);			// a bullet, on its way along vDir; bBody: into a ragdoll
+void  P5Blood_Spurt(const LTVector& vAt, const LTVector& vOut, float fHow);			// from a wound, 0..1
+void  P5Blood_Drip(const LTVector& vFrom);	// one drop falls
+void  P5Blood_Pool(const LTVector& vOver);	// under one that lies still
+void  P5Blood_Patch(int nPatch, const LTVector& vAt, float fSize);	// wet cloth: anew each frame
+int   P5Blood_NewPatch();
+#endif
+
+#endif // __P5_BLOOD_H__

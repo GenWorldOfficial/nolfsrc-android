@@ -19,4 +19,6 @@ BEGIN
     IDS_P5_HELP_LEANTOGGLE          "Press Lean once to lean and again to stand straight, instead of holding it down."
     IDS_P5_CONTROL_BULLET_TIME      "Bullet time"
     IDS_P5_ACTIONSTRING_BULLET_TIME "BulletTime"
+    IDS_P5_BLOOD                    "Extra blood"
+    IDS_P5_HELP_BLOOD               "How much mist, spray and blood on the ground a bullet makes. 0 is the original game."
 END

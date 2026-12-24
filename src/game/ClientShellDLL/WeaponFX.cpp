@@ -12,6 +12,7 @@
 
 #include "stdafx.h"
 #include "WeaponFX.h"
+#include "cshell/p5_blood.h"	// M-P5-24
 #include "iltclient.h"
 #include "ClientUtilities.h"
 #include "WeaponFXTypes.h"
@@ -979,6 +980,11 @@ void CWeaponFX::CreateSurfaceSpecificFX()
 		if (m_pAmmo->eType == VECTOR && m_pAmmo->eInstDamageType == DT_BULLET)
 		{
 			CreateBloodSplatFX();
+#ifdef NOLF_NATIVE
+			// M-P5-24: and mist, and drops
+			if (!IsLiquid(m_eCode))
+				P5Blood_Hit(m_vPos, m_vDir, false);
+#endif
 		}
 	}
 

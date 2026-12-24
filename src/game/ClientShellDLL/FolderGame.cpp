@@ -47,6 +47,7 @@ CFolderGame::CFolderGame()
 	m_bCrouchToggle = LTFALSE;
 	// M-P5-20
 	m_bLeanToggle = LTTRUE;
+	m_nBlood = 100;
 #endif
 
 }
@@ -85,6 +86,13 @@ LTBOOL CFolderGame::Build()
 		CToggleCtrl *pGore = AddToggle(IDS_DISPLAY_GORE,IDS_HELP_GORE,kGap,&m_bGore);
 		pGore->SetOnString(IDS_ON);
 		pGore->SetOffString(IDS_OFF);
+#ifdef NOLF_NATIVE
+		// M-P5-24
+		CSliderCtrl *pBlood=AddSlider(IDS_P5_BLOOD, IDS_P5_HELP_BLOOD, kGap, kWidth, &m_nBlood);
+		pBlood->SetSliderRange(0, 300);
+		pBlood->SetSliderIncrement(25);
+		pBlood->SetNumericDisplay(LTTRUE);
+#endif
 	}
 
 	CToggleCtrl *pFadeBodies = AddToggle(IDS_FADEBODIES,IDS_HELP_FADEBODIES,kGap,&m_bFadeBodies);
@@ -191,6 +199,7 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		m_bCrouchToggle = ( GetConsoleInt("CrouchToggle",0) > 0 );
 		// M-P5-20
 		m_bLeanToggle = ( GetConsoleInt("LeanToggle",1) > 0 );
+		m_nBlood = (int)(100.0f * GetConsoleFloat("BloodAmount",1.0f) + 0.5f);
 #endif
 
         UpdateData(LTFALSE);
@@ -219,6 +228,9 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		WriteConsoleInt("CrouchToggle",(int)m_bCrouchToggle);
 		// M-P5-20
 		WriteConsoleInt("LeanToggle",(int)m_bLeanToggle);
+#ifdef NOLF_NATIVE
+		WriteConsoleFloat("BloodAmount",(LTFLOAT)m_nBlood / 100.0f);
+#endif
 #endif
 
 		g_pLTClient->WriteConfigFile("autoexec.cfg");

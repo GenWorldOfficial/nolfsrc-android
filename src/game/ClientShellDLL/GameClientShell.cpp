@@ -65,6 +65,7 @@
 #include "cshell/p7_panel.h"
 #include "cshell/p5_lean.h"
 #include "cshell/p5_bullettime.h"
+#include "cshell/p5_blood.h"
 #endif
 
 #ifdef STRICT
@@ -1635,6 +1636,9 @@ void CGameClientShell::OnExitWorld()
 
 	m_DamageFXMgr.Clear();					// Remove all the sfx
 	m_sfxMgr.RemoveAll();					// Remove all the sfx
+#ifdef NOLF_NATIVE
+	P5Blood_Reset();						// M-P5-24
+#endif
     m_PlayerCamera.AttachToObject(LTNULL);   // Detatch camera
 
 	m_weaponModel.Reset();
@@ -1725,6 +1729,9 @@ void CGameClientShell::Update()
 
 	// M-P5-21: bullet time
 	P5Bullet_Update();
+#ifdef NOLF_NATIVE
+	P5Blood_Update(m_fFrameTime);	// M-P5-24
+#endif
 
 	// M-P7-10: the second screen
 	P7Panel_Update(m_fFrameTime);
@@ -6911,6 +6918,9 @@ void CGameClientShell::FirstUpdate()
 	P5_OnWorldStarted();
 	P5Lean_Reset();		// M-P5-20
 	P5Bullet_Reset();	// M-P5-21
+#ifdef NOLF_NATIVE
+	P5Blood_Reset();	// M-P5-24
+#endif
 #endif
 }
 

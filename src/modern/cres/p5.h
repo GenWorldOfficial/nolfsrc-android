@@ -28,4 +28,8 @@
 #define IDS_P5_CONTROL_BULLET_TIME      31412
 #define IDS_P5_ACTIONSTRING_BULLET_TIME 31413
 
+// M-P5-24: blood
+#define IDS_P5_BLOOD                    31414
+#define IDS_P5_HELP_BLOOD               31415
+
 #endif // __P5_STRINGS_H__

@@ -24,6 +24,7 @@
 
 #include "stdafx.h"
 #include "cshell/p5_ragdoll.h"
+#include "cshell/p5_blood.h"
 
 #ifdef NOLF_NATIVE
 
@@ -213,6 +214,8 @@ private:
 	void Pose();
 	void Hit(int nNode, const LTVector& vAt, const LTVector& vPush, bool bFirst);
 	void Muscles(float fTime);
+	void Wound(int nNode, const LTVector& vAt, const LTVector& vOut);
+	void Bleed(float fTime);
 	void Feet(float fTime);
 	void Stiffen(float fTime);
 	bool Floor(const LTVector& vAt, float* pY);
@@ -244,6 +247,13 @@ private:
 	int			m_nStep, m_nSteps;		// the foot in the air, or -1; how many steps he has made
 	float		m_fStep;
 	LTVector	m_aGood[NUM_P];			// the last pose that was one
+
+	// M-P5-24: where he bleeds
+	enum { c_nWounds = 5 };
+	struct { int nNode, nPatch; LTVector vAt, vOut; float fAge; } m_aWounds[c_nWounds];
+	int			m_nWounds;
+	float		m_fDrip;
+	bool		m_bPool;
 
 	// the pose it started from, and as it is
 	signed char	m_aIndex[128];			// the model's node -> N_*
@@ -386,6 +396,9 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState)
 		if (!_stricmp(szNode, s_aNodes[i]))
 			nHit = i;
 
+	m_nWounds = 0;
+	m_fDrip = 0.0f;
+	m_bPool = false;
 	m_fStand = m_fStandAll = m_fHold = m_fStep = 0.0f;
 	m_nHand = m_nStep = -1;
 	m_nSteps = 0;
@@ -400,6 +413,32 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState)
 	m_vWay = Unit(m_vWay, vForward * -1.0f);
 
 	bool bHead = nHit == N_HEAD || nHit == N_NECK;
+
+	// M-P5-24: where the bullet went in, and where it came out; what an
+	// explosion does is all over him
+	if (bExplode)
+	{
+		static const int s_aTorn[3] = { N_CHEST, N_PELVIS, N_LEGUL };
+		for (i = 0; i < 3; i++)
+		{
+			LTVector vOut = Unit(LTVector(GetRandom(-1.0f, 1.0f), 0.3f, GetRandom(-1.0f, 1.0f)), LTVector(0, 1, 0));
+			Wound(s_aTorn[i], m_aNodePos[s_aTorn[i]] + vOut * 6.0f, vOut);
+			P5Blood_Hit(m_aNodePos[s_aTorn[i]], vOut, true);
+		}
+	}
+	else
+	{
+		LTVector vMid = m_aNodePos[nHit];
+		float    fDeep = 3.0f;
+		for (i = c_nParts - 1; i >= 0; i--)
+			if (s_aParts[i].nNode == nHit)
+			{
+				vMid = (m_aPos[s_aParts[i].a] + m_aPos[s_aParts[i].b]) * 0.5f;
+				fDeep = s_aParts[i].fRadius * 0.75f;
+			}
+		Wound(nHit, vMid - m_vWay * fDeep, m_vWay * -1.0f);
+		Wound(nHit, vMid + m_vWay * fDeep, m_vWay);
+	}
 	if (!bExplode && s_vtMuscles.GetFloat() > 0.0f)
 	{
 		bool  bLeg = nHit >= N_LEGUL && nHit <= N_LEGLR || nHit == N_FOOTL || nHit == N_FOOTR || nHit == N_LEGPL || nHit == N_LEGPR;
@@ -437,6 +476,7 @@ void CP5Ragdoll::Update(float fTime)
 	int      i, nSteps;
 
 	g_pLTClient->GetObjectPos(m_hBody, &vObject);
+	Bleed(fTime);
 	if (m_bDone)
 	{
 		// (the server's body comes to where it lies first)
@@ -634,6 +674,60 @@ void CP5Ragdoll::Hit(int nNode, const LTVector& vAt, const LTVector& vPush, bool
 	m_nHand = nNode == N_ARMUL || nNode == N_ARMLL || nNode == N_HANDL || nNode == N_CLAVL ? P_HANDR : P_HANDL;
 	if (nNode == N_LEGLL || nNode == N_LEGLR || nNode == N_FOOTL || nNode == N_FOOTR || nNode == N_HEAD || nNode == N_NECK)
 		m_nHand = -1;		// (out of reach)
+}
+
+// M-P5-24: another place he bleeds from; the oldest dries when there are too many
+void CP5Ragdoll::Wound(int nNode, const LTVector& vAt, const LTVector& vOut)
+{
+	const Mat3& r = m_aNodeRot[nNode];
+	float       fScale = Dot(r.x, r.x);
+	int         n = m_nWounds % c_nWounds;
+
+	if (fScale < 0.0001f)
+		return;
+	m_nWounds++;
+	m_aWounds[n].nNode = nNode;
+	m_aWounds[n].nPatch = P5Blood_NewPatch();
+	m_aWounds[n].vAt = r.Transposed().Mul(vAt - m_aNodePos[nNode]) * (1.0f / fScale);
+	m_aWounds[n].vOut = r.Transposed().Mul(vOut) * (1.0f / fScale);
+	m_aWounds[n].fAge = 0.0f;
+}
+
+void CP5Ragdoll::Bleed(float fTime)
+{
+	if (P5Blood_Amount() <= 0.0f)
+		return;
+
+	m_fDrip -= fTime;
+	for (int i = 0; i < m_nWounds && i < c_nWounds; i++)
+	{
+		const Mat3& r = m_aNodeRot[m_aWounds[i].nNode];
+		LTVector    vAt = m_aNodePos[m_aWounds[i].nNode] + r.Mul(m_aWounds[i].vAt);
+		float       fWas = m_aWounds[i].fAge, fAge = m_aWounds[i].fAge += fTime;
+
+		// the cloth soaks, for as long as he can be seen to lie there
+		P5Blood_Patch(m_aWounds[i].nPatch, vAt, 0.8f + 1.5f * (fAge < 2.5f ? fAge / 2.5f : 1.0f));
+
+		// it comes with the heart's beat, weaker each time
+		const float c_fBleeds = 4.5f;
+		if (fAge < c_fBleeds && (int)(fWas * 28.0f) != (int)(fAge * 28.0f))
+		{
+			float fBeat = (float)sin(fAge * 11.0f + i * 1.3f);
+			if (fBeat > 0.0f)
+				P5Blood_Spurt(vAt, Unit(r.Mul(m_aWounds[i].vOut), LTVector(0, 1, 0)), fBeat * (1.0f - fAge / c_fBleeds));
+		}
+		if (m_fDrip <= 0.0f && fAge < c_fBleeds)
+		{
+			P5Blood_Drip(vAt);
+			m_fDrip = GetRandom(0.12f, 0.3f);
+		}
+	}
+
+	if (m_bDone && !m_bPool && m_nWounds)
+	{
+		m_bPool = true;
+		P5Blood_Pool(m_aNodePos[m_aWounds[0].nNode]);
+	}
 }
 
 void CP5Ragdoll::Muscles(float fTime)
@@ -886,6 +980,8 @@ void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange,
 	LTVector vWound = m_vWound;
 
 	Hit(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.7f), vDir * f, false);
+	Wound(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.75f), vDir * -1.0f);
+	P5Blood_Hit(vAt, vDir, true);
 	if (bStood)
 	{
 		// each takes from what he has left, one in the head all of it
