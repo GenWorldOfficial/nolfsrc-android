@@ -1,3 +1,184 @@
+# No One Lives Forever for Android, Windows and Linux
+
+The spy shooter of 2000, running **natively** on Android handhelds and phones,
+on 64-bit Windows, and on Linux and the Steam Deck. No emulator, no Wine. On top
+of the original game it adds full controller, touch and gyro controls, a second
+screen for the AYN Thor, bullet time, leaning, ragdolls and more.
+
+> **This add-on is not made by or supported by Monolith Productions, or any of its
+> affiliates and subsidiaries.**
+>
+> **No game files are included.** You need your own copy of *The Operative: No One
+> Lives Forever*, Game of the Year Edition. All rights to the game are reserved to
+> their holders: see [Rights](#rights).
+
+**[Download the latest release](https://github.com/GenWorldOfficial/nolfsrc-android/releases/latest)**
+
+| You have | Take this file |
+|---|---|
+| An Android 13 or newer phone or handheld (64-bit) | `NOLF-Android.apk` |
+| Windows 10 or 11 (64-bit) | `NOLF-Windows-Setup.exe` |
+| A Steam Deck or a 64-bit Linux PC | `NOLF-Linux-Installer.run` |
+
+## Install
+
+First find **your game folder**: the one your copy of the game is installed in, with
+`NOLF.REZ` in it (about 600 MB). Your game folder is only ever copied, never changed.
+
+### Android
+
+1. On your PC, copy your whole game folder to the device: to its storage or SD card,
+   at the top, named `NOLF`. (`Download`, `Games` and `ROMs` work too, as long as
+   the folder's name has "NOLF" in it.)
+2. Download `NOLF-Android.apk` on the device and open it. If Android asks, allow your
+   browser or file app to install apps.
+3. Start **No One Lives Forever**. It asks once for access to files: press **Open
+   settings**, turn the access on, and go back.
+4. The game finds the folder and starts. If it does not, press **Choose the folder**
+   and show it where the folder is.
+
+To update, install the new APK over the old one. Saves stay in the `NOLF` folder.
+
+A second icon, **NOLF Controller**, shows what your controller sends, lets you choose
+the right stick by hand, and turns the frame-rate numbers and the second screen on
+and off.
+
+### Windows
+
+1. Run `NOLF-Windows-Setup.exe`. It is not signed, so Windows may show "Windows
+   protected your PC": press **More info**, then **Run anyway**.
+2. Choose your game folder, then where to install. It needs about 1.1 GB and no
+   administrator.
+3. Start **No One Lives Forever (unofficial)** from the desktop or the Start menu.
+
+It needs a graphics driver with OpenGL ES 3 or OpenGL 4.3, which those for any
+graphics card of the last ten years or so have.
+
+### Steam Deck and Linux
+
+1. On the Steam Deck, hold the power button and choose **Switch to Desktop**. Copy your
+   game folder to it (a USB stick or SD card is fine).
+2. Download `NOLF-Linux-Installer.run`. Right-click it, **Properties >
+   Permissions**, and turn on **Is executable**. Then double-click it and choose
+   **Execute**.
+3. Choose your game folder. It installs to `Games/NOLF` in your home folder.
+4. On the Steam Deck, say yes to **Add it to Steam**, and find it in Gaming Mode under
+   **Non-Steam**. If you are not asked: in Steam, **Games > Add a Non-Steam Game**
+   and choose No One Lives Forever. Do **not** turn on Proton for it: it is a Linux
+   program.
+
+Or in a terminal:
+
+```sh
+bash NOLF-Linux-Installer.run --game "/path/to/your/NOLF folder"
+```
+
+It needs a system from 2022 or newer (glibc 2.35: SteamOS 3.5, Ubuntu 22.04, Fedora 36,
+Debian 12 and up).
+
+## Controls
+
+| | Controller | Keyboard and mouse |
+|---|---|---|
+| Move, look | left stick, right stick | W A S D, mouse |
+| Fire | right trigger | left button |
+| Zoom | left trigger | middle button |
+| Use, search, open | X | E, right button |
+| Jump, duck | A, B | Space, C |
+| Reload | Y | R |
+| Next, previous weapon | right bumper, left bumper | wheel, 1 to 0 |
+| **Lean** left, right | click the left stick, the right stick | Q, G |
+| **Bullet time** | D-pad right | V |
+| Other ammunition, holster, light | D-pad up, down, left | Ctrl, H, L |
+| Objectives, menu | Back, Start | O, Esc |
+| Quick save, quick load | | F6, F9 |
+
+Everything can be changed in **Options > Controls**. A config you bring along keeps the
+keys you had.
+
+- **Touch:** put a finger on the screen and the touch controls appear. A controller's
+  button puts them away.
+- **Gyro (Android):** turning the device aims, always, beside the right stick. Speed and
+  an off switch are in Options > Controls > Controller.
+- **Second screen (AYN Thor):** health, armour, weapons, a row of weapon keys, holster,
+  objectives, quick save and load, all by touch.
+
+## What is new
+
+**The port**
+
+- The game's own code, compiled for 64-bit ARM and 64-bit PCs. It keeps the original's
+  data layouts, so old saved games load.
+- An OpenGL ES 3 renderer made for phone graphics chips: 60 frames a second at
+  1920x1080 on a Snapdragon 8 Gen 2 (AYN Thor).
+- The game's adaptive music, composed as it plays, on a player written for this port:
+  the original needed Windows' DirectMusic.
+- Sound, movies, saves, wide screens, and text that grows with the screen.
+
+**The game**
+
+- **Bullet time:** the world slows down, you aim at full speed. A meter refills it.
+- **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
+  ragdolls: shots, explosions and your feet still move them.
+- **Leaning** around corners, as in Rainbow Six Siege.
+- **Blood:** mist, spray and pools. It follows the game's own Gore setting.
+- Many of the original's bugs fixed, from [nolfsrc](https://github.com/nolffan/nolfsrc)'s
+  modern build ([changelog](https://github.com/GenWorldOfficial/nolfsrc-android/blob/android-port/CHANGELOG.md)).
+
+Any of it can be turned off or tuned:
+[the list of settings](https://github.com/GenWorldOfficial/nolfsrc-android/blob/android-port/docs/VARIABLES.md).
+
+## What has been tested
+
+| | |
+|---|---|
+| Android | Played on an AYN Thor (Snapdragon 8 Gen 2, Android 13). Other devices: not yet tried. |
+| Windows | New. Tested on Linux with Wine: menus, seven levels, saving and loading. **Not yet tried on a Windows PC.** |
+| Linux | Played on a PC. **Not yet tried on a Steam Deck.** |
+
+The Game of the Year Edition is what it is made for. Leaning, bullet time and ragdolls are
+for single player.
+
+If it stops working, the file **`nolf.log`** in the game's folder says where. Keep it with
+your report.
+
+## Building it
+
+The code is in the [`android-port`](https://github.com/GenWorldOfficial/nolfsrc-android/tree/android-port)
+branch. How it works: [`docs/ANDROID.md`](https://github.com/GenWorldOfficial/nolfsrc-android/blob/android-port/docs/ANDROID.md)
+and [`native/README.md`](https://github.com/GenWorldOfficial/nolfsrc-android/blob/android-port/native/README.md).
+The scripts are `native/android/build.sh`, `native/linux/build.sh` and
+`native/windows/build.sh`; the installers are in `packaging/`.
+
+## Rights
+
+**All rights reserved to the respective rights holders.**
+
+- *The Operative: No One Lives Forever*, its name, logo, story, characters, art, sound,
+  music, text and source code belong to their owners. The game was developed by **Monolith
+  Productions** and published by **Fox Interactive** and **Sierra Entertainment**. This
+  project claims none of it and gives no licence to any of it.
+- The game's code is built from Monolith's *No One Lives Forever Source Code v1.003*
+  (2001), under the terms in [`src/MONOLITH-README.txt`](src/MONOLITH-README.txt),
+  section IV.
+- The engine is the reconstruction by [nolffan/nolfsrc](https://github.com/nolffan/nolfsrc),
+  which this is a fork of. Thank you to everyone who worked on it.
+- SDL 2 (zlib licence), FFmpeg's Bink decoders (LGPL 2.1 or later), minimp3 (CC0) and zlib
+  belong to their authors.
+- All other names and trademarks belong to their owners, and are used only to say what this
+  works with.
+
+This is a free fan project, made by [GenWorldOfficial](https://github.com/GenWorldOfficial).
+It is not for sale, and must not be sold. The full notice is
+[`NOTICE.txt`](NOTICE.txt); what is whose, file by file, is in
+[`docs/LICENSE-NOTES.md`](docs/LICENSE-NOTES.md). If you hold rights in any of this and want
+something changed or taken down, please write to GenWorldOfficial on GitHub.
+
+---
+
+*Below is the README of the project this is built on, [nolfsrc](https://github.com/nolffan/nolfsrc).
+Its own releases and instructions are for its Windows build, not for the downloads above.*
+
 # No One Lives Forever, built from source
 
 Source code and a build for **The Operative: No One Lives Forever** (Game of

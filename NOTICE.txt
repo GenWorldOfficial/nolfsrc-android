@@ -1,0 +1,54 @@
+NO ONE LIVES FOREVER - UNOFFICIAL ANDROID, WINDOWS AND LINUX BUILDS
+nolfsrc-android, https://github.com/GenWorldOfficial/nolfsrc-android
+
+This add-on is not made by or supported by Monolith Productions, or any of its
+affiliates and subsidiaries.
+
+It is a free, non-commercial fan project. It must not be sold. It is not
+affiliated with, endorsed by or sponsored by any of the companies named below.
+
+NO GAME DATA IS INCLUDED. You need your own copy of "The Operative: No One Lives
+Forever", Game of the Year Edition. Please do not ask for game files, or share
+them, here.
+
+ALL RIGHTS RESERVED TO THE RIGHTS HOLDERS
+
+"The Operative: No One Lives Forever", its name, logo, story, characters, art,
+sound, music, text and source code are the property of their respective owners.
+The game was developed by Monolith Productions and published by Fox Interactive
+and Sierra Entertainment. All rights in it are reserved to them and to whoever
+holds those rights today. Nothing in this project claims, transfers or licenses
+any of those rights.
+
+"LithTech" and "Monolith" are trademarks of their respective owners. "Android",
+"Windows", "Linux", "Steam", "Steam Deck", "Snapdragon", "Adreno", "AYN" and other
+names belong to their respective owners, and are used here only to say what this
+works with.
+
+WHAT THE PROGRAMS ARE MADE OF
+
+  The game's code       Monolith Productions, "No One Lives Forever Source Code
+                        v1.003" (2001), changed. Under Monolith's end-user licence
+                        for that release: src/MONOLITH-README.txt, section IV.
+  Shared libraries      partly adapted from Monolith's public source release for
+                        "No One Lives Forever 2", under that release's terms.
+  The engine            a reconstruction by the nolfsrc project
+                        (https://github.com/nolffan/nolfsrc). No licence declared.
+  The native versions   changes and additions by GenWorldOfficial and nolfsrc's
+                        contributors. No licence declared.
+  SDL 2                 (C) Sam Lantinga and others. zlib licence.
+  FFmpeg                its Bink movie decoders only. (C) the FFmpeg developers.
+                        LGPL 2.1 or later. Source: https://ffmpeg.org, and how it is
+                        built: native/tools/ffmpeg.sh.
+  minimp3               CC0 (public domain).
+  zlib                  (C) Jean-loup Gailly and Mark Adler. zlib licence.
+  Mingw-w64, libstdc++  in the Windows and Linux programs, under their own licences
+                        (GPL 3 with the GCC runtime library exception; public domain
+                        and MIT-like parts).
+
+docs/LICENSE-NOTES.md in the repository has the details, file by file.
+
+If you hold rights in any of this and want something changed or taken down, please
+write to GenWorldOfficial on GitHub, and it will be dealt with.
+
+The programs are given as they are, with no warranty of any kind.
