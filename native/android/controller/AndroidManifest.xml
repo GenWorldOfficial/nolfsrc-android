@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NOLF Controller as an app of its own, for launchers that show one icon for
+     each app: it opens the game's own screen (org.nolf.game.PadActivity), where
+     the settings are. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.nolf.controller">
+    <queries><package android:name="org.nolf.game" /></queries>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <application android:label="NOLF Controller" android:icon="@drawable/icon" android:hasCode="true">
+        <activity android:name=".OpenActivity" android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

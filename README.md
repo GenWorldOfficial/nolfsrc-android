@@ -42,6 +42,8 @@ To update, install the new APK over the old one. Saves stay in the `NOLF` folder
 A second icon, **NOLF Controller**, shows what your controller sends, lets you choose
 the right stick by hand, and turns the frame-rate numbers and the second screen on
 and off.
+Some launchers show only one icon for each app: then install
+`NOLF-Controller.apk` as well, which opens the same screen.
 
 ### Windows
 

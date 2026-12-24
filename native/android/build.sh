@@ -1,5 +1,6 @@
 #!/bin/bash
-# build.sh -- the Android app: out/android/nolf.apk
+# build.sh -- the Android app: out/android/nolf.apk, and out/android/controller.apk,
+# which only opens the game's controller screen
 #
 #   ANDROID_NDK=<ndk> ANDROID_SDK=<folder with android.jar's platform and the build tools>
 #   SDL2_SOURCE=<SDL2 2.30's source>  [FFMPEG_SOURCE=<FFmpeg's>]  native/android/build.sh [x86_64]
@@ -54,4 +55,17 @@ $TOOLS/aapt2 link -I $PLATFORM/android.jar --manifest native/android/AndroidMani
 (cd $O/apk && zip -q -r $O/unsigned.apk classes.dex lib)
 $TOOLS/zipalign -f 4 $O/unsigned.apk $O/aligned.apk
 $TOOLS/apksigner sign --ks native/android/debug.keystore --ks-pass pass:android --out $O/nolf.apk $O/aligned.apk
-ls -la $O/nolf.apk
+
+# NOLF Controller, for launchers that show one icon for each app
+C=native/android/controller
+rm -rf $O/controller && mkdir -p $O/controller/classes
+javac -nowarn -source 11 -target 11 -classpath $PLATFORM/android.jar -d $O/controller/classes \
+    $(find $C/java -name '*.java') 2>&1 | grep -v "^Note\|warning\|Picked up" || true
+$TOOLS/d8 --release --min-api 30 --lib $PLATFORM/android.jar --output $O/controller $(find $O/controller/classes -name '*.class')
+$TOOLS/aapt2 compile --dir $C/res -o $O/controller/res.zip
+$TOOLS/aapt2 link -I $PLATFORM/android.jar --manifest $C/AndroidManifest.xml --min-sdk-version 30 \
+    --target-sdk-version 34 --version-code 1 --version-name 1.0 -o $O/controller/unsigned.apk $O/controller/res.zip
+(cd $O/controller && zip -q unsigned.apk classes.dex)
+$TOOLS/zipalign -f 4 $O/controller/unsigned.apk $O/controller/aligned.apk
+$TOOLS/apksigner sign --ks native/android/debug.keystore --ks-pass pass:android --out $O/controller.apk $O/controller/aligned.apk
+ls -la $O/nolf.apk $O/controller.apk
