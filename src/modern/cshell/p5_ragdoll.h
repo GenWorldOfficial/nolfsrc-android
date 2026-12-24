@@ -14,6 +14,7 @@ CP5Ragdoll* P5Ragdoll_Rest(HOBJECT hBody, int nBodyState);	// one that lies ther
 void        P5Ragdoll_Blast(const LTVector& vAt, float fRadius);	// an explosion
 void        P5Ragdoll_Update(CP5Ragdoll* pDoll);			// once a frame
 void        P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);	// the player's bullet
+void        P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir);		// M-P5-27: her foot
 void        P5Ragdoll_End(CP5Ragdoll* pDoll);				// the body goes
 
 #endif

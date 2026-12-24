@@ -25,6 +25,7 @@
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_ragdoll.h"
 #include "cshell/p5_blood.h"
+#include "cshell/p5_kick.h"
 #include "cshell/p5_movement.h"
 #include "CMoveMgr.h"
 #include "VehicleMgr.h"
@@ -67,6 +68,7 @@ void P5_OnEngineInitialized()
 #ifdef NOLF_NATIVE
 	P5Ragdoll_Init();	// M-P5-22
 	P5Blood_Init();		// M-P5-24
+	P5Kick_Init();		// M-P5-27
 #endif
 }
 

@@ -57,6 +57,7 @@ the modern build.
 | `LeanToggle` | 1 | 1: one press of Lean left or Lean right leans, the next stands straight; 0: lean while it is held. Game options: "Toggle lean". |
 | `LeanDistance`, `LeanAngle`, `LeanTime` | 32, 15, 0.2 | How far one leans (units), how far the view tilts (degrees), and in how many seconds. |
 | `BulletTimeSpeed`, `BulletTimeLength` | 0.35, 7 | Bullet time (D-pad right, or V): how fast the game goes on, and how many seconds a full meter lasts. |
+| `ReloadKicks`, `KickTime` | 1, 0.8 | Whether Reload kicks when the weapon is full (0: no), and the least seconds between two kicks. |
 | `Ragdolls`, `RagdollForce` | 1, 1 | Bodies fall as they are pushed (0: the original death animations), and how hard. |
 | `RagdollMuscles`, `RagdollWeight` | 1, 1 | How long the dying stagger and hold their wounds (0: they drop at once), and how heavy bodies are. |
 | `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |

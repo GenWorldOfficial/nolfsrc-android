@@ -189,6 +189,8 @@ class CP5Ragdoll
 public:
 	bool Start(HOBJECT hBody, int nBodyState, bool bRest);
 	void Blast(const LTVector& vAt, float fRadius);
+	float Foot(const LTVector& vFrom, const LTVector& vDir);
+	void Boot(const LTVector& vFrom, const LTVector& vDir);
 	void Kick(float fTime);
 	bool Awake() const { return !m_bDone; }
 	void Update(float fTime);
@@ -456,6 +458,14 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	m_fTall = Middle(m_aPos).y - (m_aFoot[0].y + m_aFoot[1].y) * 0.5f;
 	m_vWay = LTVector(vPush.x, 0, vPush.z);
 	m_vWay = Unit(m_vWay, vForward * -1.0f);
+
+	// M-P5-27: a kick makes no wounds, and he goes over the way it sent him
+	if (!_stricmp(szNode, "kick"))
+	{
+		for (i = 0; i < NUM_P; i++)
+			m_aVel[i] = m_aVel[i] + m_vWay * (i >= P_HIPL && i <= P_HEAD ? 135.0f : 45.0f);
+		return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;
+	}
 
 	bool bHead = nHit == N_HEAD || nHit == N_NECK;
 
@@ -1231,6 +1241,44 @@ void CP5Ragdoll::Blast(const LTVector& vAt, float fRadius)
 	Wake(0.8f);
 }
 
+// M-P5-27: how far he is from her who kicks that way, or -1: out of reach
+float CP5Ragdoll::Foot(const LTVector& vFrom, const LTVector& vDir)
+{
+	LTVector vNormal, vPoint, vFlat = Unit(LTVector(vDir.x, 0, vDir.z), LTVector(0, 0, 1));
+	float    fBest = -1.0f;
+
+	for (int i = 0; i < NUM_P; i++)
+	{
+		LTVector v = m_aPos[i] - vFrom;
+		if (v.y < -125.0f || v.y > 40.0f)
+			continue;
+		v.y = 0.0f;
+		float f = Len(v);
+		if (f < 85.0f && (f < 12.0f || Dot(v, vFlat) > f * 0.7f) && (fBest < 0.0f || f < fBest))
+			fBest = f;
+	}
+	return fBest >= 0.0f && Ray(vFrom, m_aPos[P_WAIST], &vNormal, &vPoint) ? -1.0f : fBest;
+}
+
+// A shove, no more: who is dying on his feet goes down, who lies there rolls over.
+void CP5Ragdoll::Boot(const LTVector& vFrom, const LTVector& vDir)
+{
+	LTVector vFlat = Unit(LTVector(vDir.x, 0, vDir.z), LTVector(0, 0, 1));
+	bool     bStood = m_fStand > 0.0f;
+
+	for (int i = 0; i < NUM_P; i++)
+	{
+		LTVector v = m_aPos[i] - vFrom;
+		v.y = 0.0f;
+		float f = 1.0f - Len(v) / 170.0f;
+		f = f < 0.35f ? 0.35f : f;
+		m_aVel[i] = m_aVel[i] + (vFlat * (bStood ? 120.0f : 150.0f) + LTVector(0, bStood ? 0.0f : 85.0f, 0)) * f;
+	}
+	m_vWay = vFlat;
+	m_fStand = m_fHold = 0.0f;
+	Wake(0.25f);
+}
+
 // The player's feet shove what they walk into.
 void CP5Ragdoll::Kick(float fTime)
 {
@@ -1539,6 +1587,25 @@ void P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, f
 {
 	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
 		pDoll->Shot(vFrom, vDir, fRange, fDamage);
+}
+
+// M-P5-27: only the nearest before her
+void P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir)
+{
+	CP5Ragdoll* pBest = LTNULL;
+	float       fBest = 0.0f;
+
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+	{
+		float f = pDoll->Foot(vFrom, vDir);
+		if (f >= 0.0f && (!pBest || f < fBest))
+		{
+			pBest = pDoll;
+			fBest = f;
+		}
+	}
+	if (pBest)
+		pBest->Boot(vFrom, vDir);
 }
 
 void P5Ragdoll_End(CP5Ragdoll* pDoll)

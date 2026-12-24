@@ -3,6 +3,7 @@
 #include "stdafx.h"
 #include "AIHuman.h"
 #include "AIHumanState.h"
+#include "object/p5_kick.h"
 #include "AIHumanStrategy.h"
 #include "AITarget.h"
 #include "Alarm.h"
@@ -747,6 +748,27 @@ void CAIHumanStateUnconscious::Constructor()
 	m_fUnconsciousTime = 15.0f;
 }
 
+#ifdef NOLF_NATIVE
+// M-P5-27: he falls as those do who are shot, and lies there a moment
+void CAIHumanStateUnconscious::SetKicked(LTBOOL bFront)
+{
+	const LTFLOAT fPace = 1.7f, fFall = (bFront ? 2.5f : 1.93f) / fPace;
+
+	m_bAware = bFront ? kKicked : kKickedFromBehind;
+	m_fUnconsciousTime = fFall + c_fP5KickDown;
+	m_fRegainConsciousnessTime = g_pLTServer->GetTime() + m_fUnconsciousTime;
+	GetAI()->SetBlinking(LTTRUE);
+	GetAI()->PlayKicked(bFront ? "DT" : "DTB", fPace, fFall, LTTRUE);
+}
+
+void CAIHumanStateStunned::SetKicked(LTFLOAT fTime)
+{
+	m_bKicked = LTTRUE;
+	m_fElapsedTime = 15.0f - fTime;
+	GetAI()->PlayKicked("St-StSt", 2.0f, fTime, LTFALSE);
+}
+#endif
+
 void CAIHumanStateUnconscious::Destructor()
 {
 	super::Destructor();
@@ -819,6 +841,13 @@ void CAIHumanStateUnconscious::Update()
 	{
 		case eStateConscious:
 		{
+#ifdef NOLF_NATIVE
+			if ( IsKicked() )
+			{
+				GetAI()->ChangeState("ATTACK");
+				break;
+			}
+#endif
 			if ( m_bAware )
 			{
 				SearchOr("AWARE");
@@ -832,6 +861,16 @@ void CAIHumanStateUnconscious::Update()
 
 		case eStateRegainingConsciousness:
 		{
+#ifdef NOLF_NATIVE
+			if ( IsKicked() )
+			{
+				if ( GetAnimationContext()->IsSpecialDone() || g_pLTServer->GetTime() > m_fRegainConsciousnessTime + 6.5f )
+				{
+					m_eState = eStateConscious;
+				}
+				break;
+			}
+#endif
 			if ( GetAnimationContext()->IsPropSet(aniStand) )
 			{
 				m_eState = eStateConscious;
@@ -844,6 +883,16 @@ void CAIHumanStateUnconscious::Update()
 			if ( g_pLTServer->GetTime() > m_fRegainConsciousnessTime )
 			{
 				m_eState = eStateRegainingConsciousness;
+#ifdef NOLF_NATIVE
+				if ( IsKicked() )
+				{
+					// (each begins about as the fall ended: on his back, or not)
+					if ( m_bAware == kKicked )
+						GetAI()->PlayKicked("PrUn-St", 2.8f, 6.0f / 2.8f, LTFALSE);
+					else
+						GetAI()->PlayKicked("CrPn-St", 1.3f, 2.0f / 1.3f, LTFALSE);
+				}
+#endif
 			}
 		}
 		break;
@@ -855,6 +904,14 @@ void CAIHumanStateUnconscious::Update()
 void CAIHumanStateUnconscious::UpdateAnimation()
 {
 	super::UpdateAnimation();
+
+#ifdef NOLF_NATIVE
+	if ( IsKicked() )
+	{
+		GetAI()->GetAnimationContext()->SetProp(aniStand);
+		return;
+	}
+#endif
 
 	switch ( m_eState )
 	{
@@ -887,6 +944,14 @@ void CAIHumanStateUnconscious::Load(HMESSAGEREAD hRead)
 
 HMODELANIM CAIHumanStateUnconscious::GetDeathAni(LTBOOL bFront)
 {
+#ifdef NOLF_NATIVE
+	if ( IsKicked() )
+	{
+		return m_eState != eStateUnconscious ? INVALID_MODEL_ANIM :
+			g_pLTServer->GetAnimIndex(GetAI()->GetObject(), (char*)(m_bAware == kKicked ? "PrUn" : "PrCr"));
+	}
+#endif
+
 	if ( !GetAnimationContext() || !GetAnimationContext()->IsPropSet(aniUnconscious) )
 	{
 		return INVALID_MODEL_ANIM;
@@ -916,6 +981,9 @@ void CAIHumanStateStunned::Constructor()
 	super::Constructor();
 
 	m_fYellTimer = 0.0f;
+#ifdef NOLF_NATIVE
+	m_bKicked = LTFALSE;
+#endif
 }
 
 void CAIHumanStateStunned::Destructor()
@@ -968,7 +1036,11 @@ void CAIHumanStateStunned::Update()
 		GetAI()->KillDlgSnd();
 	}
 
+#ifdef NOLF_NATIVE
+	if ( m_fElapsedTime > (m_bKicked ? 15.0f : LOWER_BY_DIFFICULTY(15.0f)) )
+#else
 	if ( m_fElapsedTime > LOWER_BY_DIFFICULTY(15.0f) )
+#endif
 	{
 		GetAI()->ChangeState("ATTACK");
 		return;
@@ -991,6 +1063,9 @@ void CAIHumanStateStunned::UpdateAnimation()
 	super::UpdateAnimation();
 
 	GetAI()->GetAnimationContext()->SetProp(aniStand);
+#ifdef NOLF_NATIVE
+	if ( m_bKicked ) return;
+#endif
 	GetAI()->GetAnimationContext()->SetProp(aniStunned);
 }
 

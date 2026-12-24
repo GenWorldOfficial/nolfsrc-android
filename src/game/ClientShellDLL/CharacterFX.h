@@ -38,6 +38,10 @@ class CCharacterFX : public CSpecialFX
             m_pHearts               = LTNULL;
             m_pLaser                = LTNULL;
 			m_fNextBubbleTime		= -1.0f;
+#ifdef NOLF_NATIVE
+			m_fPace = 1.0f;
+			m_fPaceEnds = -100.0f;
+#endif
 			m_fNextCigaretteTime	= -1.0f;
 			m_fNextSmokepuffTime	= -1.0f;
 			m_fNextZzzTime			= -1.0f;
@@ -184,6 +188,10 @@ class CCharacterFX : public CSpecialFX
 		BSCREATESTRUCT		m_scalecs;
 
 		CLaserBeam*			m_pLaser;			// Laser fx
+#ifdef NOLF_NATIVE
+		LTFLOAT				m_fPace;			// M-P5-27: how fast it animates
+		LTFLOAT				m_fPaceEnds;		// and until when
+#endif
         LTFLOAT             m_fNextBubbleTime;
         LTFLOAT             m_fNextHeartTime;
         LTFLOAT             m_fNextCigaretteTime;

@@ -12,6 +12,7 @@
 
 #include "stdafx.h"
 #include "CharacterFX.h"
+#include "P5Pace.h"
 #include "GameClientShell.h"
 #include "ParticleTrailFX.h"
 #include "SmokeFX.h"
@@ -316,6 +317,12 @@ LTBOOL CCharacterFX::Update()
 	}
 
     g_pLTClient->SetObjectFlags(m_hServerObject, dwFlags);
+
+#ifdef NOLF_NATIVE
+	// M-P5-27
+	if ( g_pLTClient->GetTime() < m_fPaceEnds )
+		P5Kick_Hurry(m_hServerObject, m_fPace, g_pLTClient->GetFrameTime());
+#endif
 
 	// Update
 
@@ -2100,6 +2107,15 @@ LTBOOL CCharacterFX::OnServerMessage(HMESSAGEREAD hMessage)
 			HandleTauntMsg(hMessage);
 		}
 		break;
+
+#ifdef NOLF_NATIVE
+		case CFX_PACE_MSG:		// M-P5-27
+		{
+			m_fPace = g_pLTClient->ReadFromMessageFloat(hMessage);
+			m_fPaceEnds = g_pLTClient->GetTime() + g_pLTClient->ReadFromMessageFloat(hMessage);
+		}
+		break;
+#endif
 
 		case CFX_RESET_TRACKER:
 		{

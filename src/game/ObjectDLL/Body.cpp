@@ -512,6 +512,10 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		const char* pHit = eHit != eModelNodeInvalid && m_eDamageType != DT_EXPLODE ?
 			g_pModelButeMgr->GetSkeletonNodeName(m_eModelSkeleton, eHit) : LTNULL;
 
+		// M-P5-27: or whether it was her foot
+		if (m_eDamageType == DT_UNSPECIFIED && pDest->GetLastDamager() && IsPlayer(pDest->GetLastDamager()))
+			pHit = "kick";
+
 		m_nRagdoll = plat_RagdollNote(&vBodyPos.x, &m_vDeathDir.x, pHit);
 	}
 #endif

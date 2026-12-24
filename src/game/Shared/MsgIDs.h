@@ -192,6 +192,8 @@
 #ifdef NOLFSRC_MODERN
 // M-P5-20: how far the player's head is out, leaning (a vector); single player
 #define CP_LEAN						20
+// M-P5-27: the player kicks (the way she looks, a vector); single player
+#define CP_KICK						21
 #endif
 
 // Client update flags

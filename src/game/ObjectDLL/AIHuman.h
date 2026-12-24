@@ -9,6 +9,8 @@
 #include "AINudge.h"
 #include "AIBrain.h"
 
+class CPlayerObj;
+
 class CAIHuman : public CAI
 {
 	public : // Public methods
@@ -102,6 +104,15 @@ class CAIHuman : public CAI
 
 		void SetCanShortRecoil(LTBOOL bCanShortRecoil) { m_bCanShortRecoil = bCanShortRecoil; }
 		LTBOOL CanShortRecoil() const { return m_bCanShortRecoil; }
+
+#ifdef NOLF_NATIVE
+		// M-P5-27 (object/p5_kick.cpp)
+
+		LTBOOL Kick(CPlayerObj* pPlayer, const LTVector& vDir);
+		LTBOOL WasStaggered();
+		LTBOOL IsKickedDown();
+		void PlayKicked(const char* pAni, LTFLOAT fPace, LTFLOAT fTime, LTBOOL bStay);
+#endif
 
 		// Holster
 
@@ -202,6 +213,19 @@ class CAIHuman : public CAI
 		LTBOOL		m_bLongRecoiling;			// Are we doing a long recoil?
 
 		LTBOOL		m_bCanShortRecoil;			// Can we do short recoils?
+
+#ifdef NOLF_NATIVE
+		// M-P5-27 (not saved)
+
+		void		Hurt(const DamageStruct& damage);
+		void		UpdateKick();
+
+		LTVector	m_vKick;					// How fast a kick sends us back
+		LTFLOAT		m_fPace;					// How fast that animates
+		LTFLOAT		m_fPaceEnds;				// And until when
+		LTFLOAT		m_afHurt[2];				// When we were hit, the last two times
+		LTBOOL		m_bKicking;					// This damage is a kick's
+#endif
 
 		// Commands
 

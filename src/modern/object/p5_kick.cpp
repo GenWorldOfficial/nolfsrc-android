@@ -1,0 +1,279 @@
+// ----------------------------------------------------------------------- //
+//
+// MODULE  : p5_kick.cpp
+//
+// PURPOSE : Package P5 (MODERN.md), M-P5-27: what the player's kick meets
+//           (the client's side is cshell/p5_kick.cpp).
+//
+//           An enemy who stands firm stumbles back a step or two in the
+//           animation of the stunned.  One who is staggering already, from
+//           two hits within two seconds, a kick or a stun, goes down and
+//           gets up again, in the animations of the sleeping gas's victims.
+//           It hurts little.  He does not go through walls or over edges.
+//
+// ----------------------------------------------------------------------- //
+
+#include "stdafx.h"
+
+#ifdef NOLF_NATIVE
+
+#include "PlayerObj.h"
+#include "AIHuman.h"
+#include "AIVolumeMgr.h"
+#include "CharacterMgr.h"
+#include "CharacterAlignment.h"
+#include "ServerUtilities.h"
+#include "ServerSoundMgr.h"
+#include "object/p5_kick.h"
+#include "P5Pace.h"
+#include "SFXMsgIds.h"
+
+#include <math.h>
+
+static const LTFLOAT c_fReach  = 100.0f;	// middle to middle; two who touch are 48 apart
+static const LTFLOAT c_fAcross = 0.7f;		// cosine: how far to the side
+
+static void Thud(LTVector vPos, LTBOOL bHard)
+{
+	char* pName = (char*)(bHard ? "Guns\\Snd\\impacts\\hand\\wood\\impact1.wav" : "Guns\\Snd\\impacts\\hand\\gen\\impact1.wav");
+	g_pServerSoundMgr->PlaySoundFromPos(vPos, pName, 800.0f, SOUNDPRIORITY_MISC_HIGH);
+}
+
+static LTBOOL NoPeople(HOBJECT hObj, void* pUserData)
+{
+	return hObj != (HOBJECT)pUserData && !IsCharacter(hObj) && !IsCharacterHitBox(hObj);
+}
+
+static LTBOOL IsBlocked(HOBJECT hPlayer, const LTVector& vFrom, const LTVector& vTo, IntersectInfo* pInfo)
+{
+	IntersectQuery query;
+
+	query.m_From = vFrom;
+	query.m_To = vTo;
+	query.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
+	query.m_FilterFn = NoPeople;
+	query.m_pUserData = hPlayer;
+	return g_pLTServer->IntersectSegment(&query, pInfo);
+}
+
+void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
+{
+	LTVector      vPos, vFlat(vDir.x, 0.0f, vDir.z);
+	IntersectInfo info;
+	HOBJECT       hObj = LTNULL, hBest = LTNULL;
+	LTFLOAT       fBest = c_fReach, fMag = vDir.Mag();
+
+	// (a NaN fails too)
+	if (!pPlayer || !(fMag > 0.5f && fMag < 2.0f) || pPlayer->IsDead())
+		return;
+	if (vFlat.Mag() < 0.05f)
+		return;
+	vFlat.Norm();
+	vDir *= 1.0f / fMag;
+	g_pLTServer->GetObjectPos(pPlayer->m_hObject, &vPos);
+
+	while ((hObj = g_pLTServer->GetNextObject(hObj)) != LTNULL)
+	{
+		if (hObj == pPlayer->m_hObject || g_pLTServer->GetObjectType(hObj) != OT_MODEL || !IsKindOf(hObj, "CAI"))
+			continue;
+
+		LTVector vAt, vWay;
+		g_pLTServer->GetObjectPos(hObj, &vAt);
+		vWay = vAt - vPos;
+		if (fabs(vWay.y) > 60.0f)
+			continue;
+		vWay.y = 0.0f;
+		LTFLOAT fFar = vWay.Mag();
+		if (fFar >= fBest || (fFar > 1.0f && vWay.Dot(vFlat) < fFar * c_fAcross) || IsBlocked(pPlayer->m_hObject, vPos, vAt, &info))
+			continue;
+		fBest = fFar;
+		hBest = hObj;
+	}
+
+	if (hBest)
+	{
+		LTVector vAt;
+		CAI*     pAI = (CAI*)g_pLTServer->HandleToObject(hBest);
+
+		g_pLTServer->GetObjectPos(hBest, &vAt);
+		if (IsKindOf(hBest, "CAIHuman"))
+		{
+			if (((CAIHuman*)pAI)->Kick(pPlayer, vFlat))
+				Thud(vAt, LTFALSE);
+		}
+		else if (GetAlignement(pPlayer->GetCharacterClass(), pAI->GetCharacterClass()) == HATE)
+		{
+			DamageStruct damage;
+			damage.eType = DT_UNSPECIFIED;
+			damage.fDamage = c_fP5KickDamage;
+			damage.hDamager = pPlayer->m_hObject;
+			damage.vDir = vFlat;
+			damage.DoDamage(pPlayer, hBest);
+			Thud(vAt, LTFALSE);
+		}
+		return;
+	}
+
+	// Nobody there: the wall, or what else is before her.  Glass and crates
+	// take it as they do the chop.
+	LTVector vFoot = vPos + LTVector(0.0f, 10.0f, 0.0f);
+	if (IsBlocked(pPlayer->m_hObject, vFoot, vFoot + vDir * 80.0f, &info))
+	{
+		Thud(info.m_Point, LTTRUE);
+		if (info.m_hObject && !IsMainWorld(info.m_hObject))
+		{
+			DamageStruct damage;
+			damage.eType = DT_MELEE;
+			damage.fDamage = 25.0f;
+			damage.hDamager = pPlayer->m_hObject;
+			damage.vDir = vDir;
+			damage.DoDamage(pPlayer, info.m_hObject);
+		}
+	}
+}
+
+// ----------------------------------------------------------------------- //
+//	The one who is kicked
+
+LTBOOL CAIHuman::Kick(CPlayerObj* pPlayer, const LTVector& vDir)
+{
+	CAIHumanState::AIHumanStateType eState;
+
+	if (!m_pHumanState || !GetAnimationContext() || m_damage.IsDead() || !m_damage.GetCanDamage() ||
+		IsControlledByCinematicTrigger() || m_pHumanState->DelayChangeState() ||
+		GetAlignement(pPlayer->GetCharacterClass(), GetCharacterClass()) != HATE)
+		return LTFALSE;
+
+	LTBOOL bStaggered = WasStaggered();
+	eState = m_pHumanState->GetType();
+
+	DamageStruct damage;
+	damage.eType = DT_UNSPECIFIED;
+	damage.fDamage = c_fP5KickDamage;
+	damage.hDamager = pPlayer->m_hObject;
+	damage.vDir = vDir;
+	m_bKicking = LTTRUE;
+	damage.DoDamage(pPlayer, m_hObject);
+	m_bKicking = LTFALSE;
+
+	// Who lies there stays there; and there are those who do not stumble:
+	// the two with fights of their own, and whoever flies, drives or dives
+	if (m_damage.IsDead() || !m_pHumanState || IsScuba() || IsParatrooper())
+		return LTTRUE;
+	switch (eState)
+	{
+		case CAIHumanState::eStateUnconscious :
+		case CAIHumanState::eStateParaDive :
+		case CAIHumanState::eStateParaShoot :
+		case CAIHumanState::eStateParaDie :
+		case CAIHumanState::eStateParaEscape :
+		case CAIHumanState::eStateHeliAttack :
+		case CAIHumanState::eStateScotBox :
+		case CAIHumanState::eStateScotWin :
+		case CAIHumanState::eStateIngeSing :
+			return LTTRUE;
+	}
+	if (m_damage.IsCantDamageType(DT_STUN))
+		return LTTRUE;
+
+	Target(pPlayer->m_hObject);
+	m_afHurt[0] = m_afHurt[1] = -100.0f;
+	m_vKick = vDir * (bStaggered ? c_fP5KickSpeed * 0.7f : c_fP5KickSpeed);
+
+	if (bStaggered)
+	{
+		SetState(CAIHumanState::eStateUnconscious);
+		if (m_pHumanState)
+			((CAIHumanStateUnconscious*)m_pHumanState)->SetKicked(HitFromFront(vDir));
+	}
+	else
+	{
+		SetState(CAIHumanState::eStateStunned);
+		if (m_pHumanState)
+			((CAIHumanStateStunned*)m_pHumanState)->SetKicked(c_fP5KickStumble);
+	}
+	return LTTRUE;
+}
+
+// He is off his balance: hit twice within a short time, or stunned.
+LTBOOL CAIHuman::WasStaggered()
+{
+	return (m_pHumanState && m_pHumanState->GetType() == CAIHumanState::eStateStunned) ||
+		g_pLTServer->GetTime() - m_afHurt[0] < c_fP5KickHits;
+}
+
+// A bullet has hit him.  What comes at the same moment, as shot does, is one.
+void CAIHuman::Hurt(const DamageStruct& damage)
+{
+	LTFLOAT fNow = g_pLTServer->GetTime();
+
+	if (m_bKicking || damage.fDamage <= 0.0f || !damage.hDamager || !IsPlayer(damage.hDamager) || fNow - m_afHurt[1] < 0.03f)
+		return;
+	m_afHurt[0] = m_afHurt[1];
+	m_afHurt[1] = fNow;
+}
+
+LTBOOL CAIHuman::IsKickedDown()
+{
+	return m_pHumanState && m_pHumanState->GetType() == CAIHumanState::eStateUnconscious &&
+		((CAIHumanStateUnconscious*)m_pHumanState)->IsKicked();
+}
+
+// The original's animations for this take their time: they run faster for so
+// many seconds, here and, since each side counts for itself, on the client.
+void CAIHuman::PlayKicked(const char* pAni, LTFLOAT fPace, LTFLOAT fTime, LTBOOL bStay)
+{
+	GetAnimationContext()->SetSpecial(pAni);
+	if (bStay)
+		GetAnimationContext()->LingerSpecial();
+	else
+		GetAnimationContext()->PlaySpecial();
+	m_fPace = fPace;
+	m_fPaceEnds = g_pLTServer->GetTime() + fTime;
+
+	HMESSAGEWRITE hMessage = g_pLTServer->StartMessage(LTNULL, MID_SFX_MESSAGE);
+	g_pLTServer->WriteToMessageByte(hMessage, SFX_CHARACTER_ID);
+	g_pLTServer->WriteToMessageObject(hMessage, m_hObject);
+	g_pLTServer->WriteToMessageByte(hMessage, CFX_PACE_MSG);
+	g_pLTServer->WriteToMessageFloat(hMessage, fPace);
+	g_pLTServer->WriteToMessageFloat(hMessage, fTime);
+	g_pLTServer->EndMessage2(hMessage, MESSAGE_GUARANTEED);
+}
+
+// Back he goes, while there is floor, and room that he knows his way about in.
+void CAIHuman::UpdateKick()
+{
+	LTFLOAT fTime = g_pLTServer->GetFrameTime(), fSpeed = m_vKick.Mag();
+	IntersectInfo info;
+
+	if (g_pLTServer->GetTime() < m_fPaceEnds)
+		P5Kick_Hurry(m_hObject, m_fPace, fTime);
+	if (fSpeed < 1.0f)
+		return;
+
+	LTFLOAT  fLess = fSpeed - c_fP5KickSlow * fTime;
+	LTVector vTo = m_vPos + m_vKick * fTime, vWay = m_vKick * (1.0f / fSpeed);
+
+	if (fLess < 1.0f || m_damage.IsDead())
+	{
+		m_vKick.Init();
+		return;
+	}
+	m_vKick *= fLess / fSpeed;
+
+	// a wall behind him, or a drop under where he would stand
+	LTVector vEdge = vTo + vWay * (GetRadius() * 0.7f);
+	if (IsBlocked(m_hObject, m_vPos, vTo + vWay * GetRadius(), &info) ||
+		!IsBlocked(m_hObject, vEdge, vEdge - LTVector(0.0f, m_vDims.y + 24.0f, 0.0f), &info) ||
+		(HasLastVolume() && !GetLastVolume()->Inside2dLoose(vTo, GetRadius()) &&
+			!g_pAIVolumeMgr->FindContainingVolume(vTo, m_vDims.y * 2.0f)))
+	{
+		m_vKick.Init();
+		return;
+	}
+	if (fabs(info.m_Point.y + m_vDims.y - vTo.y) < 24.0f)
+		vTo.y = info.m_Point.y + m_vDims.y;
+	Move(vTo);
+}
+
+#endif // NOLF_NATIVE

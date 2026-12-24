@@ -89,6 +89,7 @@ Debian 12 and up).
 | Next, previous weapon | right bumper, left bumper | wheel, 1 to 0 |
 | **Lean** left, right | click the left stick, the right stick | Q, G |
 | **Bullet time** | D-pad right | V |
+| **Kick** | Reload's button, with a full weapon | R, with a full weapon |
 | Other ammunition, holster, light | D-pad up, down, left | Ctrl, H, L |
 | Objectives, menu | Back, Start | O, Esc |
 | Quick save, quick load | | F6, F9 |
@@ -118,6 +119,7 @@ keys you had.
 **The game**
 
 - **Bullet time:** the world slows down, you aim at full speed. A meter refills it.
+- **Kick:** Reload kicks when the weapon is full. It makes enemies stumble, and knocks down those who are staggering already. Kick can have a button of its own in the controls.
 - **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Leaning** around corners, as in Rainbow Six Siege.

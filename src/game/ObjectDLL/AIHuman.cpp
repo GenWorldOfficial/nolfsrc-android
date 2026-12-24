@@ -211,6 +211,13 @@ CAIHuman::CAIHuman() : CAI(), m_Nudge(this)
 	m_bShortRecoil		= LTTRUE;
 
 	m_bCanShortRecoil	= LTTRUE;
+#ifdef NOLF_NATIVE
+	m_vKick.Init();				// M-P5-27
+	m_afHurt[0] = m_afHurt[1] = -100.0f;
+	m_bKicking = LTFALSE;
+	m_fPace = 1.0f;
+	m_fPaceEnds = -100.0f;
+#endif
 
 	m_pHumanState = LTNULL;
 
@@ -874,6 +881,12 @@ void CAIHuman::HandleDamage(const DamageStruct& damage)
 
 	if ( m_damage.IsCantDamageType(damage.eType) || !m_damage.GetCanDamage() ) return;
 
+#ifdef NOLF_NATIVE
+	Hurt(damage);			// M-P5-27
+
+	// (one who was kicked over is awake, and as hard to kill as before)
+	if ( !IsKickedDown() )
+#endif
 	if ( (damage.fDamage > 0.0f) &&
 		 ((GetAnimationContext() && GetAnimationContext()->IsPropSet(aniUnconscious) ||
 		  (m_pHumanState && m_pHumanState->GetType() == CAIHumanState::eStateUnconscious))) )
@@ -882,7 +895,11 @@ void CAIHuman::HandleDamage(const DamageStruct& damage)
 		m_damage.HandleDestruction(damage.hDamager);
 		return;
 	}
+#ifdef NOLF_NATIVE
+	if ( DT_BURN == damage.eType )
+#else
 	else if ( DT_BURN == damage.eType )
+#endif
 	{
 		static LTBOOL bParity = LTTRUE;
 		LTFLOAT fDelay = bParity ? GetRandom(1.0f, 1.1f) : GetRandom(1.2f, 1.3f);
@@ -1027,6 +1044,9 @@ void CAIHuman::UpdateTarget()
 
 void CAIHuman::UpdateMovement()
 {
+#ifdef NOLF_NATIVE
+	UpdateKick();			// M-P5-27
+#endif
 	m_Nudge.Update(m_bMove);
 	LTVector vNudge = m_Nudge.GetNudge();
 

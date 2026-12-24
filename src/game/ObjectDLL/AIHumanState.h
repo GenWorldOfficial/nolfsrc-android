@@ -299,6 +299,11 @@ class CAIHumanStateUnconscious : DEFINE_FACTORY_CLASS(CAIHumanStateUnconscious),
 		CNudge::Priority GetNudgePriority() { return CNudge::ePriorityHigh; }
 		const char* GetName() { return "Unconscious"; }
 		LTBOOL RejectChangeState() { return m_eState != eStateConscious; }
+#ifdef NOLF_NATIVE
+		// M-P5-27: kicked over; he gets up soon, and fights on
+		void SetKicked(LTBOOL bFront);
+		LTBOOL IsKicked() const { return m_bAware >= kKicked; }
+#endif
 		HMODELANIM GetDeathAni(LTBOOL bFront);
 
 	protected :
@@ -314,6 +319,9 @@ class CAIHumanStateUnconscious : DEFINE_FACTORY_CLASS(CAIHumanStateUnconscious),
 		LTFLOAT		m_fRegainConsciousnessTime;
 		LTBOOL		m_bAware;
 		LTFLOAT		m_fUnconsciousTime;
+#ifdef NOLF_NATIVE
+		enum { kKicked = 2, kKickedFromBehind };	// (in m_bAware, which is saved)
+#endif
 };
 
 class CAIHumanStateStunned : DEFINE_FACTORY_CLASS(CAIHumanStateStunned), public CAIHumanState
@@ -345,10 +353,17 @@ class CAIHumanStateStunned : DEFINE_FACTORY_CLASS(CAIHumanStateStunned), public 
 		const char* GetName() { return "Stunned"; }
 		LTBOOL RejectChangeState() { return m_fElapsedTime <= 15.0f; }
 		CMusicMgr::Mood GetMusicMood() { return CMusicMgr::eMoodAggressive; }
+#ifdef NOLF_NATIVE
+		// M-P5-27: only for so long
+		void SetKicked(LTFLOAT fTime);
+#endif
 
 	protected :
 
 		LTFLOAT		m_fYellTimer;
+#ifdef NOLF_NATIVE
+		LTBOOL		m_bKicked;			// (not saved)
+#endif
 };
 
 class CAIHumanStateDraw : DEFINE_FACTORY_CLASS(CAIHumanStateDraw), public CAIHumanState

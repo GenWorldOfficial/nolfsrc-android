@@ -41,6 +41,7 @@
 // M-P5-04: facing an object
 #include "object/p5_fixes.h"
 #include "object/p5_lean.h"
+#include "object/p5_kick.h"
 #endif
 
 extern CGameServerShell* g_pGameServerShell;
@@ -4612,6 +4613,17 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 
 			if (P5Lean_IsValid(vLean) && g_pGameServerShell->GetGameType() == SINGLE)
 				m_vLean = vLean;
+		}
+		break;
+#endif
+#ifdef NOLF_NATIVE
+		case CP_KICK :		// M-P5-27
+		{
+			LTVector vDir;
+			g_pLTServer->ReadFromMessageVector(hRead, &vDir);
+
+			if (g_pGameServerShell->GetGameType() == SINGLE)
+				P5Kick_Do(this, vDir);
 		}
 		break;
 #endif

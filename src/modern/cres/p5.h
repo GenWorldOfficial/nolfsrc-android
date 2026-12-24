@@ -32,4 +32,8 @@
 #define IDS_P5_BLOOD                    31414
 #define IDS_P5_HELP_BLOOD               31415
 
+// M-P5-27: the kick (controls)
+#define IDS_P5_CONTROL_KICK             31416
+#define IDS_P5_ACTIONSTRING_KICK        31417
+
 #endif // __P5_STRINGS_H__

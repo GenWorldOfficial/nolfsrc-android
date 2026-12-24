@@ -1,0 +1,131 @@
+// ----------------------------------------------------------------------- //
+//
+// MODULE  : p5_kick.cpp
+//
+// PURPOSE : Package P5 (MODERN.md), M-P5-27: a kick, with any weapon in hand.
+//
+//           Reload kicks when there is nothing to reload, until the Kick
+//           action has a button of its own.  The server finds what is in
+//           front of the foot (object/p5_kick.cpp): who stands firm stumbles
+//           back, who is staggering already goes down and gets up again.
+//           Bodies are the client's ragdolls, and are shoved from here.
+//
+//           Single player and the native port only (NOLF_NATIVE).
+//
+// ----------------------------------------------------------------------- //
+
+#include "stdafx.h"
+#include "cshell/p5_kick.h"
+
+#ifdef NOLF_NATIVE
+
+#include "GameClientShell.h"
+#include "InterfaceMgr.h"
+#include "ClientUtilities.h"
+#include "CommandIDs.h"
+#include "MsgIDs.h"
+#include "VehicleMgr.h"
+#include "VarTrack.h"
+#include "ClientSoundMgr.h"
+#include "cshell/p5_ragdoll.h"
+
+extern CGameClientShell*	g_pGameClientShell;
+
+namespace
+{
+	VarTrack	s_vtKick;
+	VarTrack	s_vtTime;
+
+	const float	c_fView = 0.32f;		// seconds the view moves
+	float		s_fLast = -100.0f;		// when the last one was, game time
+
+	bool Allowed()
+	{
+		if (!g_pGameClientShell || !g_pInterfaceMgr || g_pGameClientShell->GetGameType() != SINGLE ||
+			!g_pGameClientShell->IsPlayerInWorld() || g_pGameClientShell->IsPlayerDead() ||
+			g_pGameClientShell->IsUsingExternalCamera() || g_pInterfaceMgr->GetGameState() != GS_PLAYING)
+			return false;
+
+		CMoveMgr* pMove = g_pGameClientShell->GetMoveMgr();
+		return pMove && pMove->GetObject() && !pMove->IsFreeMovement() && !pMove->IsBodyInLiquid() &&
+			!pMove->IsBodyOnLadder() && !pMove->IsZipCordOn() &&
+			!(pMove->GetVehicleMgr() && pMove->GetVehicleMgr()->IsVehiclePhysics());
+	}
+
+	// whether Kick has a button of its own, on anything
+	bool HasButton()
+	{
+		static const int s_aDevices[] = { DEVICETYPE_KEYBOARD, DEVICETYPE_MOUSE, DEVICETYPE_JOYSTICK };
+		const char* pName = CommandName(COMMAND_ID_KICK);
+		bool bHas = false;
+
+		for (int i = 0; i < 3; i++)
+		{
+			DeviceBinding* pFirst = g_pLTClient->GetDeviceBindings(s_aDevices[i]);
+			for (DeviceBinding* p = pFirst; p; p = p->pNext)
+				for (GameAction* pAction = p->pActionHead; pAction; pAction = pAction->pNext)
+					if (!_stricmp(pAction->strActionName, pName))
+						bHas = true;
+			if (pFirst)
+				g_pLTClient->FreeDeviceBindings(pFirst);
+		}
+		return bHas;
+	}
+
+	// 0 to 1 and back: quickly out, slower home
+	float View()
+	{
+		float f = (g_pLTClient->GetTime() - s_fLast) / c_fView;
+
+		if (f <= 0.0f || f >= 1.0f)
+			return 0.0f;
+		return f < 0.3f ? f / 0.3f : (1.0f - f) / 0.7f;
+	}
+}
+
+void P5Kick_Init()
+{
+	char szCmd[128];
+
+	s_vtKick.Init(g_pLTClient, "ReloadKicks", LTNULL, 1.0f);
+	s_vtTime.Init(g_pLTClient, "KickTime", LTNULL, 0.8f);
+	sprintf(szCmd, "AddAction %s %d", CommandName(COMMAND_ID_KICK), COMMAND_ID_KICK);
+	g_pLTClient->RunConsoleString(szCmd);
+}
+
+void P5Kick_Command()
+{
+	float fNow = g_pLTClient->GetTime();
+	float fTime = s_vtTime.IsInitted() ? s_vtTime.GetFloat() : 0.8f;
+
+	if (fTime < 0.3f) fTime = 0.3f;
+	if (!Allowed() || (fNow >= s_fLast && fNow - s_fLast < fTime))
+		return;
+	s_fLast = fNow;
+
+	LTRotation rRot;
+	LTVector   vUp, vRight, vForward, vPos = g_pGameClientShell->GetPlayerCamera()->GetPos();
+
+	g_pLTClient->SetupEuler(&rRot, g_pGameClientShell->GetPitch(), g_pGameClientShell->GetYaw(), 0.0f);
+	g_pLTClient->GetRotationVectors(&rRot, &vUp, &vRight, &vForward);
+
+	HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_PLAYER_CLIENTMSG);
+	g_pLTClient->WriteToMessageByte(hMessage, CP_KICK);
+	g_pLTClient->WriteToMessageVector(hMessage, &vForward);
+	g_pLTClient->EndMessage(hMessage);
+
+	g_pClientSoundMgr->PlaySoundLocal("Guns\\Snd\\Karatechop\\fire.wav", SOUNDPRIORITY_PLAYER_HIGH, 0, 80, 0.8f);
+	P5Ragdoll_Kick(vPos, vForward);
+}
+
+void P5Kick_Reload()
+{
+	if ((!s_vtKick.IsInitted() || s_vtKick.GetFloat() != 0.0f) && !HasButton())
+		P5Kick_Command();
+}
+
+// she leans back from it
+float P5Kick_Pitch() { return -DEG2RAD(2.6f) * View(); }
+float P5Kick_Roll()  { return DEG2RAD(1.4f) * View(); }
+
+#endif // NOLF_NATIVE

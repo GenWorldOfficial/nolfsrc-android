@@ -102,6 +102,9 @@
 #define CFX_ZZZ_CREATE_MSG				23
 #define CFX_ZZZ_DESTROY_MSG				24
 #define CFX_TAUNT_MSG					25
+#ifdef NOLF_NATIVE
+#define CFX_PACE_MSG					26	// M-P5-27: how fast it animates, for how long
+#endif
 
 // BodyFX messages...
 

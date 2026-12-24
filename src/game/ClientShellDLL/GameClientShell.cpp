@@ -64,6 +64,7 @@
 #include "cshell/p7_pad.h"
 #include "cshell/p7_panel.h"
 #include "cshell/p5_lean.h"
+#include "cshell/p5_kick.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
 #endif
@@ -2912,6 +2913,10 @@ LTBOOL CGameClientShell::UpdateCameraRotation()
 			float fRoll  = m_fRoll  + vPitchYawRollDelta.z;
 #ifdef NOLFSRC_MODERN
 			fRoll += P5Lean_Roll();		// M-P5-20
+#ifdef NOLF_NATIVE
+			fPitch += P5Kick_Pitch();	// M-P5-27
+			fRoll += P5Kick_Roll();
+#endif
 #endif
 
 			LTRotation rNewRot, rOldRot;
@@ -4302,7 +4307,16 @@ void CGameClientShell::OnCommandOn(int command)
 
 		case COMMAND_ID_RELOAD :
 		{
+#ifdef NOLF_NATIVE
+			// M-P5-27: nothing to reload, and it is a kick
+			WeaponState eWas = m_weaponModel.GetState();
+			int nWas = m_weaponModel.GetAmmoInClip();
 			m_weaponModel.ReloadClip();
+			if (eWas != W_RELOADING && m_weaponModel.GetState() != W_RELOADING && m_weaponModel.GetAmmoInClip() == nWas)
+				P5Kick_Reload();
+#else
+			m_weaponModel.ReloadClip();
+#endif
 		}
 		break;
 
@@ -4392,6 +4406,14 @@ void CGameClientShell::OnCommandOn(int command)
 			P5Bullet_Command();
 		}
 		break;
+
+#ifdef NOLF_NATIVE
+		case COMMAND_ID_KICK :			// M-P5-27
+		{
+			P5Kick_Command();
+		}
+		break;
+#endif
 
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{

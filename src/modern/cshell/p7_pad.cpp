@@ -278,6 +278,7 @@ void P7Pad_ApplyDefaultBindings()
 	g_pLTClient->RunConsoleString("AddAction LeanLeft 82");
 	g_pLTClient->RunConsoleString("AddAction LeanRight 83");
 	g_pLTClient->RunConsoleString("AddAction BulletTime 84");
+	g_pLTClient->RunConsoleString("AddAction Kick 85");
 	g_pLTClient->RunConsoleString("enabledevice \"##gamepad\"");
 	for (i = 0; i < (int)(sizeof(s_Defaults) / sizeof(s_Defaults[0])); i++)
 	{
