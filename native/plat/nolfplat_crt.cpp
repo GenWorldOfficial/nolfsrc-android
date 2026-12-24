@@ -188,7 +188,7 @@ void _makepath(char* pPath, const char* pDrive, const char* pDir, const char* pN
 char* _fullpath(char* pAbs, const char* pRel, size_t nMax)
 {
     std::string s = plat_Path(pRel);
-    if (s.empty() || s[0] != '/')
+    if (s.empty() || (s[0] != '/' && s.find(':') != 1))
     {
         char cwd[1024];
         if (!getcwd(cwd, sizeof(cwd)))

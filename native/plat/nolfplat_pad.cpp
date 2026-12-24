@@ -393,7 +393,8 @@ static const struct { char c; BYTE rows[7]; } s_Font[] = {
     { '6', { 6, 8, 16, 30, 17, 17, 14 } },   { '7', { 31, 1, 2, 4, 8, 8, 8 } },
     { '8', { 14, 17, 17, 14, 17, 17, 14 } }, { '9', { 14, 17, 17, 15, 1, 2, 12 } },
     { '+', { 0, 4, 4, 31, 4, 4, 0 } },       { '-', { 0, 0, 0, 31, 0, 0, 0 } },
-    { '.', { 0, 0, 0, 0, 0, 12, 12 } },      { ':', { 0, 12, 12, 0, 12, 12, 0 } },
+    { '.', { 0, 0, 0, 0, 0, 12, 12 } },      { ',', { 0, 0, 0, 0, 12, 4, 8 } },
+    { ':', { 0, 12, 12, 0, 12, 12, 0 } },
     { '<', { 2, 4, 8, 16, 8, 4, 2 } },       { '>', { 8, 4, 2, 1, 2, 4, 8 } },
     { '_', { 0, 0, 0, 0, 0, 0, 31 } },       { '/', { 1, 1, 2, 4, 8, 16, 16 } },
 };
@@ -540,8 +541,39 @@ static void Readout()
         Text(b[i], 5.2f, 0.12f + i * 0.29f, 0.03f, .9f);     // (clear of the messages and the subtitles)
 }
 
+// What Monolith's licence for the game's source asks of anything made with it,
+// on the opening screen for a while (src/MONOLITH-README.txt, section IV).
+static bool Notice()
+{
+    static Uint32 s_nFirst;
+    if (!s_nFirst)
+        s_nFirst = SDL_GetTicks() | 1;
+    if (s_bInPlay || SDL_GetTicks() - s_nFirst > 15000)
+        return false;
+    static const char* const s_Lines[] = {
+        "THIS ADD-ON IS NOT MADE BY OR SUPPORTED BY MONOLITH PRODUCTIONS,",
+        "OR ANY OF ITS AFFILIATES AND SUBSIDIARIES.",
+    };
+    const float s = 0.03f, fMiddle = 1 / s_fScaleX;
+    Vertex(0, 9.1f, -.6f), Vertex(2 * fMiddle, 9.1f, -.6f), Vertex(2 * fMiddle, 10, -.6f);
+    Vertex(0, 9.1f, -.6f), Vertex(2 * fMiddle, 10, -.6f), Vertex(0, 10, -.6f);
+    for (int i = 0; i < 2; i++)
+        Text(s_Lines[i], fMiddle - strlen(s_Lines[i]) * 3 * s, 9.2f + i * 0.35f, s, .85f);
+    return true;
+}
+
 int plat_TouchOverlay(int w, int h, const PlatOverlayVertex** ppVerts)
 {
+    if (w > 0 && h > 0 && !s_bInPlay)
+    {
+        s_fScaleX = 2 * h / (10.0f * w);
+        s_fScaleY = 0.2f;
+        s_Verts.clear();
+        if (!Notice())
+            return 0;
+        *ppVerts = s_Verts.data();
+        return (int)s_Verts.size();
+    }
     if (!(s_bTouch || ReadoutOn()) || !s_bInPlay || w <= 0 || h <= 0)
         return 0;
     float fWide = 10.0f * w / h;

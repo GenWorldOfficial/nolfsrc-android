@@ -132,6 +132,11 @@ void P1Config_AfterInit()
 		{
 			UnbindAll();
 			g_pLTClient->ReadConfigFile("defctrls.cfg");
+#ifdef NOLF_NATIVE
+			// M-P5-20: an original defctrls.cfg, which a new player has,
+			// knows neither leaning nor bullet time
+			P7Pad_BindLean(true);
+#endif
 		}
 	}
 

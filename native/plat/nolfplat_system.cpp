@@ -419,15 +419,21 @@ std::string plat_Path(const char* pWin)
     for (size_t i = 0; i < s.size(); i++)
         if (s[i] == '\\')
             s[i] = '/';
+    std::string root = "/";
     if (s.size() >= 2 && s[1] == ':')
+    {
+#ifdef _WIN32
+        root = s.substr(0, 2) + "/";        // (here it means something)
+#endif
         s = s.substr(2);
+    }
     bool bAbs = !s.empty() && s[0] == '/';
-    std::string cur = bAbs ? "" : ".";
+    std::string cur = bAbs ? (root == "/" ? "" : root) : ".";
     std::string out = bAbs ? "" : "";
     std::lock_guard<std::mutex> lock(s_PathLock);
     size_t pos = bAbs ? 1 : 0;
     bool bExists = true;
-    std::string result = bAbs ? "/" : "";
+    std::string result = bAbs ? root : "";
     while (pos <= s.size())
     {
         size_t next = s.find('/', pos);
@@ -439,7 +445,7 @@ std::string plat_Path(const char* pWin)
             continue;
         if (part == "..")
         {
-            if (!result.empty() && result != "/")
+            if (!result.empty() && result != root)
             {
                 size_t slash = result.rfind('/', result.size() - 2);
                 result = slash == std::string::npos ? "" : result.substr(0, slash + 1);
@@ -457,7 +463,7 @@ std::string plat_Path(const char* pWin)
         if (pos <= s.size())
             result += "/";
     }
-    if (result.size() > 1 && result[result.size() - 1] == '/')
+    if (result.size() > 1 && result != root && result[result.size() - 1] == '/')
         result.erase(result.size() - 1);
     return result.empty() ? "." : result;
 }

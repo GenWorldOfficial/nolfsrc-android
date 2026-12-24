@@ -217,13 +217,12 @@ int main(int argc, char** argv)
 #endif
 #ifdef _WIN32
     _fmode = _O_BINARY;                 // files are as they are, as everywhere else
-    // the paths the game makes have no drive (plat_Path): its own folder for
-    // its temporary files, on the same one
+    // a folder of its own for its temporary files
     {
         char cwd[1024];
         if (getcwd(cwd, sizeof(cwd)))
         {
-            std::string t = cwd[0] && cwd[1] == ':' ? cwd + 2 : cwd;
+            std::string t = cwd;
             std::replace(t.begin(), t.end(), '\\', '/');
             t += t.empty() || t[t.size() - 1] != '/' ? "/temp" : "temp";
             mkdir(t.c_str(), 0755);

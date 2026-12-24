@@ -269,14 +269,33 @@ For arm64 (a compile check until the Android build exists):
     sudo apt install g++-aarch64-linux-gnu libgles-dev libegl-dev
     aarch64-linux-gnu-g++ -std=c++17 -fPIC -c src/modern/render/gles/gles_device.cpp
 
+## Windows and Linux
+
+The same native game runs on PCs, with its installers in `packaging/`:
+
+- **Linux** (`native/linux/build.sh`): the 64-bit build with its own SDL2, for
+  systems with the C library 2.35 or newer; `packaging/linux/make.sh` makes the
+  installer.
+- **Windows** (`native/windows/build.sh`, made on Linux): the game's four images are
+  the Linux build's, byte for byte. They pass arguments as Linux does, so what goes
+  between them and the program says so (`GAMEABI` in `native/host/low.h`), and their
+  threads run on stacks below 4 GB that the program makes itself (`win_OnStack`).
+  `native/windows/winsys.*` has what POSIX has elsewhere: memory, sockets, the
+  report of a crash. Drawing is with OpenGL ES 3, or OpenGL 4.3 where a driver has
+  no ES. `packaging/windows/nolf.nsi` is the installer (NSIS).
+  Tried under Wine so far.
+
+A game folder with no `nolfcmds.txt` is started with the retail archives in it.
+
 ## Licences
 
 `src/game/` and `src/LT2/` are Monolith's NOLF source release, whose
 licence (`src/MONOLITH-README.txt`, section IV) restricts redistributing
 the source and requires anything built from it to say it is not made or
 supported by Monolith. A build for your own phone is in the same position
-as the Windows builds this repository already makes. Publishing an APK
-(on a store or elsewhere) distributes compiled Monolith code and is a
-separate question; read that licence first. OpenMiles, which the Windows
+as the Windows builds this repository already makes. The programs show
+the words it asks for when they start (`Notice` in `nolfplat_pad.cpp`), and
+`NOTICE.txt` goes with each. Publishing them distributes compiled Monolith code,
+which that licence restricts; read it first. OpenMiles, which the Windows
 build uses, is GPL-3.0 and not part of the native one; minimp3 is CC0; SDL2 is zlib; FFmpeg as configured
 here is LGPL-2.1.
