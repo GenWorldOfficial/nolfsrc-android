@@ -216,6 +216,7 @@ int main(int argc, char** argv)
         plat_ForgetPaths();
 #endif
 #ifdef _WIN32
+    float fSleep = win_BestTimers();
     _fmode = _O_BINARY;                 // files are as they are, as everywhere else
     // a folder of its own for its temporary files
     {
@@ -229,6 +230,7 @@ int main(int argc, char** argv)
             setenv("TMPDIR", t.c_str(), 1);
         }
     }
+    plat_Log("nolf: a millisecond's sleep takes %.1f", fSleep);
 #endif
 
 #ifdef __ANDROID__

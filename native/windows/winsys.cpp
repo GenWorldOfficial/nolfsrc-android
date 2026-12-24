@@ -6,6 +6,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <timeapi.h>
 
 #include <errno.h>
 #include <mutex>
@@ -114,6 +115,54 @@ void win_OnStack(void* pStack, size_t nStack, void (*fn)(void*), void* pArg)
     win_SwitchStack((char*)pStack + nStack, pStack, fn, pArg);
 }
 int win_ThreadId() { return (int)GetCurrentThreadId(); }
+
+// laptops, and PCs with a second GPU in the processor: the fast one, please
+extern "C" {
+__declspec(dllexport) DWORD NvOptimusEnablement = 1;
+__declspec(dllexport) int   AmdPowerXpressRequestHighPerformance = 1;
+}
+
+void win_Sleep(unsigned n)
+{
+    if (!n)
+    {
+        SwitchToThread();
+        return;
+    }
+    // (one for each thread; Windows 10 1803 has the precise kind)
+    static thread_local HANDLE s_h;
+    static thread_local bool   s_bTried;
+    if (!s_bTried)
+    {
+        s_bTried = true;
+        s_h = CreateWaitableTimerExW(NULL, NULL, 0x2 /* HIGH_RESOLUTION */, TIMER_ALL_ACCESS);
+    }
+    LARGE_INTEGER t;
+    t.QuadPart = -(LONGLONG)n * 10000;
+    if (s_h && SetWaitableTimer(s_h, &t, 0, NULL, NULL, FALSE))
+        WaitForSingleObject(s_h, INFINITE);
+    else
+        Sleep(n);
+}
+
+float win_BestTimers()
+{
+    // Windows 11 gives a window that is covered, and "efficient" programs,
+    // coarse timers: not this one
+    struct { ULONG Version, ControlMask, StateMask; } s = { 1, 0x1 | 0x4, 0 };
+    typedef BOOL (WINAPI *Fn)(HANDLE, int, void*, DWORD);
+    if (Fn fn = (Fn)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetProcessInformation"))
+        fn(GetCurrentProcess(), 4 /* ProcessPowerThrottling */, &s, sizeof(s));
+    timeBeginPeriod(1);
+    LARGE_INTEGER f, a, b;
+    QueryPerformanceFrequency(&f);
+    win_Sleep(1);
+    QueryPerformanceCounter(&a);
+    for (int i = 0; i < 5; i++)
+        win_Sleep(1);
+    QueryPerformanceCounter(&b);
+    return (float)((b.QuadPart - a.QuadPart) * 200.0 / f.QuadPart);
+}
 
 // ---- the program ---------------------------------------------------------------------------------------
 

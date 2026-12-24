@@ -79,9 +79,13 @@ Function LeaveGame
 FunctionEnd
 
 Function LeaveDir
-  ${If} $INSTDIR == $Game
-    ${IfNot} ${FileExists} "$INSTDIR\libnolf_engine.so"
-      MessageBox MB_OK|MB_ICONEXCLAMATION "That is your game folder. Please choose another one, so that your copy stays as it is."
+  ; another version of the game lives here: this one would write over its
+  ; NOLF.exe and take its settings
+  ${IfNot} ${FileExists} "$INSTDIR\libnolf_engine.so"
+    ${If} ${FileExists} "$INSTDIR\NOLF.REZ"
+    ${OrIf} ${FileExists} "$INSTDIR\NOLF.exe"
+    ${OrIf} ${FileExists} "$INSTDIR\lithtech.exe"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "There is another version of the game in this folder. Please choose a new, empty one, so that the other stays as it is."
       Abort
     ${EndIf}
   ${EndIf}

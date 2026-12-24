@@ -31,6 +31,10 @@ void plat_Log(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
 extern volatile unsigned plat_nMoves;
 extern volatile int      plat_nSoundThread;     // gettid's, or 0
 extern volatile bool     plat_bWaiting;
+// For the log of what frames take: milliseconds the game has slept (the limit
+// on its frames) and taken to read events, since these were last set to 0.
+extern volatile float    plat_fSlept, plat_fEvents;
+extern thread_local bool plat_bGameThread;      // the one that reads the events
 
 // A Windows path ("Interface\\Menu\\x.pcx", "C:\\Games\\NOLF") as this
 // system's: backslashes made slashes, a drive letter dropped, and each part

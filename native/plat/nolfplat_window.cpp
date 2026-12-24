@@ -68,7 +68,9 @@ static void plat_InitSDL()
     SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
     // OpenGL ES through EGL and libGLESv2, as on a phone (the renderer
     // calls GLES functions directly)
+#ifndef _WIN32                          // (there it would take any libEGL.dll on the PC, drawing in software perhaps)
     SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+#endif
     SDL_SetHint(SDL_HINT_VIDEO_X11_FORCE_EGL, "1");
     // fingers come as themselves (nolfplat_pad.cpp), not as a mouse
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
@@ -125,9 +127,16 @@ HWND CreateWindowEx(DWORD, LPCSTR pClass, LPCSTR pTitle, DWORD dwStyle, int x, i
     (void)y;
     // The renderer sizes it for the mode (plat_OpenWindow); OpenGL ES, as
     // the renderer draws with
+#ifdef _WIN32
+    // the graphics driver's own OpenGL, which every one has at its best
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 4);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+#else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#endif
     pw->pSDL = SDL_CreateWindow(pw->sTitle.c_str(), SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                 w > 0 ? w : 640, h > 0 ? h : 480,
                                 SDL_WINDOW_HIDDEN | SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
@@ -569,12 +578,15 @@ void plat_PumpEvents()
     static bool s_bWatched = (SDL_AddEventWatch(Away, NULL), true);
     (void)s_bWatched;
     SDL_Event e;
+    plat_bGameThread = true;
+    Uint64 nStart = SDL_GetPerformanceCounter();
     while (SDL_PollEvent(&e))
     {
         for (size_t i = 0; i < s_Hooks.size(); i++)
             s_Hooks[i](&e);
         plat_Translate(e);
     }
+    plat_fEvents = plat_fEvents + (SDL_GetPerformanceCounter() - nStart) * 1000.0f / SDL_GetPerformanceFrequency();
 }
 
 BOOL PeekMessage(MSG* pMsg, HWND, UINT, UINT, UINT nRemove)

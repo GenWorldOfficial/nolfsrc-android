@@ -61,6 +61,7 @@ typedef int   EGLint;
 #ifdef NOLF_SDL
 #include <SDL.h>
 SDL_Window* plat_SDLWindow();           // native/plat
+void plat_Log(const char* pFormat, ...);
 #include "../../../../native/plat/nolfplat_pad.h"
 static SDL_GLContext s_SDLContext;
 #endif
@@ -1136,6 +1137,17 @@ bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindow
         return false;
     }
     g_RDCaps.nSamples = s_nSamples;
+#ifdef NOLF_SDL
+    {
+        // what draws, and where: for the reports of players
+        SDL_DisplayMode dm = {};
+        int nWinW = 0, nWinH = 0;
+        SDL_GetCurrentDisplayMode(SDL_GetWindowDisplayIndex(plat_SDLWindow()), &dm);
+        SDL_GL_GetDrawableSize(plat_SDLWindow(), &nWinW, &nWinH);
+        plat_Log("nolf: drawing with %s, %dx%d on a window of %dx%d, screen %dx%d at %d Hz, swap interval %d", rd_Describe(),
+                 s_nWidth, s_nHeight, nWinW, nWinH, dm.w, dm.h, dm.refresh_rate, SDL_GL_GetSwapInterval());
+    }
+#endif
 
     memset(s_Buf, 0, sizeof(s_Buf));
     for (auto& B : s_Buf)

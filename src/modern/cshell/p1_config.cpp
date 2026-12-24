@@ -98,12 +98,34 @@ void P1Config_InitVars()
 	g_pLTClient->RunConsoleString("optimizesurfaces 1");
 }
 
+static float P1Config_MenuStep(char* sVar)
+{
+	float f = GetConsoleFloat(sVar, 1.0f) / 10.0f;
+	return f > 1.0f ? 1.0f : f;
+}
+
 // Called at the end of OnEngineInitialized.
 void P1Config_AfterInit()
 {
 	// M-P1-08: a CursorCenter left on by the retail mouse look fights the
 	// new one.  P1Input_UseCursor turns it back on when OldMouseLook asks.
 	g_pLTClient->RunConsoleString("CursorCenter 0");
+
+	// A config of the VR version (re:Lith) has these two as the menu's steps,
+	// 0 to 10, where the game has 0 to 1: every step dipped ten times as deep.
+	bool bSteps = false;
+	if (GetConsoleFloat("HeadBob", 1.0f) > 1.0f)
+	{
+		WriteConsoleFloat("HeadBob", P1Config_MenuStep("HeadBob"));
+		bSteps = true;
+	}
+	if (GetConsoleFloat("WeaponSway", 1.0f) > 1.0f)
+	{
+		WriteConsoleFloat("WeaponSway", P1Config_MenuStep("WeaponSway"));
+		bSteps = true;
+	}
+	if (bSteps)
+		g_pLTClient->WriteConfigFile("autoexec.cfg");
 
 	// M-P5-20: the controls for leaning, once, where they do nothing else.
 	// Not by ModPatchNum: the Modernizer's own (3.1) is in many a config.

@@ -477,8 +477,10 @@ static void WhichCore(char* p, size_t n)
 
 void plat_FrameStats(const PlatFrameStats* p)
 {
+#ifdef __ANDROID__
     if (!ReadoutOn())
         return;
+#endif
     PlatFrameStats& s = s_Stats.Sum;
     s.nDraws += p->nDraws, s.nPrims += p->nPrims, s.nTris += p->nTris, s.nUploads += p->nUploads;
     s.fFrame += p->fFrame, s.fUpload += p->fUpload, s.fDraw += p->fDraw, s.fTexture += p->fTexture;
@@ -498,12 +500,14 @@ void plat_FrameStats(const PlatFrameStats* p)
     s_Stats.fWorst = 0;
     s_Stats.n = 0;
     memset(&s, 0, sizeof(s));
+    float fSlept = plat_fSlept / n, fEvents = plat_fEvents / n;
+    plat_fSlept = plat_fEvents = 0;
     WhichCore(s_Stats.Core, sizeof(s_Stats.Core));
     static int s_nTimes, s_nLogged;
     if (s_bInPlay && s_nTimes++ % 20 == 10 && s_nLogged++ < 100)
-        plat_Log("nolf: frame %.1f ms (worst %.1f): game %.1f, vertices %.1f, draws %.1f, textures %.1f, showing %.1f, "
+        plat_Log("nolf: frame %.1f ms (worst %.1f): game %.1f (waiting %.1f, events %.1f), vertices %.1f, draws %.1f, textures %.1f, showing %.1f, "
             "screen %.1f; %d draws of %d, %d triangles, %d texture changes, %dx%d, %d samples, %s", m.fFrame,
-            s_Stats.fWorstShown, m.fFrame - m.fUpload - m.fDraw - m.fTexture - m.fShow - m.fSwap, m.fUpload, m.fDraw,
+            s_Stats.fWorstShown, m.fFrame - m.fUpload - m.fDraw - m.fTexture - m.fShow - m.fSwap, fSlept, fEvents, m.fUpload, m.fDraw,
             m.fTexture, m.fShow, m.fSwap, m.nDraws, m.nPrims, m.nTris, m.nUploads, m.nWidth, m.nHeight, m.nSamples,
             s_Stats.Core);
 }

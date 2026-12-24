@@ -24,6 +24,11 @@
 volatile unsigned plat_nMoves;
 volatile int      plat_nSoundThread;
 volatile bool     plat_bWaiting;
+volatile float    plat_fSlept, plat_fEvents;
+thread_local bool plat_bGameThread;
+#ifdef _WIN32
+#include "../windows/winsys.h"
+#endif
 
 // ---- logging ---------------------------------------------------------------------------
 
@@ -499,9 +504,16 @@ void Sleep(DWORD n)
     if (n == INFINITE)
         for (;;)
             pause();
+    uint64_t nStart = plat_Micros();
+#ifdef _WIN32
+    win_Sleep(n);
+#else
     usleep(n ? (useconds_t)n * 1000u : 0);
     if (!n)
         sched_yield();
+#endif
+    if (plat_bGameThread)
+        plat_fSlept = plat_fSlept + (plat_Micros() - nStart) * 0.001f;
 }
 
 static void plat_TimeToSystem(const struct tm& t, long nMs, SYSTEMTIME* p)

@@ -15,6 +15,11 @@ void  win_Protect(void* p, size_t n, bool bWrite, bool bExec);
 // code does not touch a big frame page by page, as Windows asks)
 void win_OnStack(void* pStack, size_t nStack, void (*fn)(void*), void* pArg);
 int  win_ThreadId();
+// n milliseconds and hardly more: Windows' own Sleep may take 16 for 1.
+void win_Sleep(unsigned n);
+// Timers at their best, whatever Windows thinks of the window; and how long a
+// millisecond's sleep then is, for the log.
+float win_BestTimers();
 // setjmp and longjmp that only jump: Windows' own unwinds the stack, which it
 // cannot through the game's code.
 struct alignas(16) WinJump { uint64_t r[10]; uint64_t x[20]; };
