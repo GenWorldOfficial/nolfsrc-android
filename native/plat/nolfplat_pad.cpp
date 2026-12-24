@@ -675,11 +675,14 @@ extern "C" void plat_SetInPlay(int bInPlay)
     if (s_bInPlay != (bInPlay != 0))
     {
         Release();
-#ifdef __ANDROID__
         // The mouse held, so that it is motion with no edge of the screen to
         // stop at, whether or not the game asks (DirectInput's way of asking
         // is for a window that has the whole screen); let go in the menus.
-        SDL_SetRelativeMouseMode(bInPlay ? SDL_TRUE : SDL_FALSE);
+#ifdef __ANDROID__
+        plat_HoldMouse(HOLD_PLAY, bInPlay != 0);
+#else
+        if (plat_CanHoldMouse())
+            plat_HoldMouse(HOLD_PLAY, bInPlay != 0);
 #endif
     }
     s_bInPlay = bInPlay != 0;

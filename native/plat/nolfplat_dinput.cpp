@@ -272,7 +272,7 @@ struct PlatDIDevice : public IDirectInputDevice2A {
         // (on Android while a level is played: plat_SetInPlay)
 #ifndef __ANDROID__
         if (bMouse && bExclusive && plat_CanHoldMouse())
-            SDL_SetRelativeMouseMode(SDL_TRUE);
+            plat_HoldMouse(HOLD_DEVICE, true);
         else if (bMouse && bExclusive)
             SDL_ShowCursor(SDL_DISABLE);
 #endif
@@ -289,7 +289,7 @@ struct PlatDIDevice : public IDirectInputDevice2A {
         memset(Axis, 0, sizeof(Axis));
 #ifndef __ANDROID__
         if (bMouse && bExclusive)
-            SDL_SetRelativeMouseMode(SDL_FALSE);
+            plat_HoldMouse(HOLD_DEVICE, false);
 #endif
         return DI_OK;
     }
@@ -528,6 +528,14 @@ bool plat_CanHoldMouse()
         }
     }
     return s_nCan != 0;
+}
+
+void plat_HoldMouse(int nWho, bool bHold)
+{
+    static int s_nHold;
+    s_nHold = bHold ? s_nHold | nWho : s_nHold & ~nWho;
+    if ((SDL_GetRelativeMouseMode() == SDL_TRUE) != (s_nHold != 0))
+        SDL_SetRelativeMouseMode(s_nHold ? SDL_TRUE : SDL_FALSE);
 }
 
 // The motion since the last time, for the modern build's mouse look

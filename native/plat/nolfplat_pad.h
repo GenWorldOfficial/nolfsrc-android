@@ -30,6 +30,10 @@ void plat_MouseLook(int dx, int dy);
 // WSL it cannot: every move there is measured from where it was held, which
 // drags the view towards the Windows cursor.
 bool plat_CanHoldMouse();
+// Whether the mouse is held, as motion with no edge to stop at: while anyone
+// asks for it
+enum { HOLD_DEVICE = 1, HOLD_PLAY = 2 };
+void plat_HoldMouse(int nWho, bool bHold);
 bool plat_StickLooks();             // the stick is turning the view
 
 #endif
