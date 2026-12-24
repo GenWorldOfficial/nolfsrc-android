@@ -1281,6 +1281,9 @@ uint32 CFolderJoin::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 	case CMD_EDIT_PASS:
 		{
 			SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+			P6_Typing(LTFALSE);
+#endif
 			m_pPassEdit->UpdateData();
 			RemoveFixedControl(m_pPassEdit);
 			RemoveFixedControl(m_pPassLabel);
@@ -2135,6 +2138,9 @@ void CFolderJoin::Escape()
 	if (m_pPassEdit && GetCapture() == m_pPassEdit)
 	{
         SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+        P6_Typing(LTFALSE);
+#endif
 		m_szPassword[0] = LTNULL;
 		RemoveFixedControl(m_pPassEdit);
 		RemoveFixedControl(m_pPassLabel);
@@ -2198,6 +2204,9 @@ void CFolderJoin::AskForPassword()
 
 
 	SetCapture(m_pPassEdit);
+#ifdef NOLFSRC_MODERN
+	P6_Typing(LTTRUE);		// M-P6-16
+#endif
 	m_pPassEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
     m_pPassEdit->Select(LTTRUE);
     m_pPassLabel->Select(LTFALSE);

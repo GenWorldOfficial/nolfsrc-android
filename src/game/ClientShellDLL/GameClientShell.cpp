@@ -4240,6 +4240,9 @@ void CGameClientShell::ProcessHandshake(HMESSAGEREAD hMessage)
 			g_pLTClient->GetEngineHook("cshell_hinstance", (void**)&hClientShell);
 			DWORD nResult = GetModuleFileName(hClientShell, aClientShellName, sizeof(aClientShellName));
 			uint32 nClientCRC = CRC32::CalcFileCRC(aClientShellName);
+#ifdef NOLF_NATIVE
+			nClientCRC = P6_NATIVE_SHELL;	// M-P6-15
+#endif
 			
 			// Mask that up too
 			nClientCRC ^= nXORMask;

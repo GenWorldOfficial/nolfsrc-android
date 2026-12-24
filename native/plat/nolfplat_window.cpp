@@ -166,6 +166,23 @@ HWND CreateWindowEx(DWORD, LPCSTR pClass, LPCSTR pTitle, DWORD dwStyle, int x, i
     return (HWND)pw;
 }
 
+// The game has a field to type in: where there may be no keyboard, the screen's
+extern "C" void plat_Typing(int bTyping)
+{
+#ifdef __ANDROID__
+    static bool s_bTyping;
+    if (s_bTyping == (bTyping != 0))
+        return;
+    s_bTyping = bTyping != 0;
+    if (s_bTyping)
+        SDL_StartTextInput();
+    else
+        SDL_StopTextInput();
+#else
+    (void)bTyping;
+#endif
+}
+
 BOOL DestroyWindow(HWND hWnd)
 {
     PlatWindow* pw = (PlatWindow*)hWnd;
@@ -510,6 +527,8 @@ static void plat_Translate(const SDL_Event& e)
         while (*p)
         {
             unsigned c = *p++;
+            if (c < 32)                 // (a keyboard on the screen: its Enter came as a key)
+                continue;
             if (c >= 0xC0 && c < 0xE0 && *p)
                 c = ((c & 0x1F) << 6) | (*p++ & 0x3F);
             else if (c >= 0xE0)

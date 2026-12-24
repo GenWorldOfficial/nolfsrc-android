@@ -16,7 +16,7 @@
 #include "cres/p6.h"
 
 // M-P6-02: point the server browser at the master named by the console
-// variable MasterServer (host or host:port; default master.openspy.net;
+// variable MasterServer (host or host:port; default master.333networks.com;
 // "none" for no master). Call before CGameSpyClientMgr::Init.
 void	P6_SetBrowserMaster();
 
@@ -45,5 +45,13 @@ void	P6_LogJoinResult(const char* sAddress, LTBOOL bJoined);
 // in the join folders; empty for none), sent in the handshake.
 void		P6_SetJoinPassword(const char* sPassword);
 const char*	P6_GetJoinPassword();
+
+// M-P6-16: a field is being typed in: a handheld shows its keyboard
+#ifdef NOLF_NATIVE
+extern "C" void plat_Typing(int bTyping);		// native/plat/nolfplat_window.cpp
+#define P6_Typing(b)	plat_Typing((b) ? 1 : 0)
+#else
+#define P6_Typing(b)
+#endif
 
 #endif // __P6_MULTIPLAYER_H__

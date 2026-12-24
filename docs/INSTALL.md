@@ -209,9 +209,28 @@ If you get stuck in the level geometry, `mpclip` lets you fly out.
 
 ## Multiplayer
 
-The internet server list uses the OpenSpy master server
-(`master.openspy.net`) in place of GameSpy's, which is gone. The modern build
-plays with retail 1.003 players and servers.
+The internet server list uses the 333networks master server
+(`master.333networks.com`, with `master.errorist.eu` behind it) in place of
+GameSpy's, which is gone. The modern build of the original program plays with
+retail 1.003 players and servers.
+
+### The native builds (Android, Windows, Linux, Steam Deck)
+
+They play with each other, whichever device hosts. Everyone needs the same
+version. They do not play with the original program: each server compares the
+players' game files with its own, and refuses another program's.
+
+- **To host:** Multiplayer > Host, choose the levels and options, Launch.
+- **On the same network:** Multiplayer > Join LAN > Find servers, and choose
+  the server.
+- **Over the internet:** Multiplayer > Join Internet, or Join LAN > Join
+  address with the host's address (`203.0.113.5`, or `203.0.113.5:27888`).
+  The host's router must forward UDP port 27888 to the hosting device, and
+  its firewall must let the game through. A phone on mobile data can join but
+  usually cannot host.
+- **On Android**, keep the game on the screen while hosting: Android pauses
+  it when you leave it, and the match with it.
+- Bullet time, the kick, leaning and ragdolls are for single player only.
 
 ## A dedicated server
 
@@ -248,7 +267,8 @@ The modern build adds to that:
   (`-NetCALevel` for H.A.R.M. vs UNITY), for example `-NetLevel
   'Worlds\Multi\DeathMatch\001THEPAD_DM'`;
 - `-MasterServer <host>` names the master server the game is listed on
-  (default `master.openspy.net`; `none` lists it nowhere), which the
+  (default `master.333networks.com,master.errorist.eu`;
+  `none` lists it nowhere), which the
   server's console shows when it starts;
 - everything the console shows also goes to `modern-server.log`.
 

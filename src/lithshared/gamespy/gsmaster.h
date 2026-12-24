@@ -8,7 +8,7 @@
 //            includes it; the release build's stand-ins talk to no master.
 //
 //  THE PROTOCOL (the GameSpy "version 1" master protocol of 1999-2000, as
-//  still served by OpenSpy, master.openspy.net):
+//  still served by 333networks, master.333networks.com):
 //
 //  Server, UDP to master port 27900, from its query port (NOLF answers
 //  queries on its game port):
@@ -46,7 +46,11 @@
 
 #pragma comment(lib, "wsock32.lib")
 
-#define GSM_DEFAULT_MASTER		"master.openspy.net"
+// (several, with commas: the browser asks the next where one does not answer,
+// and a server reports to all of them. OpenSpy's, the default before, closed
+// in December 2026.)
+#define GSM_DEFAULT_MASTER		"master.333networks.com,master.errorist.eu"
+#define GSM_MAX_MASTERS			3
 #define GSM_HEARTBEAT_PORT		27900
 #define GSM_LIST_PORT			28900
 #define GSM_DISABLED			"none"		// MasterServer value that turns the master off
@@ -112,6 +116,28 @@ static void GSM_Validate(const char* sChallenge, const char* sKey, char* sOut)
 }
 
 
+// GSM_Master: the nth master of a list, "" for the default one. FALSE past its
+// end. A setting saved when the default was OpenSpy's means the default.
+static BOOL GSM_Master(const char* sList, int nIndex, char* sOut, int nOut)
+{
+	if (!sList || !sList[0] || stricmp(sList, "master.openspy.net") == 0) sList = GSM_DEFAULT_MASTER;
+	if (nIndex >= GSM_MAX_MASTERS) return(FALSE);
+
+	while (nIndex-- > 0)
+	{
+		sList = strchr(sList, ',');
+		if (!sList) return(FALSE);
+		sList++;
+	}
+	while (*sList == ' ') sList++;
+
+	int n = 0;
+	while (sList[n] && sList[n] != ',' && sList[n] != ' ' && n < nOut - 1) { sOut[n] = sList[n]; n++; }
+	sOut[n] = '\0';
+	return(n > 0);
+}
+
+
 // GSM_Resolve: "host" or "host:port" -> address in network order and port.
 // Blocks while the name is looked up. FALSE if it cannot be resolved or is
 // GSM_DISABLED.
@@ -119,7 +145,7 @@ static BOOL GSM_Resolve(const char* sAddr, int nDefaultPort, unsigned long* pIP,
 {
 	char sHost[128];
 
-	if (!sAddr || !sAddr[0]) sAddr = GSM_DEFAULT_MASTER;
+	if (!sAddr || !sAddr[0]) return(FALSE);
 	if (stricmp(sAddr, GSM_DISABLED) == 0) return(FALSE);
 
 	strncpy(sHost, sAddr, sizeof(sHost) - 1);

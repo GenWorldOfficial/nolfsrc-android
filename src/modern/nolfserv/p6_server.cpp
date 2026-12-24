@@ -18,7 +18,7 @@
 
 // The master server a game with no MasterServer setting reports to
 // (src/lithshared/gamespy/, M-P6-02).
-#define P6_DEFAULT_MASTER	"master.openspy.net"
+#define P6_DEFAULT_MASTER	"master.333networks.com,master.errorist.eu"	// (gsmaster.h)
 
 
 void P6_InitServerLog()

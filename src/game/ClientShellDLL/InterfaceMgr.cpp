@@ -5533,7 +5533,11 @@ void CInterfaceMgr::Disconnected(uint32 nDisconnectFlag)
 					break;
 					case GAME_DISCON_BADCSHELL :
 					{
+#ifdef NOLF_NATIVE
+						hString = g_pLTClient->FormatString(IDS_P6_DISCON_ORIGINAL);	// M-P6-15
+#else
 						hString = g_pLTClient->FormatString(IDS_DISCON_BADCSHELL);
+#endif
 					}
 					break;
 #ifdef NOLFSRC_MODERN

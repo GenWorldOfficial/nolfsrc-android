@@ -24,7 +24,7 @@ void GameSpyClient_SetMasterServer(const char* sAddr);
 //  M-P6-02: the browser's master server
 // ----------------------------------------------------------------------- //
 
-#define P6_DEFAULT_MASTER	"master.openspy.net"
+#define P6_DEFAULT_MASTER	""		// gsmaster.h's
 
 static VarTrack s_vtMasterServer;
 

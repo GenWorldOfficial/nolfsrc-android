@@ -3,6 +3,9 @@
 //////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
 #include "FolderPlayer.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p6_multiplayer.h"
+#endif
 #include "FolderMgr.h"
 #include "FolderCommands.h"
 #include "ClientRes.h"
@@ -212,6 +215,9 @@ uint32 CFolderPlayer::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPara
 		if (GetCapture())
 		{
             SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+            P6_Typing(LTFALSE);
+#endif
 			m_pEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
             m_pEdit->Select(LTFALSE);
             m_pLabel->Select(LTTRUE);
@@ -221,6 +227,9 @@ uint32 CFolderPlayer::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPara
 		{
 			strcpy(szOldPlayerName,m_szPlayerName);
 			SetCapture(m_pEdit);
+#ifdef NOLFSRC_MODERN
+			P6_Typing(LTTRUE);		// M-P6-16
+#endif
 			m_pEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
             m_pEdit->Select(LTTRUE);
             m_pLabel->Select(LTFALSE);
@@ -270,6 +279,9 @@ void	CFolderPlayer::Escape()
 	if (GetCapture())
 	{
         SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+        P6_Typing(LTFALSE);
+#endif
 		strcpy(m_szPlayerName,szOldPlayerName);
         m_pEdit->UpdateData(LTFALSE);
 		m_pEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);

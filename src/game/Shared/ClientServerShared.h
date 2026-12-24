@@ -256,6 +256,13 @@ enum HitLocation
 #define GAME_DISCON_BADPASSWORD		4 // Disconnect due to a missing or wrong password
 #define P6_HANDSHAKE_PASSWORD_TAG	0x31445750 // "PWD1"
 
+#ifdef NOLF_NATIVE
+// M-P6-15: the native port has no cshell.dll to compare.  Where the original
+// sends its file's CRC, this says plainly what it is, the same on Android,
+// Windows and Linux.  A new number whenever what goes over the network changes.
+#define P6_NATIVE_SHELL	0x4E4C4631		// "NLF1"
+#endif
+
 inline void P6_MaskPassword(char* pBuf, int nLen, uint32 nMask)
 {
 	for (int i = 0; i < nLen; i++)

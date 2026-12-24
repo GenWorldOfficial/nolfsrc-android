@@ -31,7 +31,7 @@
 #ifdef NOLFSRC_MODERN
 //  THE MODERN BUILD (NOLFSRC_MODERN, M-P6-02) does report to a master: a
 //  heartbeat every minute to the address the game sets with
-//  SetGameSpyAddr (default master.openspy.net), and the answer to its
+//  SetGameSpyAddr (default master.333networks.com), and the answer to its
 //  \secure\ challenge; see gsmaster.h.
 #include "gsmaster.h"
 #endif
@@ -42,35 +42,41 @@
 #ifdef NOLFSRC_MODERN
 // M-P6-02: the master's address, resolved at the first heartbeat and again
 // every 30 minutes (or after a failure).
-static char          s_sMasterAddr[128];
-static unsigned long s_nMasterIP      = 0;
-static int           s_nMasterPort    = 0;
-static DWORD         s_dwResolveTime  = 0;
+static char          s_sMasterAddr[256];
+static struct { unsigned long nIP; int nPort; DWORD dwTime; BOOL bTried; } s_Master[GSM_MAX_MASTERS];
 static BOOL          s_bWinsock       = FALSE;
 
 #define GSM_RESOLVE_INTERVAL	(30 * 60 * 1000)
+#define GSM_RESOLVE_RETRY		(10 * 60 * 1000)	// (a lookup holds the game up: not often without the internet)
 
-static BOOL GSM_GetMaster(const char* sAddr, char* sIP, int* pPort)
+static BOOL GSM_GetMaster(const char* sAddr, int nIndex, char* sIP, int* pPort)
 {
 	DWORD dwNow = GetTickCount();
 
-	if (stricmp(sAddr, s_sMasterAddr) != 0 || !s_nMasterIP ||
-	    (dwNow - s_dwResolveTime) > GSM_RESOLVE_INTERVAL)
+	if (stricmp(sAddr, s_sMasterAddr) != 0)
 	{
 		strncpy(s_sMasterAddr, sAddr, sizeof(s_sMasterAddr) - 1);
 		s_sMasterAddr[sizeof(s_sMasterAddr) - 1] = '\0';
-		s_dwResolveTime = dwNow;
-		if (!GSM_Resolve(sAddr, GSM_HEARTBEAT_PORT, &s_nMasterIP, &s_nMasterPort))
-		{
-			s_nMasterIP = 0;
-			return(FALSE);
-		}
+		memset(s_Master, 0, sizeof(s_Master));
 	}
 
+	char sHost[128];
+	if (!GSM_Master(sAddr, nIndex, sHost, sizeof(sHost))) return(FALSE);
+
+	if (!s_Master[nIndex].bTried ||
+	    (dwNow - s_Master[nIndex].dwTime) > (DWORD)(s_Master[nIndex].nIP ? GSM_RESOLVE_INTERVAL : GSM_RESOLVE_RETRY))
+	{
+		s_Master[nIndex].bTried = TRUE;
+		s_Master[nIndex].dwTime = dwNow;
+		if (!GSM_Resolve(sHost, GSM_HEARTBEAT_PORT, &s_Master[nIndex].nIP, &s_Master[nIndex].nPort))
+			s_Master[nIndex].nIP = 0;
+	}
+	if (!s_Master[nIndex].nIP) return(FALSE);
+
 	struct in_addr in;
-	in.s_addr = s_nMasterIP;
+	in.s_addr = s_Master[nIndex].nIP;
 	strcpy(sIP, inet_ntoa(in));
-	*pPort = s_nMasterPort;
+	*pPort = s_Master[nIndex].nPort;
 	return(TRUE);
 }
 #endif
@@ -112,8 +118,9 @@ void CGameSpyMgr::Term()
 	{
 		char sIP[32];
 		int  nPort;
-		if (GSM_GetMaster(m_sGameSpyAddr, sIP, &nPort))
+		for (int i = 0; i < GSM_MAX_MASTERS; i++)
 		{
+			if (!GSM_GetMaster(m_sGameSpyAddr, i, sIP, &nPort)) continue;
 			char sBeat[256];
 			sprintf(sBeat, "\\heartbeat\\%d\\gamename\\%.64s\\statechanged\\2",
 			        (int)m_dwGamePort, (const char*)m_sGameName);
@@ -144,12 +151,16 @@ BOOL CGameSpyMgr::UpdateHeartbeat()
 
 	char sIP[32];
 	int  nPort;
-	if (!GSM_GetMaster(m_sGameSpyAddr, sIP, &nPort)) return(FALSE);
-
+	BOOL bSent = FALSE;
 	char sBeat[256];
 	sprintf(sBeat, "\\heartbeat\\%d\\gamename\\%.64s",
 	        (int)m_dwGamePort, (const char*)m_sGameName);
-	return(SendSocketString(sIP, (DWORD)nPort, sBeat));
+	for (int i = 0; i < GSM_MAX_MASTERS; i++)
+	{
+		if (GSM_GetMaster(m_sGameSpyAddr, i, sIP, &nPort))
+			bSent |= SendSocketString(sIP, (DWORD)nPort, sBeat);
+	}
+	return(bSent);
 #else
 	// The master server this used to report to no longer exists.
 	return(FALSE);

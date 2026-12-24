@@ -806,7 +806,12 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 			uint32 nCShellCRC = CRC32::CalcRezFileCRC("cshell.dll");
 			nCShellCRC ^= nXORMask;
 			nClientCRC = g_pLTServer->ReadFromMessageDWord(hMessage);
+#ifdef NOLF_NATIVE
+			// M-P6-15: the port's own, or the original game as this one's files have it
+			if (nCShellCRC != nClientCRC && nClientCRC != (P6_NATIVE_SHELL ^ nXORMask))
+#else
 			if (nCShellCRC != nClientCRC)
+#endif
 			{
 				g_pLTServer->CPrint("Handshake failed for '%s'!", pPlayer->GetNetName());
 				g_pLTServer->CPrint("  '%s' was booted due to an invalid client shell", 
@@ -820,8 +825,10 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 #ifdef NOLFSRC_MODERN
 
 			// M-P6-10: a locked server checks the password itself (it no
-			// longer publishes it for the client to check)
-			if (m_GameInfo.m_bUsePassword && m_GameInfo.m_sPassword[0])
+			// longer publishes it for the client to check).  The host's own
+			// player is let in: nothing asks the host for it.
+			if (m_GameInfo.m_bUsePassword && m_GameInfo.m_sPassword[0]
+				&& !(g_pLTServer->GetClientInfoFlags(hClient) & CIF_LOCAL))
 			{
 				char sGiven[MAX_PASSWORD];
 				sGiven[0] = '\0';

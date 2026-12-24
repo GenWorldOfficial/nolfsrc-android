@@ -3,6 +3,9 @@
 //////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
 #include "FolderHost.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p6_multiplayer.h"
+#endif
 #include "FolderMgr.h"
 #include "FolderCommands.h"
 #include "ClientRes.h"
@@ -231,6 +234,9 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			if (GetCapture())
 			{
                 SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+                P6_Typing(LTFALSE);
+#endif
 				m_pEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
                 m_pEdit->Select(LTFALSE);
                 m_pLabel->Select(LTTRUE);
@@ -240,6 +246,9 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			{
 				strcpy(szOldSessionName,m_szSessionName);
 				SetCapture(m_pEdit);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTTRUE);		// M-P6-16
+#endif
 				m_pEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
                 m_pEdit->Select(LTTRUE);
                 m_pLabel->Select(LTFALSE);
@@ -250,6 +259,9 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			if (GetCapture())
 			{
                 SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+                P6_Typing(LTFALSE);
+#endif
 				m_pPassEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
                 m_pPassEdit->Select(LTFALSE);
                 m_pPassLabel->Select(LTTRUE);
@@ -259,6 +271,9 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			{
 				strcpy(szOldPassword,m_szPassword);
 				SetCapture(m_pPassEdit);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTTRUE);		// M-P6-16
+#endif
 				m_pPassEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
                 m_pPassEdit->Select(LTTRUE);
                 m_pPassLabel->Select(LTFALSE);
@@ -269,6 +284,9 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			if (GetCapture())
 			{
                 SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+                P6_Typing(LTFALSE);
+#endif
 				m_pPortEdit->UpdateData();
 				uint16 nPort = (uint16)atoi(m_szPort);
 				if (nPort == 0 || !IsValidPort(nPort))
@@ -286,6 +304,9 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			{
 				strcpy(szOldPort,m_szPort);
 				SetCapture(m_pPortEdit);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTTRUE);		// M-P6-16
+#endif
 				m_pPortEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
                 m_pPortEdit->Select(LTTRUE);
                 m_pPortLabel->Select(LTFALSE);
@@ -296,6 +317,9 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			if (GetCapture())
 			{
                 SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+                P6_Typing(LTFALSE);
+#endif
 				m_pBandwidthEdit->UpdateData();
 				uint32 nBandwidth = (uint32)atoi(m_szBandwidth);
 				if ( !IsValidBandwidth(nBandwidth) )
@@ -315,6 +339,9 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			{
 				strcpy(szOldBandwidth,m_szBandwidth);
 				SetCapture(m_pBandwidthEdit);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTTRUE);		// M-P6-16
+#endif
 				m_pBandwidthEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
                 m_pBandwidthEdit->Select(LTTRUE);
                 m_pBandwidthLabel->Select(LTFALSE);
@@ -358,6 +385,9 @@ void	CFolderHost::Escape()
 	if (GetCapture() == m_pEdit)
 	{
         SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+        P6_Typing(LTFALSE);
+#endif
 		strcpy(m_szSessionName,szOldSessionName);
         m_pEdit->UpdateData(LTFALSE);
 		m_pEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
@@ -368,6 +398,9 @@ void	CFolderHost::Escape()
 	else if (GetCapture() == m_pPassEdit)
 	{
         SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+        P6_Typing(LTFALSE);
+#endif
 		strcpy(m_szPassword,szOldPassword);
         m_pPassEdit->UpdateData(LTFALSE);
 		m_pPassEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
@@ -378,6 +411,9 @@ void	CFolderHost::Escape()
 	else if (GetCapture() == m_pPortEdit)
 	{
         SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+        P6_Typing(LTFALSE);
+#endif
 		strcpy(m_szPort,szOldPort);
         m_pPortEdit->UpdateData(LTFALSE);
 		m_pPortEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
@@ -388,6 +424,9 @@ void	CFolderHost::Escape()
 	else if (GetCapture() == m_pBandwidthEdit)
 	{
         SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+        P6_Typing(LTFALSE);
+#endif
 		strcpy(m_szBandwidth,szOldBandwidth);
         m_pBandwidthEdit->UpdateData(LTFALSE);
 		m_pBandwidthEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);

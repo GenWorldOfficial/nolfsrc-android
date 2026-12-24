@@ -4,6 +4,7 @@ import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
 import android.hardware.display.DisplayManager;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
@@ -127,12 +128,44 @@ public class NolfActivity extends SDLActivity {
         if (gyro == null)
             gyro = new Gyro(this, getWindowManager().getDefaultDisplay(), NolfActivity::nativeGyro, this::tell);
         gyro.start();
+        holdWifi(true);
+    }
+
+    // For a game on the Wi-Fi. Android drops what is sent to everyone there,
+    // which is how a game is looked for, and rests the radio between packets,
+    // which is felt as lag.
+    private WifiManager.MulticastLock everyone;
+    private WifiManager.WifiLock awake;
+
+    private void holdWifi(boolean hold) {
+        try {
+            if (everyone == null) {
+                WifiManager w = (WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);
+                if (w == null)
+                    return;
+                everyone = w.createMulticastLock("nolf");
+                everyone.setReferenceCounted(false);
+                awake = w.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                                                                     : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "nolf");
+                awake.setReferenceCounted(false);
+            }
+            if (hold) {
+                everyone.acquire();
+                awake.acquire();
+            } else {
+                everyone.release();
+                awake.release();
+            }
+        } catch (RuntimeException e) {
+            tell("Wi-Fi: " + e);
+        }
     }
 
     @Override
     protected void onPause() {
         if (gyro != null)
             gyro.stop();
+        holdWifi(false);
         super.onPause();
     }
 

@@ -55,6 +55,14 @@ protected:
 	CGroupCtrl			*m_pP6PassGroup;
 	CLTGUIEditCtrl		*m_pP6PassEdit;
 	CLTGUITextItemCtrl	*m_pP6PassLabel;
+#ifdef NOLF_NATIVE
+	// M-P6-16: a server's address, typed
+	char				m_szP6Address[64];
+	CGroupCtrl			*m_pP6AddrGroup;
+	CLTGUIEditCtrl		*m_pP6AddrEdit;
+	CLTGUITextItemCtrl	*m_pP6AddrLabel;
+	void				JoinAddress();
+#endif
 #endif
 
 	CMoArray<CString>	m_lstSessions;

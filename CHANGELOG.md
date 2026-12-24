@@ -12,6 +12,16 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Multiplayer in the native builds**, between Android, Windows, Linux and
+  the Steam Deck: host or join from any of them. The LAN search and the
+  internet list work there, and a server can be joined by typing its address
+  (Join LAN). (M-P6-15, M-P6-16)
+- **The internet server list asks 333networks** instead of OpenSpy, which
+  closed, and tries a second master server when the first does not answer.
+  (M-P6-02)
+- **The host of a locked server is no longer refused by it** for the missing
+  password. (M-P6-10)
+
 - **Sound effects at retail loudness.** OpenMiles played most sounds
   1.5-3 dB louder than Miles 6.0i (its volume curve was approximated, and
   it did not round as Miles does); its volume, master volume and pan now
@@ -219,7 +229,7 @@ Since the first public release:
 
 ### Multiplayer
 
-- **The internet server list works again**, through OpenSpy's master server
+- **The internet server list works again**, through 333networks' master server
   (`MasterServer`). (M-P6-02)
 - **Server passwords are checked by the server.** Retail sent the password to
   anyone who asked. (M-P6-10)

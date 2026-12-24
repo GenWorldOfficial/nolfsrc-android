@@ -168,6 +168,7 @@ DWORD  FormatMessageA(DWORD nFlags, LPCVOID pSource, DWORD nId, DWORD nLang, cha
 
 extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState);
 extern "C" void  plat_SetInPlay(int bInPlay);
+extern "C" void  plat_Typing(int bTyping);
 extern "C" void  plat_TakeMouseMotion(int* pX, int* pY);
 extern "C" int   plat_KeysLook(int nKeys);
 extern "C" void  plat_SetTimeScale(int nThousandths);
@@ -208,7 +209,7 @@ void* plat_Bink(const char* pProc)
 uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGetState>::Call); }
 
 static const Import s_List[] = {
-    IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_SetInPlay), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_KeysLook),
+    IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_KeysLook),
     IMPORT(plat_SetTimeScale), IMPORT(plat_GameClock),
     IMPORT(plat_RagdollNote), IMPORT(plat_RagdollTake), IMPORT(plat_RagdollMoved), IMPORT(plat_RagdollWhere), IMPORT(plat_RagdollParts), IMPORT(plat_RagdollMeets),
     IMPORT(plat_PanelOn), IMPORT(plat_PanelState), IMPORT(plat_PanelPicture), IMPORT(plat_PanelCommand),

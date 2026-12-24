@@ -14,6 +14,9 @@
 
 #include "stdafx.h"
 #include "GameClientShell.h"
+#ifdef NOLFSRC_MODERN
+#include "cshell/p6_multiplayer.h"
+#endif
 #include "MessageMgr.h"
 #include "VKDefs.h"
 #include "stdio.h"
@@ -518,6 +521,9 @@ void CMessageMgr::HandleChar(char c)
 void CMessageMgr::SetEditingState(LTBOOL bEditing, LTBOOL bTeamMsg)
 {
 	m_bEditing = bEditing;
+#ifdef NOLFSRC_MODERN
+	P6_Typing(bEditing);		// M-P6-16
+#endif
 	m_bTeamMsg = bTeamMsg;
 
 	// Send the Message to the server

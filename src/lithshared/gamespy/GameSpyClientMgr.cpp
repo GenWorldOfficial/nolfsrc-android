@@ -29,7 +29,7 @@
 #ifdef NOLFSRC_MODERN
 //  THE MODERN BUILD (NOLFSRC_MODERN, M-P6-02) does fill the list: from the
 //  master the game names with GameSpyClient_SetMasterServer (default
-//  master.openspy.net), then by querying each server; see gsmaster.h and
+//  master.333networks.com), then by querying each server; see gsmaster.h and
 //  the first #ifdef below.
 #include <stdio.h>
 #include "gsmaster.h"
@@ -52,7 +52,7 @@
 #define GSL_MAX_KEY			63
 #define GSL_MAX_VALUE		100		// the Join folder formats values into 128-byte buffers
 #define GSL_LIST_BUFFER		(GSL_MAX_SERVERS * 6 + 1024)
-#define GSL_LIST_TIMEOUT	10000	// ms for the whole master conversation
+#define GSL_LIST_TIMEOUT	7000	// ms for the whole master conversation
 #define GSL_QUERY_RETRY		1000	// ms before a query is sent again
 #define GSL_QUERY_TRIES		3		// sends before a server is given up (SERVER_TIMEOUT)
 
@@ -82,6 +82,7 @@ struct GServerListImplementation
 	SOCKET			hTCP;
 	SOCKET			hUDP;
 	DWORD			dwListStart;
+	int				nMaster;		// which of the list of masters is asked
 	BOOL			bSentRequest;
 	int				nRecv;
 	char			aRecv[GSL_LIST_BUFFER];
@@ -96,7 +97,7 @@ struct GServerListImplementation
 	int				nListed;
 };
 
-static char s_sMasterServer[128] = "";
+static char s_sMasterServer[256] = "";
 static BOOL s_bWinsock = FALSE;
 
 void GameSpyClient_SetMasterServer(const char* sAddr)
@@ -262,6 +263,77 @@ static void GSL_TakeList(GServerListImplementation* pList, const char* pData, in
 	}
 }
 
+// ... or its list in words, \ip\1.2.3.4:27888\ip\...: the same, made binary in place.
+static int GSL_PackList(char* pData, int nLen)
+{
+	char* pEnd = pData + nLen;
+	char* pOut = pData;
+	char* p    = pData;
+
+	if (nLen < 4 || strnicmp(p, "\\ip\\", 4) != 0) return(nLen);
+	while (p + 4 < pEnd && strnicmp(p, "\\ip\\", 4) == 0)
+	{
+		char sOne[32];
+		int  n = 0;
+		p += 4;
+		while (p < pEnd && *p != '\\') { if (n < (int)sizeof(sOne) - 1) sOne[n++] = *p; p++; }
+		sOne[n] = '\0';
+
+		char* pColon = strchr(sOne, ':');
+		if (!pColon) continue;
+		*pColon = '\0';
+		unsigned long nIP = inet_addr(sOne);
+		int nPort = atoi(pColon + 1);
+		if (nIP == INADDR_NONE || nPort <= 0 || nPort > 65535) continue;
+		memcpy(pOut, &nIP, 4);				// (6 bytes for no less than 13)
+		pOut[4] = (char)(nPort >> 8);
+		pOut[5] = (char)nPort;
+		pOut += 6;
+	}
+	return((int)(pOut - pData));
+}
+
+// Asks the next master of the list that can be. FALSE: there is none.
+static BOOL GSL_AskMaster(GServerListImplementation* pList)
+{
+	char sHost[128];
+
+	if (pList->hTCP != INVALID_SOCKET) closesocket(pList->hTCP);
+	pList->hTCP = INVALID_SOCKET;
+
+	while (GSM_Master(s_sMasterServer, pList->nMaster++, sHost, sizeof(sHost)))
+	{
+		unsigned long nIP;
+		int nPort;
+		if (!GSM_Resolve(sHost, GSM_LIST_PORT, &nIP, &nPort)) continue;
+
+		pList->hTCP = socket(AF_INET, SOCK_STREAM, 0);
+		if (pList->hTCP == INVALID_SOCKET) return(FALSE);
+		GSL_SetNonBlocking(pList->hTCP);
+
+		struct sockaddr_in addr;
+		memset(&addr, 0, sizeof(addr));
+		addr.sin_family      = AF_INET;
+		addr.sin_addr.s_addr = nIP;
+		addr.sin_port        = htons((unsigned short)nPort);
+		if (connect(pList->hTCP, (struct sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR &&
+		    WSAGetLastError() != WSAEWOULDBLOCK && WSAGetLastError() != WSAEINPROGRESS)
+		{
+			closesocket(pList->hTCP);
+			pList->hTCP = INVALID_SOCKET;
+			continue;
+		}
+
+		pList->nRecv        = 0;
+		pList->aRecv[0]     = '\0';
+		pList->bSentRequest = FALSE;
+		pList->dwListStart  = GetTickCount();
+		pList->nState       = sl_listxfer;
+		return(TRUE);
+	}
+	return(FALSE);
+}
+
 // The master conversation, one step.
 static void GSL_UpdateListXfer(GServerListImplementation* pList, const char* sGameName, const char* sSecretKey)
 {
@@ -274,7 +346,7 @@ static void GSL_UpdateListXfer(GServerListImplementation* pList, const char* sGa
 	FD_SET(pList->hTCP, &rd);
 	FD_SET(pList->hTCP, &ex);
 
-	int nReady = select(0, &rd, NULL, &ex, &tv);
+	int nReady = select((int)pList->hTCP + 1, &rd, NULL, &ex, &tv);	// (Winsock does not look at the first)
 	if (nReady == SOCKET_ERROR || FD_ISSET(pList->hTCP, &ex))
 	{
 		bDone = TRUE;			// could not connect
@@ -328,6 +400,7 @@ static void GSL_UpdateListXfer(GServerListImplementation* pList, const char* sGa
 	{
 		int nLen = pList->nRecv;
 		if (nLen >= 7 && memcmp(&pList->aRecv[nLen - 7], "\\final\\", 7) == 0) nLen -= 7;
+		nLen = GSL_PackList(pList->aRecv, nLen);
 		GSL_TakeList(pList, pList->aRecv, nLen);
 	}
 
@@ -343,6 +416,10 @@ static void GSL_UpdateListXfer(GServerListImplementation* pList, const char* sGa
 			pList->nState = sl_querying;
 			return;
 		}
+	}
+	else if (GSL_AskMaster(pList))
+	{
+		return;
 	}
 
 	GSL_Reset(pList);
@@ -596,30 +673,13 @@ BOOL CGameSpyClientMgr::RefreshServers(BOOL bAsync)
 
 	GServerListImplementation* pList = m_pServerList;
 
-	unsigned long nIP;
-	int nPort;
-	if (!GSM_Resolve(s_sMasterServer, GSM_LIST_PORT, &nIP, &nPort)) return(TRUE);
-
-	pList->hTCP = socket(AF_INET, SOCK_STREAM, 0);
-	if (pList->hTCP == INVALID_SOCKET) return(TRUE);
-	GSL_SetNonBlocking(pList->hTCP);
-
-	struct sockaddr_in addr;
-	memset(&addr, 0, sizeof(addr));
-	addr.sin_family      = AF_INET;
-	addr.sin_addr.s_addr = nIP;
-	addr.sin_port        = htons((unsigned short)nPort);
-
-	if (connect(pList->hTCP, (struct sockaddr*)&addr, sizeof(addr)) == SOCKET_ERROR &&
-	    WSAGetLastError() != WSAEWOULDBLOCK)
+	pList->nMaster = 0;
+	if (!GSL_AskMaster(pList))
 	{
 		GSL_Reset(pList);
 		return(TRUE);
 	}
-
-	pList->dwListStart = GetTickCount();
-	pList->nState      = sl_listxfer;
-	m_nProgress        = 0;
+	m_nProgress = 0;
 
 	// The synchronous form: run the whole refresh now.
 	if (!bAsync)

@@ -30,11 +30,16 @@ namespace
 		CMD_SEARCH,
 #ifdef NOLFSRC_MODERN
 		CMD_P6_EDIT_PASS,
+		CMD_P6_ADDRESS,
 #endif
 	};
 	char	szOldPort[8];
 #ifdef NOLFSRC_MODERN
 	char	szP6OldPassword[MAX_PASSWORD];
+#ifdef NOLF_NATIVE
+	char	szP6OldAddress[64];
+	VarTrack	s_vtP6Address;
+#endif
 #endif
 	int nFind = -1;
 
@@ -106,6 +111,25 @@ LTBOOL CFolderJoinLAN::Build()
 	AddFixedControl(m_pP6PassGroup,pos);
 	// and the server list a line lower, to clear it
 	m_PageRect.top += P3_TextLayout(m_pPortLabel->GetHeight()) + 4;
+#ifdef NOLF_NATIVE
+
+	// M-P6-16: and the address of one that no search finds
+	if (!s_vtP6Address.IsInitted())
+		s_vtP6Address.Init(g_pLTClient, "NetJoinAddress", "", 0.0f);
+	SAFE_STRCPY(m_szP6Address, s_vtP6Address.GetStr(""));
+	m_pP6AddrLabel = CreateTextItem(IDS_P6_ADDRESS, CMD_P6_ADDRESS, IDS_P6_HELP_ADDRESS,LTFALSE,GetMediumFont());
+	m_pP6AddrEdit = CreateEditCtrl(" ", CMD_P6_ADDRESS, IDS_P6_HELP_ADDRESS, m_szP6Address, sizeof(m_szP6Address), 25, LTTRUE, GetMediumFont());
+	m_pP6AddrEdit->EnableCursor();
+	m_pP6AddrEdit->SetAlignment(LTF_JUSTIFY_LEFT);
+	m_pP6AddrGroup = CreateGroup(640,m_pP6AddrLabel->GetHeight(),IDS_P6_HELP_ADDRESS);
+	offset = LTIntPt(0,0);
+	m_pP6AddrGroup->AddControl(m_pP6AddrLabel,offset,LTTRUE);
+	offset.x = kColumnWidth-25;
+	m_pP6AddrGroup->AddControl(m_pP6AddrEdit,offset,LTFALSE);
+	pos.y += P3_TextLayout(m_pPortLabel->GetHeight()) + 4;
+	AddFixedControl(m_pP6AddrGroup,pos);
+	m_PageRect.top += P3_TextLayout(m_pPortLabel->GetHeight()) + 4;
+#endif
 #endif
 
 	SAFE_STRCPY(m_szPort,"27888");
@@ -128,6 +152,9 @@ uint32 CFolderJoinLAN::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPar
 			if (GetCapture())
 			{
                 SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+                P6_Typing(LTFALSE);
+#endif
 				m_pPortEdit->UpdateData();
 				uint16 nPort = (uint16)atoi(m_szPort);
 				if (nPort == 0 || !IsValidPort(nPort))
@@ -145,6 +172,9 @@ uint32 CFolderJoinLAN::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPar
 			{
 				strcpy(szOldPort,m_szPort);
 				SetCapture(m_pPortEdit);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTTRUE);		// M-P6-16
+#endif
 				m_pPortEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
                 m_pPortEdit->Select(LTTRUE);
                 m_pPortLabel->Select(LTFALSE);
@@ -157,6 +187,9 @@ uint32 CFolderJoinLAN::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPar
 			if (GetCapture())
 			{
 				SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTFALSE);
+#endif
 				m_pP6PassEdit->UpdateData();
 				m_pP6PassEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
 				m_pP6PassEdit->Select(LTFALSE);
@@ -167,11 +200,43 @@ uint32 CFolderJoinLAN::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPar
 			{
 				strcpy(szP6OldPassword,m_szP6Password);
 				SetCapture(m_pP6PassEdit);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTTRUE);		// M-P6-16
+#endif
 				m_pP6PassEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
 				m_pP6PassEdit->Select(LTTRUE);
 				m_pP6PassLabel->Select(LTFALSE);
 			}
 		} break;
+#ifdef NOLF_NATIVE
+	case CMD_P6_ADDRESS:
+		{
+			if (GetCapture())
+			{
+				SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTFALSE);
+#endif
+				m_pP6AddrEdit->UpdateData();
+				m_pP6AddrEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
+				m_pP6AddrEdit->Select(LTFALSE);
+				m_pP6AddrLabel->Select(LTTRUE);
+				ForceMouseUpdate();
+				JoinAddress();
+			}
+			else
+			{
+				strcpy(szP6OldAddress,m_szP6Address);
+				SetCapture(m_pP6AddrEdit);
+#ifdef NOLFSRC_MODERN
+				P6_Typing(LTTRUE);		// M-P6-16
+#endif
+				m_pP6AddrEdit->SetColor(m_hSelectedColor,m_hSelectedColor,m_hSelectedColor);
+				m_pP6AddrEdit->Select(LTTRUE);
+				m_pP6AddrLabel->Select(LTFALSE);
+			}
+		} break;
+#endif
 #endif
 	case FOLDER_CMD_JOIN:
 		{
@@ -516,6 +581,34 @@ LTBOOL CFolderJoinLAN::DoJoinGame(CString sAddress)
 }
 
 
+#ifdef NOLF_NATIVE
+// M-P6-16: what was typed: a number or a name, with a port or for the usual one
+void CFolderJoinLAN::JoinAddress()
+{
+	char sAddress[80];
+	int  n = 0;
+
+	for (const char* p = m_szP6Address; *p && n < 63; p++)
+		if (*p > ' ' && *p != '/')
+			sAddress[n++] = *p;
+	sAddress[n] = '\0';
+	if (!n) return;
+
+	char* pPort = strchr(sAddress, ':');
+	if (!pPort)
+		sprintf(sAddress + n, ":%d", atoi(m_szPort) > 0 ? atoi(m_szPort) : 27888);
+
+	WriteConsoleString("NetJoinAddress", m_szP6Address);
+	g_pLTClient->WriteConfigFile("autoexec.cfg");
+	P6_SetJoinPassword(m_szP6Password);
+	if (!DoJoinGame(sAddress))
+	{
+		g_pInterfaceMgr->LoadFailed();
+		g_pInterfaceMgr->ConnectionFailed(LT_ERROR);
+	}
+}
+#endif
+
 void CFolderJoinLAN::FindServers()
 {
 	if (!bIsInitting)
@@ -571,6 +664,9 @@ void CFolderJoinLAN::Escape()
 	if (GetCapture() == m_pPortEdit)
 	{
         SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+        P6_Typing(LTFALSE);
+#endif
 		strcpy(m_szPort,szOldPort);
         m_pPortEdit->UpdateData(LTFALSE);
 		m_pPortEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
@@ -582,6 +678,9 @@ void CFolderJoinLAN::Escape()
 	else if (GetCapture() == m_pP6PassEdit)
 	{
 		SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+		P6_Typing(LTFALSE);
+#endif
 		strcpy(m_szP6Password,szP6OldPassword);
 		m_pP6PassEdit->UpdateData(LTFALSE);
 		m_pP6PassEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
@@ -589,6 +688,21 @@ void CFolderJoinLAN::Escape()
 		m_pP6PassLabel->Select(LTTRUE);
 		ForceMouseUpdate();
 	}
+#ifdef NOLF_NATIVE
+	else if (GetCapture() == m_pP6AddrEdit)
+	{
+		SetCapture(LTNULL);
+#ifdef NOLFSRC_MODERN
+		P6_Typing(LTFALSE);
+#endif
+		strcpy(m_szP6Address,szP6OldAddress);
+		m_pP6AddrEdit->UpdateData(LTFALSE);
+		m_pP6AddrEdit->SetColor(m_hNonSelectedColor,m_hNonSelectedColor,m_hNonSelectedColor);
+		m_pP6AddrEdit->Select(LTFALSE);
+		m_pP6AddrLabel->Select(LTTRUE);
+		ForceMouseUpdate();
+	}
+#endif
 #endif
 	else
 		CBaseFolder::Escape();

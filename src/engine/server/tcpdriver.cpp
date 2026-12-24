@@ -41,8 +41,13 @@
 #include "servermsg.h"
 #include "de_error.h"
 
+#ifdef NOLF_NATIVE		// Linux's and Android's (winsys.cpp turns them into Windows')
+#define SOL_SOCKET     1
+#define SO_BROADCAST   6
+#else
 #define SOL_SOCKET     0xffff
 #define SO_BROADCAST   0x0020
+#endif
 
 // The port the driver falls back to when the caller asks for none.
 #define TCP_DEFAULTPORT 27888

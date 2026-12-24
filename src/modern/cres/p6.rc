@@ -7,4 +7,7 @@ STRINGTABLE DISCARDABLE
 BEGIN
     IDS_P6_HELP_JOIN_PASSWORD       "The password of the server you join, if it is locked."
     IDS_P6_DISCON_BADPASSWORD       "This server is locked, and the password was missing or wrong."
+    IDS_P6_DISCON_ORIGINAL          "This server only lets in the original PC game. Look for a server hosted with the Android, Windows or Linux version."
+    IDS_P6_ADDRESS                  "Join address"
+    IDS_P6_HELP_ADDRESS             "Type a server's address, such as 203.0.113.5:27888, and confirm to join it."
 END
