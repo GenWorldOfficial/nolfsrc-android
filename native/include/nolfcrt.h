@@ -137,6 +137,16 @@ NOLFCRT_EXTERN int   nolf_stat(const char* pName, struct stat* pStat);
 #ifndef NOLF_REALPATHS
 #define fopen               nolf_fopen
 #define access(p, m)        nolf_access(p, m)
+
+/* Microsoft's rand: 0 to 32767, which the engine divides by in so many words.
+   The host's goes to two thousand million: a sound to be played a little
+   higher or lower was played at any pitch at all. */
+NOLFCRT_EXTERN int   nolf_rand(void);
+NOLFCRT_EXTERN void  nolf_srand(unsigned int nSeed);
+#undef  RAND_MAX
+#define RAND_MAX            0x7fff
+#define rand                nolf_rand
+#define srand               nolf_srand
 #define unlink(p)           nolf_unlink(p)
 #define rename(a, b)        nolf_rename(a, b)
 #define chdir(p)            nolf_chdir(p)

@@ -449,6 +449,8 @@ static uint64_t g_stat(P pName, P pOut)
 }
 
 extern "C" FILE* nolf_fopen(const char* pName, const char* pMode);
+extern "C" int   nolf_rand(void);
+extern "C" void  nolf_srand(unsigned int nSeed);
 extern "C" int   nolf_access(const char* pName, int nMode);
 extern "C" int   nolf_chdir(const char* pDir);
 extern "C" int   nolf_unlink(const char* pName);
@@ -544,7 +546,7 @@ static const Import s_List[] = {
     IMPORT_RAW(__ctype_b_loc, g_ctype_b), IMPORT_RAW(__ctype_toupper_loc, g_ctype_toupper),
     IMPORT_RAW(__ctype_tolower_loc, g_ctype_tolower), IMPORT_RAW(__errno_location, g_errno),
 
-    IMPORT(rand), IMPORT(srand), { "exit", (void*)exit }, { "abort", (void*)abort }, IMPORT(getenv), IMPORT(getcwd),
+    IMPORT(nolf_rand), IMPORT(nolf_srand), { "exit", (void*)exit }, { "abort", (void*)abort }, IMPORT(getenv), IMPORT(getcwd),
     IMPORT_RAW(time, g_time), IMPORT_RAW(localtime, g_localtime), IMPORT_RAW(ctime, g_ctime),
 
     IMPORT(nolf_fopen), IMPORT(nolf_access), IMPORT(nolf_chdir), IMPORT(nolf_unlink), IMPORT(nolf_rename),

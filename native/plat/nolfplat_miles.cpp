@@ -559,6 +559,8 @@ struct Voice : Obj3D {
     uint32_t user[8];
     float    gL, gR;                    // the gains last mixed with,
     bool     bGain;                     // if there are any
+    int      nWait;                     // frames of the output until it starts
+    float    fFade;                     // under 1: on its way out (Leave)
 
     Voice() : b3D(false), nStatus(SMP_DONE), pFilter(NULL)
     {
@@ -585,13 +587,10 @@ struct Voice : Obj3D {
         delete pFilter;
         pFilter = NULL;
         bGain = false;
+        nWait = 0;
+        fFade = 1;
     }
-    void Play()
-    {
-        if (nStatus != SMP_PLAYING)
-            bGain = false;
-        nStatus = SMP_PLAYING;
-    }
+    void Play();
     void Loop(int nStart, int nEnd)
     {
         nLoopStart = src.FrameOfByte(nStart < 0 ? 0 : nStart);
@@ -650,6 +649,28 @@ static void Gains(const Voice* v, float* pL, float* pR)
     *pR = g * std::min(1.0f, 2 * p);
 }
 
+static double Now() { return (double)SDL_GetPerformanceCounter() / SDL_GetPerformanceFrequency(); }
+
+// The game's pace (bullet time: nolfplat_system.cpp) glides over each block
+// from what it was to what it is, as a tape slows: in one go it would step.
+static float s_fPace = 1, s_fPaceTo = 1;
+
+// The frame at f for the curve between frames; past either end, the last there is.
+static void Near(Voice* v, int64_t f, float* p, const float* pElse)
+{
+    if (f >= 0 && v->nLoopEnd >= 0 && v->nLoops != 1 && f >= v->nLoopEnd && v->src.pMem && v->src.nFormat == FMT_PCM)
+        f = v->nLoopStart + (f - v->nLoopEnd);
+    if (f < 0 || !v->src.Frame(f, &p[0], &p[1]))
+        p[0] = pElse[0], p[1] = pElse[1];
+}
+
+// Between b and c, by the four frames around (Catmull-Rom): the sounds are
+// 22 kHz, and slowed down more so; straight lines between them would rasp.
+static float Curve(float a, float b, float c, float d, float t)
+{
+    return b + 0.5f * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+}
+
 // One voice's next frames, added to the mix.
 static void MixVoice(Voice* v, float* pMix, float* pTmp, int nFrames)
 {
@@ -663,20 +684,23 @@ static void MixVoice(Voice* v, float* pMix, float* pTmp, int nFrames)
     }
     // glide to a new volume over the block: no clicks
     float dL = (gL - v->gL) / nFrames, dR = (gR - v->gR) / nFrames;
-    double step = (double)v->nRate / s_nOutRate * plat_TimeScale() / 1000;     // (lower in bullet time)
+    double rate = (double)v->nRate / s_nOutRate;
+    float dPace = (s_fPaceTo - s_fPace) / nFrames;
     bool bEnd = false;
     int64_t have = -1;
-    float a[2] = { 0, 0 }, b[2] = { 0, 0 };
+    float q[4][2] = {};                 // the frames before, at, after, and after that
     for (int i = 0; i < nFrames; i++)
     {
         float l = 0, r = 0;
-        if (!bEnd && v->src.Valid())
+        if (v->nWait > 0)
+            v->nWait--;
+        else if (!bEnd && v->src.Valid())
         {
             int64_t f = (int64_t)v->fPos;
             if (f != have)
             {
                 bool bPast = v->nLoopEnd >= 0 && v->nLoops != 1 && f >= v->nLoopEnd;
-                if (bPast || !v->src.Frame(f, &a[0], &a[1]))
+                if (bPast || !v->src.Frame(f, &q[1][0], &q[1][1]))
                 {
                     if (v->nLoops == 1 || (!bPast && f == 0))
                         bEnd = true;
@@ -686,28 +710,39 @@ static void MixVoice(Voice* v, float* pMix, float* pTmp, int nFrames)
                             v->nLoops--;
                         v->fPos = (double)v->nLoopStart + (v->fPos - f);
                         f = (int64_t)v->fPos;
-                        if (!v->src.Frame(f, &a[0], &a[1]))
+                        if (!v->src.Frame(f, &q[1][0], &q[1][1]))
                         {
                             // a loop of the very end of a sound whose length
                             // was a guess (MP3): its last frame will do
-                            a[0] = a[1] = 0;
+                            q[1][0] = q[1][1] = 0;
                         }
                     }
                 }
-                if (!bEnd && !v->src.Frame(f + 1, &b[0], &b[1]))
-                    b[0] = a[0], b[1] = a[1];
+                if (!bEnd)
+                {
+                    Near(v, f - 1, q[0], q[1]);
+                    Near(v, f + 1, q[2], q[1]);
+                    Near(v, f + 2, q[3], q[2]);
+                }
                 have = f;
             }
             if (!bEnd)
             {
                 float t = (float)(v->fPos - f);
-                l = a[0] + (b[0] - a[0]) * t;
-                r = a[1] + (b[1] - a[1]) * t;
-                v->fPos += step;
+                l = Curve(q[0][0], q[1][0], q[2][0], q[3][0], t);
+                r = Curve(q[0][1], q[1][1], q[2][1], q[3][1], t);
+                v->fPos += rate * (s_fPace + dPace * i);
             }
         }
         v->gL += dL;
         v->gR += dR;
+        if (v->fFade < 1)               // cut short: gone in a few milliseconds, not at once
+        {
+            l *= v->fFade, r *= v->fFade;
+            v->fFade = std::max(0.0f, v->fFade - 1.0f / (0.006f * s_nOutRate));
+            if (v->fFade == 0)
+                bEnd = true;
+        }
         pTmp[i * 2] = l * v->gL;
         pTmp[i * 2 + 1] = r * v->gR;
     }
@@ -723,6 +758,63 @@ static void MixVoice(Voice* v, float* pMix, float* pTmp, int nFrames)
         v->nStatus = SMP_DONE;
 }
 
+// A sound that is playing is about to be stopped, or its voice taken: what
+// was heard of it fades out in a few milliseconds instead of breaking off
+// with a click. The engine goes by its own clock for when a sound is over,
+// which is a little ahead of what is heard: the last of it is played.
+static std::vector<Voice*> s_Leaving;
+static void Leave(Voice* v)
+{
+    if (v->nStatus != SMP_PLAYING || !v->src.Valid() || v->src.hFile || !v->bGain || v->nWait > 0 || s_Leaving.size() >= 64)
+        return;
+    double fLeft = v->nLoops == 1 ? (v->src.nFrames - v->fPos) / std::max(v->nRate, 1) : 1e9;
+    if (fLeft <= 0)
+        return;
+    Voice* g = new Voice(*v);
+    g->pFilter = NULL;                  // (stays the other's)
+    if (fLeft > 0.12)
+        g->fFade = 0.999f;
+    s_Leaving.push_back(g);
+}
+
+// When the block being mixed is heard, by a clock that does not jitter as
+// the calls for blocks do: a sound begun between two of them starts as far
+// into the next as it began after the last, so that a gun's shots keep
+// their time and do not fall on the blocks' beat.
+static double s_fBlockAt;
+static int    s_nBlockLen;
+static int StartWait()
+{
+    if (!s_nBlockLen)
+        return 0;
+    double f = (Now() - s_fBlockAt) * s_nOutRate;
+    return f <= 0 ? 0 : f >= s_nBlockLen ? s_nBlockLen - 1 : (int)f;
+}
+void Voice::Play()
+{
+    if (nStatus != SMP_PLAYING)
+    {
+        bGain = false;
+        nWait = fPos == 0 && !src.hFile ? StartWait() : 0;
+    }
+    nStatus = SMP_PLAYING;
+}
+
+// More at once than the output holds is turned down as a whole for as long
+// as it lasts, not cut off at the top, which crackles.
+static void Limit(float* p, int nFrames)
+{
+    static float s_fPeak;
+    const float fMost = 0.96f, fLess = expf(-1.0f / (0.15f * s_nOutRate));
+    for (int i = 0; i < nFrames; i++, p += 2)
+    {
+        float x = std::max(fabsf(p[0]), fabsf(p[1]));
+        s_fPeak = std::max(x, s_fPeak * fLess);
+        if (s_fPeak > fMost)
+            p[0] *= fMost / s_fPeak, p[1] *= fMost / s_fPeak;
+    }
+}
+
 static void SDLCALL Mix(void*, Uint8* pOut, int nBytes)
 {
     static std::vector<float> mix, tmp;
@@ -735,15 +827,32 @@ static void SDLCALL Mix(void*, Uint8* pOut, int nBytes)
     float g;
     {
         LOCK;
+        double fNow = Now(), fDue = s_fBlockAt + (double)s_nBlockLen / s_nOutRate;
+        s_fBlockAt = fabs(fNow - fDue) > 0.06 ? fNow : fDue + (fNow - fDue) * 0.1;
+        s_nBlockLen = nFrames;
+        s_fPaceTo = plat_TimeScale() / 1000.0f;
         for (std::set<Voice*>::iterator it = s_Voices.begin(); it != s_Voices.end(); ++it)
             if ((*it)->nStatus == SMP_PLAYING)
                 MixVoice(*it, &mix[0], &tmp[0], nFrames);
+        for (size_t i = 0; i < s_Leaving.size();)
+        {
+            MixVoice(s_Leaving[i], &mix[0], &tmp[0], nFrames);
+            if (s_Leaving[i]->nStatus == SMP_PLAYING)
+                i++;
+            else
+            {
+                delete s_Leaving[i];
+                s_Leaving.erase(s_Leaving.begin() + i);
+            }
+        }
+        s_fPace = s_fPaceTo;
         g = s_nMaster / 127.0f;
     }
     for (int i = 0; i < nFrames * 2; i++)
         mix[i] *= g;
     mus_Mix(&mix[0], nFrames, s_nOutRate);  // (the sounds' volume is not the music's)
     bink_Mix(&mix[0], nFrames, s_nOutRate);
+    Limit(&mix[0], nFrames);
     int16_t* p = (int16_t*)pOut;
     for (int i = 0; i < nFrames * 2; i++)
     {
@@ -759,7 +868,20 @@ static void SDLCALL Mix(void*, Uint8* pOut, int nBytes)
 API int  AIL_startup() { return 1; }
 API void AIL_lock() {}
 API void AIL_unlock() {}
-API unsigned int AIL_ms_count() { return GetTickCount(); }
+// The engine tells by this when a sound is over, so it goes at the sounds'
+// pace: by the real clock, bullet time cut each off a third of the way.
+API unsigned int AIL_ms_count()
+{
+    static double s_fReal, s_fGame;
+    LOCK;
+    double f = Now();
+    if (s_fReal > 0)
+        s_fGame += (f - s_fReal) * plat_TimeScale();     // (thousandths: ms)
+    else
+        s_fGame = GetTickCount();
+    s_fReal = f;
+    return (unsigned int)(uint64_t)s_fGame;
+}
 
 API void AIL_shutdown()
 {
@@ -770,6 +892,9 @@ API void AIL_shutdown()
     for (std::set<Voice*>::iterator it = s_Voices.begin(); it != s_Voices.end(); ++it)
         delete *it;
     s_Voices.clear();
+    for (Voice* v : s_Leaving)
+        delete v;
+    s_Leaving.clear();
 }
 
 API unsigned int AIL_set_preference(unsigned int n, int nValue)
@@ -806,6 +931,9 @@ API void AIL_mem_free_lock(void* p)
             for (std::set<Voice*>::iterator v = s_Voices.begin(); v != s_Voices.end(); ++v)
                 if ((*v)->src.pMem >= a && (*v)->src.pMem < a + it->second)
                     (*v)->src.Clear();
+            for (Voice* v : s_Leaving)
+                if (v->src.pMem >= a && v->src.pMem < a + it->second)
+                    v->src.Clear(), v->nStatus = SMP_DONE;
             s_Mem.erase(it);
         }
     }
@@ -953,6 +1081,7 @@ static void FreeVoice(void* h)
     LOCK;
     if (Voice* v = V(h))
     {
+        Leave(v);
         s_Voices.erase(v);
         delete v;
     }
@@ -962,7 +1091,7 @@ static void FreeVoice(void* h)
 
 API void* AIL_allocate_sample_handle(void*) { return NewVoice(false); }
 API void  AIL_release_sample_handle(void* h) { FreeVoice(h); }
-API void  AIL_init_sample(void* h) { VOICE(h); v->Init(); }
+API void  AIL_init_sample(void* h) { VOICE(h); Leave(v); v->Init(); }
 API void  AIL_set_sample_type(void* h, int nFormat, unsigned int) { VOICE(h); v->nType = nFormat; }
 
 API void AIL_set_sample_address(void* h, const void* pData, uint32_t nLen)
@@ -996,7 +1125,7 @@ API void AIL_set_sample_loop_count(void* h, int n) { VOICE(h); v->nLoops = n < 0
 API void AIL_set_sample_loop_block(void* h, int nStart, int nEnd) { VOICE(h); v->Loop(nStart, nEnd); }
 API void AIL_set_sample_ms_position(void* h, int n) { VOICE(h); v->fPos = floor((double)n * v->nRate / 1000); }
 API void AIL_resume_sample(void* h) { VOICE(h); if (v->src.Valid()) v->Play(); }
-API void AIL_stop_sample(void* h) { VOICE(h); if (v->nStatus == SMP_PLAYING) v->nStatus = SMP_STOPPED; }
+API void AIL_stop_sample(void* h) { VOICE(h); if (v->nStatus == SMP_PLAYING) Leave(v), v->nStatus = SMP_STOPPED; }
 API void AIL_set_sample_user_data(void* h, unsigned int i, uint32_t n) { VOICE(h); if (i < 8) v->user[i] = n; }
 API unsigned int AIL_sample_user_data(void* h, unsigned int i) { VOICE0(h); return i < 8 ? v->user[i] : 0; }
 // the reverb of a sound card's driver, which the engine never finds
@@ -1170,6 +1299,7 @@ API void  AIL_release_3D_sample_handle(void* h) { FreeVoice(h); }
 API int AIL_set_3D_sample_info(void* h, const AILSOUNDINFO* i)
 {
     VOICE0(h);
+    Leave(v);
     v->Init();
     if (!i || !i->data_ptr || i->channels < 1 || i->channels > 2)
         return 0;
@@ -1193,10 +1323,10 @@ API int AIL_set_3D_sample_info(void* h, const AILSOUNDINFO* i)
     return 1;
 }
 API unsigned int AIL_3D_sample_status(void* h) { VOICE0(h); return (unsigned int)v->nStatus; }
-API void AIL_start_3D_sample(void* h) { VOICE(h); v->fPos = 0; if (v->src.Valid()) v->Play(); }
+API void AIL_start_3D_sample(void* h) { VOICE(h); Leave(v); v->nStatus = SMP_DONE; v->fPos = 0; if (v->src.Valid()) v->Play(); }
 API void AIL_stop_3D_sample(void* h) { AIL_stop_sample(h); }
 API void AIL_resume_3D_sample(void* h) { AIL_resume_sample(h); }
-API void AIL_end_3D_sample(void* h) { VOICE(h); v->nStatus = SMP_DONE; v->fPos = 0; }
+API void AIL_end_3D_sample(void* h) { VOICE(h); Leave(v); v->nStatus = SMP_DONE; v->fPos = 0; }
 API void AIL_set_3D_sample_volume(void* h, int n) { AIL_set_sample_volume(h, n); }
 API void AIL_set_3D_sample_offset(void* h, uint32_t n) { VOICE(h); v->fPos = (double)v->src.FrameOfByte(n); }
 API void AIL_set_3D_sample_playback_rate(void* h, int n) { AIL_set_sample_playback_rate(h, n); }

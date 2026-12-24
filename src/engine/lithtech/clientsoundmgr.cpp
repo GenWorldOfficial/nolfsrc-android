@@ -2200,7 +2200,13 @@ LTRESULT CSoundMgrView::Update()
 	if (dwCurTime > m_dwNextCommitTime)                      // 0x00480db3
 	{
 		m_bCommitChanges = LTTRUE;
+#ifdef NOLF_NATIVE
+		// sounds turn with the view: ten times a second is heard, more so
+		// when bullet time slows this clock
+		m_dwNextCommitTime = dwCurTime + 8;
+#else
 		m_dwNextCommitTime = dwCurTime + 100;
+#endif
 	}
 
 	// The listener follows the client object.

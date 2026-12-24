@@ -572,6 +572,11 @@ extern "C" FILE* nolf_fopen(const char* pName, const char* pMode)
             return f;
     return fopen(path.c_str(), pMode);
 }
+// a seed for each thread, as in Microsoft's library
+static thread_local unsigned int s_nRandSeed = 1;
+extern "C" int  nolf_rand(void) { return (s_nRandSeed = s_nRandSeed * 214013 + 2531011) >> 16 & 0x7fff; }
+extern "C" void nolf_srand(unsigned int nSeed) { s_nRandSeed = nSeed; }
+
 extern "C" int nolf_access(const char* pName, int nMode) { return access(plat_Path(pName).c_str(), nMode); }
 extern "C" int nolf_unlink(const char* pName) { return unlink(plat_Path(pName).c_str()); }
 extern "C" int nolf_rename(const char* a, const char* b) { return rename(plat_Path(a).c_str(), plat_Path(b).c_str()); }
