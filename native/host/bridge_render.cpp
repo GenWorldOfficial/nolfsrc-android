@@ -5,6 +5,7 @@
 #include "bridge.h"
 #include "../../src/modern/render/mrplatform.h"
 #include "../../src/modern/render/rdev.h"
+#include "../../src/modern/gibs.h"
 
 // Text to a function of the game's that takes printf's arguments: those are
 // 32-bit words somewhere.
@@ -67,7 +68,7 @@ static const Import s_List[] = {
     IMPORT(rd_Begin), IMPORT(rd_End), IMPORT(rd_Color4ub), IMPORT(rd_Color4f), IMPORT(rd_TexCoord2f),
     IMPORT(rd_TexCoord4f), IMPORT(rd_MultiTexCoord2f), IMPORT(rd_Vertex2f), IMPORT(rd_Vertex3f),
     IMPORT(rd_ClearColor), IMPORT(rd_Clear), IMPORT(rd_ReadPixels), IMPORT(plat_EnumModes), IMPORT(plat_OpenWindow),
-    IMPORT(plat_CloseWindow),
+    IMPORT(plat_CloseWindow), IMPORT(plat_GibsOf),
     IMPORT_RAW(nolf_CreateDevice, g_CreateDevice), IMPORT_RAW(rd_PrintInfo, g_PrintInfo),
     { NULL, NULL }
 };

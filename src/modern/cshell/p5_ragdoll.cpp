@@ -18,6 +18,12 @@
 //           searched there.  A body from a saved game lies as the death
 //           animation leaves it.
 //
+//           M-P5-33: what kills him takes him apart.  A limb that is hit comes
+//           off where it was hit and flies on its own, a head loses pieces or
+//           bursts, a trunk is torn; so does what lies there and is shot at.
+//           The renderer cuts the model (render/mr_gibs.h) by what it is told
+//           through src/modern/gibs.h.
+//
 //           The native port only (NOLF_NATIVE), and single player.
 //
 // ----------------------------------------------------------------------- //
@@ -33,6 +39,7 @@
 #include "VarTrack.h"
 #include "CMoveMgr.h"
 #include "cshell/p2_bighead.h"
+#include "gibs.h"
 
 extern CGameClientShell*	g_pGameClientShell;
 
@@ -49,6 +56,7 @@ namespace
 	VarTrack	s_vtMuscles;
 	VarTrack	s_vtLegs;
 	VarTrack	s_vtSpine;
+	VarTrack	s_vtGibs;
 
 	CP5Ragdoll*	s_pFirst;				// all there are
 	LTVector	s_vFeet, s_vFeetSpeed;	// the player's
@@ -100,6 +108,23 @@ namespace
 		{ P_HIPL, P_KNEEL, N_LEGUL, 5.5f }, { P_KNEEL, P_FOOTL, N_LEGLL, 4.5f }, { P_HIPR, P_KNEER, N_LEGUR, 5.5f }, { P_KNEER, P_FOOTR, N_LEGLR, 4.5f }
 	};
 	const int c_nParts = sizeof(s_aParts) / sizeof(s_aParts[0]);
+
+	// M-P5-33: what can come off, at which node; the points from the joint on
+	// (the last is -1 where there are but two), what is left of it hangs at
+	// the first; and the nodes that go with it, by the bone they are on
+	enum { C_ARML, C_FOREL, C_ARMR, C_FORER, C_LEGL, C_SHINL, C_LEGR, C_SHINR, C_HEAD, NUM_C };
+	const struct { int nNode, aPoints[3], aNodes[3], aBone[3], nBody; } s_aCuts[NUM_C] =
+	{
+		{ N_ARMUL, { P_SHL, P_ELL, P_HANDL },	{ N_ARMUL, N_ARMLL, N_HANDL },	{ 0, 1, 1 }, N_CLAVL },
+		{ N_ARMLL, { P_ELL, P_HANDL, -1 },		{ N_ARMLL, N_HANDL, -1 },		{ 0, 0, 0 }, N_ARMUL },
+		{ N_ARMUR, { P_SHR, P_ELR, P_HANDR },	{ N_ARMUR, N_ARMLR, N_HANDR },	{ 0, 1, 1 }, N_CLAVR },
+		{ N_ARMLR, { P_ELR, P_HANDR, -1 },		{ N_ARMLR, N_HANDR, -1 },		{ 0, 0, 0 }, N_ARMUR },
+		{ N_LEGUL, { P_HIPL, P_KNEEL, P_FOOTL },{ N_LEGUL, N_LEGLL, N_FOOTL },	{ 0, 1, 1 }, N_LEGPL },
+		{ N_LEGLL, { P_KNEEL, P_FOOTL, -1 },	{ N_LEGLL, N_FOOTL, -1 },		{ 0, 0, 0 }, N_LEGUL },
+		{ N_LEGUR, { P_HIPR, P_KNEER, P_FOOTR },{ N_LEGUR, N_LEGLR, N_FOOTR },	{ 0, 1, 1 }, N_LEGPR },
+		{ N_LEGLR, { P_KNEER, P_FOOTR, -1 },	{ N_LEGLR, N_FOOTR, -1 },		{ 0, 0, 0 }, N_LEGUR },
+		{ N_HEAD,  { P_NECK, P_HEAD, -1 },		{ N_HEAD, -1, -1 },				{ 0, 0, 0 }, N_NECK }
+	};
 
 	struct Mat3
 	{
@@ -199,7 +224,7 @@ public:
 	void Update(float fTime);
 	void Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);
 	CP5Ragdoll* m_pNext;
-	void End() { g_pLTClient->ModelNodeControl(m_hBody, LTNULL, LTNULL); plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, 1); }
+	void End() { plat_GibsSet((unsigned)(uintptr_t)m_hBody, LTNULL); g_pLTClient->ModelNodeControl(m_hBody, LTNULL, LTNULL); plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, 1); }
 
 private:
 	struct Bone { short a, b; float fMin, fMax; };
@@ -226,7 +251,7 @@ private:
 	void Pose();
 	void Hit(int nNode, const LTVector& vAt, const LTVector& vPush, bool bFirst);
 	void Muscles(float fTime);
-	void Wound(int nNode, const LTVector& vAt, const LTVector& vOut);
+	void Wound(int nNode, const LTVector& vAt, const LTVector& vOut, bool bStump = false);
 	void Bleed(float fTime);
 	void Feet(float fTime);
 	void Stiffen(float fTime);
@@ -275,8 +300,36 @@ private:
 	LTVector	m_vPool, m_vSmear;		// where it lay when it bled, where it last left a trace
 	LTVector	m_aGood[NUM_P];			// the last pose that was one
 
+	// M-P5-33: what is off him, and where it is
+	struct Off
+	{
+		bool     bOff, bLies;
+		int      nKnots;
+		LTVector aPos[3], aVel[3];
+		float    aLong[2], fStill, fAge, fSpin, fBleed;
+		LTVector aWas[2];			// which way each bone lay
+		Mat3     aTurn[2];			// how it has turned since it came off
+		Mat3     aRot[3];			// the nodes then
+		LTVector aAt[3];
+	};
+	void Gib(int nNode, const LTVector& vAt, const LTVector& vDir, float fDamage, bool bKill);
+	bool Cut(int nCut, const LTVector& vPush, bool bGone);
+	void Bite(int nNode, const LTVector& vAt, const LTVector& vDir, float fRadius);
+	void MoveOff(float fTime);
+	void PoseOff();
+	void ShotOff(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);
+	void Gather();					// what is off hangs at the joint, for the rest's sums
+	bool Whole(int nPoint) const { return m_aAnchor[nPoint] < 0; }
+	void ShowGibs();
+	Off			m_aOff[NUM_C];
+	signed char	m_aAnchor[NUM_P];		// the point one that is off hangs at, or -1
+	int			m_aNodeIs[NUM_N];		// N_* -> the model's node
+	float		m_aHurt[NUM_C];			// what each has taken since he died
+	Gibs		m_Gibs;
+	int			m_nBite;
+
 	// M-P5-24: where he bleeds
-	enum { c_nWounds = 5 };
+	enum { c_nWounds = 8 };
 	struct { int nNode, nPatch; LTVector vAt, vOut; float fAge; } m_aWounds[c_nWounds];
 	int			m_nWounds;
 	float		m_fDrip;
@@ -305,6 +358,12 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	m_fAge = m_fStill = 0.0f;
 	m_bDone = false;
 	memset(m_aIndex, -1, sizeof(m_aIndex));
+	memset(m_aAnchor, -1, sizeof(m_aAnchor));
+	memset(m_aHurt, 0, sizeof(m_aHurt));
+	memset(&m_Gibs, 0, sizeof(m_Gibs));
+	m_nBite = 0;
+	for (i = 0; i < NUM_C; i++)
+		m_aOff[i].bOff = false;
 
 	for (i = 0; i < NUM_N; i++)
 	{
@@ -315,6 +374,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 		LTVector vRight, vUp, vForward;
 		g_pMathLT->GetRotationVectors(tf.m_Rot, vRight, vUp, vForward);
 		m_aIndex[(uint32)hNode] = (signed char)i;
+		m_aNodeIs[i] = (int)(uint32)hNode;
 		m_aNodePos0[i] = tf.m_Pos;
 		m_aNodeRot0[i].x = vRight * vScale.x;
 		m_aNodeRot0[i].y = vUp * vScale.y;
@@ -444,7 +504,13 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	}
 
 	// M-P5-23: how long he has
-	int nHit = N_CHEST;
+	int   nHit = N_CHEST;
+	float fHard = 0.0f;
+	if (char* pHard = strchr(szNode, ' '))		// M-P5-33
+	{
+		fHard = (float)atof(pHard);
+		*pHard = '\0';
+	}
 	for (i = 0; i < NUM_N; i++)
 		if (!_stricmp(szNode, s_aNodes[i]))
 			nHit = i;
@@ -488,6 +554,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 			Wound(s_aTorn[i], m_aNodePos[s_aTorn[i]] + vOut * 6.0f, vOut);
 			P5Blood_Hit(m_aNodePos[s_aTorn[i]], vOut, true, 80.0f);
 		}
+		Gib(-1, m_aPos[P_WAIST], Unit(vPush, LTVector(0, 1, 0)), 100.0f, true);
 	}
 	else
 	{
@@ -531,6 +598,14 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 		}
 		m_fHold = bHead ? 0.0f : m_fStand + GetRandom(1.5f, 2.8f);
 	}
+	if (fHard > 0.0f && !bExplode)
+	{
+		LTVector vMid = m_aNodePos[nHit];
+		for (i = c_nParts - 1; i >= 0; i--)
+			if (s_aParts[i].nNode == nHit)
+				vMid = (m_aPos[s_aParts[i].a] + m_aPos[s_aParts[i].b]) * 0.5f;
+		Gib(nHit, vMid, m_vWay, fHard, true);
+	}
 
 	return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;
 }
@@ -543,6 +618,7 @@ void CP5Ragdoll::Update(float fTime)
 	g_pLTClient->GetObjectPos(m_hBody, &vObject);
 	Bleed(fTime);
 	m_fSince += fTime;
+	MoveOff(fTime > 0.1f ? 0.1f : fTime);
 	Kick(fTime);
 	if (m_bDone)
 	{
@@ -641,14 +717,17 @@ void CP5Ragdoll::Step(float fTime)
 	}
 
 	Feet(fTime);
+	Gather();
 	for (i = 0; i < 10; i++)
 		Solve();
 	for (i = 0; i < NUM_P; i++)
-		Collide(i, aWas[i]);
+		if (Whole(i))
+			Collide(i, aWas[i]);
 	for (i = 0; i < 3; i++)
 		Solve();
 	for (i = 0; i < NUM_P; i++)
-		Collide(i, aWas[i]);
+		if (Whole(i))
+			Collide(i, aWas[i]);
 
 	// two of them a step
 	for (i = 0; i < 2; i++)
@@ -656,7 +735,8 @@ void CP5Ragdoll::Step(float fTime)
 		int nPoint = m_nNext;
 		m_nNext = (m_nNext + 1) % NUM_P;
 		LTVector vWas = m_aPos[nPoint];
-		Untangle(nPoint);
+		if (Whole(nPoint))
+			Untangle(nPoint);
 		aWas[nPoint] = aWas[nPoint] + (m_aPos[nPoint] - vWas);		// (no speed from it)
 	}
 
@@ -681,6 +761,7 @@ void CP5Ragdoll::Step(float fTime)
 		if (m_aTouch[i])
 			m_aVel[i] = m_aVel[i] * fCalm;
 	}
+	Gather();
 }
 
 void CP5Ragdoll::Solve()
@@ -689,6 +770,8 @@ void CP5Ragdoll::Solve()
 	for (int i = 0; i < m_nBones; i++)
 	{
 		const Bone& bone = m_aBones[i];
+		if (!Whole(bone.a) || !Whole(bone.b))
+			continue;
 		LTVector    v = m_aPos[bone.b] - m_aPos[bone.a];
 		float       f = Len(v);
 		float       fWant = f < bone.fMin ? bone.fMin : f > bone.fMax ? bone.fMax : f;
@@ -706,8 +789,10 @@ void CP5Ragdoll::Solve()
 	}
 
 	LTVector vRight = Unit(m_aPos[P_HIPR] - m_aPos[P_HIPL], LTVector(1, 0, 0));
-	Knee(P_HIPL, P_KNEEL, P_FOOTL, vRight);
-	Knee(P_HIPR, P_KNEER, P_FOOTR, vRight);
+	if (Whole(P_FOOTL))
+		Knee(P_HIPL, P_KNEEL, P_FOOTL, vRight);
+	if (Whole(P_FOOTR))
+		Knee(P_HIPR, P_KNEER, P_FOOTR, vRight);
 	LimitLegs();
 }
 
@@ -767,10 +852,12 @@ void CP5Ragdoll::Hit(int nNode, const LTVector& vAt, const LTVector& vPush, bool
 	m_nHand = nNode == N_ARMUL || nNode == N_ARMLL || nNode == N_HANDL || nNode == N_CLAVL ? P_HANDR : P_HANDL;
 	if (nNode == N_LEGLL || nNode == N_LEGLR || nNode == N_FOOTL || nNode == N_FOOTR || nNode == N_HEAD || nNode == N_NECK)
 		m_nHand = -1;		// (out of reach)
+	if (m_nHand >= 0 && !Whole(m_nHand))
+		m_nHand = -1;
 }
 
 // M-P5-24: another place he bleeds from; the oldest dries when there are too many
-void CP5Ragdoll::Wound(int nNode, const LTVector& vAt, const LTVector& vOut)
+void CP5Ragdoll::Wound(int nNode, const LTVector& vAt, const LTVector& vOut, bool bStump)
 {
 	const Mat3& r = m_aNodeRot[nNode];
 	float       fScale = Dot(r.x, r.x);
@@ -780,7 +867,7 @@ void CP5Ragdoll::Wound(int nNode, const LTVector& vAt, const LTVector& vOut)
 		return;
 	m_nWounds++;
 	m_aWounds[n].nNode = nNode;
-	m_aWounds[n].nPatch = P5Blood_NewPatch();
+	m_aWounds[n].nPatch = bStump ? -1 : P5Blood_NewPatch();
 	m_aWounds[n].vAt = r.Transposed().Mul(vAt - m_aNodePos[nNode]) * (1.0f / fScale);
 	m_aWounds[n].vOut = r.Transposed().Mul(vOut) * (1.0f / fScale);
 	m_aWounds[n].fAge = 0.0f;
@@ -799,15 +886,17 @@ void CP5Ragdoll::Bleed(float fTime)
 		float       fWas = m_aWounds[i].fAge, fAge = m_aWounds[i].fAge += fTime;
 
 		// the cloth soaks, for as long as he can be seen to lie there
-		P5Blood_Patch(m_aWounds[i].nPatch, vAt, 1.0f + 2.2f * (fAge < 2.5f ? fAge / 2.5f : 1.0f));
+		bool bStump = m_aWounds[i].nPatch < 0;
+		if (!bStump)
+			P5Blood_Patch(m_aWounds[i].nPatch, vAt, 1.0f + 2.2f * (fAge < 2.5f ? fAge / 2.5f : 1.0f));
 
 		// it comes with the heart's beat, weaker each time
-		const float c_fBleeds = 4.5f;
+		const float c_fBleeds = bStump ? 7.0f : 4.5f;
 		if (fAge < c_fBleeds && (int)(fWas * 28.0f) != (int)(fAge * 28.0f))
 		{
 			float fBeat = (float)sin(fAge * 11.0f + i * 1.3f);
 			if (fBeat > 0.0f)
-				P5Blood_Spurt(vAt, Unit(r.Mul(m_aWounds[i].vOut), LTVector(0, 1, 0)), fBeat * (1.0f - fAge / c_fBleeds));
+				P5Blood_Spurt(vAt, Unit(r.Mul(m_aWounds[i].vOut), LTVector(0, 1, 0)), fBeat * (1.0f - fAge / c_fBleeds) * (bStump ? 2.6f : 1.0f));
 		}
 		if (m_fDrip <= 0.0f && fAge < c_fBleeds)
 		{
@@ -1026,6 +1115,8 @@ void CP5Ragdoll::HoldLegs(float fTime)
 	for (int i = 0; i < 2; i++)
 	{
 		int      nHip = P_HIPL + i, nKnee = P_KNEEL + i, nFoot = P_FOOTL + i;
+		if (!Whole(nKnee))
+			continue;
 		LTVector vSide = vRight * (i ? 0.09f : -0.09f);
 		LTVector vThigh = m_aPos[nHip] + Unit(vFront * 0.36f - vUp * 0.93f + vSide, vUp) * m_aThigh[i];
 		LTVector vShin = m_aPos[nKnee] + Unit(vFront * -0.12f - vUp * 0.99f + vSide * 0.5f, vUp) * m_aShin[i];
@@ -1055,6 +1146,8 @@ void CP5Ragdoll::LimitLegs()
 	for (int i = 0; i < 2; i++)
 	{
 		int   nHip = P_HIPL + i, nKnee = P_KNEEL + i, nFoot = P_FOOTL + i;
+		if (!Whole(nKnee))
+			continue;
 		float fSide = i ? 1.0f : -1.0f;
 
 		// the thigh: how far out, and how far forward of straight down
@@ -1077,6 +1170,9 @@ void CP5Ragdoll::LimitLegs()
 			m_aPos[nFoot] = m_aPos[nFoot] + vMove * 0.5f;
 			m_aPos[nHip] = m_aPos[nHip] - vMove * 0.2f;
 		}
+
+		if (!Whole(nFoot))
+			continue;
 
 		// the shin: in the thigh's plane, folded back by up to 115 degrees
 		LTVector w = Unit(m_aPos[nFoot] - m_aPos[nKnee], vTo);
@@ -1259,8 +1355,12 @@ void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange,
 	float    fBest = fRange;
 	int      i, nBest = -1;
 
+	ShotOff(vFrom, vDir, fRange, fDamage);
 	for (i = 0; i < c_nParts; i++)
 	{
+		if (!Whole(s_aParts[i].b) || s_aParts[i].nNode == N_HEAD && m_aOff[C_HEAD].bOff)
+			continue;
+
 		// the nearest the line and the bone come to each other
 		LTVector a = m_aPos[s_aParts[i].a], u = m_aPos[s_aParts[i].b] - a, w = a - vFrom;
 		float    uu = Dot(u, u), ud = Dot(u, vDir), uw = Dot(u, w), dw = Dot(vDir, w), k = uu - ud * ud;
@@ -1303,6 +1403,8 @@ void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange,
 	Hit(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.7f), vPush, false);
 	Wound(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.75f), vDir * -1.0f);
 	P5Blood_Hit(vAt, vDir, true, fDamage, nNode == N_HEAD);
+	Gib(nNode, vFrom + vDir * fBest, vDir, fDamage, false);		// M-P5-33
+	bStood = bStood && m_fStand > 0.0f;
 	if (bStood)
 	{
 		// each takes from what he has left, one in the head all of it
@@ -1318,7 +1420,7 @@ void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange,
 	if (!bHeld || m_nHand < 0)
 	{
 		m_nWound = nWound;
-		m_nHand = nHand;
+		m_nHand = nHand >= 0 && Whole(nHand) ? nHand : -1;
 		m_vWound = vWound;
 	}
 
@@ -1368,6 +1470,8 @@ void CP5Ragdoll::Blast(const LTVector& vAt, float fRadius)
 		m_aVel[i] = m_aVel[i] + v * (f * s_vtForce.GetFloat() * GetRandom(0.8f, 1.1f));
 	}
 	m_fStand = m_fHold = 0.0f;
+	if (fFar < fRadius * 0.45f)
+		Gib(-1, m_aPos[P_WAIST], Unit(m_aPos[P_WAIST] - vAt, LTVector(0, 1, 0)), 100.0f, false);		// M-P5-33
 	Wake(0.8f);
 }
 
@@ -1593,6 +1697,408 @@ void CP5Ragdoll::Pose()
 		m_aNodeRot[s_aEnds[i][0]] = aTurn[s_aEnds[i][1]].Mul(m_aNodeRot0[s_aEnds[i][0]]);
 		m_aNodePos[s_aEnds[i][0]] = m_aPos[s_aEnds[i][2]];
 	}
+	PoseOff();
+}
+
+// ----------------------------------------------------------------------- //
+//
+//	M-P5-33: what comes off him.
+//
+// ----------------------------------------------------------------------- //
+
+// What a shot, or an explosion (nNode -1), at vAt along vDir does to him.
+void CP5Ragdoll::Gib(int nNode, const LTVector& vAt, const LTVector& vDir, float fDamage, bool bKill)
+{
+	float fHow = s_vtGibs.IsInitted() ? s_vtGibs.GetFloat() : 1.0f;
+	int   i;
+
+	if (!(fHow > 0.0f) || P5Blood_Amount() <= 0.0f)
+		return;
+	if (fHow > 3.0f)
+		fHow = 3.0f;
+
+	if (nNode < 0)
+	{
+		int nOff = 0;
+		for (i = C_ARML; i < C_HEAD; i += 2)
+			if (GetRandom(0.0f, 1.0f) < 0.6f * fHow || (i == C_LEGR && !nOff && bKill))
+			{
+				LTVector vOut = Unit(LTVector(GetRandom(-1.0f, 1.0f), GetRandom(0.5f, 1.4f), GetRandom(-1.0f, 1.0f)) + vDir, LTVector(0, 1, 0));
+				nOff += Cut(i + (GetRandom(0, 2) == 0), vOut * GetRandom(200.0f, 420.0f), false);
+			}
+		if (GetRandom(0.0f, 1.0f) < 0.3f * fHow)
+			Cut(C_HEAD, LTVector(vDir.x * 90.0f, 330.0f, vDir.z * 90.0f), true);
+		for (i = 0; i < 2; i++)
+			Bite(N_CHEST, m_aPos[P_WAIST] + (m_aPos[P_NECK] - m_aPos[P_WAIST]) * GetRandom(0.3f, 0.8f),
+				 Unit(LTVector(GetRandom(-1.0f, 1.0f), GetRandom(-0.3f, 0.3f), GetRandom(-1.0f, 1.0f)), LTVector(1, 0, 0)), GetRandom(3.5f, 5.0f));
+		return;
+	}
+
+	LTVector vPush = vDir * (150.0f + (fDamage > 100.0f ? 100.0f : fDamage) * 1.5f) + LTVector(0, GetRandom(60.0f, 170.0f), 0);
+	int      nLimb = -1;
+
+	switch (nNode)
+	{
+		case N_ARMUL: case N_CLAVL:	 nLimb = C_ARML; break;
+		case N_ARMLL: case N_HANDL:	 nLimb = C_FOREL; break;
+		case N_ARMUR: case N_CLAVR:	 nLimb = C_ARMR; break;
+		case N_ARMLR: case N_HANDR:	 nLimb = C_FORER; break;
+		case N_LEGUL: case N_LEGPL:	 nLimb = C_LEGL; break;
+		case N_LEGLL: case N_FOOTL:	 nLimb = C_SHINL; break;
+		case N_LEGUR: case N_LEGPR:	 nLimb = C_LEGR; break;
+		case N_LEGLR: case N_FOOTR:	 nLimb = C_SHINR; break;
+	}
+
+	if (nLimb >= 0)
+	{
+		// the shot that kills takes it; what is dead already takes a few more
+		m_aHurt[nLimb] += fDamage;
+		if (bKill || m_aHurt[nLimb] * fHow >= 45.0f)
+			Cut(nLimb, vPush, false);
+		return;
+	}
+
+	if (nNode == N_HEAD || nNode == N_NECK)
+	{
+		if (m_aOff[C_HEAD].bOff)
+			return;
+
+		// pieces out of it, more on the far side; or all of it
+		float fBurst = fDamage / 600.0f;
+		fBurst = (fBurst < 0.2f ? 0.2f : fBurst > 0.8f ? 0.8f : fBurst) * fHow;
+		m_aHurt[C_HEAD] += fDamage;
+		if (bKill ? GetRandom(0.0f, 1.0f) < fBurst : m_aHurt[C_HEAD] * fHow >= 130.0f)
+		{
+			Cut(C_HEAD, vDir * 110.0f + LTVector(0, 280.0f, 0), true);
+			return;
+		}
+		LTVector vHead = m_aNodePos[N_HEAD] + (m_aPos[P_HEAD] - m_aPos[P_NECK]) * 0.25f;
+		LTVector vOn = bKill ? vHead + LTVector(GetRandom(-1.3f, 1.3f), GetRandom(-1.5f, 1.2f), GetRandom(-1.3f, 1.3f)) : vAt;
+		vOn = vHead + Unit(vOn - vHead, LTVector(0, 1, 0)) * (Len(vOn - vHead) > 3.0f ? 3.0f : Len(vOn - vHead));
+		Bite(N_HEAD, vOn, vDir, GetRandom(1.7f, 2.4f));
+		Bite(N_HEAD, vOn + LTVector(GetRandom(-0.8f, 0.8f), GetRandom(-0.6f, 0.8f), GetRandom(-0.8f, 0.8f)), vDir * -1.0f, GetRandom(3.0f, 3.9f));
+		P5Blood_Gib(vHead + vDir * 5.0f, vDir, 0.5f);
+		return;
+	}
+
+	// the trunk: a hole, a wider one behind; and what is by it may go too
+	float fWide = fDamage / 60.0f;
+	fWide = fWide < 0.6f ? 0.6f : fWide > 1.4f ? 1.4f : fWide;
+	Bite(nNode, vAt, vDir, GetRandom(1.5f, 2.0f) * fWide);
+	Bite(nNode, vAt, vDir * -1.0f, GetRandom(2.7f, 3.6f) * fWide);
+	float fTear = 0.35f + fDamage / 250.0f;
+	if (bKill && GetRandom(0.0f, 1.0f) < (fTear > 0.75f ? 0.75f : fTear) * fHow)
+	{
+		bool bLow = nNode == N_PELVIS;
+		Cut((bLow ? C_LEGL : C_ARML) + GetRandom(0, 1) * 2 + (GetRandom(0, 2) == 0), vPush, false);
+	}
+}
+
+// It comes off at the joint; bGone: nothing of it is left to see, only what
+// he wore on it.
+bool CP5Ragdoll::Cut(int nCut, const LTVector& vPush, bool bGone)
+{
+	const int* aPoints = s_aCuts[nCut].aPoints;
+	Off&       o = m_aOff[nCut];
+	int        i, nLast = aPoints[2] >= 0 ? 2 : 1, nBody = s_aCuts[nCut].nBody;
+
+	if (o.bOff || m_Gibs.nCuts >= 9 || (nCut != C_HEAD && !Whole(aPoints[1])))
+		return false;
+
+	// a leg whose shin went before is only the thigh
+	bool bShort = nLast == 2 && m_aOff[nCut + 1].bOff;
+	o.nKnots = bShort ? 2 : nLast + 1;
+	o.bOff = true;
+	o.bLies = false;
+	o.fStill = o.fAge = o.fBleed = 0.0f;
+	o.fSpin = GetRandom(-9.0f, 9.0f);
+	LTVector vJoint = m_aPos[aPoints[0]], vOut = Unit(m_aPos[aPoints[1]] - vJoint, LTVector(0, -1, 0));
+	for (i = 0; i < o.nKnots; i++)
+	{
+		o.aPos[i] = m_aPos[aPoints[i]];
+		// the far end is flung the most: it tumbles
+		o.aVel[i] = m_aVel[aPoints[i]] * 0.6f + vPush * (0.6f + 0.35f * i) + LTVector(GetRandom(-45.0f, 45.0f), GetRandom(0.0f, 60.0f), GetRandom(-45.0f, 45.0f));
+	}
+	for (i = 0; i < 2; i++)
+	{
+		o.aTurn[i].x = LTVector(1, 0, 0); o.aTurn[i].y = LTVector(0, 1, 0); o.aTurn[i].z = LTVector(0, 0, 1);
+		o.aLong[i] = i + 1 < o.nKnots ? Dist(aPoints[i], aPoints[i + 1]) : 0.0f;
+		o.aWas[i] = i + 1 < o.nKnots ? Unit(o.aPos[i + 1] - o.aPos[i], vOut) : vOut;
+	}
+	for (i = 0; i < 3; i++)
+	{
+		int n = s_aCuts[nCut].aNodes[i];
+		if (n < 0 || (bShort && i))
+			continue;
+		o.aRot[i] = m_aNodeRot[n];
+		o.aAt[i] = m_aNodePos[n] - o.aPos[s_aCuts[nCut].aBone[i]];
+	}
+
+	if (nCut != C_HEAD)
+	{
+		for (i = 1; i <= nLast; i++)
+			if (Whole(aPoints[i]))
+				m_aAnchor[aPoints[i]] = (signed char)aPoints[0];
+		if (nLast == 2)
+			m_aAnchor[aPoints[2]] = (signed char)aPoints[0];
+	}
+	// no hand for a wound that has none, no standing on what is not there
+	if (m_nHand >= 0 && !Whole(m_nHand))
+		m_nHand = -1;
+	if (nCut >= C_LEGL)
+		m_fStand = 0.0f;
+	if (nCut == C_HEAD)
+		m_fHold = 0.0f;
+
+	GibCut& cut = m_Gibs.aCuts[m_Gibs.nCuts++];
+	cut.nNode = m_aNodeIs[s_aCuts[nCut].nNode];
+	cut.bGone = bGone;
+	ShowGibs();
+
+	Wound(nBody, vJoint, vOut, true);
+	P5Blood_Gib(vJoint, Unit(vPush, vOut), nCut == C_HEAD ? 1.6f : 1.0f);
+	Gather();
+	Wake(0.0f);
+	return true;
+}
+
+void CP5Ragdoll::Bite(int nNode, const LTVector& vAt, const LTVector& vDir, float fRadius)
+{
+	const Mat3& r = m_aNodeRot[nNode];
+	float       fScale = Dot(r.x, r.x);
+
+	if (fScale < 0.0001f)
+		return;
+
+	// (past the middle a little, so that the near side is all that is hollowed)
+	GibBite&  b = m_Gibs.aBites[m_nBite++ % 10];
+	LTVector vIn = r.Transposed().Mul(vAt - m_aNodePos[nNode]) * (1.0f / fScale), vTo = r.Transposed().Mul(vDir) * (1.0f / fScale);
+	b.nNode = m_aNodeIs[nNode];
+	b.aAt[0] = vIn.x;  b.aAt[1] = vIn.y;  b.aAt[2] = vIn.z;
+	b.aDir[0] = vTo.x; b.aDir[1] = vTo.y; b.aDir[2] = vTo.z;
+	b.fRadius = fRadius;
+	m_Gibs.nBites = m_nBite < 10 ? m_nBite : 10;
+	ShowGibs();
+}
+
+void CP5Ragdoll::ShowGibs()
+{
+	static const int s_aRoots[5] = { N_ARMUL, N_ARMUR, N_LEGUL, N_LEGUR, N_HEAD };
+	int i, k;
+
+	m_Gibs.nRoots = 5;
+	for (i = 0; i < 5; i++)
+		m_Gibs.aRoots[i] = m_aNodeIs[s_aRoots[i]];
+	m_Gibs.fReach = 20.0f;
+	for (i = 0; i < NUM_C; i++)
+		for (k = 0; m_aOff[i].bOff && k < m_aOff[i].nKnots; k++)
+		{
+			float f = Len(m_aOff[i].aPos[k] - m_aPos[P_WAIST]);
+			if (f > m_Gibs.fReach)
+				m_Gibs.fReach = f;
+		}
+	plat_GibsSet((unsigned)(uintptr_t)m_hBody, &m_Gibs);
+}
+
+void CP5Ragdoll::Gather()
+{
+	for (int i = 0; i < NUM_P; i++)
+		if (!Whole(i))
+		{
+			int a = m_aAnchor[i];
+			if (!Whole(a))
+				a = m_aAnchor[a];
+			m_aPos[i] = m_aPos[a];
+			m_aVel[i] = m_aVel[a];
+			m_aGround[i] = m_aGround[a];
+			m_aTouch[i] = m_aTouch[a];
+		}
+}
+
+// Two or three points in a row, that is all a limb is by itself.
+void CP5Ragdoll::MoveOff(float fTime)
+{
+	const float c_fThick = 2.6f;
+	bool        bMoved = false;
+
+	if (fTime <= 0.0001f)
+		return;
+	for (int c = 0; c < NUM_C; c++)
+	{
+		Off& o = m_aOff[c];
+		if (!o.bOff || o.bLies)
+			continue;
+
+		int   nSteps = (int)(fTime * 60.0f) + 1, i, k;
+		float f = fTime / nSteps, fFastest = 0.0f;
+		bool  bDown = false;
+
+		bMoved = true;
+		o.fAge += fTime;
+		for (int s = 0; s < nSteps; s++)
+		{
+			LTVector aWas[3];
+			for (i = 0; i < o.nKnots; i++)
+			{
+				aWas[i] = o.aPos[i];
+				o.aVel[i].y -= c_fGravity * 0.75f * f;
+				float v = Len(o.aVel[i]);
+				if (v > 900.0f)
+					o.aVel[i] = o.aVel[i] * (900.0f / v);
+				o.aPos[i] = o.aPos[i] + o.aVel[i] * f;
+			}
+			for (k = 0; k < 6; k++)
+			{
+				for (i = 0; i + 1 < o.nKnots; i++)
+				{
+					LTVector v = o.aPos[i + 1] - o.aPos[i];
+					float    l = Len(v);
+					if (l > 0.001f)
+					{
+						v = v * ((l - o.aLong[i]) / l * 0.5f);
+						o.aPos[i] = o.aPos[i] + v;
+						o.aPos[i + 1] = o.aPos[i + 1] - v;
+					}
+				}
+				if (o.nKnots == 3)			// (it does not fold up)
+				{
+					LTVector v = o.aPos[2] - o.aPos[0];
+					float    l = Len(v), fMin = (o.aLong[0] + o.aLong[1]) * 0.78f;
+					if (l < fMin && l > 0.001f)
+					{
+						v = v * ((l - fMin) / l * 0.5f);
+						o.aPos[0] = o.aPos[0] + v;
+						o.aPos[2] = o.aPos[2] - v;
+					}
+				}
+			}
+			for (i = 0; i < o.nKnots; i++)
+			{
+				LTVector vNormal, vPoint, vMove = o.aPos[i] - aWas[i];
+				float    l = Len(vMove);
+				bool     bHit = false;
+
+				if (l > 0.001f && Ray(aWas[i], o.aPos[i] + vMove * (c_fThick / l), &vNormal, &vPoint))
+				{
+					float d = c_fThick - Dot(o.aPos[i] - vPoint, vNormal);
+					if (d > 0.0f)
+					{
+						o.aPos[i] = o.aPos[i] + vNormal * d;
+						bHit = true;
+					}
+				}
+				if (Ray(o.aPos[i] + LTVector(0, 2.0f, 0), o.aPos[i] - LTVector(0, c_fThick, 0), &vNormal, &vPoint) && vNormal.y > 0.3f)
+				{
+					float d = c_fThick - Dot(o.aPos[i] - vPoint, vNormal);
+					if (d > 0.0f)
+						o.aPos[i] = o.aPos[i] + vNormal * d;
+					bHit = bDown = true;
+				}
+				// (nothing gets to the other side of a wall by way of the next point)
+				if (Ray(i ? o.aPos[i - 1] : aWas[i], o.aPos[i], &vNormal, &vPoint))
+					o.aPos[i] = vPoint + vNormal * c_fThick;
+
+				float fHard = -Dot(o.aVel[i], LTVector(0, 1, 0));
+				o.aVel[i] = (o.aPos[i] - aWas[i]) * (1.0f / f);
+				if (bHit)
+				{
+					float fRub = 1.0f - 6.0f * f;
+					o.aVel[i].x *= fRub;
+					o.aVel[i].z *= fRub;
+					o.fSpin *= 1.0f - 5.0f * f;
+					if (fHard > 160.0f)
+					{
+						o.aVel[i].y = fHard * 0.22f;
+						P5Blood_Drip(o.aPos[i]);
+						if (fHard > 260.0f && i == 0)
+							P5Blood_Smear(o.aPos[i]);
+					}
+				}
+			}
+		}
+
+		for (i = 0; i + 1 < o.nKnots; i++)
+		{
+			LTVector d = Unit(o.aPos[i + 1] - o.aPos[i], o.aWas[i]);
+			Mat3     spin;
+			float    a = o.fSpin * fTime, sn = (float)sin(a), cs = (float)cos(a);
+
+			o.aTurn[i] = Align(o.aWas[i], d).Mul(o.aTurn[i]);
+			o.aWas[i] = d;
+			spin.x = o.aTurn[i].x * cs + Cross(d, o.aTurn[i].x) * sn + d * (Dot(d, o.aTurn[i].x) * (1.0f - cs));
+			spin.y = o.aTurn[i].y * cs + Cross(d, o.aTurn[i].y) * sn + d * (Dot(d, o.aTurn[i].y) * (1.0f - cs));
+			spin.y = Unit(spin.y, LTVector(0, 1, 0));
+			spin.x = Unit(spin.x - spin.y * Dot(spin.x, spin.y), LTVector(1, 0, 0));
+			spin.z = Cross(spin.x, spin.y);
+			o.aTurn[i] = spin;
+		}
+
+		for (i = 0; i < o.nKnots; i++)
+			if (Len(o.aVel[i]) > fFastest)
+				fFastest = Len(o.aVel[i]);
+		o.fStill = fFastest < 22.0f && bDown ? o.fStill + fTime : 0.0f;
+		if (o.fStill > 0.4f || o.fAge > 8.0f)
+		{
+			o.bLies = true;
+			if (c != C_HEAD)
+				P5Blood_Pool(o.aPos[0]);
+		}
+
+		// it leaves a trail in the air
+		o.fBleed -= fTime;
+		if (c != C_HEAD && o.fAge < 2.5f && o.fBleed <= 0.0f)
+		{
+			o.fBleed = 0.03f;
+			P5Blood_Spurt(o.aPos[0], Unit(o.aPos[0] - o.aPos[1], LTVector(0, 1, 0)), 0.8f * (1.0f - o.fAge / 2.5f));
+		}
+	}
+	if (bMoved)
+	{
+		PoseOff();
+		ShowGibs();
+	}
+}
+
+void CP5Ragdoll::PoseOff()
+{
+	// (what is off a limb that then came off itself has the last word)
+	for (int k = 0; k < 2; k++)
+		for (int c = k; c < NUM_C; c += 2)
+		{
+			const Off& o = m_aOff[c];
+			for (int i = 0; o.bOff && i < 3; i++)
+			{
+				int n = s_aCuts[c].aNodes[i], b = s_aCuts[c].aBone[i];
+				if (n < 0 || b + 1 >= o.nKnots)
+					continue;
+				m_aNodeRot[n] = o.aTurn[b].Mul(o.aRot[i]);
+				m_aNodePos[n] = o.aPos[b] + o.aTurn[b].Mul(o.aAt[i]);
+			}
+		}
+}
+
+// What lies about is hit too.
+void CP5Ragdoll::ShotOff(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage)
+{
+	for (int c = 0; c < C_HEAD; c++)
+	{
+		Off& o = m_aOff[c];
+		for (int i = 0; o.bOff && i + 1 < o.nKnots; i++)
+		{
+			LTVector vMid = (o.aPos[i] + o.aPos[i + 1]) * 0.5f, vNormal, vPoint;
+			float    d = Dot(vMid - vFrom, vDir);
+
+			if (d < 0.0f || d > fRange || Len(vFrom + vDir * d - vMid) > 6.5f || Ray(vFrom, vMid, &vNormal, &vPoint))
+				continue;
+			for (int k = 0; k < o.nKnots; k++)
+				o.aVel[k] = o.aVel[k] + vDir * GetRandom(110.0f, 200.0f) + LTVector(GetRandom(-50.0f, 50.0f), GetRandom(120.0f, 240.0f), GetRandom(-50.0f, 50.0f));
+			o.fSpin = GetRandom(-9.0f, 9.0f);
+			o.bLies = false;
+			o.fStill = o.fAge = 0.0f;
+			P5Blood_Hit(vMid, vDir, true, fDamage);
+			break;
+		}
+	}
 }
 
 void CP5Ragdoll::Node(HOBJECT hObj, HMODELNODE hNode, LTMatrix* pMat)
@@ -1619,6 +2125,7 @@ void P5Ragdoll_Init()
 	s_vtMuscles.Init(g_pLTClient, "RagdollMuscles", LTNULL, 1.0f);
 	s_vtLegs.Init(g_pLTClient, "RagdollLegs", LTNULL, 1.0f);
 	s_vtSpine.Init(g_pLTClient, "RagdollSpine", LTNULL, 1.0f);
+	s_vtGibs.Init(g_pLTClient, "Gibs", LTNULL, 1.0f);
 }
 
 CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState)

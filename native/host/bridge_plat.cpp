@@ -3,6 +3,7 @@
 // interfaces as objects the game can call.
 
 #include "bridge.h"
+#include "../../src/modern/gibs.h"
 #include "../plat/nolfplat.h"
 #include <dinput.h>
 
@@ -213,7 +214,7 @@ uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGet
 static const Import s_List[] = {
     IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_Rumble), IMPORT(plat_KeysLook),
     IMPORT(plat_SetTimeScale), IMPORT(plat_GameClock),
-    IMPORT(plat_RagdollNote), IMPORT(plat_RagdollTake), IMPORT(plat_RagdollMoved), IMPORT(plat_RagdollWhere), IMPORT(plat_RagdollParts), IMPORT(plat_RagdollMeets),
+    IMPORT(plat_GibsSet), IMPORT(plat_RagdollNote), IMPORT(plat_RagdollTake), IMPORT(plat_RagdollMoved), IMPORT(plat_RagdollWhere), IMPORT(plat_RagdollParts), IMPORT(plat_RagdollMeets),
     IMPORT(plat_PanelOn), IMPORT(plat_PanelOver), IMPORT(plat_PanelState), IMPORT(plat_PanelPicture), IMPORT(plat_PanelCommand),
     IMPORT(mus_Load), IMPORT(mus_StyleBand), IMPORT(mus_StyleMotif), IMPORT(mus_BandSegment), IMPORT(mus_Free), IMPORT(mus_Play),
     IMPORT(mus_Stop), IMPORT(mus_IsPlaying), IMPORT(mus_Notification), IMPORT(mus_SetVolume), IMPORT(mus_SetReverb),

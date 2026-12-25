@@ -4,6 +4,7 @@
 
 #include "nolfplat.h"
 #include "nolfplat_vr.h"
+#include "../../src/modern/gibs.h"
 
 #include <SDL.h>
 #include <atomic>
@@ -178,6 +179,33 @@ extern "C" int plat_RagdollWhere(int nDoll, float* pPos)
         return 0;
     memcpy(pPos, d.aPos, sizeof(d.aPos));
     return d.nState;
+}
+
+// M-P5-33: what has come off which body (src/modern/gibs.h).
+static std::map<unsigned, Gibs> s_Gibs;
+static std::mutex s_GibLock;
+static std::atomic<int> s_nGibs;
+
+extern "C" void plat_GibsSet(unsigned nObject, const Gibs* pGibs)
+{
+    std::lock_guard<std::mutex> lock(s_GibLock);
+    if (pGibs)
+        s_Gibs[nObject] = *pGibs;
+    else
+        s_Gibs.erase(nObject);
+    s_nGibs = (int)s_Gibs.size();
+}
+
+extern "C" int plat_GibsOf(unsigned nObject, Gibs* pGibs)
+{
+    if (!s_nGibs)
+        return 0;
+    std::lock_guard<std::mutex> lock(s_GibLock);
+    auto it = s_Gibs.find(nObject);
+    if (it == s_Gibs.end())
+        return 0;
+    *pGibs = it->second;
+    return 1;
 }
 
 void DebugBreak(void)

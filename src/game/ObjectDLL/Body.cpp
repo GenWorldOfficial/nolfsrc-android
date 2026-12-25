@@ -516,6 +516,15 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		if (m_eDamageType == DT_UNSPECIFIED && pDest->GetLastDamager() && IsPlayer(pDest->GetLastDamager()))
 			pHit = "kick";
 
+		// M-P5-33: a bullet says how hard it was
+		char szHit[40];
+		if (pHit && m_eDamageType == DT_BULLET)
+		{
+			LTFLOAT fHard = pDest->GetDeathDamage();
+			sprintf(szHit, "%.32s %d", pHit, fHard > 1.0f && fHard < 9999.0f ? (int)fHard : 1);
+			pHit = szHit;
+		}
+
 		m_nRagdoll = plat_RagdollNote(&vBodyPos.x, &m_vDeathDir.x, pHit);
 	}
 #endif

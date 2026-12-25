@@ -10,6 +10,7 @@ void  P5Blood_Update(float fTime);			// once a frame
 void  P5Blood_Reset();						// a level ends or begins
 float P5Blood_Amount();						// 0: none is wanted
 void  P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody, float fDamage = 40.0f, bool bHead = false);	// a bullet, on its way along vDir; bBody: into a ragdoll
+void  P5Blood_Gib(const LTVector& vAt, const LTVector& vDir, float fBig);			// something comes off: 1 a limb
 void  P5Blood_Spurt(const LTVector& vAt, const LTVector& vOut, float fHow);			// from a wound, 0..1
 void  P5Blood_Drip(const LTVector& vFrom);	// one drop falls
 void  P5Blood_Smear(const LTVector& vOver);	// what bleeds is dragged over the floor

@@ -158,6 +158,10 @@ namespace
 												 "Sfx\\Test\\Spr\\BloodL3.spr", "Sfx\\Test\\Spr\\BloodL4.spr" };
 		LTVector           vNormal = info.m_Plane.m_Normal;
 		ObjectCreateStruct create;
+
+		// M-P5-33: (a pool is not wiped away by the next few drops)
+		for (int i = 0; i < 48 && s_aStains[s_nStain].hObj && s_aStains[s_nStain].fLife >= 90.0f && s_aStains[s_nStain].fAge < 60.0f; i++)
+			s_nStain = (s_nStain + 1) % c_nStains;
 		Stain&             s = s_aStains[s_nStain];
 
 		s_nStain = (s_nStain + 1) % c_nStains;
@@ -481,6 +485,43 @@ void P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody, float fD
 		LTVector vVel = vDir * (i % 4 ? Rnd(70.0f, 330.0f) : Rnd(-120.0f, -30.0f)) + RndVec(95.0f) + LTVector(0, Rnd(40.0f, bHead ? 260.0f : 170.0f), 0);
 		Throw(vOut + RndVec(2.0f), vVel, Rnd(0.55f, bHead ? 1.5f : 1.25f), fLight);
 	}
+}
+
+// M-P5-33: something has come off him there and goes along vDir.
+void P5Blood_Gib(const LTVector& vAt, const LTVector& vDir, float fBig)
+{
+	float    fAmount = P5Blood_Amount() * fBig, fLight = Shade(vAt);
+	LTVector vFrom = vAt;
+	LTVector vCam;
+	int      i, n;
+
+	if (fAmount <= 0.0f)
+		return;
+
+	g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &vCam);
+	vCam = vCam - vAt;
+	bool bNear = vCam.Mag() < 45.0f;		// (what is in the air there would be all she sees)
+
+	for (n = (int)(26 * fAmount), i = 0; !bNear && i < n && i < 80; i++)
+		Mist(vAt + RndVec(4.0f), vDir * Rnd(0.0f, 230.0f) + RndVec(130.0f) + LTVector(0, 30, 0), Rnd(0.4f, 1.3f), Rnd(2.0f, 5.0f), Rnd(0.55f, 0.95f), fLight);
+	for (n = (int)(44 * fAmount), i = 0; i < n && i < 120; i++)
+	{
+		LTVector vVel = vDir * Rnd(10.0f, 280.0f) + RndVec(170.0f) + LTVector(0, 110, 0);
+		if (!bNear)
+			Drop(vAt + RndVec(2.0f), vVel, Rnd(0.3f, 1.0f), fLight);
+		if (i % 6 == 0)
+			Land(vAt, vVel, Rnd(0.08f, 0.22f));
+	}
+
+	float fChunks = s_vtChunks.IsInitted() ? s_vtChunks.GetFloat() : 1.0f;
+	fChunks = fChunks < 0.0f ? 0.0f : fChunks > 3.0f ? 3.0f : fChunks;
+	for (n = (int)(9 * fAmount * fChunks), i = 0; i < n && i < 36; i++)
+		Throw(vAt + RndVec(3.0f), vDir * Rnd(20.0f, 240.0f) + RndVec(150.0f) + LTVector(0, Rnd(60.0f, 260.0f), 0), Rnd(0.6f, 1.8f), fLight);
+
+	Splash(vAt, vDir, fAmount > 2.0f ? 2.0f : fAmount);
+	g_pClientSoundMgr->PlaySoundFromPos(vFrom, (char*)(GetRandom(0, 1) ? "Sfx\\Debris\\Snd\\Food\\Gib_1.wav" :
+		"Sfx\\Debris\\Snd\\Food\\Gib_2.wav"), 900.0f, SOUNDPRIORITY_MISC_MEDIUM);
+	g_pClientSoundMgr->PlaySoundFromPos(vFrom, "Guns\\Snd\\Impacts\\Projectile\\Flesh\\impact1.wav", 900.0f, SOUNDPRIORITY_MISC_MEDIUM);
 }
 
 void P5Blood_Spurt(const LTVector& vAt, const LTVector& vOut, float fHow)

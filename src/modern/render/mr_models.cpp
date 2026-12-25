@@ -211,6 +211,7 @@ struct MRTransformMaker {
     TMHeader*        m_pTM;
     ModelView        m_Model;
     LTMatrix*        m_pOut;
+    LTVector*        m_pPre;            // M-P5-33: where the nodes are before the game moves them, or NULL
     ModelWeightSet*  m_pWeightSets[8];
     ModelAnim*       m_pPrev[8];
     ModelAnim*       m_pCur[8];
@@ -322,6 +323,12 @@ void MRTransformMaker::ProcessNode(uint32_t iNode, const LTMatrix* pParent, int 
     mat_FromQuat(&rel, pRel->m_Rot, pRel->m_Pos);
     LTMatrix* pOut = &m_pOut[iNode];
     mat_Mul(pOut, tmp, rel);
+    if (m_pPre && iNode < 256)
+    {
+        m_pPre[iNode].x = pOut->m[0][3];
+        m_pPre[iNode].y = pOut->m[1][3];
+        m_pPre[iNode].z = pOut->m[2][3];
+    }
     if (m_pTM->m_NodeControlFn)
         m_pTM->m_NodeControlFn(m_pTM->m_hObject, iNode, pOut, m_pTM->m_pNodeControlData);
     for (uint32_t c = 0; c < pNode->m_nChildren; c++)
@@ -653,6 +660,8 @@ static bool mr_ReserveVerts(uint32_t n)
 static LTMatrix* g_pNodeXforms;
 static uint32_t g_nNodeAlloc;
 
+#include "mr_gibs.h"
+
 static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 {
     ModelView model = { rd<void*>(pInst, 0x1dc) };
@@ -707,7 +716,15 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     float fScale = fabsf(pInst->m_Scale.x);
     if (fabsf(pInst->m_Scale.y) > fScale) fScale = fabsf(pInst->m_Scale.y);
     if (fabsf(pInst->m_Scale.z) > fScale) fScale = fabsf(pInst->m_Scale.z);
-    if (!bReallyClose && !mr_SphereVisible(vPos, model.Radius() * fScale))
+    float fReach = model.Radius() * fScale;
+#ifdef NOLF_SDL
+    // M-P5-33: one that has come apart
+    static LTVector s_aPre[256];
+    bool bGibs = !bReallyClose && gib_Get(pInst, model.nNodes());
+    if (bGibs)
+        fReach += g_Gib.g.fReach;
+#endif
+    if (!bReallyClose && !mr_SphereVisible(vPos, fReach))
         return;
 
     // Node matrices in world space: the engine fills the time refs, our
@@ -731,6 +748,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     memset(&maker, 0, sizeof(maker));
     maker.m_pTM = &tm;
     maker.m_pOut = g_pNodeXforms;
+#ifdef NOLF_SDL
+    if (bGibs)
+        maker.m_pPre = s_aPre;
+#endif
     if (!maker.Prepare() || maker.m_Model.m_p != model.m_p || !model.RootNode())
         return;
     maker.ProcessNode(model.RootNode()->m_iNode, &world, 0);
@@ -797,6 +818,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     // d3d.ren culls a model's back faces in software (TriFacing): without
     // it the inside of a modelled-thick glass bottle drew over its label.
     rd_CullBack(true);
+#ifdef NOLF_SDL
+    if (bGibs)
+        gib_Begin(model, g_pNodeXforms, s_aPre, nNodes, nAlpha, sqrtf(dx * dx + dy * dy + dz * dz));
+#endif
     for (uint32_t i = 0; i < model.nPieces(); i++)
     {
         if (i < 32 && (nHidden & (1u << i)))
@@ -828,6 +853,12 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
             g_pSkinned[v * 3 + 2] = pz * inv;
             mr_LightVertex(L, mv, nAlpha, &g_pColors[v * 4]);
         }
+#ifdef NOLF_SDL
+        if (bGibs && !gib_Reserve(pLOD->m_nVerts))
+            continue;
+        if (bGibs)
+            gib_Skin(pLOD, g_pNodeXforms, nNodes, g_pSkinned);
+#endif
 
         // The piece's skin: ModelInstance::m_pSkins[piece.m_iTexture].
         MRTexture* pTex = NULL;
@@ -840,6 +871,16 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
                 pTex = (MRTexture*)pSkin->m_pRenderData;
             }
         }
+#ifdef NOLF_SDL
+        if (bGibs)
+        {
+            if (pEnv && nAlpha == 255)
+                rd_Disable(RD_BLEND);
+            mr_SetBaseTexture(pTex);
+            gib_Piece(pLOD, g_pSkinned, g_pColors, nAlpha);
+            continue;
+        }
+#endif
         if (pEnv)
         {
             // The chrome pass is opaque: the skin pass of the piece before
@@ -887,6 +928,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         }
         rd_End();
     }
+#ifdef NOLF_SDL
+    if (bGibs)
+        gib_End();
+#endif
     rd_CullBack(false);
     if (bReallyClose)
         rd_PopMatrix();

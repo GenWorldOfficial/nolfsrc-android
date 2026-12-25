@@ -67,6 +67,7 @@ the modern build.
 | `RagdollSpine` | 1 | How firmly a body's hips, stomach and chest hold together (0: loose, as before 1.0.15; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
 | `GoreChunks` | 1 | How many bits bullets tear out (0: none; at most 3). |
+| `Gibs` | 1 | How readily limbs and heads come off (0: never; at most 3). |
 | `GyroAim`, `GyroSpeed` | 1, 1.5 | Aiming by turning the handheld (0: off), and how far the view turns for it. |
 | `Rumble` | 1 | How strongly shots, hits, kicks, reloads and jumps are felt in the hands, 0 to 1. 0: not at all. |
 | `QuickSwitch` | 0 | 1: next/previous weapon switch at once, without confirming. Game options: "Quick weapon switch". |
