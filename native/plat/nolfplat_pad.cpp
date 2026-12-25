@@ -39,6 +39,10 @@ enum {
 static std::vector<SDL_GameController*> s_Pads;    // every one there is: they press together
 static bool s_bInPlay;                      // a level, not a menu (the game says)
 static bool s_bTouch;                       // the touch controls show
+static bool s_bPadUsed;                     // a controller was: then a touch does not bring them up
+#ifdef __ANDROID__
+void plat_PanelPlay(bool bOn);              // nolfplat_panel.cpp
+#endif
 static std::atomic<Uint32> s_nStickTime;    // when the right stick was last pushed; 0: never
 
 // What the readout says (plat_Readout): what moves the view, and from where.
@@ -304,6 +308,8 @@ static void Touch(const SDL_TouchFingerEvent& t)
             f.nWhat = F_MENU;
             plat_FingerMouse((int)(t.x * w), (int)(t.y * h), 1);
         }
+        else if (!s_bTouch && s_bPadUsed && !s_Pads.empty())
+            return;                 // the controller is in the hands that touched
         else if (!s_bTouch)
             s_bTouch = true;        // the first touch only brings them up
         else
@@ -639,6 +645,7 @@ static void OnEvent(const void* p)
         if (s_bTouch)
             Release();
         s_bTouch = false;
+        s_bPadUsed = true;
         break;
     case SDL_FINGERDOWN:
     case SDL_FINGERMOTION:
@@ -680,6 +687,7 @@ extern "C" void plat_SetInPlay(int bInPlay)
         // is for a window that has the whole screen); let go in the menus.
 #ifdef __ANDROID__
         plat_HoldMouse(HOLD_PLAY, bInPlay != 0);
+        plat_PanelPlay(bInPlay != 0);
 #else
         if (plat_CanHoldMouse())
             plat_HoldMouse(HOLD_PLAY, bInPlay != 0);

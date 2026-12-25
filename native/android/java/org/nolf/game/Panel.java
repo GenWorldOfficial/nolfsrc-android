@@ -115,8 +115,14 @@ class Panel extends Presentation {
         private float u = 1;                        // a pixel of the 1240 x 1080 this is laid out for
         private final RectF at = new RectF();       // the part of the screen that is free of the system's bars
 
-        Face(Context c, Consumer<String> touched, Runnable close) {
+        private final boolean over;                 // over the game, on a device with one screen
+
+        Face(Context c, Consumer<String> touched, Runnable close) { this(c, touched, close, false); }
+
+        Face(Context c, Consumer<String> touched, Runnable close, boolean over) {
             super(c);
+            this.over = over;
+            setFocusable(false);                    // the controller stays the game's
             this.touched = touched;
             this.close = close;
         }
@@ -283,6 +289,8 @@ class Panel extends Presentation {
 
         @Override
         public WindowInsets onApplyWindowInsets(WindowInsets in) {
+            if (over)
+                return in;                          // it has its place inside the bars
             android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
             setPadding(i.left, i.top, i.right, i.bottom);
             invalidate();
@@ -291,7 +299,7 @@ class Panel extends Presentation {
 
         @Override
         protected void onDraw(Canvas c) {
-            c.drawColor(NIGHT);
+            c.drawColor(over ? NIGHT & 0xeeffffff : NIGHT);
             at.set(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(), getHeight() - getPaddingBottom());
             u = Math.min(at.width() / 1240, at.height() / 1080);
             spots.clear();
@@ -635,7 +643,7 @@ class Panel extends Presentation {
                 tab = s.charAt(4) - '0';
                 return;
             }
-            if ((s.equals("load") || s.equals("close")) && !sure) {     // these lose something: twice
+            if ((s.equals("load") || s.equals("close") && !over) && !sure) {     // these lose something: twice
                 armed = s;
                 postDelayed(disarm, 3000);
                 return;
@@ -655,6 +663,44 @@ class Panel extends Presentation {
                 postDelayed(disarm, 1200);
             }
             touched.accept(s);
+        }
+    }
+
+    /** On a device with one screen: opens the panel over the game, and closes it. */
+    static class Tab extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean open;
+
+        Tab(Context c, Runnable tapped) {
+            super(c);
+            setFocusable(false);
+            setOnTouchListener((v, e) -> {
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN)
+                    tapped.run();
+                return true;
+            });
+        }
+
+        void open(boolean open) {
+            this.open = open;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), r = h * .14f, s = Math.min(w, h) * .17f, x = w * .46f, y = h / 2;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(open ? 0xf02e8fd8 : 0x700b1322);
+            c.drawRoundRect(-r, h * .1f, w * .86f, h * .9f, r, r, p);
+            p.setColor(open ? 0xffffffff : 0xb0ffffff);
+            p.setStrokeWidth(s * .32f);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            if (open) {
+                c.drawLine(x - s, y - s, x + s, y + s, p);
+                c.drawLine(x - s, y + s, x + s, y - s, p);
+            } else
+                for (int i = -1; i <= 1; i++)
+                    c.drawLine(x - s, y + i * s, x + s, y + i * s, p);
         }
     }
 }

@@ -43,6 +43,14 @@ static void Call(const char* pName, const char* pSig, void (*pfn)(JNIEnv*, jobje
     env->PopLocalFrame(NULL);
 }
 
+// A level is played, or not: the app's button for a device with one screen.
+void plat_PanelPlay(bool bOn)
+{
+    Call("panelPlay", "(Z)V", [](JNIEnv* env, jobject obj, jmethodID id, const void* p) {
+        env->CallVoidMethod(obj, id, (jboolean)*(const bool*)p);
+    }, &bOn);
+}
+
 // The text is Latin-1, the game's: as bytes, since JNI's strings are not.
 static jbyteArray Bytes(JNIEnv* env, const char* p)
 {

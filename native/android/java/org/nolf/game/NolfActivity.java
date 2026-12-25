@@ -10,9 +10,13 @@ import android.os.Bundle;
 import android.system.Os;
 import android.util.DisplayMetrics;
 import android.view.Display;
+import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.Set;
@@ -212,19 +216,23 @@ public class NolfActivity extends SDLActivity {
     }
 
     private void openPanel() {
+        overGame();
         if (panel != null || panelClosed || !started || mBrokenLibraries
             || getSharedPreferences("nolf", Context.MODE_PRIVATE).getInt("panel", 1) == 0)
             return;
         Display d = secondScreen();
         if (d == null)
             return;
+        if (over != null)
+            overToggle();
         try {
             Panel p = new Panel(this, d, NolfActivity::nativePanelTouch, () -> { panelClosed = true; closePanel(); });
-            p.setOnDismissListener(x -> { if (panel == p) { panel = null; nativePanel(false); } });
+            p.setOnDismissListener(x -> { if (panel == p) { panel = null; nativePanel(false); overGame(); } });
             p.show();
             panel = p;
             nativePanel(true);
             tell("second screen: open");
+            overGame();
         } catch (RuntimeException e) {
             tell("second screen: " + e);
         }
@@ -233,6 +241,52 @@ public class NolfActivity extends SDLActivity {
     private void closePanel() {
         if (panel != null)
             panel.dismiss();
+    }
+
+    // ---- the same over the game, where there is no second screen: a button at
+    // the left edge while a level is played opens it, and closes it
+
+    private Panel.Tab tab;
+    private Panel.Face over;
+    private boolean playing;
+
+    /** From the game, on its own thread (nolfplat_panel.cpp): a level, or a menu. */
+    public void panelPlay(boolean on) {
+        runOnUiThread(() -> { playing = on; overGame(); });
+    }
+
+    private void overGame() {
+        if (mBrokenLibraries)
+            return;
+        boolean may = playing && panel == null && !panelClosed
+            && getSharedPreferences("nolf", Context.MODE_PRIVATE).getInt("panel", 1) != 0 && secondScreen() == null;
+        if (may && tab == null) {
+            tab = new Panel.Tab(this, this::overToggle);
+            int h = getResources().getDisplayMetrics().heightPixels, s = Math.max(h / 8, (int)(44 * getResources().getDisplayMetrics().density));
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(s, s, Gravity.LEFT | Gravity.TOP);
+            at.topMargin = h * 16 / 100;
+            addContentView(tab, at);
+        }
+        if (tab != null)
+            tab.setVisibility(may ? View.VISIBLE : View.GONE);
+        if (over != null)
+            over.setVisibility(may ? View.VISIBLE : View.GONE);     // (it is there again after a menu)
+    }
+
+    private void overToggle() {
+        if (over != null) {
+            ((ViewGroup) over.getParent()).removeView(over);
+            over = null;
+            nativePanel(false);
+        } else {
+            View all = getWindow().getDecorView();
+            int w = all.getWidth(), h = all.getHeight() * 96 / 100;
+            w = Math.min(w - 2 * tab.getWidth(), h * 1240 / 1080);
+            over = new Panel.Face(this, NolfActivity::nativePanelTouch, this::overToggle, true);
+            addContentView(over, new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
+            nativePanel(true);
+        }
+        tab.open(over != null);
     }
 
     private boolean started;
@@ -255,11 +309,11 @@ public class NolfActivity extends SDLActivity {
 
     /** From the game, on its own thread (nolfplat_panel.cpp). */
     public void panelState(byte[] text) {
-        runOnUiThread(() -> { if (panel != null) panel.face.state(text); });
+        runOnUiThread(() -> { Panel.Face f = panel != null ? panel.face : over; if (f != null) f.state(text); });
     }
 
     public void panelPicture(byte[] name, int w, int h, int[] pixels) {
-        runOnUiThread(() -> { if (panel != null) panel.face.picture(name, w, h, pixels); });
+        runOnUiThread(() -> { Panel.Face f = panel != null ? panel.face : over; if (f != null) f.picture(name, w, h, pixels); });
     }
 
     @Override

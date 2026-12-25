@@ -16,6 +16,9 @@ Since the first public release:
   the Steam Deck: host or join from any of them. The LAN search and the
   internet list work there, and a server can be joined by typing its address
   (Join LAN). (M-P6-15, M-P6-16)
+- **The second screen's panel on Android devices with one screen**: a button at
+  the left edge opens it over the game, and closes it. Once a controller has
+  been used, a touch no longer brings up the touch controls.
 - **Safer multiplayer.** What other players and servers send is checked in
   many more places, and a hosted game takes orders such as pausing, saving
   or changing the options from its host alone. Please update before hosting

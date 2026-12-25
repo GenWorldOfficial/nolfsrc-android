@@ -129,6 +129,8 @@ keys you had.
   button puts them away.
 - **Gyro (Android):** turning the device aims, always, beside the right stick. Speed and
   an off switch are in Options > Controls > Controller.
+- **One screen (AYN Odin):** the button at the left edge opens the panel below over the
+  game, and closes it.
 - **Second screen (AYN Thor):** health, armour, weapons, a row of weapon keys, holster,
   objectives, quick save and load, all by touch.
 

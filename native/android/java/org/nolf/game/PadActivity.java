@@ -38,7 +38,7 @@ public class PadActivity extends Activity {
                 sendLog();
             else if (e.getY() < v.getHeight() * 0.8f)
                 return true;
-            else if (screens() > 1 && e.getY() < v.getHeight() * 0.9f)
+            else if (e.getY() < v.getHeight() * 0.9f)
                 getSharedPreferences("nolf", MODE_PRIVATE).edit().putInt("panel", 1 - panel()).commit();
             else if (e.getX() < v.getWidth() / 2f)
                 sticks.choose(this, (sticks.chosen() + 1) % CHOICES.length);
@@ -134,8 +134,7 @@ public class PadActivity extends Activity {
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Send the log  (tap here)", w - t, t * 2, p);
             p.setTextAlign(Paint.Align.LEFT);
-            if (screens() > 1)
-                c.drawText("Second screen in the game: " + (panel() == 1 ? "on" : "off") + "  (tap to change)", t, h * 0.86f, p);
+            c.drawText((screens() > 1 ? "Second screen in the game: " : "Panel button in the game: ") + (panel() == 1 ? "on" : "off") + "  (tap to change)", t, h * 0.86f, p);
             c.drawText("Right stick: " + CHOICES[sticks.chosen()] + "  (tap to change)", t, h * 0.95f, p);
             p.setTextAlign(Paint.Align.RIGHT);
             c.drawText("Numbers in the game: " + NUMBERS[numbers()] + "  (tap to change)", w - t, h * 0.95f, p);
