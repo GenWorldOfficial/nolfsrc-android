@@ -26,4 +26,8 @@
 #define IDS_P7_GYRO_SPEED               31616
 #define IDS_P7_HELP_GYRO_SPEED          31617
 
+// M-P7-16
+#define IDS_P7_RUMBLE                   31618
+#define IDS_P7_HELP_RUMBLE              31619
+
 #endif // __P7_STRINGS_H__

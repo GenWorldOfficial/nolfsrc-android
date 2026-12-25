@@ -20,6 +20,9 @@ Since the first public release:
   the right edge opens it over the game, and closes it; the game goes a little
   slower behind it in single player. (M-P5-30) Once a controller has
   been used, a touch no longer brings up the touch controls.
+- **Rumble** for shots, being hit, the kick, reloading, jumping and landing, in
+  controllers and in Android handhelds. Options > Controls > Controller sets how
+  strong, or off. (M-P7-16)
 - **The crosshair while leaning** no longer turns into the "do not shoot" sign
   because of the player's own body. (M-P5-29)
 - **Safer multiplayer.** What other players and servers send is checked in

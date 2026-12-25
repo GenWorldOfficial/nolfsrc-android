@@ -37,6 +37,7 @@ CFolderController::CFolderController()
 	m_nLookSpeed = 100;
 	m_bGyro = LTTRUE;
 	m_nGyroSpeed = 150;
+	m_nRumble = 100;
 	m_bInvertLook = LTFALSE;
 	m_nLookDeadZone = 15;
 	m_nMoveDeadZone = 20;
@@ -75,6 +76,12 @@ LTBOOL CFolderController::Build()
 	pSlider = AddSlider(IDS_P7_GYRO_SPEED, IDS_P7_HELP_GYRO_SPEED, kGap, kWidth, &m_nGyroSpeed);
 	pSlider->SetSliderRange(25, 400);
 	pSlider->SetSliderIncrement(25);
+	pSlider->SetNumericDisplay(LTTRUE);
+
+	// M-P7-16
+	pSlider = AddSlider(IDS_P7_RUMBLE, IDS_P7_HELP_RUMBLE, kGap, kWidth, &m_nRumble);
+	pSlider->SetSliderRange(0, 100);
+	pSlider->SetSliderIncrement(10);
 	pSlider->SetNumericDisplay(LTTRUE);
 #endif
 
@@ -127,6 +134,7 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		m_bInvertLook = (GetConsoleInt("PadInvertY", 0) != 0);
 		m_bGyro = (GetConsoleInt("GyroAim", 1) != 0);
 		m_nGyroSpeed = Percent("GyroSpeed", 1.5f);
+		m_nRumble = Percent("Rumble", 1.0f);
 		m_nLookDeadZone = Percent("PadLookDeadZone", 0.15f);
 		m_nMoveDeadZone = Percent("PadMoveDeadZone", 0.2f);
 
@@ -141,6 +149,7 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 #ifdef NOLF_NATIVE
 		WriteConsoleInt("GyroAim", m_bGyro ? 1 : 0);
 		WriteConsoleFloat("GyroSpeed", (LTFLOAT)m_nGyroSpeed / 100.0f);
+		WriteConsoleFloat("Rumble", (LTFLOAT)m_nRumble / 100.0f);
 #endif
 		WriteConsoleFloat("PadLookDeadZone", (LTFLOAT)m_nLookDeadZone / 100.0f);
 		WriteConsoleFloat("PadMoveDeadZone", (LTFLOAT)m_nMoveDeadZone / 100.0f);

@@ -1590,7 +1590,7 @@ void P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, f
 }
 
 // M-P5-27: only the nearest before her
-void P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir)
+bool P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir)
 {
 	CP5Ragdoll* pBest = LTNULL;
 	float       fBest = 0.0f;
@@ -1606,6 +1606,7 @@ void P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir)
 	}
 	if (pBest)
 		pBest->Boot(vFrom, vDir);
+	return pBest != LTNULL;
 }
 
 void P5Ragdoll_End(CP5Ragdoll* pDoll)

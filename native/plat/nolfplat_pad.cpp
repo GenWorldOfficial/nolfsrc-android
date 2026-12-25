@@ -42,7 +42,9 @@ static bool s_bTouch;                       // the touch controls show
 static bool s_bPadUsed;                     // a controller was: then a touch does not bring them up
 #ifdef __ANDROID__
 void plat_PanelPlay(bool bOn);              // nolfplat_panel.cpp
+void plat_AppRumble(int nHeavy, int nLight, int nMs);
 #endif
+static std::atomic<Uint32> s_nPadTime;      // when a controller was last used; 0: never
 static std::atomic<Uint32> s_nStickTime;    // when the right stick was last pushed; 0: never
 
 // What the readout says (plat_Readout): what moves the view, and from where.
@@ -209,6 +211,34 @@ static bool ReadPad(XPad* p)
         s_nStickTime = SDL_GetTicks() | 1;
 #endif
     return true;
+}
+
+// ---- rumble ----------------------------------------------------------------------------------------------
+//
+// The heavy motor and the light one, 0..1000, for so long (p7_rumble.cpp). A
+// light one does not cut short a heavier one that is still going. SDL has
+// none for Android's controllers: there it is the app's (Rumble.java).
+
+extern "C" void plat_Rumble(int nHeavy, int nLight, int nMs)
+{
+    static Uint32 s_nEnd;
+    static int s_nStrong;
+    Uint32 nNow = SDL_GetTicks();
+    int nStrong = std::max(nHeavy, nLight), nLeft = (int)(s_nEnd - nNow);
+
+    if (!s_bInPlay || nMs <= 0 || nStrong <= 0 || (nLeft > 0 && nLeft < 2000 && nStrong < s_nStrong && nLeft * 2 > nMs))
+        return;
+    s_nEnd = nNow + nMs;
+    s_nStrong = nStrong;
+#ifdef __ANDROID__
+    plat_AppRumble(nHeavy, nLight, nMs);
+#else
+    // not one that lies on the desk while the keyboard plays
+    if (!s_nPadTime || nNow - s_nPadTime > 30000)
+        return;
+    for (SDL_GameController* o : s_Pads)
+        SDL_GameControllerRumble(o, (Uint16)(std::min(nHeavy, 1000) * 65535 / 1000), (Uint16)(std::min(nLight, 1000) * 65535 / 1000), nMs);
+#endif
 }
 
 // ---- the touch controls -----------------------------------------------------------------------------
@@ -646,6 +676,7 @@ static void OnEvent(const void* p)
             Release();
         s_bTouch = false;
         s_bPadUsed = true;
+        s_nPadTime = SDL_GetTicks() | 1;
         break;
     case SDL_FINGERDOWN:
     case SDL_FINGERMOTION:

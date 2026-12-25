@@ -28,6 +28,7 @@
 #include "VarTrack.h"
 #include "ClientSoundMgr.h"
 #include "cshell/p5_ragdoll.h"
+#include "cshell/p7_rumble.h"
 
 extern CGameClientShell*	g_pGameClientShell;
 
@@ -109,6 +110,25 @@ void P5Kick_Command()
 	P5Leg_Start();
 }
 
+// What is before the foot, for how it feels (the server finds it for itself)
+static LTBOOL NotHer(HOBJECT hObj, void* pUserData)
+{
+	return hObj != g_pLTClient->GetClientObject() && hObj != (HOBJECT)pUserData;
+}
+
+static bool Meets(const LTVector& vFrom, const LTVector& vDir)
+{
+	IntersectQuery query;
+	IntersectInfo  info;
+
+	query.m_From = vFrom;
+	query.m_To = vFrom + vDir * 90.0f;
+	query.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
+	query.m_FilterFn = NotHer;
+	query.m_pUserData = g_pGameClientShell->GetMoveMgr()->GetObject();
+	return g_pLTClient->IntersectSegment(&query, &info) != LTFALSE;
+}
+
 // The foot is there: what it meets is what is there now
 static void Land()
 {
@@ -123,7 +143,8 @@ static void Land()
 	g_pLTClient->WriteToMessageVector(hMessage, &vForward);
 	g_pLTClient->EndMessage(hMessage);
 
-	P5Ragdoll_Kick(vPos, vForward);
+	bool bBody = P5Ragdoll_Kick(vPos, vForward);
+	P7Rumble_Kick(bBody || Meets(vPos, vForward));		// M-P7-16
 }
 
 void P5Kick_Update()

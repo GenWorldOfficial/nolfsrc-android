@@ -185,6 +185,7 @@ extern "C" void  plat_PanelState(const char* pState);
 extern "C" void  plat_PanelPicture(const char* pName, int nWidth, int nHeight, const unsigned int* pPixels);
 extern "C" int   plat_PanelCommand(char* pBuf, int nSize);
 extern "C" void  plat_TakeGyro(float* pRight, float* pDown);
+extern "C" void  plat_Rumble(int nHeavy, int nLight, int nMs);
 extern "C" int   plat_VROn();
 extern "C" int   plat_VRHead(float* p, int* pRecentred);
 extern "C" void  plat_VRScene(const float* p);
@@ -210,7 +211,7 @@ void* plat_Bink(const char* pProc)
 uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGetState>::Call); }
 
 static const Import s_List[] = {
-    IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_KeysLook),
+    IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_Rumble), IMPORT(plat_KeysLook),
     IMPORT(plat_SetTimeScale), IMPORT(plat_GameClock),
     IMPORT(plat_RagdollNote), IMPORT(plat_RagdollTake), IMPORT(plat_RagdollMoved), IMPORT(plat_RagdollWhere), IMPORT(plat_RagdollParts), IMPORT(plat_RagdollMeets),
     IMPORT(plat_PanelOn), IMPORT(plat_PanelOver), IMPORT(plat_PanelState), IMPORT(plat_PanelPicture), IMPORT(plat_PanelCommand),

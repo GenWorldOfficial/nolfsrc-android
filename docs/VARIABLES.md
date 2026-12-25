@@ -66,6 +66,7 @@ the modern build.
 | `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
 | `GyroAim`, `GyroSpeed` | 1, 1.5 | Aiming by turning the handheld (0: off), and how far the view turns for it. |
+| `Rumble` | 1 | How strongly shots, hits, kicks, reloads and jumps are felt in the hands, 0 to 1. 0: not at all. |
 | `QuickSwitch` | 0 | 1: next/previous weapon switch at once, without confirming. Game options: "Quick weapon switch". |
 | `PadLookSpeed` | 1 | Controller: right-stick turn rate (times 180 degrees a second across, 120 up and down). Controller options. |
 | `PadInvertY` | 0 | Controller: 1 inverts the right stick's up and down. Controller options. |

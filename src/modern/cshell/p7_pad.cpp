@@ -51,6 +51,7 @@
 #include "SharedMovement.h"
 #include "VarTrack.h"
 #include "cshell/p7_pad.h"
+#include "cshell/p7_rumble.h"
 #include "cshell/p5_bullettime.h"
 #include "engine/p7_padread.h"
 
@@ -254,6 +255,7 @@ void P7Pad_InitVars()
 #ifdef NOLF_NATIVE
 	s_vtGyro.Init(g_pLTClient, "GyroAim", LTNULL, 1.0f);
 	s_vtGyroSpeed.Init(g_pLTClient, "GyroSpeed", LTNULL, 1.5f);
+	P7Rumble_Init();
 #endif
 }
 

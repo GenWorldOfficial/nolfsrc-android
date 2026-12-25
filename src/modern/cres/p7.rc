@@ -23,4 +23,6 @@ BEGIN
     IDS_P7_HELP_GYRO                "Turn and tilt the handheld to aim. Works together with the right stick."
     IDS_P7_GYRO_SPEED               "Gyro speed"
     IDS_P7_HELP_GYRO_SPEED          "How far the view turns when the handheld does. 100 is as far."
+    IDS_P7_RUMBLE                   "Rumble"
+    IDS_P7_HELP_RUMBLE              "How strongly shots, hits, kicks, reloads and jumps are felt. 0 turns it off."
 END

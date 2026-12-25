@@ -88,6 +88,7 @@ public class NolfActivity extends SDLActivity {
             sticks = new Sticks(this, NolfActivity::nativeLog);
         boolean read = sticks.read(e);
         if (read) {
+            rumble.used(d);
             float[] o = sticks.out;
             nativeSticks(o[0], o[1], o[2], o[3], o[4], o[5]);
         }
@@ -116,9 +117,18 @@ public class NolfActivity extends SDLActivity {
             tell("key " + name + ", source " + Integer.toHexString(e.getSource()) + ", flags "
                  + Integer.toHexString(e.getFlags()) + (drop ? ": not used" : ""));
             nativeKey(name + (drop ? " : NOT USED" : ""));
+            if (isPad(d))
+                rumble.used(d);
         }
         return drop || super.dispatchKeyEvent(e);
     }
+
+    // ---- what is felt in the hands (Rumble)
+
+    private final Rumble rumble = new Rumble(this, NolfActivity::nativeLog);
+
+    /** From the game, on its own thread (nolfplat_panel.cpp): two motors, 0..1000, and for how long. */
+    public void rumble(int heavy, int light, int ms) { rumble.go(heavy, light, ms); }
 
     // ---- aiming by turning the handheld (Gyro)
 
@@ -170,6 +180,7 @@ public class NolfActivity extends SDLActivity {
     protected void onPause() {
         if (gyro != null)
             gyro.stop();
+        rumble.stop();
         holdWifi(false);
         super.onPause();
     }

@@ -32,6 +32,7 @@
 #ifdef NOLFSRC_MODERN
 #include "cshell/p5_gameplay.h"	// M-P5-18
 #include "cshell/p5_ragdoll.h"	// M-P5-23
+#include "cshell/p7_rumble.h"	// M-P7-16
 #endif
 
 extern CGameClientShell* g_pGameClientShell;
@@ -1683,6 +1684,10 @@ void CWeaponModel::OnModelKey(HLOCALOBJ hObj, ArgList* pArgList)
 			if (pBuf && pBuf[0])
 			{
 				g_pClientSoundMgr->PlaySoundLocal(pBuf, SOUNDPRIORITY_PLAYER_HIGH);
+#ifdef NOLF_NATIVE
+				if (GetState() == W_RELOADING && nId >= PSI_RELOAD && nId <= PSI_RELOAD3)
+					P7Rumble_Reload(P7RELOAD_CLICK);	// M-P7-16
+#endif
 
 				// Send message to Server so that other client's can hear this sound...
 
@@ -2345,6 +2350,9 @@ LTBOOL CWeaponModel::PlayReloadAnimation()
 		// Set ammo in clip amount...
 
 		m_nAmmoInClip = m_nNewAmmoInClip;
+#ifdef NOLF_NATIVE
+		P7Rumble_Reload(P7RELOAD_DONE);		// M-P7-16
+#endif
 
 		// Update the player's stats...
 
@@ -2361,6 +2369,9 @@ LTBOOL CWeaponModel::PlayReloadAnimation()
 	{
         g_pLTClient->SetModelLooping(m_hObject, LTFALSE);
         g_pLTClient->SetModelAnimation(m_hObject, dwReloadAni);
+#ifdef NOLF_NATIVE
+		P7Rumble_Reload(P7RELOAD_START);	// M-P7-16
+#endif
 
 		// Tell the server we're playing the reload ani...
 
@@ -2685,6 +2696,9 @@ void CWeaponModel::SendFireMsg()
 
 	LTVector vPos(0, 0, 0);
 	PlayWeaponSound(m_pWeapon, vPos, eSoundId, LTTRUE);
+#ifdef NOLF_NATIVE
+	P7Rumble_Shot(m_pWeapon, m_pAmmo, eSoundId == PSI_SILENCED_FIRE);	// M-P7-16
+#endif
 
 
 	// Send Fire message to server...

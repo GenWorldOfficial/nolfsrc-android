@@ -29,6 +29,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P7-04: analog movement
 #include "cshell/p7_pad.h"
+#include "cshell/p7_rumble.h"	// M-P7-16
 #include "cshell/p5_lean.h"
 #include "cshell/p5_kick.h"
 #endif
@@ -933,6 +934,12 @@ void CMoveMgr::HandleFallLand(LTFLOAT fDistFell)
 	float fFallDamageMin = g_vtFallDamageMin.GetFloat();
 	float fFallDamageMax = g_vtFallDamageMax.GetFloat();
 
+#ifdef NOLF_NATIVE
+	// M-P7-16: after any jump, or a fall; not for a step down the stairs
+	if (m_bJumped || fDistFell > fMinLandHeight)
+		P7Rumble_Land(fDistFell, fDamageMinHeight);
+#endif
+
 	if (fDistFell > fMinLandHeight)
 	{
 		// Adjust camera...
@@ -1437,6 +1444,9 @@ void CMoveMgr::UpdateNormalMotion()
 #endif
 
             m_bJumped            = LTTRUE;
+#ifdef NOLF_NATIVE
+			P7Rumble_Jump();		// M-P7-16
+#endif
             m_bSwimmingOnSurface = LTFALSE;
             g_bJumpRequested     = LTFALSE;
 		}

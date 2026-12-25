@@ -52,6 +52,16 @@ void plat_PanelPlay(bool bOn)
     }, &bOn);
 }
 
+// nolfplat_pad.cpp's rumble
+void plat_AppRumble(int nHeavy, int nLight, int nMs)
+{
+    const jint v[3] = { nHeavy, nLight, nMs };
+    Call("rumble", "(III)V", [](JNIEnv* env, jobject obj, jmethodID id, const void* p) {
+        const jint* v = (const jint*)p;
+        env->CallVoidMethod(obj, id, v[0], v[1], v[2]);
+    }, v);
+}
+
 extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativePanelOver(JNIEnv*, jclass, jboolean bOver)
 {
     s_bOver = bOver;

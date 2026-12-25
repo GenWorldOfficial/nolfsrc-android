@@ -129,6 +129,8 @@ keys you had.
   button puts them away.
 - **Gyro (Android):** turning the device aims, always, beside the right stick. Speed and
   an off switch are in Options > Controls > Controller.
+- **Rumble:** shots, hits, the kick, reloads and jumps. Strength, or off, is in Options >
+  Controls > Controller.
 - **One screen (AYN Odin):** the button at the right edge opens the panel below over the
   game, and closes it. The game goes a little slower behind it.
 - **Second screen (AYN Thor):** health, armour, weapons, a row of weapon keys, holster,

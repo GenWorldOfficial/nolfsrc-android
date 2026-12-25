@@ -62,6 +62,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P7: controller support
 #include "cshell/p7_pad.h"
+#include "cshell/p7_rumble.h"	// M-P7-16
 #include "cshell/p7_panel.h"
 #include "cshell/p5_lean.h"
 #include "cshell/p5_kick.h"
@@ -5413,6 +5414,9 @@ void CGameClientShell::HandlePlayerDamage(HMESSAGEREAD hMessage)
     LTBOOL bUsingDamage = (LTBOOL) g_pLTClient->ReadFromMessageByte(hMessage);
 
     LTFLOAT fPercent = VEC_MAG(vDir);
+#ifdef NOLF_NATIVE
+	P7Rumble_Hurt(fPercent, !bUsingDamage);		// M-P7-16
+#endif
 
 	LTFLOAT fLowValue = bUsingDamage ? 0.5f : 0.0f;
     LTFLOAT fColor = fLowValue + fPercent;

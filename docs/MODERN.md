@@ -110,6 +110,7 @@ typed as `+Name value`; see `VARIABLES.md`.
 | `RagdollLegs` | float | 1 | how much a falling body holds its legs (0: not at all, nor the limits of its hips and knees; at most 3) | M-P5-25 |
 | `BloodAmount` | float | 1 | how much mist, spray and stains a bullet makes (0: the retail game's only; at most 4); Game options | M-P5-24 |
 | `GyroAim`, `GyroSpeed` | int, float | 1, 1.5 | turning the handheld aims (0: it does not); how far the view turns for it, 1 being as far; Controller options | M-P7-12 |
+| `Rumble` | float | 1 | how strong the rumble is, 0 to 1 (0: none); Controller options | M-P7-16 |
 | `UIScale` | float | 0.5 (native port: 1.0) | HUD element scale, multiplied by the screen's height ratio (never drawn smaller than retail); Interface options' HUD size | M-P3-12 |
 | `UITextScale` | float | 0 (native port: 1.0) | Text size, times the screen's height ratio: 1 keeps the letters the size they have on a 640x480 screen, 0 is the retail letters, pixel for pixel; never smaller than retail, at most 4 times | M-P3-23 |
 | `UseGotyMenu` | int | 1 | main menu art: Game of the Year (1) or original (0) | M-P3-10 |
@@ -406,6 +407,7 @@ command, `NOLFSRC_PADTEST`); not yet on real hardware.
 | M-P7-13 | The project's logo | feature | One more movie after the four at the start, and a missing one no longer ends the row. | -- (ours) | `InterfaceMgr.cpp` (`NextMovie`, `GetCurrentMovie`), `native/plat/nolfplat_bink.cpp` | `native/media/intro.webm`, not in the repository | -- | done, native port only. Built into the program where the file is there. Skipped like the others |
 | M-P7-14 | Binding the B button | fix | Configure controls would not take a controller's B: its button number is 1, which is Escape's key code, and retail refuses that whatever it was pressed on. | -- (ours) | `FolderCustomControls.cpp` (`KeyRemappable`) | -- | M-P7-01 | done. |
 | M-P7-15 | The mouse in a window | fix | In a window or borderless the native port followed the cursor, which stops at the edge, and so did the view. The mouse is held while a level is played, whatever the window, and let go in the menus. | -- (ours) | `native/plat/nolfplat_dinput.cpp` (`plat_HoldMouse`), `nolfplat_pad.cpp` (`plat_SetInPlay`) | -- | -- | done. |
+| M-P7-16 | Rumble | feature | Shots (by the damage they do, softer with a silencer), being hit (by how much it took), the kick (heavy if it meets something), each click of a reload, jumping and landing are felt. | `Rumble` (1) | `cshell/p7_rumble.*`; `WeaponModel.cpp`, `CMoveMgr.cpp`, `GameClientShell.cpp`, `p5_kick.cpp`; `nolfplat_pad.cpp` (`plat_Rumble`), `Rumble.java` | P7 strings 31618-31619 | M-P7-01 | done, native port only. On a PC through SDL, in controllers used within the last 30 seconds. On Android in the controller's motors or, for a handheld's own controls, the handheld's. Not yet in a headset's controllers |
 
 ## P8 -- virtual reality (native port, Windows)
 
