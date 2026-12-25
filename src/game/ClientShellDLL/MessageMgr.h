@@ -65,6 +65,9 @@ class CInputLine
         LTBOOL       HandleKeyDown(int key, int rep);
 		void		HandleKeyUp(int key);
 		void		HandleChar(char c);
+#ifdef NOLF_NATIVE
+		const char*	P7Text() { return m_zText; }		// M-P7-17
+#endif
 
 	private:
 
@@ -142,6 +145,9 @@ class CMessageMgr
 		int			GetMaxMessages( void )	{ return m_nMaxMessages; }
         LTFLOAT      GetMessageTime( void )  { return m_fMessageTime; }
         LTBOOL       GetEditingState() { return m_bEditing; }
+#ifdef NOLF_NATIVE
+		const char*	P7Typed() { return m_bEditing ? m_InputLine.P7Text() : LTNULL; }	// M-P7-17
+#endif
 
 	private:
 

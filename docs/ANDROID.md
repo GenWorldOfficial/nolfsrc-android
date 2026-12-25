@@ -220,6 +220,15 @@ conversation that wants an answer, the answers. It is an Android
   level is played and mostly see-through, opens the same panel over the game and
   closes it. The game goes on behind it, with the controller, at 70% of its
   speed in single player (`PanelTimeSpeed`). "NOLF Controller" takes the button away.
+  While it is open the d-pad goes about in it, A presses (held on a weapon key it
+  puts the weapon in hand there) and B closes it; the game gets the rest of the
+  controller, and those too once it is closed. On a second screen the panel is
+  always there, so the whole controller stays the game's.
+- **The keyboard** is a page of its own, there in the menus as well on a second
+  screen. Its keys go to the game as a plugged in keyboard's do, so they do what
+  they are bound to for as long as they are held. Shift tapped counts for one key.
+  When the game has something to type into, that page opens instead of Android's
+  keyboard, if the panel shows.
 - **What it says** is written by the game ten times a second as lines of text
   and passed on when it has changed (`src/modern/cshell/p7_panel.cpp`,
   `native/plat/nolfplat_panel.cpp`); the pictures are the game's own, sent once

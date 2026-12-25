@@ -132,7 +132,9 @@ keys you had.
 - **Rumble:** shots, hits, the kick, reloads and jumps. Strength, or off, is in Options >
   Controls > Controller.
 - **One screen (AYN Odin):** the button at the right edge opens the panel below over the
-  game, and closes it. The game goes a little slower behind it.
+  game, and closes it. The game goes a little slower behind it. The D-pad moves around in
+  it, A picks, B closes it.
+- **Keyboard:** the panel's Keyboard page has a full one, to play or type with by touch.
 - **Second screen (AYN Thor):** health, armour, weapons, a row of weapon keys, holster,
   objectives, quick save and load, all by touch.
 

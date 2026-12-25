@@ -166,7 +166,27 @@ HWND CreateWindowEx(DWORD, LPCSTR pClass, LPCSTR pTitle, DWORD dwStyle, int x, i
     return (HWND)pw;
 }
 
-// The game has a field to type in: where there may be no keyboard, the screen's
+#ifdef __ANDROID__
+#include <jni.h>
+bool plat_PanelTyping(bool bOn, bool bInPlay);      // nolfplat_panel.cpp
+
+// What a key of the panel's keyboard types (its press comes as any key's does)
+extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeTyped(JNIEnv* env, jclass, jstring s)
+{
+    const char* p = env->GetStringUTFChars(s, NULL);
+    SDL_Event e;
+    memset(&e, 0, sizeof(e));
+    e.type = SDL_TEXTINPUT;
+    if (s_pMain && s_pMain->pSDL)
+        e.text.windowID = SDL_GetWindowID(s_pMain->pSDL);
+    snprintf(e.text.text, sizeof(e.text.text), "%s", p);
+    SDL_PushEvent(&e);
+    env->ReleaseStringUTFChars(s, p);
+}
+#endif
+
+// The game has a field to type in: where there may be no keyboard, the
+// panel's, or the screen's
 extern "C" void plat_Typing(int bTyping)
 {
 #ifdef __ANDROID__
@@ -174,8 +194,15 @@ extern "C" void plat_Typing(int bTyping)
     if (s_bTyping == (bTyping != 0))
         return;
     s_bTyping = bTyping != 0;
+    static bool s_bPanel;
     if (s_bTyping)
-        SDL_StartTextInput();
+    {
+        s_bPanel = plat_PanelTyping(true, plat_InPlay());
+        if (!s_bPanel)
+            SDL_StartTextInput();
+    }
+    else if (s_bPanel)
+        plat_PanelTyping(false, true);
     else
         SDL_StopTextInput();
 #else

@@ -20,6 +20,8 @@ Since the first public release:
   the right edge opens it over the game, and closes it; the game goes a little
   slower behind it in single player. (M-P5-30) Once a controller has
   been used, a touch no longer brings up the touch controls.
+- **A keyboard on the Android panel**, by touch, to play or type with; and the
+  D-pad, A and B work the panel over the game. (M-P7-17)
 - **Rumble** for shots, being hit, the kick, reloading, jumping and landing, in
   controllers and in Android handhelds. Options > Controls > Controller sets how
   strong, or off. (M-P7-16)

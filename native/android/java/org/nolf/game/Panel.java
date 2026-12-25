@@ -11,11 +11,15 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.util.SparseIntArray;
 import android.view.Display;
+import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
 import android.view.View;
@@ -37,7 +41,10 @@ import java.util.function.Consumer;
 class Panel extends Presentation {
     final Face face;
 
-    Panel(Context c, Display d, Consumer<String> touched, Runnable close) {
+    /** A key of the keyboard, as a real one's; and what it types, if it does. */
+    interface Typed { void key(int code, boolean down, String text); }
+
+    Panel(Context c, Display d, Consumer<String> touched, Typed typed, Runnable close) {
         super(c, d, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
         // The controller stays the game's whatever is touched here: a window
         // that can have the focus takes it, and the buttons with it.
@@ -45,7 +52,7 @@ class Panel extends Presentation {
             | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
             | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         setCancelable(false);
-        face = new Face(getContext(), touched, close);
+        face = new Face(getContext(), touched, typed, close, false);
     }
 
     @Override
@@ -64,16 +71,23 @@ class Panel extends Presentation {
             NIGHT = 0xff0b1322, CELL = 0xff1b2943, LINE = 0xff33486e, BLUE = 0xff2e8fd8, SKY = 0xff59dcf5, ORANGE = 0xfff0a000,
             GREEN = 0xffb8cc60, YELLOW = 0xffffe860, WHITE = 0xfff4f6fa, GREY = 0xff93a3bf, RED = 0xffd8432f, ARMOR = 0xff3f74d8,
             PAPER = 0xfff3e6c0, INK = 0xff1a1408;
-        private static final int GEAR = 0, GOALS = 1, TALK = 2;
-        private static final String[] TABS = { "Weapons", "Objectives", "Messages" };
+        private static final int GEAR = 0, GOALS = 1, TALK = 2, KEYS = 3;
+        private static final String[] TABS = { "Weapons", "Objectives", "Messages", "Keyboard" };
         private static final int SPOKEN = 0, NOTE = 1;
 
         private static class Item { int id, count, key; String name, icon; boolean on, gadget, have = true; }
         private static class Goal { boolean done; String text; }
         private static class Line { int kind, number; String text; }
-        private static class Spot { final RectF r; final String act; Spot(RectF r, String act) { this.r = r; this.act = act; } }
+        /** What can be pressed: where it takes a touch, where it is drawn, and whether it scrolls. */
+        private static class Spot {
+            final RectF r, look;
+            final String act;
+            final boolean scrolls;
+            Spot(RectF r, String act, RectF look, boolean scrolls) { this.r = r; this.act = act; this.look = look; this.scrolls = scrolls; }
+        }
 
         private String mode = "menu", title = "", clipIcon = "";
+        private String say;                         // what is being typed to be said, if anything
         private int health, maxHealth = 100, armor, maxArmor = 100, clip = -1, rest;
         private List<Item> weapons = new ArrayList<>(), ammo = new ArrayList<>(), keys = new ArrayList<>();
         private List<Goal> goals = new ArrayList<>();
@@ -87,12 +101,14 @@ class Panel extends Presentation {
         private final Consumer<String> touched;
         private final Runnable close;
         private int tab = GEAR;
-        private final float[] scroll = new float[3], scrollMax = new float[3];
+        private final float[] scroll = new float[4], scrollMax = new float[4];
         private String armed = "", flash = "";      // a button that waits for its second tap; one just done
         private final Runnable disarm = () -> { armed = ""; flash = ""; invalidate(); };
 
         private final List<Spot> spots = new ArrayList<>();
+        private final List<Spot> places = new ArrayList<>();    // those too that are scrolled out of sight
         private Spot down;
+        private int downId;
         private float downY, lastY;
         private boolean dragging;
         /** A key held down takes the weapon in hand. */
@@ -120,10 +136,9 @@ class Panel extends Presentation {
 
         private final boolean over;                 // over the game, on a device with one screen
 
-        Face(Context c, Consumer<String> touched, Runnable close) { this(c, touched, close, false); }
-
-        Face(Context c, Consumer<String> touched, Runnable close, boolean over) {
+        Face(Context c, Consumer<String> touched, Typed typed, Runnable close, boolean over) {
             super(c);
+            this.typed = typed;
             this.over = over;
             setFocusable(false);                    // the controller stays the game's
             this.touched = touched;
@@ -146,12 +161,14 @@ class Panel extends Presentation {
             List<Line> l = new ArrayList<>();
             StringBuilder all = new StringBuilder();
             clip = -1;
+            say = null;
             for (String row : rows) {
                 String[] f = row.split("\t", -1);
                 try {
                     switch (f[0]) {
                     case "mode": mode = f[1]; break;
                     case "title": title = f[1]; break;
+                    case "typed": say = f[1]; break;
                     case "health": health = num(f[1]); maxHealth = Math.max(1, num(f[2])); break;
                     case "armor": armor = num(f[1]); maxArmor = Math.max(1, num(f[2])); break;
                     case "clip": clip = num(f[1]); rest = num(f[2]); clipIcon = f[3].toLowerCase(); break;
@@ -327,6 +344,8 @@ class Panel extends Presentation {
             return t.measureText(s);
         }
 
+        private final Map<String, StaticLayout> laid = new HashMap<>();
+
         /** Text of several lines; null for the canvas: only its height. */
         private float block(Canvas c, String s, float x, float y, float width, float size, int color, Typeface f, Layout.Alignment align,
                             int max) {
@@ -334,8 +353,17 @@ class Panel extends Presentation {
             t.setTextSize(size * u);
             t.setColor(color);
             t.setTextAlign(Paint.Align.LEFT);
-            StaticLayout l = StaticLayout.Builder.obtain(s, 0, s.length(), t, Math.max(1, (int) width)).setAlignment(align)
-                .setMaxLines(max).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build();
+            t.setLetterSpacing(0);
+            // (kept: to lay text out is most of the work of drawing this)
+            String kept = (int) width + "|" + size * u + "|" + (f == bold) + "|" + align.ordinal() + "|" + max + "|" + s;
+            StaticLayout l = laid.get(kept);
+            if (l == null) {
+                if (laid.size() > 400)
+                    laid.clear();
+                l = StaticLayout.Builder.obtain(s, 0, s.length(), t, Math.max(1, (int) width)).setAlignment(align)
+                    .setMaxLines(max).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build();
+                laid.put(kept, l);
+            }
             if (c != null) {
                 c.save();
                 c.translate(x, y);
@@ -404,12 +432,24 @@ class Panel extends Presentation {
             u = Math.min(at.width() / 1240, at.height() / 1080);
             ground(c);
             spots.clear();
-            if (mode.equals("menu")) {
-                idle(c);
+            places.clear();
+            float m = 32 * u, head = at.top + 176 * u, foot = at.bottom - 140 * u;
+            if (mode.equals("menu")) {                  // the keyboard is there all the same, for a name or an address
+                if (tab == KEYS)
+                    board(c, new RectF(at.left + m * .4f, at.top + m, at.right - m * .4f, foot - m * .6f));
+                else
+                    idle(c);
+                footer(c, m, foot);
+                ring(c);
                 return;
             }
-            float m = 32 * u, head = at.top + 176 * u, foot = at.bottom - 140 * u;
             header(c, m, head);
+            if (tab == KEYS && choices.isEmpty()) {
+                board(c, new RectF(at.left + m * .4f, head + m * .5f, at.right - m * .4f, foot - m * .6f));
+                footer(c, m, foot);
+                ring(c);
+                return;
+            }
             float row = choices.isEmpty() ? keys(c, m, head + m * .5f) : 0;
             RectF body = new RectF(at.left + m, head + m + row, at.right - m, foot - m * .6f);
             if (!choices.isEmpty())
@@ -417,6 +457,7 @@ class Panel extends Presentation {
             else {
                 if (tab == GEAR && ammo.size() > 1)
                     body.bottom -= kinds(c, body);
+                list.set(body);
                 c.save();
                 c.clipRect(at.left, body.top, at.right, body.bottom);
                 scrollMax[tab] = Math.max(0, (tab == GEAR ? gear(c, body) : tab == GOALS ? goals(c, body) : messages(c, body)) - body.height());
@@ -431,6 +472,7 @@ class Panel extends Presentation {
                 }
             }
             footer(c, m, foot);
+            ring(c);
         }
 
         /** Nothing is being played. */
@@ -454,9 +496,16 @@ class Panel extends Presentation {
             float x = at.left + m, right = at.right - m, half = at.left + at.width() * .56f;
             p.setStyle(Paint.Style.FILL);
             box(c, new RectF(x, at.top + 24 * u, x + 8 * u, at.top + 62 * u), ORANGE, 4);
-            t.setLetterSpacing(.08f);
-            text(c, title.toUpperCase(), x + 26 * u, at.top + 57 * u, 38, WHITE, bold, Paint.Align.LEFT, right - x - 380 * u);
-            t.setLetterSpacing(0);
+            if (say != null) {                          // (over the game this hides where it shows there)
+                t.setTypeface(bold);
+                t.setTextSize(38 * u);
+                text(c, TextUtils.ellipsize("Say: " + say + "_", t, right - x - 120 * u, TextUtils.TruncateAt.START).toString(), x + 26 * u,
+                     at.top + 57 * u, 38, YELLOW, bold, Paint.Align.LEFT, 0);
+            } else {
+                t.setLetterSpacing(.08f);
+                text(c, title.toUpperCase(), x + 26 * u, at.top + 57 * u, 38, WHITE, bold, Paint.Align.LEFT, right - x - 380 * u);
+                t.setLetterSpacing(0);
+            }
             p.setColor(0xff000000);
             p.setShader(new LinearGradient(x, 0, right, 0, 0xc059dcf5, 0x0059dcf5, Shader.TileMode.CLAMP));
             c.drawRect(x, at.top + 82 * u, right, at.top + 84 * u, p);
@@ -475,7 +524,7 @@ class Panel extends Presentation {
                 c.drawLine(r.centerX() - k, r.centerY() + k, r.centerX() + k, r.centerY() - k, p);
                 p.setStrokeCap(Paint.Cap.BUTT);
             }
-            spots.add(new Spot(new RectF(sure ? r.left : right - 130 * u, at.top, at.right, at.top + 84 * u), "close"));
+            put(new RectF(sure ? r.left : right - 130 * u, at.top, at.right, at.top + 84 * u), "close", r);
             // health and armour, and the ammunition in hand
             float y = at.top + 100 * u, w = (half - x - m) / 2;
             bar(c, x, y, w, 62 * u, health, maxHealth, health * 4 <= maxHealth ? 0xffff5a3c : RED, "HEALTH");
@@ -500,7 +549,7 @@ class Panel extends Presentation {
                     card(c, r, pressed("holster") && live ? ORANGE : BLUE, 20);
                     text(c, "HOLSTER", r.centerX(), r.centerY() + 9 * u, 24, live ? WHITE : LINE, bold, Paint.Align.CENTER, 0);
                     if (live)
-                        spots.add(new Spot(r, "holster"));
+                        put(r, "holster", r);
                     break;
                 }
                 Item i = null;
@@ -518,19 +567,21 @@ class Panel extends Presentation {
                         text(c, "" + i.count, r.right - 12 * u, r.top + 35 * u, 26, set || on ? INK : YELLOW, bold, Paint.Align.RIGHT, 0);
                 }
                 if (live)
-                    spots.add(new Spot(r, act));
+                    put(r, act, r);
             }
             return h + gap;
         }
 
         private void footer(Canvas c, float m, float top) {
-            float gap = 12 * u, w = (at.width() - 2 * m - 4 * gap) / 5, x = at.left + m, bottom = at.bottom - m * .8f;
+            int n = TABS.length + 2;
+            float gap = 12 * u, w = (at.width() - 2 * m - (n - 1) * gap) / n, x = at.left + m, bottom = at.bottom - m * .8f;
             boolean play = mode.equals("play"), load = play || mode.equals("dead");
-            for (int i = 0; i < 5; i++, x += w + gap) {
+            for (int i = 0; i < n; i++, x += w + gap) {
                 RectF r = new RectF(x, top, x + w, bottom);
-                String act = i < 3 ? "tab " + i : i == 3 ? "save" : "load", label = i < 3 ? TABS[i] : i == 3 ? "Quick save" : "Quick load";
-                boolean on = i < 3 && tab == i && choices.isEmpty(),
-                    off = i < 3 ? !choices.isEmpty() : i == 3 ? !play : !load, sure = armed.equals(act);
+                boolean page = i < TABS.length, save = i == TABS.length;
+                String act = page ? "tab " + i : save ? "save" : "load", label = page ? TABS[i] : save ? "Quick save" : "Quick load";
+                boolean on = page && tab == i && choices.isEmpty(),
+                    off = page ? !choices.isEmpty() : save ? !play : !load, sure = armed.equals(act);
                 int back = on ? SKY : sure ? RED : flash.equals(act) ? GREEN : CELL;
                 if (pressed(act) && !off)
                     back = on ? SKY : BLUE;
@@ -539,8 +590,8 @@ class Panel extends Presentation {
                     label = "Tap again to load";
                 if (flash.equals(act))
                     label = "Saving";
-                float h = block(null, label, 0, 0, w - gap * 2, 36, WHITE, bold, Layout.Alignment.ALIGN_CENTER, 2);
-                block(c, label, x + gap, r.centerY() - h / 2, w - gap * 2, 36, back == GREEN || back == SKY ? INK : off ? LINE : WHITE, bold,
+                float h = block(null, label, 0, 0, w - gap, 34, WHITE, bold, Layout.Alignment.ALIGN_CENTER, 2);
+                block(c, label, x + gap / 2, r.centerY() - h / 2, w - gap, 34, back == GREEN || back == SKY ? INK : off ? LINE : WHITE, bold,
                       Layout.Alignment.ALIGN_CENTER, 2);
                 boolean news = i == GOALS && !goalsNow.equals(goalsSeen) && !goals.isEmpty()
                     || i == TALK && !lines.isEmpty() && lines.get(lines.size() - 1).number > linesSeen;
@@ -549,7 +600,7 @@ class Panel extends Presentation {
                     c.drawCircle(r.right - 24 * u, r.top + 24 * u, 11 * u, p);
                 }
                 if (!off)
-                    spots.add(new Spot(r, act));
+                    put(r, act, r);
             }
             if (choices.isEmpty()) {
                 if (tab == GOALS)
@@ -582,8 +633,16 @@ class Panel extends Presentation {
         /** The spot of something that scrolls: only where it shows. */
         private void spot(RectF r, String act, RectF body) {
             RectF s = new RectF(r);
+            Spot n = new Spot(s, act, r, true);
+            places.add(n);
             if (s.intersect(body))
-                spots.add(new Spot(s, act));
+                spots.add(n);
+        }
+
+        private void put(RectF r, String act, RectF look) {
+            Spot n = new Spot(r, act, look, false);
+            places.add(n);
+            spots.add(n);
         }
 
         /** The kinds of ammunition for the weapon in hand, along the bottom; the height they take. */
@@ -594,7 +653,7 @@ class Panel extends Presentation {
                 RectF r = new RectF(x, body.bottom - h, x + w, body.bottom);
                 cell(c, r, i, "ammo " + i.id, live, true);
                 if (live)
-                    spots.add(new Spot(r, "ammo " + i.id));
+                    put(r, "ammo " + i.id, r);
                 x += w + gap;
             }
             return h + gap;
@@ -621,7 +680,8 @@ class Panel extends Presentation {
                 float x = body.left + i % cols * (w + gap), top = y + i / cols * (h + gap);
                 RectF r = new RectF(x, top, x + w, top + h);
                 String act = "weapon " + weapons.get(i).id;
-                cell(c, r, weapons.get(i), act, live, false);
+                if (RectF.intersects(r, body))
+                    cell(c, r, weapons.get(i), act, live, false);
                 if (live)
                     spot(r, act, body);
             }
@@ -699,9 +759,379 @@ class Panel extends Presentation {
                 String act = "choice " + i;
                 card(c, r, pressed(act) ? ORANGE : BLUE, 26);
                 block(c, choices.get(i), r.left + 30 * u, r.top + 30 * u, w, 44, WHITE, bold, Layout.Alignment.ALIGN_NORMAL, 3);
-                spots.add(new Spot(r, act));
+                put(r, act, r);
                 y = r.bottom + 18 * u;
             }
+        }
+
+        // ---- the keyboard
+        //
+        // Keys are pressed and let go as a real keyboard's are, so that they
+        // do in the game whatever they are bound to, as long as they are held;
+        // what they type goes with them. Shift tapped is for the next key only.
+
+        private static class Key {
+            final String low, high;                 // what it types; null: nothing
+            final String name;
+            final int code;
+            final float wide;
+            Key(String low, String high, String name, int code, float wide) {
+                this.low = low;
+                this.high = high;
+                this.name = name;
+                this.code = code;
+                this.wide = wide;
+            }
+        }
+        private static final Key[][] BOARD = {
+            join(key("Esc", KeyEvent.KEYCODE_ESCAPE, 1), types("1!2@3#4$5%6^7&8*9(0)", KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2,
+                KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_5, KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_7, KeyEvent.KEYCODE_8,
+                KeyEvent.KEYCODE_9, KeyEvent.KEYCODE_0), types("-_=+", KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_EQUALS),
+                key("\u232b", KeyEvent.KEYCODE_DEL, 1)),
+            join(key("Tab", KeyEvent.KEYCODE_TAB, 1), letters("qwertyuiop"),
+                types("[{]}\\|", KeyEvent.KEYCODE_LEFT_BRACKET, KeyEvent.KEYCODE_RIGHT_BRACKET, KeyEvent.KEYCODE_BACKSLASH)),
+            join(key("Caps", KeyEvent.KEYCODE_CAPS_LOCK, 1.25f), letters("asdfghjkl"),
+                types(";:'\"", KeyEvent.KEYCODE_SEMICOLON, KeyEvent.KEYCODE_APOSTROPHE), key("Enter", KeyEvent.KEYCODE_ENTER, 1.75f)),
+            join(key("Shift", KeyEvent.KEYCODE_SHIFT_LEFT, 1.75f), letters("zxcvbnm"),
+                types(",<.>/?", KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_SLASH),
+                key("\u2191", KeyEvent.KEYCODE_DPAD_UP, 1), key("Shift", KeyEvent.KEYCODE_SHIFT_RIGHT, 1.25f)),
+            join(key("Ctrl", KeyEvent.KEYCODE_CTRL_LEFT, 1.25f), key("Alt", KeyEvent.KEYCODE_ALT_LEFT, 1.25f),
+                types("`~", KeyEvent.KEYCODE_GRAVE), new Key[] { new Key(" ", " ", "Space", KeyEvent.KEYCODE_SPACE, 7.25f) },
+                key("\u2190", KeyEvent.KEYCODE_DPAD_LEFT, 1), key("\u2193", KeyEvent.KEYCODE_DPAD_DOWN, 1),
+                key("\u2192", KeyEvent.KEYCODE_DPAD_RIGHT, 1.25f)),
+        };
+        private static final List<Key> ALL = new ArrayList<>();
+        static {
+            for (Key[] row : BOARD)
+                for (Key k : row)
+                    ALL.add(k);
+        }
+        private static Key[] key(String name, int code, float wide) { return new Key[] { new Key(null, null, name, code, wide) }; }
+        private static Key[] types(String pairs, int... codes) {
+            Key[] k = new Key[codes.length];
+            for (int i = 0; i < k.length; i++)
+                k[i] = new Key(pairs.substring(i * 2, i * 2 + 1), pairs.substring(i * 2 + 1, i * 2 + 2), null, codes[i], 1);
+            return k;
+        }
+        private static Key[] letters(String s) {
+            Key[] k = new Key[s.length()];
+            for (int i = 0; i < k.length; i++)
+                k[i] = new Key(s.substring(i, i + 1), s.substring(i, i + 1).toUpperCase(java.util.Locale.ROOT), null,
+                               KeyEvent.KEYCODE_A + s.charAt(i) - 'a', 1);
+            return k;
+        }
+        private static Key[] join(Key[]... parts) {
+            List<Key> all = new ArrayList<>();
+            for (Key[] part : parts)
+                for (Key k : part)
+                    all.add(k);
+            return all.toArray(new Key[0]);
+        }
+
+        private static final int SHORTEST = 60;     // milliseconds; the game looks once a frame
+        private final Typed typed;
+        private final SparseIntArray fingers = new SparseIntArray();    // which key each is on
+        private final int[] held = new int[ALL.size()];                 // by how many
+        private final long[] since = new long[ALL.size()];
+        private final Runnable[] ending = new Runnable[ALL.size()];
+        private boolean caps, next, used;           // next: shift was tapped; used: something was typed while it was held
+        private int last = -1;                      // the key that repeats
+
+        private static boolean isShift(Key k) { return k.code == KeyEvent.KEYCODE_SHIFT_LEFT || k.code == KeyEvent.KEYCODE_SHIFT_RIGHT; }
+        private static boolean isPlain(Key k) {     // one that is held for others, or that repeats nothing
+            return k.low == null && k.code != KeyEvent.KEYCODE_DEL && (k.code < KeyEvent.KEYCODE_DPAD_UP || k.code > KeyEvent.KEYCODE_DPAD_RIGHT);
+        }
+
+        private boolean shifted() {
+            for (int i = 0; i < held.length; i++)
+                if (held[i] > 0 && isShift(ALL.get(i)))
+                    return true;
+            return next;
+        }
+
+        private String text(Key k) {
+            if (k.low == null)
+                return null;
+            boolean letter = Character.isLetter(k.low.charAt(0));
+            return shifted() != (letter && caps) ? k.high : k.low;
+        }
+
+        private void press(int i) {
+            Key k = ALL.get(i);
+            if (ending[i] != null) {                // pressed again before it was up
+                removeCallbacks(ending[i]);
+                ending[i].run();
+            }
+            if (held[i]++ > 0)
+                return;
+            since[i] = SystemClock.uptimeMillis();
+            if (k.code == KeyEvent.KEYCODE_CAPS_LOCK)
+                caps = !caps;
+            else if (isShift(k)) {
+                used = next;                        // (tapped twice: not after all)
+                next = false;
+            } else
+                used = true;
+            typed.key(k.code, true, text(k));
+            if (k.low != null)
+                next = false;
+            removeCallbacks(again);
+            last = isPlain(k) ? -1 : i;
+            if (last >= 0)
+                postDelayed(again, 450);
+            invalidate();
+        }
+
+        private final Runnable again = this::repeat;
+        private void repeat() {
+            if (last < 0 || held[last] <= 0)
+                return;
+            typed.key(ALL.get(last).code, true, text(ALL.get(last)));
+            postDelayed(again, 45);
+        }
+
+        private void release(int i) {
+            if (held[i] <= 0)
+                return;
+            Runnable up = () -> {
+                ending[i] = null;
+                if (held[i] <= 0 || --held[i] > 0)
+                    return;
+                Key k = ALL.get(i);
+                typed.key(k.code, false, null);
+                if (isShift(k) && !used)
+                    next = true;
+                invalidate();
+            };
+            if (last == i)
+                last = -1;
+            long left = SHORTEST - (SystemClock.uptimeMillis() - since[i]);
+            if (left <= 0 || held[i] > 1)
+                up.run();
+            else {
+                ending[i] = up;
+                postDelayed(up, left);
+            }
+        }
+
+        /** Nothing stays pressed in the game when this goes away. */
+        void releaseAll() {
+            removeCallbacks(again);
+            last = -1;
+            fingers.clear();
+            padKey = -1;
+            for (int i = 0; i < held.length; i++) {
+                if (ending[i] != null)
+                    removeCallbacks(ending[i]);
+                ending[i] = null;
+                if (held[i] > 0)
+                    typed.key(ALL.get(i).code, false, null);
+                held[i] = 0;
+            }
+            next = false;
+            invalidate();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            leave();
+            super.onDetachedFromWindow();
+        }
+
+        private int before = -1;                    // the page that the game's own asking took away
+
+        /** The game has a field to type in, or no longer. */
+        void typing(boolean on) {
+            if (on && tab != KEYS) {
+                before = tab;
+                act("tab " + KEYS);
+            } else if (!on && before >= 0) {
+                if (tab == KEYS)
+                    act("tab " + before);
+                before = -1;
+            }
+            invalidate();
+        }
+
+        private void board(Canvas c, RectF body) {
+            float gap = 7 * u, h = (body.height() + gap) / BOARD.length, one = (body.width() + gap) / 14, y = body.top;
+            boolean up = shifted();
+            int i = 0;
+            for (Key[] row : BOARD) {
+                float x = body.left;
+                for (Key k : row) {
+                    RectF take = new RectF(x, y, x + k.wide * one, y + h), r = new RectF(x, y, take.right - gap, take.bottom - gap);
+                    boolean lit = isShift(k) && next || k.code == KeyEvent.KEYCODE_CAPS_LOCK && caps, now = held[i] > 0;
+                    card(c, r, now ? BLUE : lit ? SKY : CELL, 16);
+                    int ink = lit && !now ? INK : WHITE;
+                    if (k.name != null)
+                        text(c, k.name, r.centerX(), r.centerY() + (k.name.length() > 1 ? 11 : 17) * u, k.name.length() > 1 ? 30 : 48, ink, bold,
+                             Paint.Align.CENTER, 0);
+                    else if (Character.isLetter(k.low.charAt(0)))
+                        text(c, up != caps ? k.high : k.low, r.centerX(), r.centerY() + 17 * u, 48, ink, bold, Paint.Align.CENTER, 0);
+                    else {
+                        text(c, up ? k.high : k.low, r.centerX(), r.centerY() + 26 * u, 46, ink, bold, Paint.Align.CENTER, 0);
+                        text(c, up ? k.low : k.high, r.right - 12 * u, r.top + 32 * u, 26, GREY, bold, Paint.Align.RIGHT, 0);
+                    }
+                    put(take, "kb " + i, r);
+                    x += k.wide * one;
+                    i++;
+                }
+                y += h;
+            }
+        }
+
+        // ---- by the d-pad (over the game only: NolfActivity.forPanel)
+
+        private final RectF list = new RectF();     // where the page scrolls
+        private String focus = "";
+        private boolean steered;                    // the d-pad was last, not a finger: what it is at shows
+        private int dirX, dirY, padKey = -1;
+        private final Runnable further = new Runnable() {
+            @Override public void run() {
+                step();
+                postDelayed(this, 110);
+            }
+        };
+
+        void steered(boolean on) {
+            steered = on;
+            invalidate();
+        }
+
+        /** Held that way, until told otherwise. */
+        void steer(int x, int y) {
+            if (x == dirX && y == dirY)
+                return;
+            dirX = x;
+            dirY = y;
+            removeCallbacks(further);
+            if (x == 0 && y == 0)
+                return;
+            if (steered && find(focus, places) != null)
+                step();
+            else                                    // the first press only shows where it is
+                steered(true);
+            postDelayed(further, 400);
+        }
+
+        /** The A button. */
+        void push(boolean on) {
+            if (on) {
+                Spot s = steered ? find(focus, spots) : null;
+                down = null;
+                dragging = false;
+                if (s == null)
+                    steered(true);
+                else if (s.act.startsWith("kb "))
+                    press(padKey = num(s.act.substring(3)));
+                else {
+                    down = s;
+                    removeCallbacks(hold);
+                    if (s.act.startsWith("slot "))
+                        postDelayed(hold, 600);
+                }
+            } else {
+                removeCallbacks(hold);
+                if (padKey >= 0)
+                    release(padKey);
+                padKey = -1;
+                if (down != null)
+                    act(down.act);
+                down = null;
+            }
+            invalidate();
+        }
+
+        /** It closes, or a menu hides it. */
+        void leave() {
+            removeCallbacks(hold);
+            removeCallbacks(further);
+            dirX = dirY = 0;
+            down = null;
+            releaseAll();
+        }
+
+        private static Spot find(String act, List<Spot> in) {
+            for (Spot s : in)
+                if (s.act.equals(act))
+                    return s;
+            return null;
+        }
+
+        private static float apart(float a0, float a1, float b0, float b1) { return Math.max(0, Math.max(b0 - a1, a0 - b1)); }
+
+        private void step() {
+            Spot from = find(focus, places);
+            invalidate();
+            if (from == null)
+                return;
+            // a page of text goes by under the tabs
+            if (dirY != 0 && (tab == GOALS || tab == TALK) && from.look.top > list.bottom) {
+                float to = Math.max(0, Math.min(scrollMax[tab], scroll[tab] + dirY * 130 * u));
+                if (to != scroll[tab]) {
+                    scroll[tab] = to;
+                    return;
+                }
+            }
+            Spot best = null;
+            for (int pass = from.scrolls ? 0 : 1; pass < 2 && best == null; pass++) {
+                float least = Float.MAX_VALUE;
+                for (Spot s : places) {
+                    // the rest of a list first, in sight or not; from outside only what is in sight
+                    if (s == from || (pass == 0 ? !s.scrolls : s.scrolls && !spots.contains(s)))
+                        continue;
+                    RectF a = from.look, b = s.look;
+                    float ahead, aside, middle;
+                    if (dirY != 0) {
+                        ahead = dirY > 0 ? b.top - a.bottom : a.top - b.bottom;
+                        aside = apart(a.left, a.right, b.left, b.right);
+                        middle = Math.abs(a.centerX() - b.centerX());
+                    } else {
+                        ahead = dirX > 0 ? b.left - a.right : a.left - b.right;
+                        aside = apart(a.top, a.bottom, b.top, b.bottom);
+                        middle = Math.abs(a.centerY() - b.centerY());
+                        if (aside > 0)
+                            continue;
+                    }
+                    if (ahead < -4 * u)
+                        continue;
+                    float f = ahead * 4 + aside * 2 + middle;
+                    if (f < least) {
+                        least = f;
+                        best = s;
+                    }
+                }
+            }
+            if (best == null)
+                return;
+            focus = best.act;
+            if (best.scrolls) {
+                float by = Math.max(0, best.look.bottom - list.bottom) - Math.max(0, list.top - best.look.top);
+                scroll[tab] = Math.max(0, Math.min(scrollMax[tab], scroll[tab] + by));
+            }
+        }
+
+        /** Around what the d-pad is at. */
+        private void ring(Canvas c) {
+            if (!steered)
+                return;
+            Spot s = find(focus, spots);
+            if (s == null && find(focus, places) == null) {     // it is gone, or this is new: what is in hand, or the page
+                for (Item i : weapons)
+                    if (i.on && tab == GEAR)
+                        focus = "weapon " + i.id;
+                if (find(focus, spots) == null)
+                    focus = "tab " + tab;
+                s = find(focus, spots);
+            }
+            if (s == null)
+                return;
+            RectF r = new RectF(s.look);
+            float round = s.act.equals("close") ? r.height() / 2 / u : s.act.startsWith("kb ") ? 16 : s.act.startsWith("tab ") ? 30 : 22;
+            r.inset(-4 * u, -4 * u);
+            edge(c, r, 0x5059dcf5, round + 6, 14);
+            edge(c, r, WHITE, round + 4, 5);
         }
 
         // ---- touching
@@ -710,9 +1140,50 @@ class Panel extends Presentation {
         public boolean onTouchEvent(MotionEvent e) {
             if (!isEnabled())                       // closed, and on its way out
                 return false;
-            switch (e.getActionMasked()) {
+            int what = e.getActionMasked(), finger = e.getActionIndex(), id = e.getPointerId(finger);
+            steered = false;
+            switch (what) {                         // the keyboard's keys: as many fingers as there are
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_POINTER_DOWN:
+                for (Spot s : spots)
+                    if (s.act.startsWith("kb ") && s.r.contains(e.getX(finger), e.getY(finger))) {
+                        if (what == MotionEvent.ACTION_DOWN)
+                            down = null;
+                        int k = num(s.act.substring(3));
+                        fingers.put(id, k);
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                        press(k);
+                        return true;
+                    }
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_POINTER_UP:
+                boolean mine = fingers.indexOfKey(id) >= 0;
+                for (int i = fingers.size() - 1; i >= 0; i--)
+                    if (what == MotionEvent.ACTION_UP || fingers.keyAt(i) == id) {      // (the last one up: none is left)
+                        int k = fingers.valueAt(i);
+                        fingers.removeAt(i);
+                        release(k);
+                    }
+                if (mine)
+                    return true;
+                if (what == MotionEvent.ACTION_POINTER_UP && down != null && id == downId) {
+                    if (down.r.contains(e.getX(finger), e.getY(finger)))
+                        act(down.act);
+                    down = null;
+                    invalidate();
+                }
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                releaseAll();
+                break;
+            default:
+                break;
+            }
+            switch (what) {
             case MotionEvent.ACTION_DOWN:
                 down = null;
+                downId = id;
                 for (Spot s : spots)
                     if (s.r.contains(e.getX(), e.getY()))
                         down = s;
@@ -755,6 +1226,7 @@ class Panel extends Presentation {
             removeCallbacks(disarm);
             armed = flash = "";
             if (s.startsWith("tab ")) {
+                releaseAll();
                 tab = s.charAt(4) - '0';
                 return;
             }

@@ -833,6 +833,8 @@ bool plat_StickLooks()
 #endif
 }
 
+bool plat_InPlay() { return s_bInPlay; }
+
 bool plat_MouseIsFinger()
 {
     static const bool s_b = getenv("NOLF_TOUCH") != NULL;

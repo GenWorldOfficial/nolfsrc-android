@@ -52,6 +52,18 @@ void plat_PanelPlay(bool bOn)
     }, &bOn);
 }
 
+// Something is to be typed: whether the panel is there to do it on. (Over the
+// game it is hidden while there is a menu.)
+bool plat_PanelTyping(bool bOn, bool bInPlay)
+{
+    if (!s_nScreen || (s_bOver && !bInPlay))
+        return false;
+    Call("panelTyping", "(Z)V", [](JNIEnv* env, jobject obj, jmethodID id, const void* p) {
+        env->CallVoidMethod(obj, id, (jboolean)*(const bool*)p);
+    }, &bOn);
+    return true;
+}
+
 // nolfplat_pad.cpp's rumble
 void plat_AppRumble(int nHeavy, int nLight, int nMs)
 {

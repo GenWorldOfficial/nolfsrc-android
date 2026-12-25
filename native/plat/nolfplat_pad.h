@@ -34,6 +34,7 @@ bool plat_CanHoldMouse();
 // asks for it
 enum { HOLD_DEVICE = 1, HOLD_PLAY = 2 };
 void plat_HoldMouse(int nWho, bool bHold);
+bool plat_InPlay();                 // a level, not a menu
 bool plat_StickLooks();             // the stick is turning the view
 
 #endif

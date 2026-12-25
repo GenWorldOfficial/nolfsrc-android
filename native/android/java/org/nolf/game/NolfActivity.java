@@ -88,10 +88,13 @@ public class NolfActivity extends SDLActivity {
             sticks = new Sticks(this, NolfActivity::nativeLog);
         boolean read = sticks.read(e);
         if (read) {
+            padUsed = true;
             rumble.used(d);
             float[] o = sticks.out;
             nativeSticks(o[0], o[1], o[2], o[3], o[4], o[5]);
         }
+        if (e.isFromSource(InputDevice.SOURCE_JOYSTICK) && hatForPanel(e))
+            return true;
         // Taken, whether or not SDL knows the device: of a stick's motion that
         // nobody takes, Android makes presses of the arrow keys, and those
         // turn the view.
@@ -107,6 +110,8 @@ public class NolfActivity extends SDLActivity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         InputDevice d = e.getDevice();
         int k = e.getKeyCode();
+        if (forPanel(e))
+            return true;
         String name = KeyEvent.keyCodeToString(k).replace("KEYCODE_", "") + " FROM " + (d == null ? "NO DEVICE" : d.getName());
         // Made up by Android from something nobody took, or a key no
         // controller has (some send keys for a stick, beside the stick)
@@ -117,10 +122,76 @@ public class NolfActivity extends SDLActivity {
             tell("key " + name + ", source " + Integer.toHexString(e.getSource()) + ", flags "
                  + Integer.toHexString(e.getFlags()) + (drop ? ": not used" : ""));
             nativeKey(name + (drop ? " : NOT USED" : ""));
-            if (isPad(d))
+            if (isPad(d)) {
+                padUsed = true;
                 rumble.used(d);
+            }
         }
         return drop || super.dispatchKeyEvent(e);
+    }
+
+    // ---- the panel over the game by the controller: the d-pad goes about in
+    // it, A presses, B closes it. Those are not the game's meanwhile, and one
+    // that was pressed here is not until it is let go; everything else is.
+
+    private boolean padUsed, hatTaken;
+    private int hatX, hatY;
+    private final Set<Integer> taken = new HashSet<>();
+
+    private boolean steers() { return over != null && over.getVisibility() == View.VISIBLE; }
+
+    private void steer() {
+        if (!steers())
+            return;
+        int x = hatX + (taken.contains(KeyEvent.KEYCODE_DPAD_RIGHT) ? 1 : 0) - (taken.contains(KeyEvent.KEYCODE_DPAD_LEFT) ? 1 : 0),
+            y = hatY + (taken.contains(KeyEvent.KEYCODE_DPAD_DOWN) ? 1 : 0) - (taken.contains(KeyEvent.KEYCODE_DPAD_UP) ? 1 : 0);
+        over.steer(Integer.signum(x), y != 0 && x != 0 ? 0 : Integer.signum(y));
+    }
+
+    private boolean forPanel(KeyEvent e) {
+        int k = e.getKeyCode();
+        boolean push = k == KeyEvent.KEYCODE_BUTTON_A || k == KeyEvent.KEYCODE_DPAD_CENTER;
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            if (!taken.remove(k))
+                return false;
+            if (push && steers())
+                over.push(false);
+            steer();
+            return true;
+        }
+        if (taken.contains(k))
+            return true;
+        if (!steers() || e.getAction() != KeyEvent.ACTION_DOWN || e.getRepeatCount() > 0
+            || !(push || k == KeyEvent.KEYCODE_BUTTON_B || k >= KeyEvent.KEYCODE_DPAD_UP && k <= KeyEvent.KEYCODE_DPAD_RIGHT))        // (of whatever: some handhelds' d-pads are keyboards)
+            return false;
+        taken.add(k);
+        padUsed = true;
+        rumble.used(e.getDevice());
+        if (k == KeyEvent.KEYCODE_BUTTON_B)
+            overToggle();
+        else if (push)
+            over.push(true);
+        else
+            steer();
+        return true;
+    }
+
+    /** Most controllers' d-pads are axes. Let go always goes on to the game, so that nothing sticks there. */
+    private boolean hatForPanel(MotionEvent e) {
+        int x = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X)), y = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+        boolean on = x != 0 || y != 0;
+        if (!steers() && !hatTaken)
+            return false;
+        for (int i = 0; i < e.getHistorySize(); i++) {      // (a quick tap may come in one with its end)
+            hatX = Math.round(e.getHistoricalAxisValue(MotionEvent.AXIS_HAT_X, i));
+            hatY = Math.round(e.getHistoricalAxisValue(MotionEvent.AXIS_HAT_Y, i));
+            steer();
+        }
+        hatX = x;
+        hatY = y;
+        steer();
+        hatTaken = on;
+        return on;
     }
 
     // ---- what is felt in the hands (Rumble)
@@ -181,6 +252,11 @@ public class NolfActivity extends SDLActivity {
         if (gyro != null)
             gyro.stop();
         rumble.stop();
+        taken.clear();
+        if (over != null)
+            over.leave();
+        if (panel != null)
+            panel.face.leave();
         holdWifi(false);
         super.onPause();
     }
@@ -190,6 +266,22 @@ public class NolfActivity extends SDLActivity {
     private static native void nativePanel(boolean on);
     private static native void nativePanelOver(boolean over);
     private static native void nativePanelTouch(String s);
+    private static native void nativeTyped(String s);
+
+    /** The panel's keyboard: the same way as one that is plugged in. */
+    private static void typed(int code, boolean down, String text) {
+        if (text != null)
+            nativeTyped(text);
+        if (down)
+            onNativeKeyDown(code);
+        else
+            onNativeKeyUp(code);
+    }
+
+    /** From the game, on its own thread (nolfplat_panel.cpp): there is something to type. */
+    public void panelTyping(boolean on) {
+        runOnUiThread(() -> { Panel.Face f = panel != null ? panel.face : over; if (f != null) f.typing(on); });
+    }
 
     private Panel panel;
     private boolean panelClosed;        // by hand, until the next start
@@ -239,7 +331,7 @@ public class NolfActivity extends SDLActivity {
         if (over != null)
             overToggle();
         try {
-            Panel p = new Panel(this, d, NolfActivity::nativePanelTouch, () -> { panelClosed = true; closePanel(); });
+            Panel p = new Panel(this, d, NolfActivity::nativePanelTouch, NolfActivity::typed, () -> { panelClosed = true; closePanel(); });
             p.setOnDismissListener(x -> { if (panel == p) { panel = null; nativePanel(false); overGame(); } });
             p.show();
             panel = p;
@@ -282,6 +374,8 @@ public class NolfActivity extends SDLActivity {
         }
         if (tab != null)
             tab.setVisibility(may ? View.VISIBLE : View.GONE);
+        if (over != null && !may)
+            over.leave();
         if (over != null)
             over.setVisibility(may ? View.VISIBLE : View.GONE);     // (it is there again after a menu)
     }
@@ -292,13 +386,15 @@ public class NolfActivity extends SDLActivity {
             over = null;
             nativePanel(false);
             gone.setEnabled(false);
+            gone.leave();
             gone.animate().alpha(0).setDuration(130).setUpdateListener(a -> gone.grown(1 - .04f * a.getAnimatedFraction())).withEndAction(
                 () -> { if (gone.getParent() != null) ((ViewGroup) gone.getParent()).removeView(gone); });
         } else {
             View all = getWindow().getDecorView();
             int w = all.getWidth(), h = all.getHeight() * 96 / 100;
             w = Math.min(w - 2 * tab.getWidth(), h * 1240 / 1080);
-            over = new Panel.Face(this, NolfActivity::nativePanelTouch, this::overToggle, true);
+            over = new Panel.Face(this, NolfActivity::nativePanelTouch, NolfActivity::typed, this::overToggle, true);
+            over.steered(padUsed);
             addContentView(over, new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
             over.setAlpha(0);
             Panel.Face face = over;     // (it grows in its own drawing: the view's own scale would cut it off, see grown)

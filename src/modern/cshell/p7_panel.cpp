@@ -12,6 +12,7 @@
 //
 //             mode    play, scene, talk, note, dead, pause or menu
 //             title   the level's name
+//             typed   what has been typed so far          (while there is something to say)
 //             health  now, most           armor   now, most
 //             clip    in the clip, besides, icon, name   (the weapon in hand)
 //             weapon  id, name, icon, in hand, count (-1 none to count), gadget
@@ -330,6 +331,16 @@ namespace
 		if (strcmp(pMode, "menu") && pStats && pModel && g_pWeaponMgr)
 		{
 			Put("title\t%s\n", s_szTitle);
+
+			const char* pTyped = g_pInterfaceMgr->GetMessageMgr()->P7Typed();
+			if (pTyped)
+			{
+				char szTyped[128];
+
+				CopyText(szTyped, pTyped, sizeof(szTyped));
+				Put("typed\t%s\n", szTyped);
+			}
+
 			Put("health\t%d\t%d\n", (int)pStats->GetHealth(), (int)pStats->GetMaxHealth());
 			Put("armor\t%d\t%d\n", (int)pStats->GetArmor(), (int)pStats->GetMaxArmor());
 			PutKeys(pStats, pModel->GetWeaponId());
