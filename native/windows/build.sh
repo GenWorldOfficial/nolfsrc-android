@@ -71,7 +71,7 @@ for f in "$N/main.cpp" "$N"/host/*.cpp "$N"/plat/*.cpp "$N/plat/nolfplat_wchar16
     printf 'build %s: cc %s\n  flags = %s %s\n' "$o" "$f" "$x" "$(printf '%q ' "${FLAGS[@]}")" >> "$O/build.ninja"
 done
 printf 'build %s: cc %s\n  flags = -std=gnu++17 -O2 -g1\n' "$O/obj/winsys.o" "$W/winsys.cpp" >> "$O/build.ninja"
-printf 'build %s: rc %s\n' "$O/obj/nolf_rc.o" "$W/nolf.rc" >> "$O/build.ninja"
+printf 'build %s: rc %s | %s\n' "$O/obj/nolf_rc.o" "$W/nolf.rc" "$O/version.h" >> "$O/build.ninja"
 printf 'build %s: link %s\ndefault %s\n' "$O/nolf.exe" "${OBJS[*]} $O/obj/winsys.o $O/obj/nolf_rc.o" "$O/nolf.exe" >> "$O/build.ninja"
 ninja -C "$O" -k 0 "$@"
 $C-strip -o "$O/nolf/nolf.exe" "$O/nolf.exe"
