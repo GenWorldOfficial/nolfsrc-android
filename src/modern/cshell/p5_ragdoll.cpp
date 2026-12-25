@@ -48,6 +48,7 @@ namespace
 	VarTrack	s_vtWeight;
 	VarTrack	s_vtMuscles;
 	VarTrack	s_vtLegs;
+	VarTrack	s_vtSpine;
 
 	CP5Ragdoll*	s_pFirst;				// all there are
 	LTVector	s_vFeet, s_vFeetSpeed;	// the player's
@@ -77,6 +78,8 @@ namespace
 		"Left_legu_node", "Left_legl_node", "Right_legu_node", "Right_legl_node",
 		"Left_arml_hand_node", "Right_arml_hand_node", "Left_legl_foot_node", "Right_legl_foot_node"
 	};
+
+	const int c_nTrunk = P_NECK + 1;		// the first points are the trunk's
 
 	// the node each point is
 	const int s_aPointNode[NUM_P] =
@@ -227,6 +230,10 @@ private:
 	void Bleed(float fTime);
 	void Feet(float fTime);
 	void Stiffen(float fTime);
+	bool Motion(int nPoints, LTVector* pMid, LTVector* pVel, LTVector* pTurn) const;
+	void Spine();
+	bool Limit(const Mat3& p, const Mat3& c, float fMore, Mat3* pTo) const;
+	void HoldTrunk(float fTime);
 	bool Pelvis(LTVector* pRight, LTVector* pUp, LTVector* pFront) const;
 	void HoldLegs(float fTime);
 	void Wake(float fLoose);
@@ -264,7 +271,8 @@ private:
 	float		m_aThigh[2], m_aShin[2];
 	float		m_fLoose;				// M-P5-26: seconds it still flies more easily, having been moved
 	float		m_fSince;				// how long it has been a ragdoll
-	LTVector	m_vPool;				// where it lay when it bled
+	float		m_fSpine;				// M-P5-31: how long it has moved as one
+	LTVector	m_vPool, m_vSmear;		// where it lay when it bled, where it last left a trace
 	LTVector	m_aGood[NUM_P];			// the last pose that was one
 
 	// M-P5-24: where he bleeds
@@ -386,8 +394,8 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	char szNode[40] = "";
 	g_pLTClient->GetObjectPos(hBody, &m_vObject);
 	m_nDoll = plat_RagdollTake(&m_vObject.x, &vPush.x, szNode, sizeof(szNode), bRest);
-	m_fLoose = m_fSince = 0.0f;
-	m_vPool = m_vObject;
+	m_fLoose = m_fSince = m_fSpine = 0.0f;
+	m_vPool = m_vSmear = m_vObject;
 
 	bool  bExplode = nBodyState == eBodyStateExplode;
 	float fForce = (bExplode ? 260.0f : 135.0f) * s_vtForce.GetFloat();
@@ -478,7 +486,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 		{
 			LTVector vOut = Unit(LTVector(GetRandom(-1.0f, 1.0f), 0.3f, GetRandom(-1.0f, 1.0f)), LTVector(0, 1, 0));
 			Wound(s_aTorn[i], m_aNodePos[s_aTorn[i]] + vOut * 6.0f, vOut);
-			P5Blood_Hit(m_aNodePos[s_aTorn[i]], vOut, true);
+			P5Blood_Hit(m_aNodePos[s_aTorn[i]], vOut, true, 80.0f);
 		}
 	}
 	else
@@ -493,6 +501,8 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 			}
 		Wound(nHit, vMid - m_vWay * fDeep, m_vWay * -1.0f);
 		Wound(nHit, vMid + m_vWay * fDeep, m_vWay);
+		if (bHead)			// M-P5-32: (the bullet's own blood is there already)
+			P5Blood_Hit(vMid, m_vWay, true, 60.0f, true);
 	}
 	if (!bExplode && s_vtMuscles.GetFloat() > 0.0f)
 	{
@@ -617,6 +627,7 @@ void CP5Ragdoll::Step(float fTime)
 	Muscles(fTime);
 	HoldLegs(fTime);
 	Stiffen(fTime);
+	HoldTrunk(fTime);
 	for (i = 0; i < NUM_P; i++)
 	{
 		aWas[i] = m_aPos[i];
@@ -674,6 +685,7 @@ void CP5Ragdoll::Step(float fTime)
 
 void CP5Ragdoll::Solve()
 {
+	Spine();
 	for (int i = 0; i < m_nBones; i++)
 	{
 		const Bone& bone = m_aBones[i];
@@ -723,10 +735,26 @@ void CP5Ragdoll::Hit(int nNode, const LTVector& vAt, const LTVector& vPush, bool
 {
 	int i;
 
+	// M-P5-31: the trunk takes a hit as one, wherever it is, and swings little
+	// about it: as hard as ever, but not the hips from under the chest
+	float aHow[NUM_P], fTrunk = 0.0f, fHeavy = 0.0f;
 	for (i = 0; i < NUM_P; i++)
 	{
 		float f = Len(m_aPos[i] - vAt) / 20.0f;
-		m_aVel[i] = m_aVel[i] + vPush * ((bFirst ? 0.5f : 1.0f) * (float)exp(-f * f));
+		aHow[i] = (bFirst ? 0.5f : 1.0f) * (float)exp(-f * f);
+		if (i < c_nTrunk)
+		{
+			fTrunk += aHow[i] / s_aLight[i];
+			fHeavy += 1.0f / s_aLight[i];
+		}
+	}
+	float fOne = s_vtSpine.GetFloat() * 0.8f;
+	fOne = fOne < 0.0f ? 0.0f : fOne > 0.95f ? 0.95f : fOne;
+	for (i = 0; i < NUM_P; i++)
+	{
+		if (i < c_nTrunk)
+			aHow[i] += (fTrunk / fHeavy - aHow[i]) * fOne;
+		m_aVel[i] = m_aVel[i] + vPush * aHow[i];
 	}
 
 	LTVector vIn = vAt - m_aNodePos[nNode];
@@ -771,7 +799,7 @@ void CP5Ragdoll::Bleed(float fTime)
 		float       fWas = m_aWounds[i].fAge, fAge = m_aWounds[i].fAge += fTime;
 
 		// the cloth soaks, for as long as he can be seen to lie there
-		P5Blood_Patch(m_aWounds[i].nPatch, vAt, 0.8f + 1.5f * (fAge < 2.5f ? fAge / 2.5f : 1.0f));
+		P5Blood_Patch(m_aWounds[i].nPatch, vAt, 1.0f + 2.2f * (fAge < 2.5f ? fAge / 2.5f : 1.0f));
 
 		// it comes with the heart's beat, weaker each time
 		const float c_fBleeds = 4.5f;
@@ -786,6 +814,13 @@ void CP5Ragdoll::Bleed(float fTime)
 			P5Blood_Drip(vAt);
 			m_fDrip = GetRandom(0.12f, 0.3f);
 		}
+	}
+
+	// M-P5-32: dragged, thrown or rolling, it leaves a trail
+	if (!m_bDone && m_nWounds && m_fStand <= 0.0f && Len(m_aPos[P_WAIST] - m_vSmear) > 15.0f)
+	{
+		m_vSmear = m_aPos[P_WAIST];
+		P5Blood_Smear(m_aNodePos[m_aWounds[0].nNode]);
 	}
 
 	if (m_bDone && m_bPool && m_nWounds && Len(m_aPos[P_WAIST] - m_vPool) > 60.0f)
@@ -1065,15 +1100,14 @@ void CP5Ragdoll::LimitLegs()
 	}
 }
 
-// The body moves as one, and what its parts do besides dies down: heavy flesh,
-// not a string of beads.  How it goes and turns as a whole stays as it is.
-void CP5Ragdoll::Stiffen(float fTime)
+// How the first nPoints go and turn as a whole.
+bool CP5Ragdoll::Motion(int nPoints, LTVector* pMid, LTVector* pVel, LTVector* pTurn) const
 {
 	LTVector vMid(0, 0, 0), vVel(0, 0, 0), vTurn(0, 0, 0);
 	float    fAll = 0.0f, xx = 0, yy = 0, zz = 0, xy = 0, xz = 0, yz = 0;
 	int      i;
 
-	for (i = 0; i < NUM_P; i++)
+	for (i = 0; i < nPoints; i++)
 	{
 		float m = 1.0f / s_aLight[i];
 		vMid = vMid + m_aPos[i] * m;
@@ -1083,7 +1117,7 @@ void CP5Ragdoll::Stiffen(float fTime)
 	vMid = vMid * (1.0f / fAll);
 	vVel = vVel * (1.0f / fAll);
 
-	for (i = 0; i < NUM_P; i++)
+	for (i = 0; i < nPoints; i++)
 	{
 		float    m = 1.0f / s_aLight[i];
 		LTVector r = m_aPos[i] - vMid;
@@ -1095,8 +1129,104 @@ void CP5Ragdoll::Stiffen(float fTime)
 	LTVector a(xx, xy, xz), b(xy, yy, yz), c(xz, yz, zz);
 	float    fDet = Dot(a, Cross(b, c));
 	if (fDet < 1.0f)
+		return false;
+	*pMid = vMid;
+	*pVel = vVel;
+	*pTurn = (Cross(b, c) * vTurn.x + Cross(c, a) * vTurn.y + Cross(a, b) * vTurn.z) * (1.0f / fDet);
+	return true;
+}
+
+// M-P5-31: hips and chest are each one piece, and between them is a spine, not
+// a string: it bends forward some, back and sideways little, and hardly turns.
+// Past that the two take each other along, about the waist, each by as much as
+// the other is the heavier; where the trunk as a whole is stays as it is.
+void CP5Ragdoll::Spine()
+{
+	float fHow = m_fSpine / 0.15f;
+	Mat3  p = Frame(m_aPos[P_HIPR] - m_aPos[P_HIPL], m_aPos[P_WAIST] - Middle(m_aPos));
+	Mat3  c = Frame(m_aPos[P_SHR] - m_aPos[P_SHL], m_aPos[P_NECK] - m_aPos[P_WAIST]), to;
+
+	if (!Limit(p, c, 1.0f, &to))
 		return;
-	vTurn = (Cross(b, c) * vTurn.x + Cross(c, a) * vTurn.y + Cross(a, b) * vTurn.z) * (1.0f / fDet);
+
+	Mat3 turn = to.Mul(c.Transposed()), back = turn.Transposed();
+	fHow = 0.6f * (fHow > 1.0f ? 1.0f : fHow);
+
+	LTVector vWaist = m_aPos[P_WAIST], vAll(0, 0, 0);
+	float    fAll = 0.0f;
+	int      i;
+
+	for (i = 0; i <= P_HEAD; i++)
+	{
+		float m = 1.0f / s_aLight[i];
+		fAll += m;
+		if (i == P_WAIST)
+			continue;
+
+		bool     bHips = i < P_WAIST;
+		LTVector vMove = (vWaist + (bHips ? back : turn).Mul(m_aPos[i] - vWaist) - m_aPos[i]) * (fHow * (bHips ? 0.6f : 0.4f));
+		m_aPos[i] = m_aPos[i] + vMove;
+		vAll = vAll + vMove * m;
+	}
+	vAll = vAll * (1.0f / fAll);
+	for (i = 0; i <= P_HEAD; i++)
+		m_aPos[i] = m_aPos[i] - vAll;
+}
+
+// Whether the chest c is further from the pelvis p than it goes, and where it
+// may be then.
+bool CP5Ragdoll::Limit(const Mat3& p, const Mat3& c, float fMore, Mat3* pTo) const
+{
+	const float c_fDeg = 3.14159265f / 180.0f;
+	float       fStiff = s_vtSpine.GetFloat();
+
+	if (!(fStiff > 0.0f))
+		return false;
+
+	float    fWide = fMore * c_fDeg / (fStiff < 0.25f ? 0.25f : fStiff > 3.0f ? 3.0f : fStiff);
+	LTVector vFront = p.z * -m_fKnee;
+	float    fOut = Dot(c.y, p.x), fBend = (float)atan2(Dot(c.y, vFront), Dot(c.y, p.y));
+	fOut = (float)asin(fOut < -1.0f ? -1.0f : fOut > 1.0f ? 1.0f : fOut);
+
+	float fSide = 9.0f * fWide, fFore = 26.0f * fWide, fBack = 9.0f * fWide, fTurn = 11.0f * fWide;
+	float fOutTo = fOut < -fSide ? -fSide : fOut > fSide ? fSide : fOut;
+	float fBendTo = fBend < -fBack ? -fBack : fBend > fFore ? fFore : fBend;
+
+	LTVector vUp = p.x * (float)sin(fOutTo) + (vFront * (float)sin(fBendTo) + p.y * (float)cos(fBendTo)) * (float)cos(fOutTo);
+	LTVector vRight = Align(p.y, vUp).Mul(p.x), vIs = Align(c.y, vUp).Mul(c.x);
+	float    fTwist = (float)atan2(Dot(Cross(vRight, vIs), vUp), Dot(vRight, vIs));
+	float    fTwistTo = fTwist < -fTurn ? -fTurn : fTwist > fTurn ? fTurn : fTwist;
+
+	if (fOutTo == fOut && fBendTo == fBend && fTwistTo == fTwist)
+		return false;
+	*pTo = Frame(vRight * (float)cos(fTwistTo) + Cross(vUp, vRight) * (float)sin(fTwistTo), vUp);
+	return true;
+}
+
+// and what hips and chest do against each other dies down at once
+void CP5Ragdoll::HoldTrunk(float fTime)
+{
+	LTVector vMid, vVel, vTurn;
+	float    f = s_vtSpine.GetFloat();
+
+	m_fSpine += fTime;
+	if (!(f > 0.0f) || !Motion(c_nTrunk, &vMid, &vVel, &vTurn))
+		return;
+
+	f = 1.0f - (float)exp(-28.0f * (f > 3.0f ? 3.0f : f) * fTime);
+	for (int i = 0; i < c_nTrunk; i++)
+		m_aVel[i] = m_aVel[i] + (vVel + Cross(vTurn, m_aPos[i] - vMid) - m_aVel[i]) * f;
+}
+
+// The body moves as one, and what its parts do besides dies down: heavy flesh,
+// not a string of beads.  How it goes and turns as a whole stays as it is.
+void CP5Ragdoll::Stiffen(float fTime)
+{
+	LTVector vMid, vVel, vTurn;
+	int      i;
+
+	if (!Motion(NUM_P, &vMid, &vVel, &vTurn))
+		return;
 
 	float f = 6.0f * s_vtWeight.GetFloat() * (m_fStand > 0.0f ? 0.4f : 1.0f) * fTime;
 	if (f > 0.6f) f = 0.6f;
@@ -1172,7 +1302,7 @@ void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange,
 
 	Hit(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.7f), vPush, false);
 	Wound(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.75f), vDir * -1.0f);
-	P5Blood_Hit(vAt, vDir, true);
+	P5Blood_Hit(vAt, vDir, true, fDamage, nNode == N_HEAD);
 	if (bStood)
 	{
 		// each takes from what he has left, one in the head all of it
@@ -1415,9 +1545,15 @@ void CP5Ragdoll::Untangle(int i)
 void CP5Ragdoll::Pose()
 {
 	LTVector vHips = (m_aPos[P_HIPL] + m_aPos[P_HIPR]) * 0.5f, vHips0 = (m_aPos0[P_HIPL] + m_aPos0[P_HIPR]) * 0.5f;
-	Mat3     mPelvis = Frame(m_aPos[P_HIPR] - m_aPos[P_HIPL], m_aPos[P_WAIST] - vHips).Mul(m_mPelvis0);
-	Mat3     mChest = Frame(m_aPos[P_SHR] - m_aPos[P_SHL], m_aPos[P_NECK] - m_aPos[P_WAIST]).Mul(m_mChest0);
+	Mat3     mPelvis = Frame(m_aPos[P_HIPR] - m_aPos[P_HIPL], m_aPos[P_WAIST] - vHips);
+	Mat3     mChest = Frame(m_aPos[P_SHR] - m_aPos[P_SHL], m_aPos[P_NECK] - m_aPos[P_WAIST]), mTo;
 	int      i;
+
+	// (wedged in somewhere a point may be off for a moment: that is not shown)
+	if (m_fSpine > 0.15f && Limit(mPelvis, mChest, 1.5f, &mTo))
+		mChest = mTo;
+	mPelvis = mPelvis.Mul(m_mPelvis0);
+	mChest = mChest.Mul(m_mChest0);
 
 	static const int s_aBody[][2] = { { N_PELVIS, 0 }, { N_LEGPL, 0 }, { N_LEGPR, 0 }, { N_CHEST, 1 }, { N_CLAVL, 1 }, { N_CLAVR, 1 } };
 	for (i = 0; i < 6; i++)
@@ -1482,6 +1618,7 @@ void P5Ragdoll_Init()
 	s_vtWeight.Init(g_pLTClient, "RagdollWeight", LTNULL, 1.0f);
 	s_vtMuscles.Init(g_pLTClient, "RagdollMuscles", LTNULL, 1.0f);
 	s_vtLegs.Init(g_pLTClient, "RagdollLegs", LTNULL, 1.0f);
+	s_vtSpine.Init(g_pLTClient, "RagdollSpine", LTNULL, 1.0f);
 }
 
 CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState)

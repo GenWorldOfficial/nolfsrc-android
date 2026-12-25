@@ -20,6 +20,10 @@ Since the first public release:
   the right edge opens it over the game, and closes it; the game goes a little
   slower behind it in single player. (M-P5-30) Once a controller has
   been used, a touch no longer brings up the touch controls.
+- **More gore**: bits fly, walls are splashed and run, heads burst, bodies leave
+  trails. Game options has Gore (on, off) and how much. (M-P5-32)
+- **Ragdolls hold together** at the hips, stomach and chest instead of wringing like
+  a cloth. (M-P5-31)
 - **A keyboard on the Android panel**, by touch, to play or type with; and the
   D-pad, A and B work the panel over the game. (M-P7-17)
 - **Rumble** for shots, being hit, the kick, reloading, jumping and landing, in

@@ -15,6 +15,11 @@
 //           sight.  Stains are the game's own blood sprites.  All of it is
 //           in the light of the place it is in.
 //
+//           M-P5-32: a bullet also tears bits out of him, which fly, bounce,
+//           leave blood where they hit and lie there for a while; what goes
+//           through him splashes the wall behind and runs down it.  A hit in
+//           the head is the worst.
+//
 //           "Gore" off means none, BloodAmount how much (0: only the
 //           retail game's), and the mpexorbitantamounts cheat doubles it.
 //
@@ -29,12 +34,13 @@
 #include "InterfaceMgr.h"
 #include "SurfaceFunctions.h"
 #include "VarTrack.h"
+#include "ClientSoundMgr.h"
 
 extern CGameClientShell* g_pGameClientShell;
 
 namespace
 {
-	const int c_nMist = 480, c_nDrops = 480, c_nPatches = 48, c_nStains = 128;
+	const int c_nMist = 480, c_nDrops = 480, c_nPatches = 48, c_nStains = 192, c_nBits = 72;
 
 	struct Bit
 	{
@@ -55,6 +61,17 @@ namespace
 	{
 		HLOCALOBJ hObj;
 		float     fWait, fAge, fGrow, fFrom, fTo, fLife;
+		float     fRun;							// how far it runs down the wall, or 0
+		LTVector  vTop;
+	};
+
+	// Something of him.  It is two particles, so that it is no ball.
+	struct Piece
+	{
+		LTVector vPos, vVel, vOff, vColor;
+		float    fLeft, fSize, fTrail;
+		int      nBounced;
+		bool     bLies;
 	};
 
 	Bit         s_aMist[c_nMist + c_nPatches], s_aDrops[c_nDrops];
@@ -62,13 +79,25 @@ namespace
 	LTParticle* s_apDrops[c_nDrops];
 	Cloud       s_Mist  = { LTNULL, s_apMist, s_aMist, c_nMist, 0, 0 };
 	Cloud       s_Drops = { LTNULL, s_apDrops, s_aDrops, c_nDrops, 0, 0 };
+	Bit         s_aBits[c_nBits * 2];
+	LTParticle* s_apBits[c_nBits * 2];
+	Cloud       s_Bits  = { LTNULL, s_apBits, s_aBits, 0, 0, 0 };
+	Piece       s_aPieces[c_nBits];
+	int         s_nPiece;
+	float       s_fSplat;						// until the next is heard
+	float       s_fMuch;						// what was spilt just now: a shotgun's pellets share it
 	Stain       s_aStains[c_nStains];
 	int         s_nStain, s_nPatch;
 	float       s_fSinceBody = 10.0f;			// since a ragdoll was hit
-	VarTrack    s_vtAmount;
+	VarTrack    s_vtAmount, s_vtChunks;
 
 	float Rnd(float a, float b) { return GetRandom(a, b); }
-	LTVector RndVec(float f) { return LTVector(Rnd(-f, f), Rnd(-f, f), Rnd(-f, f)); }
+	LTVector RndVec(float f)				// (in a ball: a box is seen to be one)
+	{
+		LTVector v(Rnd(-1.0f, 1.0f), Rnd(-1.0f, 1.0f), Rnd(-1.0f, 1.0f));
+		float    m = v.Mag();
+		return v * (m > 1.0f ? f / m * Rnd(0.6f, 1.0f) : f);
+	}
 
 	// How bright blood is there, 0..1: it has no light of its own.
 	float Shade(const LTVector& vAt)
@@ -113,7 +142,7 @@ namespace
 
 	void Drop(const LTVector& vPos, const LTVector& vVel, float fSize, float fLight)
 	{
-		Add(s_Drops, vPos, vVel, Rnd(0.5f, 1.1f), fSize, 0.0f, 1.0f, LTVector(Rnd(120, 170), 4, 4) * fLight);
+		Add(s_Drops, vPos, vVel, Rnd(0.5f, 1.1f), fSize, 0.0f, 1.0f, LTVector(Rnd(165, 225), 7, 7) * fLight);
 	}
 
 	void Leave(Stain& s)
@@ -123,7 +152,7 @@ namespace
 		s.hObj = LTNULL;
 	}
 
-	void MakeStain(const IntersectInfo& info, float fFrom, float fTo, float fGrow, float fWait, float fLife)
+	Stain* MakeStain(const IntersectInfo& info, float fFrom, float fTo, float fGrow, float fWait, float fLife, float fRun = 0.0f)
 	{
 		static const char* const s_aFiles[4] = { "Sfx\\Test\\Spr\\BloodL1.spr", "Sfx\\Test\\Spr\\BloodL2.spr",
 												 "Sfx\\Test\\Spr\\BloodL3.spr", "Sfx\\Test\\Spr\\BloodL4.spr" };
@@ -139,12 +168,14 @@ namespace
 		create.m_Flags = FLAG_ROTATEABLESPRITE | FLAG_NOLIGHT | FLAG_FOGDISABLE;
 		create.m_Pos = info.m_Point + vNormal * Rnd(0.5f, 1.5f);
 		SAFE_STRCPY(create.m_Filename, s_aFiles[GetRandom(0, 3)]);
-		g_pLTClient->AlignRotation(&create.m_Rotation, &vNormal, LTNULL);
-		g_pLTClient->RotateAroundAxis(&create.m_Rotation, &vNormal, Rnd(0.0f, MATH_CIRCLE));
+		LTVector vUp(0, 1, 0);
+		g_pLTClient->AlignRotation(&create.m_Rotation, &vNormal, fRun > 0.0f ? &vUp : LTNULL);
+		if (fRun <= 0.0f)
+			g_pLTClient->RotateAroundAxis(&create.m_Rotation, &vNormal, Rnd(0.0f, MATH_CIRCLE));
 
 		s.hObj = g_pLTClient->CreateObject(&create);
 		if (!s.hObj)
-			return;
+			return LTNULL;
 
 		uint32 dwFlags = 0;
 		g_pLTClient->Common()->GetObjectFlags(s.hObj, OFT_Flags2, dwFlags);
@@ -152,6 +183,123 @@ namespace
 
 		s.fFrom = fFrom; s.fTo = fTo; s.fGrow = fGrow; s.fWait = fWait; s.fLife = fLife;
 		s.fAge = 0.0f;
+		s.fRun = fRun;
+		s.vTop = create.m_Pos;
+		return &s;
+	}
+
+	// What went through him, on the wall behind: more of it the nearer, and it runs.
+	void Splash(const LTVector& vAt, const LTVector& vDir, float fPower)
+	{
+		int n = (int)(2.0f + 4.0f * fPower), i, k;
+
+		for (i = 0; i < n; i++)
+		{
+			IntersectInfo info;
+			LTVector      vWay = vDir + RndVec(i ? 0.34f : 0.05f);
+
+			if (!Ray(vAt, vAt + vWay * 260.0f, &info))
+				continue;
+
+			float fFar = (info.m_Point - vAt).Mag(), f = 1.0f - fFar / 300.0f;
+			float fSize = Rnd(0.10f, 0.24f) * (i ? 1.0f : 1.6f) * (0.5f + 0.5f * f) * (0.7f + 0.3f * fPower);
+
+			MakeStain(info, fSize * 0.6f, fSize, 0.15f, fFar / 900.0f, Rnd(35.0f, 60.0f));
+			if (info.m_Plane.m_Normal.y > 0.4f || info.m_Plane.m_Normal.y < -0.4f || GetRandom(0, 2) == 0)
+				continue;
+			for (k = GetRandom(1, 2); k > 0; k--)
+			{
+				IntersectInfo run = info, wall;
+				LTVector      vSide(info.m_Plane.m_Normal.z, 0, -info.m_Plane.m_Normal.x);
+				LTVector      vTop = info.m_Point + vSide * Rnd(-14.0f, 14.0f) * fSize * 2.0f, vBack = info.m_Plane.m_Normal * 4.0f;
+				float         fRun = Rnd(14.0f, 52.0f) * (0.6f + 0.4f * fPower);
+
+				// (not past the wall's edge, nor into the floor)
+				if (!Ray(vTop + vBack, vTop - vBack, &wall) || !Ray(vTop + vBack - LTVector(0, fRun, 0), vTop - vBack - LTVector(0, fRun, 0), &wall))
+					continue;
+				run.m_Point = vTop;
+				MakeStain(run, Rnd(0.022f, 0.045f), 0.0f, Rnd(2.5f, 6.0f), fFar / 900.0f + Rnd(0.1f, 0.5f), Rnd(30.0f, 50.0f), fRun);
+			}
+		}
+	}
+
+	void Throw(const LTVector& vAt, const LTVector& vVel, float fSize, float fLight)
+	{
+		Piece& c = s_aPieces[s_nPiece];
+		bool   bPale = GetRandom(0, 5) == 0;		// (some of it is not flesh)
+
+		s_nPiece = (s_nPiece + 1) % c_nBits;
+		c.vPos = vAt;
+		c.vVel = vVel;
+		c.vOff = RndVec(fSize * 0.7f);
+		c.vColor = (bPale ? LTVector(215, 165, 145) : LTVector(Rnd(150, 215), Rnd(14, 34), Rnd(12, 26))) * fLight;
+		c.fSize = bPale ? fSize * 0.6f : fSize;
+		c.fLeft = Rnd(14.0f, 24.0f);
+		c.fTrail = 0.0f;
+		c.nBounced = 0;
+		c.bLies = false;
+	}
+
+	// They fly, bounce once or twice, and lie; one that lies costs nothing more.
+	void MovePieces(float fTime)
+	{
+		s_fSplat -= fTime;
+		for (int i = 0; i < c_nBits; i++)
+		{
+			Piece& c = s_aPieces[i];
+
+			if (c.fLeft <= 0.0f)
+				continue;
+			c.fLeft -= fTime;
+			if (!c.bLies)
+			{
+				IntersectInfo info;
+
+				c.vVel.y -= 900.0f * fTime;
+				LTVector vTo = c.vPos + c.vVel * fTime;
+				if (Ray(c.vPos, vTo, &info))
+				{
+					LTVector n = info.m_Plane.m_Normal;
+					float    fInto = c.vVel.Dot(n), fHard = -fInto;
+
+					c.vPos = info.m_Point + n * (c.fSize * 0.4f + 0.2f);
+					c.vVel = (c.vVel - n * (fInto * 1.25f)) * 0.45f;
+					if (c.nBounced++ < 2)
+						MakeStain(info, 0.04f, Rnd(0.05f, 0.11f) * (0.6f + c.fSize * 0.4f), 0.4f, 0.0f, Rnd(25.0f, 45.0f));
+					if (fHard > 150.0f && s_fSplat <= 0.0f)
+					{
+						s_fSplat = 0.25f;
+						g_pClientSoundMgr->PlaySoundFromPos(c.vPos, (char*)(GetRandom(0, 1) ? "Guns\\Snd\\Impacts\\Flesh\\impact1.wav" :
+							"Guns\\Snd\\Impacts\\Flesh\\impact2.wav"), 350.0f, SOUNDPRIORITY_MISC_LOW, 0, 45);
+					}
+					if (n.y > 0.6f && (c.vVel.Mag() < 60.0f || c.nBounced > 3))
+						c.bLies = true;
+				}
+				else
+					c.vPos = vTo;
+				if (c.fLeft < 8.0f || c.vPos.y < -30000.0f)
+					c.fLeft = 0.0f;		// (it never came down)
+
+				c.fTrail -= fTime;
+				if (c.fTrail <= 0.0f && c.nBounced == 0)
+				{
+					c.fTrail = 0.035f;
+					Drop(c.vPos, c.vVel * 0.25f + RndVec(12.0f), Rnd(0.2f, 0.45f), Shade(c.vPos));
+				}
+			}
+
+			for (int k = 0; k < 2; k++)
+			{
+				Bit& b = s_aBits[i * 2 + k];
+
+				b.vPos = k ? c.vPos + c.vOff : c.vPos;
+				b.vColor = k ? c.vColor * 0.7f : c.vColor;
+				b.fSize = k ? c.fSize * 0.75f : c.fSize;
+				b.fAlpha = 1.0f;
+				b.fLife = 3.0f;
+				b.fLeft = c.fLeft;
+			}
+		}
 	}
 
 	// Where a drop that leaves vAt at vVel comes down.
@@ -260,6 +408,7 @@ namespace
 void P5Blood_Init()
 {
 	s_vtAmount.Init(g_pLTClient, "BloodAmount", LTNULL, 1.0f);
+	s_vtChunks.Init(g_pLTClient, "GoreChunks", LTNULL, 1.0f);
 }
 
 float P5Blood_Amount()
@@ -274,7 +423,7 @@ float P5Blood_Amount()
 	return GetConsoleInt("BigBlood", 0) ? f * 2.0f : f;
 }
 
-void P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody)
+void P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody, float fDamage, bool bHead)
 {
 	float    fAmount = P5Blood_Amount();
 	LTVector vCam;
@@ -294,23 +443,43 @@ void P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody)
 	if (vCam.Mag() < 45.0f)
 		return;				// (the player's own: not in his eyes)
 
+	// the harder it hits the more; and of many at once each brings less
+	float fPower = fDamage / 40.0f;
+	fPower = (fPower < 0.6f ? 0.6f : fPower > 1.8f ? 1.8f : fPower) * (bHead ? 1.7f : 1.0f);
+	float fShare = 1.0f / (1.0f + s_fMuch);
+	s_fMuch += 1.0f;
+	fAmount *= fPower * fShare;
+
 	float    fLight = Shade(vAt);
 	LTVector vOut = vAt + vDir * 10.0f;
+	int      nMost = 40;
 
 	// behind him a cloud, before him a puff
-	for (n = (int)(18 * fAmount + 0.5f), i = 0; i < n; i++)
-		Mist(vOut + RndVec(3.0f), vDir * Rnd(20.0f, 380.0f) + RndVec(80.0f) + LTVector(0, 20, 0), Rnd(0.4f, 1.4f), Rnd(1.6f, 4.4f),
+	for (n = (int)((bHead ? 14 : 22) * fAmount + 0.5f), i = 0; i < n && i < nMost * 2; i++)
+		Mist(vOut + RndVec(3.0f), vDir * Rnd(20.0f, 420.0f) + RndVec(bHead ? 120.0f : 80.0f) + LTVector(0, 20, 0), Rnd(0.4f, 1.4f), Rnd(1.6f, 4.4f),
 			 Rnd(0.5f, 0.95f), fLight);
-	for (n = (int)(8 * fAmount + 0.5f), i = 0; i < n; i++)
+	for (n = (int)(10 * fAmount + 0.5f), i = 0; i < n && i < nMost; i++)
 		Mist(vAt - vDir * 3.0f + RndVec(1.5f), vDir * Rnd(-190.0f, -20.0f) + RndVec(60.0f), Rnd(0.3f, 0.8f), Rnd(1.0f, 2.8f),
 			 Rnd(0.6f, 1.0f), fLight);
 
-	for (n = (int)(16 * fAmount + 0.5f), i = 0; i < n; i++)
+	for (n = (int)(26 * fAmount + 0.5f), i = 0; i < n && i < nMost * 2; i++)
 	{
 		LTVector vVel = vDir * Rnd(60.0f, 420.0f) + RndVec(85.0f) + LTVector(0, 70, 0);
-		Drop(i % 4 ? vOut : vAt, i % 4 ? vVel : vVel * -0.35f, Rnd(0.25f, 0.8f), fLight);
-		if (i % 6 == 0)
-			Land(vOut, vVel, Rnd(0.05f, 0.13f));
+		Drop(i % 4 ? vOut : vAt, i % 4 ? vVel : vVel * -0.35f, Rnd(0.25f, 0.9f), fLight);
+		if (i % 5 == 0)
+			Land(vOut, vVel, Rnd(0.06f, 0.18f));
+	}
+
+	Splash(vOut, vDir, fAmount > 2.5f ? 2.5f : fAmount);
+
+	float fChunks = s_vtChunks.IsInitted() ? s_vtChunks.GetFloat() : 1.0f;
+	fChunks = fChunks < 0.0f ? 0.0f : fChunks > 3.0f ? 3.0f : fChunks;
+	n = (int)((bHead ? 5.0f : 3.0f) * fAmount * fChunks + Rnd(0.0f, 1.0f));
+	for (i = 0; i < n && i < 24; i++)
+	{
+		// most go on with the bullet, a few come back
+		LTVector vVel = vDir * (i % 4 ? Rnd(70.0f, 330.0f) : Rnd(-120.0f, -30.0f)) + RndVec(95.0f) + LTVector(0, Rnd(40.0f, bHead ? 260.0f : 170.0f), 0);
+		Throw(vOut + RndVec(2.0f), vVel, Rnd(0.55f, bHead ? 1.5f : 1.25f), fLight);
 	}
 }
 
@@ -332,6 +501,14 @@ void P5Blood_Drip(const LTVector& vFrom)
 		Land(vFrom, RndVec(25.0f), Rnd(0.03f, 0.08f));
 }
 
+void P5Blood_Smear(const LTVector& vOver)
+{
+	IntersectInfo info;
+
+	if (P5Blood_Amount() > 0.0f && Ray(vOver + LTVector(0, 4, 0), vOver - LTVector(0, 22, 0), &info) && info.m_Plane.m_Normal.y > 0.6f)
+		MakeStain(info, 0.08f, Rnd(0.10f, 0.19f), 0.5f, 0.0f, Rnd(35.0f, 60.0f));
+}
+
 void P5Blood_Pool(const LTVector& vOver)
 {
 	float         fAmount = P5Blood_Amount();
@@ -340,8 +517,8 @@ void P5Blood_Pool(const LTVector& vOver)
 	if (fAmount <= 0.0f || !Ray(vOver + LTVector(0, 6, 0), vOver - LTVector(0, 40, 0), &info) || info.m_Plane.m_Normal.y < 0.7f)
 		return;
 
-	float fSize = (fAmount < 1.0f ? 0.6f + 0.4f * fAmount : fAmount > 2.0f ? 1.4f : 0.6f + 0.4f * fAmount) * 0.55f;
-	for (int i = 0; i < 3; i++)
+	float fSize = (fAmount < 1.0f ? 0.6f + 0.4f * fAmount : fAmount > 2.0f ? 1.4f : 0.6f + 0.4f * fAmount) * 0.75f;
+	for (int i = 0; i < 4; i++)
 	{
 		// several, a little apart, are no circle; and none over an edge
 		LTVector v = vOver + LTVector(Rnd(-9.0f, 9.0f), 0, Rnd(-9.0f, 9.0f)) * (i ? 1.0f : 0.0f);
@@ -383,18 +560,24 @@ void P5Blood_Update(float fTime)
 	int i;
 
 	s_fSinceBody += fTime;
+	s_fMuch *= (float)exp(-12.0f * fTime);
+	MovePieces(fTime);
 
 	bool bAir = false;
 	for (i = 0; i < c_nMist + c_nPatches && !bAir; i++)  bAir = s_aMist[i].fLeft > 0.0f;
 	for (i = 0; i < c_nDrops && !bAir; i++)				 bAir = s_aDrops[i].fLeft > 0.0f;
 
+	bool bBits = false;
+	for (i = 0; i < c_nBits && !bBits; i++)				 bBits = s_aPieces[i].fLeft > 0.0f;
+	if (bBits)
+		Ready(s_Bits, "SFX\\Smoke\\SprTex\\Smk02.dtx", c_nBits * 2);
 	if (bAir)
 	{
 		Ready(s_Mist, "SFX\\Smoke\\SprTex\\Smoke2_10.dtx", c_nMist + c_nPatches);
 		Ready(s_Drops, "SFX\\Smoke\\SprTex\\Smk02.dtx", c_nDrops);
 	}
 
-	if (s_Mist.hObj || s_Drops.hObj)
+	if (s_Mist.hObj || s_Drops.hObj || s_Bits.hObj)
 	{
 		LTVector   vPos, vR, vU, vF;
 		LTRotation rRot;
@@ -405,6 +588,7 @@ void P5Blood_Update(float fTime)
 		vPos = vPos + vF * 40.0f;
 		Move(s_Mist, c_nMist + c_nPatches, vPos, fTime, 22.0f, 5.0f);
 		Move(s_Drops, c_nDrops, vPos, fTime, 800.0f, 0.4f);
+		Move(s_Bits, c_nBits * 2, vPos, fTime, 0.0f, 0.0f);
 	}
 
 	for (i = 0; i < c_nStains; i++)
@@ -430,6 +614,17 @@ void P5Blood_Update(float fTime)
 		float    fFade = (s.fLife - fAge) / 5.0f;
 		LTVector vScale(fScale, fScale, 1.0f);
 
+		// one that runs: as wide as ever, longer and longer, from where it began
+		// (the picture is 128 to a side)
+		if (s.fRun > 0.0f)
+		{
+			float    fLong = s.fRun * (1.0f - f * f);
+			LTVector vMiddle = s.vTop - LTVector(0, fLong * 0.5f, 0);
+
+			vScale = LTVector(s.fFrom, fLong / 128.0f + 0.01f, 1.0f);
+			g_pLTClient->SetObjectPos(s.hObj, &vMiddle);
+		}
+
 		g_pLTClient->SetObjectScale(s.hObj, &vScale);
 		g_pLTClient->SetObjectColor(s.hObj, 1.0f, 1.0f, 1.0f, fFade < 1.0f ? fFade : 1.0f);
 		g_pLTClient->SetObjectFlags(s.hObj, FLAG_VISIBLE | FLAG_ROTATEABLESPRITE | FLAG_NOLIGHT | FLAG_FOGDISABLE);
@@ -444,7 +639,10 @@ void P5Blood_Reset()
 		Leave(s_aStains[i]);
 	if (s_Mist.hObj)  g_pLTClient->DeleteObject(s_Mist.hObj);
 	if (s_Drops.hObj) g_pLTClient->DeleteObject(s_Drops.hObj);
-	s_Mist.hObj = s_Drops.hObj = LTNULL;
+	if (s_Bits.hObj)  g_pLTClient->DeleteObject(s_Bits.hObj);
+	s_Mist.hObj = s_Drops.hObj = s_Bits.hObj = LTNULL;
+	for (i = 0; i < c_nBits; i++)			   s_aPieces[i].fLeft = 0.0f;
+	for (i = 0; i < c_nBits * 2; i++)		   s_aBits[i].fLeft = 0.0f;
 	for (i = 0; i < c_nMist + c_nPatches; i++) s_aMist[i].fLeft = 0.0f;
 	for (i = 0; i < c_nDrops; i++)			   s_aDrops[i].fLeft = 0.0f;
 }
