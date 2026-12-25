@@ -123,6 +123,11 @@ static LTBOOL ActivateFilterFn(HOBJECT hObj, void *pUserData)
     // Return LTTRUE to keep this object, or LTFALSE to ignore
 	// this...
 
+#ifdef NOLFSRC_MODERN
+	// M-P5-29: not the player's own body, which a leaned view looks across
+	if (pUserData && hObj == ((CPlayerObj*)pUserData)->m_hObject) return LTFALSE;
+#endif
+
 	if (IsKindOf(hObj, "DoorKnob") || IsKindOf(hObj, "Body"))
 	{
 		return LTFALSE;

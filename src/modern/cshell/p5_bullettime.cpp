@@ -16,6 +16,10 @@
 //           comes back in three times that.  Again, and it ends early.
 //           Not in menus, scenes, conversations, or when dead.
 //
+//           While the panel is open over the game (Android devices with one
+//           screen, p7_panel.cpp) the clock goes at PanelTimeSpeed of its
+//           pace, a little slower; that takes nothing from the meter.
+//
 //           Single player and the native port only (NOLF_NATIVE).
 //
 // ----------------------------------------------------------------------- //
@@ -34,11 +38,13 @@
 extern CGameClientShell*	g_pGameClientShell;
 
 extern "C" void plat_SetTimeScale(int nThousandths);	// native/plat/nolfplat_system.cpp
+extern "C" int  plat_PanelOver();						// native/plat/nolfplat_panel.cpp
 
 namespace
 {
 	VarTrack	s_vtSpeed;
 	VarTrack	s_vtLength;
+	VarTrack	s_vtPanel;
 
 	const float	c_fLeast	= 0.15f;	// of the meter, to begin
 	const float	c_fEase		= 0.25f;	// seconds from one pace to the other
@@ -62,6 +68,7 @@ void P5Bullet_Init()
 
 	s_vtSpeed.Init(g_pLTClient, "BulletTimeSpeed", LTNULL, 0.35f);
 	s_vtLength.Init(g_pLTClient, "BulletTimeLength", LTNULL, 7.0f);
+	s_vtPanel.Init(g_pLTClient, "PanelTimeSpeed", LTNULL, 0.7f);
 	sprintf(szCmd, "AddAction %s %d", CommandName(COMMAND_ID_BULLET_TIME), COMMAND_ID_BULLET_TIME);
 	g_pLTClient->RunConsoleString(szCmd);
 }
@@ -110,7 +117,15 @@ void P5Bullet_Update()
 
 	// menus run at full speed, and it goes on after them
 	fGoal = s_bOn && bAllowed ? fSpeed : 1.0f;
-	fStep = fReal / c_fEase * (1.0f - fSpeed);
+
+	if (bAllowed && plat_PanelOver())
+	{
+		float fPanel = s_vtPanel.IsInitted() ? s_vtPanel.GetFloat() : 0.7f;
+		if (fPanel < 0.1f) fPanel = 0.1f;
+		if (fPanel < fGoal) fGoal = fPanel;
+	}
+
+	fStep = fReal / c_fEase * (fSpeed < 0.7f ? 1.0f - fSpeed : 0.3f);
 
 	if (!bAllowed)			s_fPace = fGoal;
 	else if (s_fPace < fGoal)	s_fPace = s_fPace + fStep < fGoal ? s_fPace + fStep : fGoal;

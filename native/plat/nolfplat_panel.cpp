@@ -25,6 +25,7 @@ static std::mutex s_Lock;
 static std::deque<std::string> s_Touched;
 static std::atomic<int> s_nScreen;      // 0: none; another number for each new one
 static std::string s_State;             // the last one passed on
+static std::atomic<bool> s_bOver;       // it is over the game, on the one screen
 
 #ifdef __ANDROID__
 
@@ -49,6 +50,11 @@ void plat_PanelPlay(bool bOn)
     Call("panelPlay", "(Z)V", [](JNIEnv* env, jobject obj, jmethodID id, const void* p) {
         env->CallVoidMethod(obj, id, (jboolean)*(const bool*)p);
     }, &bOn);
+}
+
+extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativePanelOver(JNIEnv*, jclass, jboolean bOver)
+{
+    s_bOver = bOver;
 }
 
 // The text is Latin-1, the game's: as bytes, since JNI's strings are not.
@@ -129,6 +135,12 @@ static void ShowPicture(const char* pName, int nWidth, int nHeight, const unsign
 }
 
 #endif
+
+// The game goes a little slower behind it (p5_bullettime.cpp).
+extern "C" int plat_PanelOver()
+{
+    return s_bOver;
+}
 
 extern "C" int plat_PanelOn()
 {

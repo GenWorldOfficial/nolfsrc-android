@@ -16,6 +16,7 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import java.util.Date;
 import java.util.HashSet;
@@ -176,6 +177,7 @@ public class NolfActivity extends SDLActivity {
     // ---- the second screen (Panel)
 
     private static native void nativePanel(boolean on);
+    private static native void nativePanelOver(boolean over);
     private static native void nativePanelTouch(String s);
 
     private Panel panel;
@@ -244,7 +246,7 @@ public class NolfActivity extends SDLActivity {
     }
 
     // ---- the same over the game, where there is no second screen: a button at
-    // the left edge while a level is played opens it, and closes it
+    // the right edge while a level is played opens it, and closes it
 
     private Panel.Tab tab;
     private Panel.Face over;
@@ -263,8 +265,8 @@ public class NolfActivity extends SDLActivity {
         if (may && tab == null) {
             tab = new Panel.Tab(this, this::overToggle);
             int h = getResources().getDisplayMetrics().heightPixels, s = Math.max(h / 8, (int)(44 * getResources().getDisplayMetrics().density));
-            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(s, s, Gravity.LEFT | Gravity.TOP);
-            at.topMargin = h * 16 / 100;
+            FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(s, s, Gravity.RIGHT | Gravity.TOP);
+            at.topMargin = h * 13 / 100;
             addContentView(tab, at);
         }
         if (tab != null)
@@ -275,18 +277,27 @@ public class NolfActivity extends SDLActivity {
 
     private void overToggle() {
         if (over != null) {
-            ((ViewGroup) over.getParent()).removeView(over);
+            Panel.Face gone = over;
             over = null;
             nativePanel(false);
+            gone.setEnabled(false);
+            gone.animate().alpha(0).setDuration(130).setUpdateListener(a -> gone.grown(1 - .04f * a.getAnimatedFraction())).withEndAction(
+                () -> { if (gone.getParent() != null) ((ViewGroup) gone.getParent()).removeView(gone); });
         } else {
             View all = getWindow().getDecorView();
             int w = all.getWidth(), h = all.getHeight() * 96 / 100;
             w = Math.min(w - 2 * tab.getWidth(), h * 1240 / 1080);
             over = new Panel.Face(this, NolfActivity::nativePanelTouch, this::overToggle, true);
             addContentView(over, new FrameLayout.LayoutParams(w, h, Gravity.CENTER));
+            over.setAlpha(0);
+            Panel.Face face = over;     // (it grows in its own drawing: the view's own scale would cut it off, see grown)
+            face.grown(.94f);
+            face.animate().alpha(1).setDuration(170).setInterpolator(new DecelerateInterpolator())
+                .setUpdateListener(a -> face.grown(.94f + .06f * a.getAnimatedFraction()));
             nativePanel(true);
         }
         tab.open(over != null);
+        nativePanelOver(over != null);          // the game goes a little slower behind it
     }
 
     private boolean started;

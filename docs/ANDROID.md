@@ -216,9 +216,10 @@ conversation that wants an answer, the answers. It is an Android
   Android does not say is built in, only a squarish one, since a television
   should go on showing the game (`NolfActivity.secondScreen`). `nolf.log` lists the
   screens found.
-- **With one screen** (the AYN Odin) a button at the left edge, there while a
-  level is played, opens the same panel over the game and closes it. The game
-  goes on behind it, with the controller. "NOLF Controller" takes the button away.
+- **With one screen** (the AYN Odin) a button at the right edge, there while a
+  level is played and mostly see-through, opens the same panel over the game and
+  closes it. The game goes on behind it, with the controller, at 70% of its
+  speed in single player (`PanelTimeSpeed`). "NOLF Controller" takes the button away.
 - **What it says** is written by the game ten times a second as lines of text
   and passed on when it has changed (`src/modern/cshell/p7_panel.cpp`,
   `native/plat/nolfplat_panel.cpp`); the pictures are the game's own, sent once

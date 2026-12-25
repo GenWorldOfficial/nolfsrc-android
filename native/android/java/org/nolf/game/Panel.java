@@ -4,8 +4,11 @@ import android.app.Presentation;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.Layout;
@@ -221,6 +224,15 @@ class Panel extends Presentation {
         }
         private String goalsNow = "";
 
+        // Opening and closing. Not with setScaleX: Android notes which part of
+        // the game's picture the views cover once, as they are laid out, and
+        // what a view grows to later stays behind the game.
+        private float grown = 1;
+        void grown(float f) {
+            grown = f;
+            invalidate();
+        }
+
         private static int num(String s) { return Integer.parseInt(s); }
 
         // ---- drawing
@@ -229,6 +241,79 @@ class Panel extends Presentation {
             p.setStyle(Paint.Style.FILL);
             p.setColor(color);
             c.drawRoundRect(r, round * u, round * u, p);
+        }
+
+        private static int mix(int a, int b, float f) {
+            int o = 0;
+            for (int i = 0; i < 32; i += 8)
+                o |= Math.round((a >>> i & 255) + ((b >>> i & 255) - (a >>> i & 255)) * f) << i;
+            return o;
+        }
+
+        private void edge(Canvas c, RectF r, int color, float round, float width) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(width * u);
+            p.setColor(color);
+            c.drawRoundRect(r, round * u, round * u, p);
+            p.setStyle(Paint.Style.FILL);
+        }
+
+        /** Something to press: glass, or lit in a color, with a fine edge. */
+        private void card(Canvas c, RectF r, int color, float round) {
+            boolean glass = color == CELL;
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xff000000);
+            p.setShader(new LinearGradient(0, r.top, 0, r.bottom, glass ? 0x24a9c8ff : mix(color, 0xffffffff, .22f),
+                                           glass ? 0x0fa9c8ff : mix(color, 0xff000000, .1f), Shader.TileMode.CLAMP));
+            c.drawRoundRect(r, round * u, round * u, p);
+            p.setShader(null);
+            if (!glass)                                 // its light on what is around it
+                for (int i = 1; i <= 3; i++) {
+                    RectF o = new RectF(r);
+                    o.inset(-i * 3 * u, -i * 3 * u);
+                    edge(c, o, color & 0xffffff | 0x30000000 / i & 0xff000000, round + i * 3, 3);
+                }
+            edge(c, r, glass ? 0x2ea9c8ff : 0x70ffffff, round, 2);
+        }
+
+        /** What it all lies on: dark glass, the rings of the game's titles in it, and over the game a lit frame. */
+        private void ground(Canvas c) {
+            float round = over ? 44 * u : 0;
+            Path in = new Path();
+            in.addRoundRect(at, round, round, Path.Direction.CW);
+            c.save();
+            c.clipPath(in);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(0xff000000);
+            p.setShader(new LinearGradient(at.left, at.top, at.right, at.bottom, new int[] { 0xff16284a, 0xff0c1427, 0xff1a1230 }, null,
+                                           Shader.TileMode.CLAMP));
+            p.setAlpha(over ? 0xe6 : 0xff);
+            c.drawRect(at, p);
+            p.setShader(null);
+            p.setAlpha(255);
+            for (int i = 1; i <= 6; i++) {
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(46 * u);
+                p.setColor(i % 2 == 0 ? 0x0affb52e : 0x0a59dcf5);
+                c.drawCircle(at.right - 130 * u, at.bottom - 330 * u, i * 92 * u, p);
+            }
+            c.restore();
+            if (over) {
+                for (int i = 4; i >= 0; i--) {          // from its glow in to the line itself
+                    RectF r = new RectF(at);
+                    r.inset(-i * 3 * u, -i * 3 * u);
+                    p.setStyle(Paint.Style.STROKE);
+                    p.setStrokeWidth((i == 0 ? 4 : 5) * u);
+                    p.setColor(0xff000000);
+                    p.setShader(new LinearGradient(at.left, at.top, at.right, at.bottom, new int[] { SKY, 0xff3f74d8, 0xffffb02e }, null,
+                                                   Shader.TileMode.CLAMP));
+                    p.setAlpha(i == 0 ? 255 : 52 / i);
+                    c.drawRoundRect(r, round + i * 3 * u, round + i * 3 * u, p);
+                }
+                p.setShader(null);
+                p.setAlpha(255);
+            }
+            p.setStyle(Paint.Style.FILL);
         }
 
         private float text(Canvas c, String s, float x, float y, float size, int color, Typeface f, Paint.Align align, float width) {
@@ -267,7 +352,13 @@ class Panel extends Presentation {
             p.setAlpha(255);
             p.setColor(0xff000000);
             p.setAlpha(alpha);
-            c.drawBitmap(b, null, new RectF(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), p);
+            RectF r = new RectF(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2);
+            Path round = new Path();
+            round.addRoundRect(r, side * .12f, side * .12f, Path.Direction.CW);
+            c.save();
+            c.clipPath(round);
+            c.drawBitmap(b, null, r, p);
+            c.restore();
             p.setAlpha(255);
         }
 
@@ -275,16 +366,20 @@ class Panel extends Presentation {
 
         private void bar(Canvas c, float x, float y, float w, float h, int now, int most, int color, String label) {
             RectF r = new RectF(x, y, x + w, y + h);
-            box(c, r, CELL, 10);
+            text(c, label, x + 2 * u, y + h * .5f, 27, GREY, bold, Paint.Align.LEFT, 0);
+            text(c, "" + now, x + w - 2 * u, y + h * .56f, 42, WHITE, bold, Paint.Align.RIGHT, 0);
+            r.set(x, y + h - 16 * u, x + w, y + h);
+            box(c, r, 0x26a9c8ff, 8);
             float part = Math.min(1, now / (float) most);
             if (part > 0) {
                 c.save();
-                c.clipRect(x, y, x + w * part, y + h);
-                box(c, r, color, 10);
+                c.clipRect(x, r.top, x + w * part, r.bottom);
+                p.setColor(0xff000000);
+                p.setShader(new LinearGradient(x, 0, x + w, 0, color, mix(color, 0xffffffff, .45f), Shader.TileMode.CLAMP));
+                c.drawRoundRect(r, 8 * u, 8 * u, p);
+                p.setShader(null);
                 c.restore();
             }
-            text(c, label, x + 16 * u, y + h * .72f, 32, WHITE, bold, Paint.Align.LEFT, 0);
-            text(c, "" + now, x + w - 16 * u, y + h * .72f, 34, WHITE, bold, Paint.Align.RIGHT, 0);
         }
 
         @Override
@@ -299,15 +394,21 @@ class Panel extends Presentation {
 
         @Override
         protected void onDraw(Canvas c) {
-            c.drawColor(over ? NIGHT & 0xeeffffff : NIGHT);
+            if (!over)
+                c.drawColor(NIGHT);
+            c.scale(grown, grown, getWidth() / 2f, getHeight() / 2f);
             at.set(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(), getHeight() - getPaddingBottom());
             u = Math.min(at.width() / 1240, at.height() / 1080);
+            if (over)
+                at.inset(18 * u, 18 * u);               // the frame's glow
+            u = Math.min(at.width() / 1240, at.height() / 1080);
+            ground(c);
             spots.clear();
             if (mode.equals("menu")) {
                 idle(c);
                 return;
             }
-            float m = 20 * u, head = at.top + 168 * u, foot = at.bottom - 148 * u;
+            float m = 32 * u, head = at.top + 176 * u, foot = at.bottom - 140 * u;
             header(c, m, head);
             float row = choices.isEmpty() ? keys(c, m, head + m * .5f) : 0;
             RectF body = new RectF(at.left + m, head + m + row, at.right - m, foot - m * .6f);
@@ -326,7 +427,7 @@ class Panel extends Presentation {
                 }
                 if (scrollMax[tab] > 0) {               // how far down this is
                     float h = body.height(), k = h * h / (h + scrollMax[tab]), y = body.top + (h - k) * scroll[tab] / scrollMax[tab];
-                    box(c, new RectF(at.right - 12 * u, y, at.right - 6 * u, y + k), LINE, 3);
+                    box(c, new RectF(at.right - 18 * u, y, at.right - 12 * u, y + k), 0x9059dcf5, 3);
                 }
             }
             footer(c, m, foot);
@@ -351,23 +452,35 @@ class Panel extends Presentation {
 
         private void header(Canvas c, float m, float bottom) {
             float x = at.left + m, right = at.right - m, half = at.left + at.width() * .56f;
-            // the level's name, on a stripe like the menus'
             p.setStyle(Paint.Style.FILL);
-            p.setColor(BLUE);
-            c.drawRect(at.left, at.top, at.right, at.top + 64 * u, p);
-            p.setColor(SKY);
-            c.drawRect(at.left, at.top + 64 * u, at.right, at.top + 70 * u, p);
-            text(c, title, x, at.top + 46 * u, 40, WHITE, bold, Paint.Align.LEFT, right - x - 200 * u);
+            box(c, new RectF(x, at.top + 24 * u, x + 8 * u, at.top + 62 * u), ORANGE, 4);
+            t.setLetterSpacing(.08f);
+            text(c, title.toUpperCase(), x + 26 * u, at.top + 57 * u, 38, WHITE, bold, Paint.Align.LEFT, right - x - 380 * u);
+            t.setLetterSpacing(0);
+            p.setColor(0xff000000);
+            p.setShader(new LinearGradient(x, 0, right, 0, 0xc059dcf5, 0x0059dcf5, Shader.TileMode.CLAMP));
+            c.drawRect(x, at.top + 82 * u, right, at.top + 84 * u, p);
+            p.setShader(null);
             boolean sure = armed.equals("close");
-            RectF r = new RectF(right - (sure ? 330 : 76) * u, at.top, at.right, at.top + 64 * u);
+            RectF r = new RectF(right - (sure ? 300 : 56) * u, at.top + 15 * u, right, at.top + 71 * u);
+            card(c, r, sure ? RED : pressed("close") ? BLUE : CELL, 28);
             if (sure)
-                box(c, r, RED, 0);
-            text(c, sure ? "Tap again to close" : "\u2715", r.centerX(), at.top + 45 * u, sure ? 34 : 38, WHITE, bold, Paint.Align.CENTER, 0);
-            spots.add(new Spot(new RectF(right - 330 * u + (sure ? 0 : 200 * u), at.top, at.right, at.top + 80 * u), "close"));
+                text(c, "Tap again to close", r.centerX(), r.centerY() + 11 * u, 32, WHITE, bold, Paint.Align.CENTER, 0);
+            else {
+                float k = 11 * u;
+                p.setColor(WHITE);
+                p.setStrokeWidth(4 * u);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                c.drawLine(r.centerX() - k, r.centerY() - k, r.centerX() + k, r.centerY() + k, p);
+                c.drawLine(r.centerX() - k, r.centerY() + k, r.centerX() + k, r.centerY() - k, p);
+                p.setStrokeCap(Paint.Cap.BUTT);
+            }
+            spots.add(new Spot(new RectF(sure ? r.left : right - 130 * u, at.top, at.right, at.top + 84 * u), "close"));
             // health and armour, and the ammunition in hand
-            float y = at.top + 90 * u, w = (half - x - m) / 2;
+            float y = at.top + 100 * u, w = (half - x - m) / 2;
             bar(c, x, y, w, 62 * u, health, maxHealth, health * 4 <= maxHealth ? 0xffff5a3c : RED, "HEALTH");
             bar(c, x + w + m, y, w, 62 * u, armor, maxArmor, ARMOR, "ARMOR");
+            y -= 6 * u;
             if (clip >= 0) {
                 float e = right;
                 e -= text(c, " / " + rest, e, bottom - 18 * u, 52, GREY, bold, Paint.Align.RIGHT, 0);
@@ -384,8 +497,8 @@ class Panel extends Presentation {
                 float x = at.left + m + (n - 1) * (w + gap);
                 RectF r = new RectF(x, top, x + w, top + h);
                 if (n == 10) {
-                    box(c, r, pressed("holster") && live ? ORANGE : BLUE, 14);
-                    text(c, "HOLSTER", r.centerX(), r.centerY() + 10 * u, 27, live ? WHITE : LINE, bold, Paint.Align.CENTER, 0);
+                    card(c, r, pressed("holster") && live ? ORANGE : BLUE, 20);
+                    text(c, "HOLSTER", r.centerX(), r.centerY() + 9 * u, 24, live ? WHITE : LINE, bold, Paint.Align.CENTER, 0);
                     if (live)
                         spots.add(new Spot(r, "holster"));
                     break;
@@ -396,13 +509,13 @@ class Panel extends Presentation {
                         i = k;
                 boolean have = i != null && i.have, on = have && i.on, set = flash.equals("key " + n);
                 String act = "slot " + n;
-                box(c, r, set ? GREEN : on ? ORANGE : pressed(act) && live ? BLUE : CELL, 14);
+                card(c, r, set ? GREEN : on ? ORANGE : pressed(act) && live ? BLUE : CELL, 20);
                 int ink = set || on ? INK : have ? WHITE : GREY;
-                text(c, "" + n, r.left + 10 * u, r.top + 34 * u, 34, ink, bold, Paint.Align.LEFT, 0);
+                text(c, "" + n, r.left + 13 * u, r.top + 36 * u, 30, ink, bold, Paint.Align.LEFT, 0);
                 if (have) {
                     icon(c, i.icon, r.centerX(), r.bottom - 50 * u, 88 * u, live || on ? 255 : 120);
                     if (i.count >= 0)
-                        text(c, "" + i.count, r.right - 9 * u, r.top + 31 * u, 27, set || on ? INK : YELLOW, bold, Paint.Align.RIGHT, 0);
+                        text(c, "" + i.count, r.right - 12 * u, r.top + 35 * u, 26, set || on ? INK : YELLOW, bold, Paint.Align.RIGHT, 0);
                 }
                 if (live)
                     spots.add(new Spot(r, act));
@@ -418,16 +531,16 @@ class Panel extends Presentation {
                 String act = i < 3 ? "tab " + i : i == 3 ? "save" : "load", label = i < 3 ? TABS[i] : i == 3 ? "Quick save" : "Quick load";
                 boolean on = i < 3 && tab == i && choices.isEmpty(),
                     off = i < 3 ? !choices.isEmpty() : i == 3 ? !play : !load, sure = armed.equals(act);
-                int back = on ? GREEN : sure ? RED : flash.equals(act) ? GREEN : CELL;
+                int back = on ? SKY : sure ? RED : flash.equals(act) ? GREEN : CELL;
                 if (pressed(act) && !off)
-                    back = on ? GREEN : BLUE;
-                box(c, r, back, 18);
+                    back = on ? SKY : BLUE;
+                card(c, r, back, 30);
                 if (sure)
                     label = "Tap again to load";
                 if (flash.equals(act))
                     label = "Saving";
                 float h = block(null, label, 0, 0, w - gap * 2, 36, WHITE, bold, Layout.Alignment.ALIGN_CENTER, 2);
-                block(c, label, x + gap, r.centerY() - h / 2, w - gap * 2, 36, back == GREEN ? INK : off ? LINE : WHITE, bold,
+                block(c, label, x + gap, r.centerY() - h / 2, w - gap * 2, 36, back == GREEN || back == SKY ? INK : off ? LINE : WHITE, bold,
                       Layout.Alignment.ALIGN_CENTER, 2);
                 boolean news = i == GOALS && !goalsNow.equals(goalsSeen) && !goals.isEmpty()
                     || i == TALK && !lines.isEmpty() && lines.get(lines.size() - 1).number > linesSeen;
@@ -448,7 +561,7 @@ class Panel extends Presentation {
 
         private void cell(Canvas c, RectF r, Item i, String act, boolean live, boolean wide) {
             int back = i.on ? ORANGE : pressed(act) && live ? BLUE : CELL, ink = i.on ? INK : live ? WHITE : GREY;
-            box(c, r, back, 18);
+            card(c, r, back, 24);
             String count = i.count < 0 ? "" : "" + i.count;
             if (wide) {                                 // the picture beside the name
                 float side = r.height() * .72f;
@@ -584,7 +697,7 @@ class Panel extends Presentation {
                 float w = body.width() - 60 * u, h = block(null, choices.get(i), 0, 0, w, 44, WHITE, bold, Layout.Alignment.ALIGN_NORMAL, 3);
                 RectF r = new RectF(body.left, y, body.right, y + h + 60 * u);
                 String act = "choice " + i;
-                box(c, r, pressed(act) ? ORANGE : BLUE, 18);
+                card(c, r, pressed(act) ? ORANGE : BLUE, 26);
                 block(c, choices.get(i), r.left + 30 * u, r.top + 30 * u, w, 44, WHITE, bold, Layout.Alignment.ALIGN_NORMAL, 3);
                 spots.add(new Spot(r, act));
                 y = r.bottom + 18 * u;
@@ -595,6 +708,8 @@ class Panel extends Presentation {
 
         @Override
         public boolean onTouchEvent(MotionEvent e) {
+            if (!isEnabled())                       // closed, and on its way out
+                return false;
             switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 down = null;
@@ -610,7 +725,7 @@ class Panel extends Presentation {
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (!dragging && Math.abs(e.getY() - downY) > ViewConfiguration.get(getContext()).getScaledTouchSlop() && choices.isEmpty()
-                    && scrollMax[tab] > 0 && downY < at.bottom - 148 * u)
+                    && scrollMax[tab] > 0 && downY < at.bottom - 140 * u)
                     dragging = true;
                 if (dragging) {
                     scroll[tab] = Math.max(0, Math.min(scrollMax[tab], scroll[tab] + lastY - e.getY()));
@@ -668,12 +783,14 @@ class Panel extends Presentation {
 
     /** On a device with one screen: opens the panel over the game, and closes it. */
     static class Tab extends View {
+        private static final float SHUT = .3f;      // seen through: 70 parts of 100
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private boolean open;
 
         Tab(Context c, Runnable tapped) {
             super(c);
             setFocusable(false);
+            setAlpha(SHUT);
             setOnTouchListener((v, e) -> {
                 if (e.getActionMasked() == MotionEvent.ACTION_DOWN)
                     tapped.run();
@@ -683,24 +800,31 @@ class Panel extends Presentation {
 
         void open(boolean open) {
             this.open = open;
+            animate().alpha(open ? .9f : SHUT).setDuration(160);
             invalidate();
         }
 
         @Override
         protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight(), r = h * .14f, s = Math.min(w, h) * .17f, x = w * .46f, y = h / 2;
+            float w = getWidth(), h = getHeight(), x = w * .54f, y = h / 2, r = Math.min(w, h) * .4f, s = r * .36f;
             p.setStyle(Paint.Style.FILL);
-            p.setColor(open ? 0xf02e8fd8 : 0x700b1322);
-            c.drawRoundRect(-r, h * .1f, w * .86f, h * .9f, r, r, p);
-            p.setColor(open ? 0xffffffff : 0xb0ffffff);
-            p.setStrokeWidth(s * .32f);
+            p.setColor(open ? 0xff16284a : 0xff0c1427);
+            c.drawCircle(x, y, r, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(r * .09f);
+            p.setColor(0xff000000);
+            p.setShader(new LinearGradient(x - r, y - r, x + r, y + r, 0xff59dcf5, 0xffffb02e, Shader.TileMode.CLAMP));
+            c.drawCircle(x, y, r, p);
+            p.setShader(null);
+            p.setColor(0xffffffff);
+            p.setStrokeWidth(r * .13f);
             p.setStrokeCap(Paint.Cap.ROUND);
             if (open) {
                 c.drawLine(x - s, y - s, x + s, y + s, p);
                 c.drawLine(x - s, y + s, x + s, y - s, p);
             } else
                 for (int i = -1; i <= 1; i++)
-                    c.drawLine(x - s, y + i * s, x + s, y + i * s, p);
+                    c.drawLine(x - s, y + i * s * .85f, x + (i == 1 ? s * .2f : s), y + i * s * .85f, p);
         }
     }
 }

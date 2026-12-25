@@ -153,6 +153,15 @@ static LTBOOL ActivateFilterFn(HOBJECT hTest, void *pUserData)
 			}
 		}
 	}
+#ifdef NOLFSRC_MODERN
+	else
+	{
+		// M-P5-29: the player's own body.  Retail lets it through, which never
+		// shows while the view is inside it; leaning puts the view beside it,
+		// and one's own shoulder turned the crosshair into the "innocent" one.
+		return LTFALSE;
+	}
+#endif
     return LTTRUE;
 }
 

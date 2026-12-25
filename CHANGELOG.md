@@ -17,8 +17,11 @@ Since the first public release:
   internet list work there, and a server can be joined by typing its address
   (Join LAN). (M-P6-15, M-P6-16)
 - **The second screen's panel on Android devices with one screen**: a button at
-  the left edge opens it over the game, and closes it. Once a controller has
+  the right edge opens it over the game, and closes it; the game goes a little
+  slower behind it in single player. (M-P5-30) Once a controller has
   been used, a touch no longer brings up the touch controls.
+- **The crosshair while leaning** no longer turns into the "do not shoot" sign
+  because of the player's own body. (M-P5-29)
 - **Safer multiplayer.** What other players and servers send is checked in
   many more places, and a hosted game takes orders such as pausing, saving
   or changing the options from its host alone. Please update before hosting

@@ -180,6 +180,7 @@ extern "C" void  plat_RagdollParts(int nDoll, const float* pParts, int nParts);
 extern "C" int   plat_RagdollMeets(int nDoll, const float* pFrom, const float* pDir);
 extern "C" int   plat_RagdollWhere(int nDoll, float* pPos);
 extern "C" int   plat_PanelOn();
+extern "C" int   plat_PanelOver();
 extern "C" void  plat_PanelState(const char* pState);
 extern "C" void  plat_PanelPicture(const char* pName, int nWidth, int nHeight, const unsigned int* pPixels);
 extern "C" int   plat_PanelCommand(char* pBuf, int nSize);
@@ -212,7 +213,7 @@ static const Import s_List[] = {
     IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_KeysLook),
     IMPORT(plat_SetTimeScale), IMPORT(plat_GameClock),
     IMPORT(plat_RagdollNote), IMPORT(plat_RagdollTake), IMPORT(plat_RagdollMoved), IMPORT(plat_RagdollWhere), IMPORT(plat_RagdollParts), IMPORT(plat_RagdollMeets),
-    IMPORT(plat_PanelOn), IMPORT(plat_PanelState), IMPORT(plat_PanelPicture), IMPORT(plat_PanelCommand),
+    IMPORT(plat_PanelOn), IMPORT(plat_PanelOver), IMPORT(plat_PanelState), IMPORT(plat_PanelPicture), IMPORT(plat_PanelCommand),
     IMPORT(mus_Load), IMPORT(mus_StyleBand), IMPORT(mus_StyleMotif), IMPORT(mus_BandSegment), IMPORT(mus_Free), IMPORT(mus_Play),
     IMPORT(mus_Stop), IMPORT(mus_IsPlaying), IMPORT(mus_Notification), IMPORT(mus_SetVolume), IMPORT(mus_SetReverb),
     IMPORT(AdjustWindowRect), IMPORT(BeginPaint), IMPORT(ClipCursor), IMPORT(CloseHandle), IMPORT(CoCreateInstance),
