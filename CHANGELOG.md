@@ -20,6 +20,10 @@ Since the first public release:
   the right edge opens it over the game, and closes it; the game goes a little
   slower behind it in single player. (M-P5-30) Once a controller has
   been used, a touch no longer brings up the touch controls.
+- **Prone, slide and dive**: Duck twice, or the Prone key (P), to lie down and
+  crawl, low enough to get under things and out of sight; Duck at a run to
+  slide; Duck in the air of a running jump, or Prone at a run, to dive. In
+  single player. (M-P5-36)
 - **The buttons on a handheld's back** (AYN Odin: M1 and M2) can have any action,
   in Options > Controls. At first: third person, and its shoulders. (M-P7-18)
 - **Keys for third person**: First / third person (B) and Swap shoulder (Z), in

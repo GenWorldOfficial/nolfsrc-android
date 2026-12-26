@@ -81,6 +81,8 @@
 // M-P5-35
 #define COMMAND_ID_THIRD_PERSON		86
 #define COMMAND_ID_SHOULDER			87
+// M-P5-36
+#define COMMAND_ID_PRONE			88
 #endif
 
 #ifdef NOLFSRC_MODERN

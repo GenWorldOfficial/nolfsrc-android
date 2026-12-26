@@ -39,6 +39,7 @@
 #include "VarTrack.h"
 #include "cshell/p5_lean.h"
 #include "cshell/p5_third.h"
+#include "cshell/p5_stance.h"
 
 #include <math.h>
 
@@ -88,6 +89,8 @@ namespace
 			g_pGameClientShell->IsUsingExternalCamera())
 			return false;
 #ifdef NOLF_NATIVE
+		if (P5Stance_Low())		// M-P5-36
+			return false;
 		if (!g_pGameClientShell->IsFirstPerson() && !P5Third_On())		// M-P5-34
 			return false;
 #else

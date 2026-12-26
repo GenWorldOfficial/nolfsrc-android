@@ -67,6 +67,7 @@
 #include "cshell/p5_lean.h"
 #include "cshell/p5_kick.h"
 #include "cshell/p5_third.h"
+#include "cshell/p5_stance.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
@@ -2749,6 +2750,10 @@ void CGameClientShell::UpdateCameraPosition()
 			P5Lean_AdjustCamera(vPos);
 #endif
 #ifdef NOLF_NATIVE
+		if (!m_bCameraAttachedToHead)
+			P5Stance_AdjustCamera(vPos);	// M-P5-36
+#endif
+#ifdef NOLF_NATIVE
 		}
 #endif
 
@@ -2955,6 +2960,7 @@ LTBOOL CGameClientShell::UpdateCameraRotation()
 #ifdef NOLF_NATIVE
 			fPitch += P5Kick_Pitch();	// M-P5-27
 			fRoll += P5Kick_Roll();
+			fRoll += P5Stance_Roll();	// M-P5-36
 
 			// M-P8-01: nothing shakes a headset, and shots go where it looks
 			if (P8VR_View())
@@ -4337,6 +4343,7 @@ void CGameClientShell::OnCommandOn(int command)
 #endif
 #ifdef NOLF_NATIVE
 	if (P7Pad_Hold(command, true)) return;		// M-P5-35
+	if (P5Stance_Command(command, true)) return;	// M-P5-36
 #endif
 	// Let the interface handle the command first...
 
@@ -4618,6 +4625,7 @@ void CGameClientShell::OnCommandOff(int command)
 {
 #ifdef NOLF_NATIVE
 	if (P7Pad_Hold(command, false)) return;		// M-P5-35
+	P5Stance_Command(command, false);		// M-P5-36
 #endif
 	// Let the interface handle the command first...
 	if (m_InterfaceMgr.OnCommandOff(command))
@@ -7049,6 +7057,7 @@ void CGameClientShell::FirstUpdate()
 	P5Lean_Reset();		// M-P5-20
 #ifdef NOLF_NATIVE
 	P5Third_Reset();	// M-P5-34
+	P5Stance_Reset();	// M-P5-36
 #endif
 	P5Bullet_Reset();	// M-P5-21
 #ifdef NOLF_NATIVE

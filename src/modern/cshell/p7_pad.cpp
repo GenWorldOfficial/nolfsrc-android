@@ -388,6 +388,7 @@ void P7Pad_ApplyDefaultBindings()
 	g_pLTClient->RunConsoleString("AddAction Kick 85");
 	g_pLTClient->RunConsoleString("AddAction ThirdPersonView 86");
 	g_pLTClient->RunConsoleString("AddAction SwapShoulder 87");
+	g_pLTClient->RunConsoleString("AddAction Prone 88");
 	g_pLTClient->RunConsoleString("enabledevice \"##gamepad\"");
 	for (i = 0; i < (int)(sizeof(s_Defaults) / sizeof(s_Defaults[0])); i++)
 	{
@@ -423,7 +424,8 @@ void P7Pad_ApplyDefaultBindings()
 //
 // M-P5-21: likewise the d-pad's right (it was Score, which Tab has) and V for
 // bullet time.  M-P5-35: B and Z, for third person and its shoulders.  nHave
-// is what the config already has: 1 leaning, 2 bullet time.
+// is what the config already has: 1 leaning, 2 bullet time, 3 third person, 4 lying down
+// (P).
 void P7Pad_BindLean(bool bKeys, int nHave)
 {
 	static const struct { int nDevice; const char *pDevice, *pTrigger, *pWas, *pLean, *pKey; int nNew; } s_Lean[] =
@@ -435,6 +437,7 @@ void P7Pad_BindLean(bool bKeys, int nHave)
 		{ DEVICETYPE_KEYBOARD, "##keyboard", "##47", LTNULL, "BulletTime", "V", 2 },
 		{ DEVICETYPE_KEYBOARD, "##keyboard", "##48", LTNULL, "ThirdPersonView", "B", 3 },
 		{ DEVICETYPE_KEYBOARD, "##keyboard", "##44", LTNULL, "SwapShoulder", "Z", 3 },
+		{ DEVICETYPE_KEYBOARD, "##keyboard", "##25", LTNULL, "Prone", "P", 4 },
 #endif
 		{ DEVICETYPE_KEYBOARD, "##keyboard", "##16", LTNULL, "LeanLeft", "Q", 1 },
 		{ DEVICETYPE_KEYBOARD, "##keyboard", "##34", LTNULL, "LeanRight", "G", 1 }

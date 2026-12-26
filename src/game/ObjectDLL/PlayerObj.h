@@ -335,6 +335,9 @@ class CPlayerObj : public CCharacter
 
 		LTBOOL				m_bReadyToExit;
 		LTBOOL				m_bForceDuck;
+#ifdef NOLF_NATIVE
+		int					m_nP5Stance;		// M-P5-36: plat_StanceIs, as last heeded
+#endif
 
 		CPlayerSummaryMgr	m_PlayerSummary;
 

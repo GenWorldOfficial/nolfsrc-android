@@ -103,6 +103,9 @@ class CMoveMgr
     LTBOOL      IsFreeMovement()    const { return ::IsFreeMovement(m_eCurContainerCode); }
 	LTBOOL      IsBodyInLiquid()    const { return m_bBodyInLiquid; }
     LTBOOL      IsOnGround()        const { return m_bOnGround; }
+#ifdef NOLF_NATIVE
+    void        P5Launch(float fShare);	// M-P5-36: up, at a share of a jump's speed
+#endif
     LTBOOL      IsBodyOnLadder()    const { return m_bBodyOnLadder; }
     LTBOOL      IsOnLift()          const { return m_bOnLift; }
     LTBOOL      IsFalling()         const { return m_bFalling; }
@@ -171,6 +174,9 @@ class CMoveMgr
 
 
     LTVector    m_vWantedDims;
+#ifdef NOLF_NATIVE
+    LTVector    m_vP5AnimDims;		// M-P5-36: ..the animation's
+#endif
 
 	// Zip cord info.
     LTVector    m_vZipCordPos;

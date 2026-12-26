@@ -41,6 +41,7 @@
 #include "VehicleMgr.h"
 #include "VarTrack.h"
 #include "cshell/p5_lean.h"
+#include "cshell/p5_stance.h"
 #include "cshell/p2_bighead.h"
 #include "cshell/p8_vr.h"
 
@@ -57,7 +58,7 @@ namespace
 	bool     s_bAim;
 	float    s_fAim;				// 0..1, on the way there
 	float    s_fSide = 1.0f;		// 1 the right shoulder, -1 the left
-	enum { N_BODY, N_TORSO, N_CHEST, N_NECK, N_HEAD, N_HIPL, N_KNEEL, N_FOOTL, N_HIPR, N_KNEER, N_FOOTR, NUM_N };
+	enum { N_BODY, N_TORSO, N_CHEST, N_NECK, N_HEAD, N_HIPL, N_KNEEL, N_FOOTL, N_HIPR, N_KNEER, N_FOOTR, N_ARML, N_ARMR, N_HANDR, NUM_N };
 	HOBJECT    s_hBody;				// whose nodes these are
 	int      s_aNode[NUM_N];
 	float    s_fDead;				// 0..1, the camera is looking after her
@@ -287,6 +288,7 @@ void P5Third_Camera(LTVector& vPos, LTRotation& rRot)
 	s_fEyeY = Near(s_fEyeY, vEye.y, pMove->IsOnGround() ? 14.0f : 40.0f, fTime);
 	vEye.y = s_fEyeY;
 	P5Lean_AdjustCamera(vEye);
+	P5Stance_AdjustCamera(vEye);	// M-P5-36
 	s_vEye = vEye;
 	fLean = P5Lean_Amount();
 
@@ -299,6 +301,7 @@ void P5Third_Camera(LTVector& vPos, LTRotation& rRot)
 	LTVector vBack = vForward * -Mix(fBack, fBack * 0.57f, s_fAim);
 
 	fSide = Mix(fSide, fSide * 1.05f, s_fAim);
+	vRise.y += 15.0f * P5Stance_Share(P5ST_PRONE) + 9.0f * P5Stance_Share(P5ST_SLIDE) + 12.0f * P5Stance_Share(P5ST_DIVE);	// M-P5-36
 
 	// the shoulder she leans by; or the player's, or the other one while there is
 	// much more room by it
@@ -439,7 +442,8 @@ namespace
 	const char* const s_aNames[NUM_N] =
 	{
 		"_zN_LowerBody", "Torso_node", "Torso_u_node", "Neck_node", "Head_node",
-		"Left_legu_node", "Left_legl_node", "Left_legl_foot_node", "Right_Legu_node", "Right_legl_node", "Right_legl_foot_node"
+		"Left_legu_node", "Left_legl_node", "Left_legl_foot_node", "Right_Legu_node", "Right_legl_node", "Right_legl_foot_node",
+		"Left_armu_shoulder_node", "Right_armu_shoulder_node", "right_arml_hand_node"
 	};
 
 	// The retail animations of her legs, and how much ground one second of
@@ -483,6 +487,9 @@ namespace
 	LTVector   s_aAnkle[2];
 	Mat3       s_aFoot[2];
 	float      s_fLegs;				// how much of the legs is from here
+	float      s_fLow;				// M-P5-36: how much she lies, slides or dives, 0..1
+	Mat3       s_mNeck, s_mArms;	// ..and what holds head and arms up then
+	LTVector   s_aPole[2];			// ..and where her knees go
 	LTVector   s_aSnapPos[NUM_N];
 	Mat3       s_aSnapRot[NUM_N];
 
@@ -524,8 +531,10 @@ namespace
 				case N_BODY:  Put(pMat, s_mHips.Mul(r), v + s_vBody); break;
 				case N_TORSO: Put(pMat, s_mTorso.Mul(r), v); break;
 				case N_CHEST: Put(pMat, s_mChest.Mul(r), v); break;
-				case N_NECK:
+				case N_NECK:  Put(pMat, s_mNeck.Mul(s_mHead.Mul(r)), v); break;
 				case N_HEAD:  Put(pMat, s_mHead.Mul(r), v); break;
+				case N_ARML:
+				case N_ARMR:  if (s_fLow > 0.0f) Put(pMat, s_mArms.Mul(r), v); break;
 
 				case N_HIPL:
 				case N_HIPR:
@@ -540,7 +549,7 @@ namespace
 					LTVector vWas = r.Mul(vThigh);
 					LTVector vPole = s_mHips.Mul(s_aSnapPos[i + 1] - (s_aSnapPos[i] + s_aSnapPos[i + 2]) * 0.5f);
 					LTVector vFore = s_aFoot[nLeg].Mul(LTVector((float)sin(s_fYaw), 0, (float)cos(s_fYaw)));
-					vPole = vPole + vFore * 6.0f;
+					vPole = (vPole + vFore * 6.0f) * (1.0f - s_fLow) + s_aPole[nLeg] * (s_fLow * 12.0f);
 					vPole = Unit(vPole - vDir * Dot(vPole, vDir), vFore);
 					float    c = (a * a + d * d - b * b) / (2.0f * a * d);
 					c = Clamp(c, -1.0f, 1.0f);
@@ -822,6 +831,8 @@ void P5Third_Pose(float fTime)
 
 	// (the client is not told how low she is: the animations are made for these)
 	vDims = LTVector(24.0f, nAnim >= A_CROUCH ? 31.5f : 53.0f, 24.0f);
+	if (P5Stance_Low())
+		vDims.y = P5Stance_Dims();
 	if (!Snap(hBody))
 	{
 		s_bPosed = false;
@@ -901,16 +912,40 @@ void P5Third_Pose(float fTime)
 	}
 	float fRoll = -fLean * DEG2RAD(23.0f);
 
-	Mat3 mYaw = About(vUp, fHips);
+	// M-P5-36: what she does low on the ground, or over it.  Her trunk goes
+	// down, her arms and her head stay up at what she aims at.
+	float fProne = P5Stance_Share(P5ST_PRONE), fSlide = P5Stance_Share(P5ST_SLIDE), fDive = P5Stance_Share(P5ST_DIVE);
+	float fSum = fProne + fSlide + fDive;
+	if (fSum > 1.0f)
+	{
+		fProne /= fSum; fSlide /= fSum; fDive /= fSum;
+		fSum = 1.0f;
+	}
+	s_fLow = fSum * s_fHow;
+	float fCrawl = P5Stance_Crawl(), fGoes = Clamp(fSpeed / 45.0f, 0.0f, 1.0f) * fProne;
+	float fLowHips = fProne * 1.45f + fDive * 1.40f - fSlide * 0.95f;
+	float fLowTorso = fProne * 1.30f + fDive * 1.28f - fSlide * 0.72f;
+	float fLowChest = fProne * 1.08f + fDive * 1.12f - fSlide * 0.38f;
+	// (arms that hang come forward; fists are up as they are)
+	LTVector vArm = Unit(s_aSnapPos[N_HANDR] - s_aSnapPos[N_ARMR], vFore);
+	float fArms = Mix(-1.35f * Clamp(-vArm.y * 1.2f, 0.0f, 1.0f), fBend, s_fPoints);
+	fBend *= 1.0f - fSum;
+	fHips *= 1.0f - fSum;
+	fAside *= 1.0f - fSum;
+
+	Mat3 mYaw = About(vUp, fHips + 0.10f * fGoes * (float)sin(fCrawl)).Mul(About(vRight, fLowHips * s_fHow));
 	s_mHips = mYaw;
 	// (the hips turn, the trunk turns back; about itself, each node: what is above comes along)
-	s_mTorso = About(vFore, fRoll * 0.45f * s_fHow).Mul(About(vRight, (fBend * 0.35f - 0.16f * fKickOut) * s_fHow)).Mul(About(vUp, -fHips * 0.55f));
-	s_mChest = About(vFore, fRoll * 0.55f * s_fHow).Mul(About(vRight, fBend * 0.65f * s_fHow)).Mul(About(vUp, -fHips * 0.45f + fAside * s_fHow));
-	s_mHead = About(vFore, -fRoll * 0.33f * s_fHow).Mul(About(vRight, (fPitch - fBend) * 0.4f * s_fHow));
+	s_mTorso = About(vRight, (fLowTorso - fLowHips) * s_fHow).Mul(About(vFore, fRoll * 0.45f * s_fHow).Mul(About(vRight, (fBend * 0.35f - 0.16f * fKickOut) * s_fHow)).Mul(About(vUp, -fHips * 0.55f)));
+	s_mChest = About(vRight, (fLowChest - fLowTorso) * s_fHow).Mul(About(vUp, -0.22f * fGoes * (float)sin(fCrawl))).Mul(About(vFore, fRoll * 0.55f * s_fHow).Mul(About(vRight, fBend * 0.65f * s_fHow)).Mul(About(vUp, -fHips * 0.45f + fAside * s_fHow)));
+	s_mHead = About(vFore, -fRoll * 0.33f * s_fHow).Mul(About(vRight, (fPitch - fBend) * 0.4f * (1.0f - fSum) * s_fHow));
+	s_mNeck = About(vRight, (fPitch * 0.75f * fSum - fLowChest) * s_fHow);
+	// (they undo what the trunk does under them)
+	s_mArms = About(vRight, (fArms * fSum - fLowChest) * s_fHow).Mul(About(vUp, 0.12f * fGoes * (float)sin(fCrawl)));
 
 	// ---- feet ------------------------------------------------------------
 
-	bool  bHold = s_vtFeet.GetFloat() != 0.0f && bGround && s_fHow > 0.5f;
+	bool  bHold = s_vtFeet.GetFloat() != 0.0f && bGround && s_fHow > 0.5f && fSum < 0.05f;
 	s_fLegs = bKnown && bLegs && s_fHow > 0.3f ? 1.0f : 0.0f;
 	float fFloor = vPos.y - vDims.y, fLow = 0.0f;
 	Mat3  mWay = About(vUp, s_fHeading + s_fPlanted);
@@ -1009,6 +1044,36 @@ void P5Third_Pose(float fTime)
 	}
 	s_fDrop = Near(s_fDrop, Clamp(fNeed, 0.0f, 16.0f), 20.0f, fTime);
 	s_vBody.y -= s_fDrop + 2.0f * fKickUp;
+
+	// M-P5-36: her hips and feet, down there
+	if (s_fLow > 0.0f)
+	{
+		LTVector vHips = vPos + vFore * ((fProne * -20.0f + fSlide * -4.0f + fDive * -12.0f) / fSum);
+		vHips.y = fFloor + (fProne * 8.5f + fSlide * 9.5f + fDive * 15.0f) / fSum;
+		s_vBody = s_vBody + (vHips - s_aSnapPos[N_BODY] - s_vBody) * s_fLow;
+
+		for (i = 0; i < 2; i++)
+		{
+			int      n = i ? N_HIPR : N_HIPL;
+			LTVector vSide = vRight * (i ? 1.0f : -1.0f);
+			LTVector vHip = s_aSnapPos[N_BODY] + s_vBody + mYaw.Mul(s_aSnapPos[n] - s_aSnapPos[N_BODY]);
+			float    fLeg = Len(s_aSnapPos[n + 1] - s_aSnapPos[n]) + Len(s_aSnapPos[n + 2] - s_aSnapPos[n + 1]);
+			// crawling, one knee after the other comes up beside her
+			float    fUp = Clamp((float)sin(fCrawl + i * MATH_PI), 0.0f, 1.0f) * fGoes / (fProne > 0.01f ? fProne : 1.0f);
+
+			LTVector vLies = vHip - vFore * (fLeg * (0.96f - 0.40f * fUp)) + vSide * (3.0f + 10.0f * fUp);
+			vLies.y = fFloor + 4.0f;
+			LTVector vSlides = i ? vHip + vFore * 13.0f - vSide * 7.0f : vHip + vFore * (fLeg * 0.95f);
+			vSlides.y = fFloor + 4.5f;
+			LTVector vFlies = vHip - vFore * (fLeg * (i ? 0.88f : 0.97f)) + LTVector(0, i ? 7.0f : 1.0f, 0);
+
+			LTVector vTo = (vLies * fProne + vSlides * fSlide + vFlies * fDive) * (1.0f / fSum);
+			s_aAnkle[i] = s_aAnkle[i] + (vTo - s_aAnkle[i]) * s_fLow;
+			s_aPole[i] = Unit((vSide * (0.4f + fUp) - vUp * 0.6f) * fProne +
+				(i ? vSide + vFore * 0.4f + vUp * 0.5f : vUp + vFore * 0.2f) * fSlide - vUp * fDive, vFore);
+			s_aFoot[i] = About(vRight, (fProne * 2.1f + fSlide * (i ? 0.7f : -0.55f) + fDive * 2.4f) * s_fHow).Mul(s_aFoot[i]);
+		}
+	}
 
 	s_bPosed = true;
 }

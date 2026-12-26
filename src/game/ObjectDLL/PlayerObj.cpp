@@ -162,6 +162,7 @@ static LTBOOL ActivateFilterFn(HOBJECT hObj, void *pUserData)
 #ifdef NOLF_NATIVE
 // M-P5-34 (native/plat/nolfplat_system.cpp)
 extern "C" int plat_ThirdLegsAre();
+extern "C" int plat_StanceIs();		// M-P5-36: half her height lying, in tenths, or 0
 static int GetThirdLegs(int* pRun)
 {
 	int n = plat_ThirdLegsAre();
@@ -279,6 +280,9 @@ CPlayerObj::CPlayerObj() : CCharacter()
 	m_bReadyToExit = LTFALSE;
 
 	m_bForceDuck = LTFALSE;
+#ifdef NOLF_NATIVE
+	m_nP5Stance = 0;
+#endif
 	m_bRespawnCalled = LTFALSE;
 
 	m_vLastClientPos.Init();
@@ -1190,6 +1194,14 @@ LTBOOL CPlayerObj::Update()
 	{
 		m_Animator.UpdateDims();
 	}
+#ifdef NOLF_NATIVE
+	// M-P5-36: as soon as she is lower, or no longer
+	else if (m_nP5Stance != plat_StanceIs())
+	{
+		m_nP5Stance = plat_StanceIs();
+		m_Animator.UpdateDims();
+	}
+#endif
 
     return LTTRUE;
 }
@@ -1310,7 +1322,11 @@ void CPlayerObj::UpdateCommands()
 	{
 		m_Animator.SetMain(CAnimatorPlayer::eSnowmobile);
 	}
+#ifdef NOLF_NATIVE
+    else if ( m_nMotionStatus != MS_NONE && !g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) && !plat_StanceIs() )	// M-P5-36
+#else
     else if ( m_nMotionStatus != MS_NONE && !g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) )
+#endif
 	{
 		// Only do jumping stuff if we're not ducking
 
@@ -1349,7 +1365,11 @@ void CPlayerObj::UpdateCommands()
 
         if (!m_bBodyOnLadder && !m_bSpectatorMode && !IsLiquid(m_eContainerCode))
         {
+#ifdef NOLF_NATIVE
+            if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) || m_bForceDuck || plat_StanceIs())	// M-P5-36
+#else
             if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) || m_bForceDuck)
+#endif
 		    {
 				m_Animator.SetMovement(CAnimatorPlayer::eCrouching);
 		    }
@@ -1423,7 +1443,7 @@ void CPlayerObj::UpdateCommands()
 		if (nWay && m_nMotionStatus == MS_NONE && !bSwimming)
 		{
 			m_Animator.SetDirection(nWay == 2 ? CAnimatorPlayer::eForward : nWay == 3 ? CAnimatorPlayer::eBackward : CAnimatorPlayer::eNone);
-			if (!g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) && !m_bForceDuck)
+			if (!g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) && !m_bForceDuck && !plat_StanceIs())
 				m_Animator.SetMovement(nRun ? CAnimatorPlayer::eRunning : CAnimatorPlayer::eWalking);
 		}
 	}
@@ -5222,6 +5242,10 @@ LTFLOAT	CPlayerObj::GetFootstepVolume()
 
 		case CAnimatorPlayer::eCrouching:
 		{
+#ifdef NOLF_NATIVE
+			if (plat_StanceIs())		// M-P5-36: crawling
+				return g_pServerButeMgr->GetPlayerAttributeFloat(PLAYER_BUTE_CROUCHVOLUME) * 0.5f;
+#endif
 			return g_pServerButeMgr->GetPlayerAttributeFloat(PLAYER_BUTE_CROUCHVOLUME);
 		}
 		break;

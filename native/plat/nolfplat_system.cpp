@@ -186,6 +186,11 @@ static std::atomic<int> s_nThirdLegs;
 extern "C" void plat_ThirdLegs(int nWay, int bRun) { s_nThirdLegs = nWay | (bRun ? 16 : 0); }
 extern "C" int  plat_ThirdLegsAre() { return s_nThirdLegs; }
 
+// M-P5-36: half her height while she lies, slides or dives, in tenths; 0: as ever (cshell/p5_stance.cpp).
+static std::atomic<int> s_nStance;
+extern "C" void plat_Stance(float fDims) { s_nStance = (int)(fDims * 10 + .5f); }
+extern "C" int  plat_StanceIs() { return s_nStance; }
+
 // M-P5-33: what has come off which body (src/modern/gibs.h).
 static std::map<unsigned, Gibs> s_Gibs;
 static std::mutex s_GibLock;

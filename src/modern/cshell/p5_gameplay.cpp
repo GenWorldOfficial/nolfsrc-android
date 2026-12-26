@@ -27,6 +27,7 @@
 #include "cshell/p5_blood.h"
 #include "cshell/p5_kick.h"
 #include "cshell/p5_third.h"
+#include "cshell/p5_stance.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p5_movement.h"
 #include "CMoveMgr.h"
@@ -71,6 +72,7 @@ void P5_OnEngineInitialized()
 	P5Ragdoll_Init();	// M-P5-22
 	P5Blood_Init();		// M-P5-24
 	P5Kick_Init();		// M-P5-27
+	P5Stance_Init();		// M-P5-36
 	P5Third_Init();		// M-P5-34
 	P8VR_Init();		// M-P8-01
 #endif
@@ -296,6 +298,14 @@ static void P5_SetCrouchToggle(LTBOOL bToggle)
 {
 	s_bCrouchToggled = bToggle;
 	g_pLTClient->SetCommandToggle(COMMAND_ID_DUCK, bToggle);	// also stands up
+}
+
+bool P5_IsCrouchToggle() { return s_bCrouchToggled != LTFALSE; }
+
+void P5_ResetCrouchToggle()
+{
+	if (s_bCrouchToggled)
+		P5_SetCrouchToggle(LTTRUE);
 }
 
 void P5_OnWorldStarted()

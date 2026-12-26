@@ -16,6 +16,7 @@
 
 #include "stdafx.h"
 #include "cshell/p5_kick.h"
+#include "cshell/p5_stance.h"
 
 #ifdef NOLF_NATIVE
 
@@ -51,7 +52,7 @@ namespace
 			return false;
 
 		CMoveMgr* pMove = g_pGameClientShell->GetMoveMgr();
-		return pMove && pMove->GetObject() && !pMove->IsFreeMovement() && !pMove->IsBodyInLiquid() &&
+		return pMove && !P5Stance_Low() && pMove->GetObject() && !pMove->IsFreeMovement() && !pMove->IsBodyInLiquid() &&
 			!pMove->IsBodyOnLadder() && !pMove->IsZipCordOn() &&
 			!(pMove->GetVehicleMgr() && pMove->GetVehicleMgr()->IsVehiclePhysics());
 	}

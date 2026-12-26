@@ -176,6 +176,8 @@ extern "C" void  plat_SetTimeScale(int nThousandths);
 extern "C" void  plat_GameClock(double* pTime);
 extern "C" void  plat_ThirdLegs(int nWay, int bRun);
 extern "C" int   plat_ThirdLegsAre();
+extern "C" void  plat_Stance(float fDims);
+extern "C" int   plat_StanceIs();
 extern "C" int   plat_RagdollNote(const float* pPos, const float* pPush, const char* pNode);
 extern "C" int   plat_RagdollTake(const float* pPos, float* pPush, char* pNode, int nNode, int bRest);
 extern "C" void  plat_RagdollMoved(int nDoll, const float* pPos, int bDone);
@@ -216,7 +218,7 @@ uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGet
 static const Import s_List[] = {
     IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_Rumble), IMPORT(plat_KeysLook),
     IMPORT(plat_SetTimeScale), IMPORT(plat_GameClock),
-    IMPORT(plat_GibsSet), IMPORT(plat_ThirdLegs), IMPORT(plat_ThirdLegsAre), IMPORT(plat_RagdollNote), IMPORT(plat_RagdollTake), IMPORT(plat_RagdollMoved), IMPORT(plat_RagdollWhere), IMPORT(plat_RagdollParts), IMPORT(plat_RagdollMeets),
+    IMPORT(plat_GibsSet), IMPORT(plat_ThirdLegs), IMPORT(plat_ThirdLegsAre), IMPORT(plat_Stance), IMPORT(plat_StanceIs), IMPORT(plat_RagdollNote), IMPORT(plat_RagdollTake), IMPORT(plat_RagdollMoved), IMPORT(plat_RagdollWhere), IMPORT(plat_RagdollParts), IMPORT(plat_RagdollMeets),
     IMPORT(plat_PanelOn), IMPORT(plat_PanelOver), IMPORT(plat_PanelState), IMPORT(plat_PanelPicture), IMPORT(plat_PanelCommand),
     IMPORT(mus_Load), IMPORT(mus_StyleBand), IMPORT(mus_StyleMotif), IMPORT(mus_BandSegment), IMPORT(mus_Free), IMPORT(mus_Play),
     IMPORT(mus_Stop), IMPORT(mus_IsPlaying), IMPORT(mus_Notification), IMPORT(mus_SetVolume), IMPORT(mus_SetReverb),

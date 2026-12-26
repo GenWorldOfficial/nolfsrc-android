@@ -54,5 +54,7 @@ int			P5_RememberedAmmo(uint8 nWeaponId);
 // toggle), except where Duck does something else (swimming down, climbing
 // down a ladder, a vehicle's brake) or the player is dead.
 void		P5_UpdateCrouchToggle();
+bool		P5_IsCrouchToggle();		// Duck is pressed on and off
+void		P5_ResetCrouchToggle();		// off, if it is
 
 #endif // __P5_GAMEPLAY_H__

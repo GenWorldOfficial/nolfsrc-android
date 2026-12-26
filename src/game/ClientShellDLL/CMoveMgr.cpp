@@ -31,6 +31,7 @@
 #include "cshell/p7_pad.h"
 #include "cshell/p7_rumble.h"	// M-P7-16
 #include "cshell/p5_lean.h"
+#include "cshell/p5_stance.h"
 #include "cshell/p5_kick.h"
 #endif
 
@@ -110,6 +111,9 @@ CMoveMgr::CMoveMgr()
 	g_pMoveMgr = this;
 
 	m_vWantedDims.Init(1, 1, 1);
+#ifdef NOLF_NATIVE
+	m_vP5AnimDims.Init(1, 1, 1);
+#endif
 
     m_hObject = LTNULL;
 
@@ -526,6 +530,9 @@ void CMoveMgr::UpdateNormalControlFlags()
 
 	// M-P5-20: leaning is done walking
 	P5Lean_MoveFlags(&m_dwControlFlags);
+#ifdef NOLF_NATIVE
+	P5Stance_MoveFlags(&m_dwControlFlags);	// M-P5-36
+#endif
 #endif
 
 
@@ -1804,6 +1811,12 @@ void CMoveMgr::UpdatePlayerAnimation()
 		oldDims = m_vWantedDims;
 		VEC_SET(m_vWantedDims, 1, 1, 1);
 		g_pLTClient->Common()->GetModelAnimUserDims(m_hObject, &m_vWantedDims, modelAnim);
+#ifdef NOLF_NATIVE
+		// M-P5-36
+		m_vP5AnimDims = m_vWantedDims;
+		if (P5Stance_Low())
+			m_vWantedDims.y = P5Stance_Dims();
+#endif
 
 		// Figure out a position offset.
 		VEC_INIT(offset);
@@ -1879,6 +1892,10 @@ void CMoveMgr::ResetDims(LTVector *pOffset)
 	{
 		g_pPhysicsLT->GetObjectDims(m_hObject, &smallDims);
 		smallDims.y = DEFAULT_STAIRSTEP_HEIGHT;
+#ifdef NOLF_NATIVE
+		if (P5Stance_Low() && smallDims.y > m_vWantedDims.y)
+			smallDims.y = m_vWantedDims.y;	// M-P5-36
+#endif
 	}
 
 	g_pPhysicsLT->SetObjectDims(m_hObject, &smallDims, 0);
@@ -2091,6 +2108,20 @@ void CMoveMgr::ShowPos(char *pBlah)
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef NOLF_NATIVE
+void CMoveMgr::P5Launch(float fShare)
+{
+	LTVector vVel = GetVelocity();
+	float    fUp = m_fJumpVel * m_fJumpMultiplier * fShare;
+
+	if (vVel.y < fUp)
+		vVel.y = fUp;
+	SetVelocity(vVel);
+	m_bJumped = LTTRUE;
+	P7Rumble_Jump();
+}
+#endif
+
 void CMoveMgr::Update()
 {
 	HOBJECT hObj = g_pLTClient->GetClientObject();
@@ -2112,6 +2143,30 @@ void CMoveMgr::Update()
 
 	UpdatePlayerAnimation();
 
+#ifdef NOLF_NATIVE
+	// M-P5-36: lying, sliding, diving
+	{
+		float fP5Dims = P5Stance_Low() ? P5Stance_Dims() : m_vP5AnimDims.y;
+
+		// a step is taken out of her height: one as high as she is would
+		// leave nothing that meets the world
+		static bool s_bP5LowStep;
+		if (P5Stance_Low() || s_bP5LowStep)
+		{
+			s_bP5LowStep = P5Stance_Low();
+			g_pPhysicsLT->SetStairHeight(s_bP5LowStep ? 18.0f : DEFAULT_STAIRSTEP_HEIGHT);
+		}
+		if ((float)fabs(m_vWantedDims.y - fP5Dims) > 0.05f)
+		{
+			LTVector vP5Offset(0, 0, 0);
+			if (fP5Dims < m_vWantedDims.y)
+				vP5Offset.y = fP5Dims - m_vWantedDims.y + 0.01f;
+			m_vWantedDims.y = fP5Dims;
+			ResetDims(&vP5Offset);
+		}
+	}
+#endif
+
 	UpdateControlFlags();
 
     UpdateMotion();
@@ -2121,6 +2176,10 @@ void CMoveMgr::Update()
 	UpdatePushers();
 
 	UpdateSound();
+
+#ifdef NOLF_NATIVE
+	P5Stance_Move(this, g_pGameClientShell->GetFrameTime());	// M-P5-36
+#endif
 
 	// Make sure we have desired dims....
 
@@ -2558,6 +2617,9 @@ LTFLOAT CMoveMgr::GetMaxVelMag() const
 #ifdef NOLFSRC_MODERN
 			// M-P7-04: the controller's left stick, part way, walks slower
 			fMaxVel *= P7Pad_SpeedScale();
+#ifdef NOLF_NATIVE
+			fMaxVel *= P5Stance_Speed();	// M-P5-36
+#endif
 #endif
 		}
 

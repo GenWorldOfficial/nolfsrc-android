@@ -115,6 +115,9 @@ Debian 12 and up).
 | Jump, duck | A, B | Space, C |
 | Reload | Y | R |
 | Next, previous weapon | right bumper, left bumper | wheel, 1 to 0 |
+| **Prone** | duck twice | C twice, or P |
+| **Slide** | duck at a run | C at a run |
+| **Dive** | duck in a running jump | C in a running jump, or P at a run |
 | **Lean** left, right | click the left stick, the right stick | Q, G |
 | **Bullet time** | D-pad right | V |
 | **Kick** | Reload's button, with a full weapon | R, with a full weapon |
@@ -161,6 +164,8 @@ keys you had.
 - **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Leaning** around corners, as in Rainbow Six Siege.
+- **Prone, slide and dive.** Lying down she fits under things, and is hard to see and to hit.
+  Duck crouches from there, jump stands up.
 - **Third person:** press B, or hold the D-pad up. The camera goes over her
   shoulder, and she walks, leans, aims and kicks as you do. Zoom aims closer; leaning
   changes shoulders, and so does Z, or holding the D-pad left.
@@ -180,8 +185,8 @@ Any of it can be turned off or tuned:
 | VR | **Not yet tried in a headset**: only with a simulated one. |
 | Linux | Played on a PC. **Not yet tried on a Steam Deck.** |
 
-The Game of the Year Edition is what it is made for. Leaning, bullet time, ragdolls
-and third person are for single player.
+The Game of the Year Edition is what it is made for. Leaning, prone, slide and dive,
+bullet time, ragdolls and third person are for single player.
 
 If it stops working, the file **`nolf.log`** in the game's folder says where. Keep it with
 your report.

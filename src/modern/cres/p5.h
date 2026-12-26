@@ -42,4 +42,8 @@
 #define IDS_P5_CONTROL_SHOULDER         31420
 #define IDS_P5_ACTIONSTRING_SHOULDER    31421
 
+// M-P5-36: lying down (controls)
+#define IDS_P5_CONTROL_PRONE            31422
+#define IDS_P5_ACTIONSTRING_PRONE       31423
+
 #endif // __P5_STRINGS_H__
