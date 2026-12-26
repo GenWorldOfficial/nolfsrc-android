@@ -42,6 +42,7 @@ cmake -S native -B $O/images -G Ninja -DNOLF_ARCH=$ARCH -DNOLF_IMAGES_ONLY=ON -D
     -DCMAKE_C_COMPILER_TARGET=$ARCH-linux-gnu -DCMAKE_CXX_COMPILER_TARGET=$ARCH-linux-gnu \
     -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY > /dev/null
 cmake --build $O/images
+native/tools/check_links.sh $O/images
 # this side's
 FF=
 if [ -n "$FFMPEG_SOURCE" ]; then

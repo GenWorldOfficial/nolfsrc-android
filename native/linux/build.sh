@@ -25,6 +25,7 @@ export PKG_CONFIG_PATH=$O/sdl/lib/pkgconfig
     -DCMAKE_CXX_COMPILER=clang++ -DNOLF_FFMPEG="$O/ffmpeg" -DCMAKE_SKIP_RPATH=ON \
     -DCMAKE_EXE_LINKER_FLAGS="$O/compat.o -lm -static-libstdc++ -static-libgcc -Wl,-rpath,'\$ORIGIN' -Wl,--disable-new-dtags" > "$O/cmake.log"
 ninja -C "$O/build"
+"$N/tools/check_links.sh" "$O/build"
 strip -o "$O/nolf/nolf" "$O/build/nolf"
 patchelf --force-rpath --set-rpath '$ORIGIN' "$O/nolf/nolf"
 cp "$O"/build/libnolf_*.so "$O/nolf/"

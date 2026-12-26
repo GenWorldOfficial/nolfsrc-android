@@ -237,19 +237,19 @@ nolf_lib(nolf_mfcstub
     SOURCES ${LS}/MFCStub/mfcs_string.cpp ${LS}/MFCStub/mfcs_rect.cpp ${LS}/MFCStub/mfcs_point.cpp
     INCLUDES ${LT2LS}/mfcstub ${LT2LS}/incs ${LT2LS}/lith ${LS}/MFCStub)
 
-file(GLOB LTGUIMGR_SRC ${LS}/ltguimgr/*.cpp)
+file(GLOB LTGUIMGR_SRC CONFIGURE_DEPENDS ${LS}/ltguimgr/*.cpp)
 nolf_lib(nolf_ltguimgr
     SOURCES ${LTGUIMGR_SRC}
     INCLUDES ${LT2LS}/ltguimgr ${LT2LS}/incs ${LT2LS}/mfcstub ${LT2LS}/lith ${SRC}/LT2/sdk/inc ${LS}/ltguimgr
     DEFINES _NOMFC _LITHTECH2)
 
-file(GLOB LITHFONTMGR_SRC ${LS}/lithfontmgr/*.cpp)
+file(GLOB LITHFONTMGR_SRC CONFIGURE_DEPENDS ${LS}/lithfontmgr/*.cpp)
 nolf_lib(nolf_lithfontmgr
     SOURCES ${LITHFONTMGR_SRC}
     INCLUDES ${LT2LS}/lithfontmgr ${LT2LS}/incs ${SRC}/LT2/sdk/inc ${LS}/lithfontmgr
     DEFINES _LITHTECH2)
 
-file(GLOB ZTOOLS_SRC ${LS}/ztools/*.cpp)
+file(GLOB ZTOOLS_SRC CONFIGURE_DEPENDS ${LS}/ztools/*.cpp)
 nolf_lib(nolf_butemgr
     SOURCES ${ZTOOLS_SRC} ${LS}/ButeMgr/butemgr.cpp
     INCLUDES ${LT2LS}/butemgr ${LT2LS}/mfcstub ${LT2LS}/incs ${LT2LS}/lith ${LT2LS}/cryptmgr ${LS}/ztools ${LS}/ButeMgr
@@ -280,7 +280,7 @@ set(GAME_IQUOTE "SHELL:-iquote ${SRC}/game/Shared")
 
 set(CSHELL ${SRC}/game/ClientShellDLL)
 nolf_dsp(CSHELL_SRC ${CSHELL}/ClientShellDLL.dsp)
-file(GLOB CSHELL_MODERN ${SRC}/modern/cshell/*.cpp)
+file(GLOB CSHELL_MODERN CONFIGURE_DEPENDS ${SRC}/modern/cshell/*.cpp)
 add_library(nolf_cshell STATIC ${CSHELL_SRC} ${SRC}/game/Shared/Stdafx.cpp ${CSHELL_MODERN})
 list(REMOVE_DUPLICATES CSHELL_SRC)
 target_include_directories(nolf_cshell PRIVATE ${CSHELL} ${GAME_INCS})
@@ -305,7 +305,7 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E make_directory ${GEN}
     COMMAND ${BISON} --defines=${GEN}/AnimationLexSymbols.h -pyyanimation -o${GEN}/AnimationParse.cpp ${OBJDLL}/AnimationParse.y
     DEPENDS ${OBJDLL}/AnimationParse.y)
-file(GLOB OBJECT_MODERN ${SRC}/modern/object/*.cpp)
+file(GLOB OBJECT_MODERN CONFIGURE_DEPENDS ${SRC}/modern/object/*.cpp)
 add_library(nolf_object STATIC ${OBJDLL_SRC} ${SRC}/game/Shared/Stdafx.cpp ${OBJECT_MODERN}
     ${GEN}/AnimationLex.cpp ${GEN}/AnimationParse.cpp)
 target_include_directories(nolf_object PRIVATE ${GEN} ${OBJDLL} ${GAME_INCS})
@@ -380,8 +380,8 @@ if(NOLF_ARCH STREQUAL "x86" AND NOT DEFINED ENV{PKG_CONFIG_LIBDIR} AND EXISTS /u
     set(ENV{PKG_CONFIG_LIBDIR} /usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig)
 endif()
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
-file(GLOB PLAT_SRC ${NATIVE}/plat/*.cpp ${NATIVE}/plat/*.c)
-file(GLOB MODCRES ${SRC}/modern/cres/*.rc ${SRC}/modern/cres/*.h)
+file(GLOB PLAT_SRC CONFIGURE_DEPENDS ${NATIVE}/plat/*.cpp ${NATIVE}/plat/*.c)
+file(GLOB MODCRES CONFIGURE_DEPENDS ${SRC}/modern/cres/*.rc ${SRC}/modern/cres/*.h)
 set(MODSTR ${CMAKE_BINARY_DIR}/gen/plat/modstrings.inc)
 add_custom_command(OUTPUT ${MODSTR}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/gen/plat
@@ -433,7 +433,7 @@ if(NOT NOLF_IMAGES_ONLY)
     pkg_check_modules(GLES REQUIRED IMPORTED_TARGET glesv2 egl)
 endif()
 set(MR ${SRC}/modern/render)
-file(GLOB MR_SRC ${MR}/mr_*.cpp)
+file(GLOB MR_SRC CONFIGURE_DEPENDS ${MR}/mr_*.cpp)
 list(FILTER MR_SRC EXCLUDE REGEX "/mr_window\\.cpp$")
 if(NOLF64)
     # the core reads the engine's structures, so it is with the game's code;
@@ -518,7 +518,7 @@ nolf_image(render nolf_rendercore - -)
 if(NOLF_IMAGES_ONLY)
     return()
 endif()
-file(GLOB HOST_SRC ${NATIVE}/host/*.cpp)
+file(GLOB HOST_SRC CONFIGURE_DEPENDS ${NATIVE}/host/*.cpp)
 add_executable(nolf ${NATIVE}/main.cpp ${HOST_SRC})
 set_target_properties(nolf PROPERTIES NOLF_PLAT ON CXX_STANDARD 17)
 target_compile_definitions(nolf PRIVATE NOLF_REALPATHS NOLF_SDL)

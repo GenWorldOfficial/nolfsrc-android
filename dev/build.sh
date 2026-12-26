@@ -27,6 +27,7 @@ case "${1:-test}" in
     test)
         if [ -f "$BUILD/build.ninja" ]; then
             ninja -k 0 -C "$BUILD" > "$NOLF_WORK/test.log" 2>&1 || { grep -E "error|FAILED" "$NOLF_WORK/test.log" | head -30; exit 1; }
+            native/tools/check_links.sh "$BUILD"
         else linux; fi ;;
     linux) linux; packaging/linux/make.sh out/linux/nolf "$NOLF_WORK/release/NOLF-Linux-Installer.run" ;;
     windows) windows ;;

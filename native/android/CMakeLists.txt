@@ -22,7 +22,7 @@ execute_process(COMMAND ${Python3_EXECUTABLE} ${NATIVE}/tools/mkoverlay.py ${OVE
 file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/gen)
 execute_process(COMMAND ${Python3_EXECUTABLE} ${NATIVE}/tools/mkstrings.py ${SRC}/modern/cres ${CMAKE_BINARY_DIR}/gen/modstrings.inc)
 
-file(GLOB SOURCES ${NATIVE}/plat/*.cpp ${NATIVE}/plat/*.c ${NATIVE}/host/*.cpp)
+file(GLOB SOURCES CONFIGURE_DEPENDS ${NATIVE}/plat/*.cpp ${NATIVE}/plat/*.c ${NATIVE}/host/*.cpp)
 add_library(main SHARED ${NATIVE}/main.cpp ${SOURCES} ${MR}/gles/gles_device.cpp ${MR}/gles/sdl_platform.cpp)
 set_target_properties(main PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS ON)
 target_include_directories(main SYSTEM BEFORE PRIVATE ${AINC})

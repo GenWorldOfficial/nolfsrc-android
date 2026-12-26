@@ -63,7 +63,8 @@ it, and what comes next are in [`docs/BOTS.md`](docs/BOTS.md). Read it before yo
   with the original's lines kept for the `#else`: other builds of this source must stay as
   they were. Our own files go to `src/modern`, whole within `#ifdef NOLF_NATIVE`. Keep each
   file's line endings and encoding (many are latin-1: do not save them as UTF-8).
-- New `.cpp` files in `src/modern/*/` are found by CMake: run `cmake out/linux/build` once.
+- New `.cpp` files in `src/modern/*/` are found by CMake at the next build. A build in which a
+  function of ours is missing stops (`native/tools/check_links.sh`).
 - **In single player, client and server are one process** and share things through `plat_`
   functions. **In multiplayer they are not:** use messages (`src/game/Shared/MsgIDs.h`).
 - A change to messages or to what both sides must agree on: raise `P6_NATIVE_SHELL`, so that
