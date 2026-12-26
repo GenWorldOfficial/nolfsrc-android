@@ -68,7 +68,9 @@ OBJS=()
 for f in "$N/main.cpp" "$N"/host/*.cpp "$N"/plat/*.cpp "$N/plat/nolfplat_wchar16.c" "$MR/gles/gles_device.cpp" "$MR/gles/sdl_platform.cpp"; do
     o=$O/obj/$(basename "$f").o; OBJS+=("$o")
     x=-std=gnu++17; [[ $f == *.c ]] && x="-x c"
-    printf 'build %s: cc %s\n  flags = %s %s\n' "$o" "$f" "$x" "$(printf '%q ' "${FLAGS[@]}")" >> "$O/build.ninja"
+    # (the compiler does not say that it read the logo)
+    dep=; [[ $f == */nolfplat_bink.cpp && -f $N/media/intro.webm ]] && dep=" | $N/media/intro.webm"
+    printf 'build %s: cc %s%s\n  flags = %s %s\n' "$o" "$f" "$dep" "$x" "$(printf '%q ' "${FLAGS[@]}")" >> "$O/build.ninja"
 done
 printf 'build %s: cc %s\n  flags = -std=gnu++17 -O2 -g1\n' "$O/obj/winsys.o" "$W/winsys.cpp" >> "$O/build.ninja"
 printf 'build %s: rc %s | %s\n' "$O/obj/nolf_rc.o" "$W/nolf.rc" "$O/version.h" >> "$O/build.ninja"

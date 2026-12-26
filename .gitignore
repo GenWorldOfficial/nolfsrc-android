@@ -30,7 +30,7 @@ src/game/ObjectDLL/AnimationLexSymbols.h
 
 __pycache__/
 *.log
-# this project's logo movie: built in where it is, not in the repository (whose music it has)
+# this project's logo movie: built in where it is, not in the repository
 /native/media/
 # signing keys
 *.jks
