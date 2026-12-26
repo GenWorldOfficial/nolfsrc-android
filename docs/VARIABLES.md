@@ -221,7 +221,9 @@ the modern build.
 | `NetMaxPlayers` | 8 | Players on a hosted game. |
 | `NetGameType` | 2 | Hosted game type: 2 deathmatch, 1 co-op assault (H.A.R.M. vs. UNITY). Native builds, tactical: 3 H.A.R.M. vs. UNITY, 4 deathmatch, 5 last one standing, 6 team elimination, 7 all in turn. |
 | `NetRounds`, `NetRoundTime` | 5, 180 | Tactical games by rounds: how many win a level, and the seconds of one (0: no limit). Host > Game options. |
-| `NetBots` | 0 | Native builds, experimental: how many bots are in a game you host (0-15). So far they only walk about. Set it before hosting (`autoexec.cfg`, or `+NetBots 3`): the console does not open in multiplayer. |
+| `NetBots` | 0 | Native builds, experimental: how many bots are in a game you host (0-15). They walk about, fight, die and come back; they do not find their way between the floors of every map yet. Set it before hosting (`autoexec.cfg`, or `+NetBots 3`): the console does not open in multiplayer. |
+| `NetBotReaction`, `NetBotSpread` | 0.5, 3 | Native builds: how good bots are. Seconds until one shoots at whom he sees, and how many degrees beside him the shots may go. Harder: 0.2 and 1. Easier: 1 and 6. |
+| `NetBotRespawn`, `NetBotShoot` | 3, 1 | Native builds: seconds until a dead bot comes back; 0 for bots that do not shoot. |
 | `NetEndFrags`, `NetEndTime`, `NetEndScore` | 25, 15, 50 | When a hosted game ends. Host options. |
 | `NetFriendlyFire`, `NetWeaponsStay`, `NetHitLocation`, `NetAudioTaunts`, `NetFallDamageScale`, `NetRunSpeed`, `NetRespawnScale` | | A hosted game's rules. Host options. |
 | `SendBandwidth` | 0 | Server: the bandwidth to use, set by the host options' connection choice. |

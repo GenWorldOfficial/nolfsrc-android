@@ -25,6 +25,7 @@
 #include "object/p6_bots.h"
 #include "object/p6_tactical.h"
 #include "object/p6_botmove.h"
+#include "object/p6_botfight.h"
 
 extern CGameServerShell* g_pGameServerShell;
 extern CVarTrack g_NetUseSpawnLimit;
@@ -97,6 +98,7 @@ void P6Bots_Update()
 				g_pGameServerShell->SendPlayerInfoMsgToClients(LTNULL, pPlayer, LTTRUE);
 				pPlayer->Respawn();
 				P6BotMove_Spawned(i);
+				P6BotFight_Spawned(i);
 			}
 		}
 
@@ -116,6 +118,7 @@ void P6Bots_Update()
 			else
 				pPlayer->ChangeState(PS_GHOST);
 			P6BotMove_Spawned(i);
+			P6BotFight_Spawned(i);
 		}
 		else if (g_pGameServerShell->P6LevelOver())
 			pPlayer->P6BotStop();
@@ -123,6 +126,7 @@ void P6Bots_Update()
 		{
 			BotWish wish;
 			memset(&wish, 0, sizeof(wish));
+			P6BotFight_Update(i, pPlayer, wish, fTime);
 			P6BotMove_Update(i, pPlayer, wish, fTime);
 		}
 

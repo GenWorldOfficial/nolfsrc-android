@@ -27,7 +27,8 @@ namespace
 	struct Told { const char* pName; float fDefault, fWas; };
 	Told s_aTold[] =
 	{
-		{ "NetBots", 0.0f }, { "NetBotRespawn", 3.0f }
+		{ "NetBots", 0.0f }, { "NetBotRespawn", 3.0f }, { "NetBotShoot", 1.0f },
+		{ "NetBotReaction", 0.5f }, { "NetBotSpread", 3.0f }
 	};
 }
 

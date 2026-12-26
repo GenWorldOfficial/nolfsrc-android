@@ -54,13 +54,14 @@ namespace
 		LTVector vAt;						// the update before
 		LTVector aWas[c_nWas];				// where he has been
 		int      nWas, nStuck;
-		bool     bGoal, bBack;
+		bool     bGoal, bBack, bDodge, bAfter;
 		float    fSince, fCheck, fWait, fJump;
 		float    fYaw, fPitch, fNew;
 	};
 
 	Mover    s_a[c_nBots];
 	LTVector s_aPlaces[c_nPlaces];
+	bool     s_aThings[c_nPlaces];			// something to pick up, or a start point
 	int      s_nPlaces = -1;				// -1: not looked yet
 
 	float Flat(const LTVector& v) { return (float)sqrt(v.x * v.x + v.z * v.z); }
@@ -94,7 +95,7 @@ namespace
 		return vFloor.y - (vAt.y - c_fHalf);
 	}
 
-	void AddPlace(HOBJECT hObj)
+	void AddPlace(HOBJECT hObj, bool bThing)
 	{
 		LTVector v;
 		if (s_nPlaces >= c_nPlaces)
@@ -104,6 +105,7 @@ namespace
 		if (P6BotMove_Hits(v, v - LTVector(0.0f, 1000.0f, 0.0f), &v))
 		{
 			v.y += c_fHalf;
+			s_aThings[s_nPlaces] = bThing;
 			s_aPlaces[s_nPlaces++] = v;
 		}
 	}
@@ -121,10 +123,10 @@ namespace
 			{
 				HCLASS hClass = g_pLTServer->GetObjectClass(hObj);
 				if (hItem && g_pLTServer->IsKindOf(hClass, hItem))
-					AddPlace(hObj);
+					AddPlace(hObj, true);
 				else if (hStart && g_pLTServer->IsKindOf(hClass, hStart) &&
 					((GameStartPoint*)g_pLTServer->HandleToObject(hObj))->GetGameType() == g_pGameServerShell->GetGameType())
-					AddPlace(hObj);
+					AddPlace(hObj, false);
 			}
 		}
 	}
@@ -142,7 +144,7 @@ namespace
 		return fBest;
 	}
 
-	void NextGoal(Mover& m, const LTVector& vPos)
+	void NextGoal(Mover& m, const LTVector& vPos, bool bNeeds)
 	{
 		LTVector vEnd, vBest;
 		float    fBest = 0.0f;
@@ -152,9 +154,12 @@ namespace
 		{
 			for (int nTry = 0; nTry < 14 && s_nPlaces > 0; nTry++)
 			{
-				const LTVector& v = s_aPlaces[GetRandom(0, s_nPlaces - 1)];
+				int nPlace = GetRandom(0, s_nPlaces - 1);
+				const LTVector& v = s_aPlaces[nPlace];
 				LTVector vDir = v - vPos;
 				float    fLen = Flat(vDir), fFresh = Fresh(m, v);
+				if (bNeeds && s_aThings[nPlace])
+					fFresh *= 3.0f;
 				if (fLen < 120.0f || fLen > 2500.0f || fFresh < 150.0f || fFresh * GetRandom(0.6f, 1.4f) < fBest)
 					continue;
 				vDir.y = 0.0f;
@@ -368,6 +373,24 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 	g_pLTServer->GetStandingOn(pPlayer->m_hObject, &info);
 	bool bGround = info.m_hObject != LTNULL;
 
+	// He sees somebody, or has lost him
+	if (wish.bDodge != m.bDodge)
+		m.bGoal = false;
+	if (wish.bAfter && !m.bAfter)
+	{
+		LTVector vWay = wish.vAfter - vPos, vEnd;
+		float    fLen = P6BotMove_Walk(vPos, vWay, Flat(vWay), &vEnd);
+		if (fLen > 60.0f)
+		{
+			m.vGoal = vEnd;
+			m.bGoal = true;
+			m.fSince = m.fCheck = 0.0f;
+			m.vLast = vPos;
+		}
+	}
+	m.bDodge = wish.bDodge;
+	m.bAfter = wish.bAfter;
+
 	// Is he there, or does he get nowhere?
 	m.fSince += fTime;
 	m.fCheck += fTime;
@@ -403,7 +426,7 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 		if (wish.bDodge)
 			NextDodge(m, vPos, wish.fYaw);
 		else
-			NextGoal(m, vPos);
+			NextGoal(m, vPos, wish.bNeeds);
 		if (!m.bGoal)
 			m.fWait = 0.4f;
 	}
@@ -436,7 +459,7 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 	m.fYaw = Turn(m.fYaw, fYaw, fTime);
 	m.fPitch = Turn(m.fPitch, wish.bLook ? wish.fPitch : 0.0f, fTime);
 
-	pPlayer->P6BotMove(m.vVel, m.fYaw, m.fPitch, bJump, bGround, &m.bBack);
+	pPlayer->P6BotMove(m.vVel, m.fYaw, m.fPitch, bJump, bGround, wish.bFires, &m.bBack);
 }
 
 #endif // NOLF_NATIVE

@@ -86,8 +86,12 @@ class CPlayerObj : public CCharacter
         LTBOOL MultiplayerInit(HMESSAGEREAD hMessage);
 #ifdef NOLF_NATIVE
 		LTBOOL P6BotInit(const char* pName, const char* pFigure);	// M-P6-19: the same for a bot; "HERO,ACTION"
-		void    P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool* pBack);	// in place of a client's MID_PLAYER_UPDATE
+		void    P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool bFires, bool* pBack);	// in place of a client's MID_PLAYER_UPDATE
 		void    P6BotStop();
+		void    P6BotFire(const LTVector& vFrom, const LTVector& vDir, float fPerturb);	// ..and of its MID_WEAPON_FIRE
+		void    P6BotReload();
+		CPlayerAttachments* GetPlayerAttachments() { return m_pPlayerAttachments; }
+		bool    P6HasCome()	{ return m_eGameType != SINGLE; }	// MultiplayerInit is done: only then may he be respawned
 		float   P6RunSpeed()	{ return m_fRunVel * m_fMoveMultiplier; }
 #endif
 

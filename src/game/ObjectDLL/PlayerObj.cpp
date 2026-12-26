@@ -3563,7 +3563,7 @@ LTBOOL CPlayerObj::P6BotInit(const char* pName, const char* pFigure)
 
 // How he goes over the floor (vVel), looks, and which way his legs go.  The
 // engine's physics do the rest, as they do in a client.
-void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool* pBack)
+void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool bFires, bool* pBack)
 {
 	LTRotation rRot;
 	g_pLTServer->SetupEuler(&rRot, 0.0f, fYaw, 0.0f);
@@ -3605,13 +3605,13 @@ void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool 
 
 	// the keys a person would hold to go there
 	float    fSpeed = (float)sqrt(vVel.x * vVel.x + vVel.z * vVel.z);
-	unsigned nKeys = 0;
+	unsigned nKeys = bFires ? 1 << COMMAND_ID_FIRING : 0;
 	int      nWay = 1;
 	if (fSpeed > 25.0f)
 	{
 		float f = (float)atan2(vVel.x, vVel.z) - fYaw;
 		float fAhead = (float)cos(f), fRight = (float)sin(f);
-		nKeys = 1 << COMMAND_ID_RUN;
+		nKeys |= 1 << COMMAND_ID_RUN;
 		if (fAhead > 0.38f)		nKeys |= 1 << COMMAND_ID_FORWARD;
 		if (fAhead < -0.38f)	nKeys |= 1 << COMMAND_ID_REVERSE;
 		if (fRight > 0.38f)		nKeys |= 1 << COMMAND_ID_STRAFE_RIGHT;
@@ -3630,6 +3630,47 @@ void CPlayerObj::P6BotStop()
 	g_pLTServer->SetVelocity(m_hObject, &vNone);
 	P6Bots_Keys(m_hClient, 0);
 	P6Tac_Body(this, 1 << 2, 0, 0);
+}
+
+// He shoots with what he has in hand (HandleWeaponFireMessage)
+void CPlayerObj::P6BotFire(const LTVector& vFrom, const LTVector& vDir, float fPerturb)
+{
+	CWeapon* pWeapon = m_pPlayerAttachments ? m_pPlayerAttachments->GetWeapon() : LTNULL;
+	if (!pWeapon || m_damage.IsDead() || m_bSpectatorMode) return;
+
+	WFireInfo fireInfo;
+	fireInfo.hFiredFrom = m_hObject;
+	fireInfo.vPath		= vDir;
+	fireInfo.vFirePos	= vFrom;
+	fireInfo.vFlashPos	= HandHeldWeaponFirePos(pWeapon);
+	fireInfo.nSeed		= (uint8)GetRandom(2, 255);
+	fireInfo.fPerturbR	= fPerturb;
+	fireInfo.fPerturbU	= fPerturb;
+	fireInfo.nFireTimestamp = (uint32)(g_pLTServer->GetTime() * 1000.0f);
+	pWeapon->Fire(fireInfo);
+
+	if (pWeapon->GetAmmoData() && IsAccuracyType(pWeapon->GetAmmoData()->eInstDamageType))
+		m_PlayerSummary.IncShotsFired();
+	m_nWeaponStatus = WS_NONE;
+}
+
+// The clip is the weapon's: this is what others see and hear of it
+void CPlayerObj::P6BotReload()
+{
+	CWeapon* pWeapon = m_pPlayerAttachments ? m_pPlayerAttachments->GetWeapon() : LTNULL;
+	if (!pWeapon) return;
+
+	m_nWeaponStatus = WS_RELOADING;
+
+	LTVector vPos;
+	g_pLTServer->GetObjectPos(m_hObject, &vPos);
+	HMESSAGEWRITE hMessage = g_pLTServer->StartInstantSpecialEffectMessage(&vPos);
+	g_pLTServer->WriteToMessageByte(hMessage, SFX_PLAYERSOUND_ID);
+	g_pLTServer->WriteToMessageByte(hMessage, PSI_RELOAD);
+	g_pLTServer->WriteToMessageByte(hMessage, (uint8)pWeapon->GetId());
+	g_pLTServer->WriteToMessageByte(hMessage, (uint8)g_pLTServer->GetClientID(m_hClient));
+	g_pLTServer->WriteToMessageCompPosition(hMessage, &vPos);
+	g_pLTServer->EndMessage2(hMessage, MESSAGE_NAGGLEFAST);
 }
 #endif
 

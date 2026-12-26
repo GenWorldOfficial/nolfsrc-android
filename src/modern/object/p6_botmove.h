@@ -14,6 +14,10 @@ struct BotWish
 	bool  bLook;				// at something, whichever way he goes
 	float fYaw, fPitch;			// (radians; down is +)
 	bool  bDodge;				// to and fro, in place of going round the map
+	bool  bAfter;				// to where he last saw one, if there is a straight way
+	LTVector vAfter;
+	bool  bFires;				// (he holds the key)
+	bool  bNeeds;				// a weapon or ammunition: to where things lie
 };
 
 void P6BotMove_Level();									// another level: look again where things are

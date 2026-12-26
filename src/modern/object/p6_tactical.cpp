@@ -31,6 +31,7 @@
 #include "TeamMgr.h"
 #include "MsgIDs.h"
 #include "object/p6_tactical.h"
+#include "object/p6_bots.h"
 #include "p6_shape.h"
 
 extern CGameServerShell* g_pGameServerShell;
@@ -113,6 +114,18 @@ namespace
 		s_fSince = Now();
 	}
 
+	// M-P6-19: bots are there at once, and would begin while the only person
+	// still reads his briefing
+	bool SomebodyIsThere()
+	{
+		if (!P6Bots_Any())
+			return true;
+		for (CPlayerObj* p = g_pGameServerShell->GetFirstNetPlayer(); p; p = g_pGameServerShell->GetNextNetPlayer())
+			if (!P6Bots_Is(p->GetClient()) && p->P6HasCome() && (p->GetState() == PS_ALIVE || p->GetState() == PS_GHOST))
+				return true;
+		return false;
+	}
+
 	void EverybodyAgain()
 	{
 		CPlayerObj* apAll[MAX_CLIENTS];
@@ -120,7 +133,7 @@ namespace
 
 		// (respawning looks for players itself)
 		for (CPlayerObj* p = g_pGameServerShell->GetFirstNetPlayer(); p && n < MAX_CLIENTS; p = g_pGameServerShell->GetNextNetPlayer())
-			if (p->HasDoneHandshake() && p->GetClient() && p->GetState() != PS_UNKNOWN)
+			if (p->HasDoneHandshake() && p->GetClient() && p->GetState() != PS_UNKNOWN && p->P6HasCome())
 				apAll[n++] = p;
 		for (int i = 0; i < n; i++)
 			apAll[i]->Respawn();
@@ -135,7 +148,7 @@ namespace
 		switch (s_eRound)
 		{
 			case R_WAITING:
-				if (nSides >= 2 && nAlive >= 2 && Now() - s_fSince > 2.0f)
+				if (nSides >= 2 && nAlive >= 2 && Now() - s_fSince > 2.0f && (s_nRound > 0 || SomebodyIsThere()))
 				{
 					if (s_nRound == 0)
 					{

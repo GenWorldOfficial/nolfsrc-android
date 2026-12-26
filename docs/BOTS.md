@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: steps 1.1 to 1.5 done; 1.6 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: steps 1.1 to 1.6 done; 1.7 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -26,7 +26,7 @@ deathmatch (`NetGameType` 4).
       it from the host's side and a guest's: smooth, with the legs going the right way.
 - [x] **1.5 He goes round the map** between spawn points and weapons, by whatever is simplest
       (straight lines with a clear way): real routes are step 2.
-- [ ] **1.6 He shoots** at whom he sees: turns to him, with a delay and a spread, reloads.
+- [x] **1.6 He shoots** at whom he sees: turns to him, with a delay and a spread, reloads.
 - [ ] **1.7 Checks:** ten minutes without a crash; games without bots as they were; a guest
       who joins late and one who leaves.
 
@@ -135,6 +135,24 @@ Read from the code, not tried yet, except where it says so.
 - He goes to start points and pickups he can walk to straight, or where there is room and he has
   not been. In a minute on seven maps: none through a wall, none stuck for long, 50 to 110
   different squares of 200 units each. Ladders, lifts and doors that want a key: step 2.
+
+### Seeing and shooting (tried)
+
+- `object/p6_botfight.cpp`, `CPlayerObj::P6BotFire`. Shots go from the eyes, as a person's do in
+  a tactical game, and to the target itself: going where he looks, they were behind anyone who
+  ran, and `NetBotSpread` 0 hit 15 in 100. Now 0 hits about 24 in 100, 3 about 15, 12 about 2, at
+  a middle distance of 1100; the rest is the weapon's own spread.
+- `CWeapon::Fire` fills an empty clip by itself; a bot waits out the 2 seconds a reload takes.
+- Without ammunition he goes to where things lie. He uses guns only: no grenades or gadgets.
+- **Rounds began before the host was in.** Bots are there at once, so round 1 began while he read
+  his briefing, `EverybodyAgain` respawned him before `MultiplayerInit`, the game took him for a
+  single player, autosaved, and crashed saving a bot (or another guest: no bot is needed for it).
+  Now nobody is respawned who has not come (`P6HasCome`), and with bots a first round waits for a
+  person.
+- **In `01Constructionsite_AM` the teams hardly meet:** one starts a floor above the other, and no
+  straight way leads there. Team games want the routes of step 2.
+- Tests: a crash there leaves a save in `run/mp1/Save`, which shifts the main menu by a line, and
+  `dev/mp.sh` then quits the game. Delete it.
 
 ### How he is seen: the dive comes nearly for free
 
