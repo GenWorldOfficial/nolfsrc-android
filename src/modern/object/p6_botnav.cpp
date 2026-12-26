@@ -50,7 +50,7 @@ namespace
 	const float c_fFar   = 185.0f;			// ..and to lower ground
 	const float c_fRung  = 40.0f;
 
-	const uint32 c_nMagic = 0x3854524e;		// "NRT8": change it with anything here that changes the ways
+	const uint32 c_nMagic = 0x3954524e;		// "NRT9": change it with anything here that changes the ways
 	const uint32 c_nWork  = 4;				// milliseconds in an update, to work them out
 	const int    c_nLooks = 6000;			// spots looked at in an update, to search
 
@@ -108,7 +108,7 @@ namespace
 	List<LTVector> s_Starts;						// everybody's, whatever is played
 	uint16 s_aCells[c_nCells];
 	int    s_nWide = 1;							// the grid: every second line, or every fourth in a huge level
-	int    s_nAt = AT_START, s_nNext, s_nThing, s_nStitch;
+	int    s_nAt = AT_START, s_nSeed, s_nNext, s_nThing, s_nStitch;
 	uint32 s_nLevel;							// the number of the file
 	float  s_fWorked;
 	Fail   s_aFails[c_nFails];
@@ -477,17 +477,13 @@ namespace
 			}
 	}
 
-	void Begin(const LTVector* pPlaces, int nPlaces)
+	void Begin()
 	{
 		s_Spots.Clear();
 		s_More.Clear();
 		memset(s_aCells, 0xff, sizeof(s_aCells));
-		s_nNext = s_nThing = 0;
+		s_nSeed = s_nNext = s_nThing = 0;
 		s_nStitch = -1;
-		for (int i = 0; i < nPlaces; i++)
-			Seed(pPlaces[i]);
-		for (int i = 0; i < s_Starts.n; i++)
-			Seed(s_Starts.p[i]);
 	}
 
 	// A ladder is a volume before the wall.  Where in it is there room to go
@@ -501,8 +497,9 @@ namespace
 		float    fTop = p.y + d.y + c_fHalf, fLow;
 		LTVector vCol;
 		float    fBest = 0.0f, fFrom = 0.0f;
-		for (int nOff = 0; nOff <= 6; nOff++)
-			for (int i = 0; i < (nOff ? 8 : 1); i++)
+		bool     bTop = false;			// (all the way: no need to look on)
+		for (int nOff = 0; nOff <= 6 && !bTop; nOff++)
+			for (int i = 0; i < (nOff ? 8 : 1) && !bTop; i++)
 			{
 				LTVector v((float)floor(p.x) + c_aX[i] * nOff * 8.0f + c_fOff, 0.0f, (float)floor(p.z) + c_aZ[i] * nOff * 8.0f + c_fOff);
 				if (fabs(v.x - p.x) > d.x + 22.0f || fabs(v.z - p.z) > d.z + 22.0f)
@@ -517,6 +514,7 @@ namespace
 					fBest = y - fLow;
 					vCol = v;
 					fFrom = fLow;
+					bTop = y >= fTop;
 				}
 			}
 		if (fBest < 60.0f)
@@ -887,7 +885,7 @@ void P6BotNav_Update(const LTVector* pPlaces, int nPlaces)
 			return;
 		}
 		s_nWide = 1;
-		Begin(pPlaces, nPlaces);
+		Begin();
 		s_nAt = AT_FLOOD;
 	}
 	while (timeGetTime() - nBegan < c_nWork)
@@ -895,7 +893,12 @@ void P6BotNav_Update(const LTVector* pPlaces, int nPlaces)
 		if (s_Spots.n >= c_nMost && s_nWide == 1)
 		{
 			s_nWide = 2;
-			Begin(pPlaces, nPlaces);
+			Begin();
+		}
+		else if (s_nSeed < nPlaces + s_Starts.n)
+		{
+			Seed(s_nSeed < nPlaces ? pPlaces[s_nSeed] : s_Starts.p[s_nSeed - nPlaces]);
+			s_nSeed++;
 		}
 		else if (s_nNext < s_Spots.n)
 			Expand(s_nNext++);

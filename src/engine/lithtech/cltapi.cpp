@@ -485,6 +485,13 @@ LTRESULT ClientCommonLT::GetPointShade(LTVector* pPoint, LTVector* pColor)
 	if (!((CClientMgrShadeViewQ404*)m_pClientMgr)->m_pCurShell)
 		return LT_NOTINWORLD;
 
+#ifdef NOLF_NATIVE
+	// A shell, but its world has no light grid (yet): a shot that is told of
+	// while a level loads would be lit through a null pointer.
+	if (!*(void**)((CClientMgrShadeViewQ404*)m_pClientMgr)->m_ShadeState)
+		return LT_NOTINWORLD;
+#endif
+
 	w_GetPointShadeQ404(((CClientMgrShadeViewQ404*)m_pClientMgr)->m_ShadeState,
 	                    pPoint, color);
 

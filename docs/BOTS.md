@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: step 1 done (1.0.26); step 2 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: step 2 done (1.0.27), but for the Thor; step 3 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -31,9 +31,11 @@ deathmatch (`NetGameType` 4).
       who joins late and one who leaves.
 
 ### 2. Everywhere, and fifteen of them
-Routes made by the game itself for each map, kept in a file; jumps, ladders, doors, lifts.
-15 bots. Measure what they cost, on the PC and on an AYN Thor: 16 posed figures were
-never tried there.
+- [x] Routes made by the game itself for each map, kept in a file; jumps, ladders, doors. (Lifts: none
+      to ride, see "Routes".)
+- [x] 15 bots on every map.
+- [ ] What they cost on an AYN Thor: only he can measure that.
+
 
 ### 3. As players fight
 Prone, slide, dives, leaning, the kick; dodging; cover; weapons he likes; hearing.
@@ -134,7 +136,45 @@ Read from the code, not tried yet, except where it says so.
   stop at the water's face and take it for a floor.
 - He goes to start points and pickups he can walk to straight, or where there is room and he has
   not been. In a minute on seven maps: none through a wall, none stuck for long, 50 to 110
-  different squares of 200 units each. Ladders, lifts and doors that want a key: step 2.
+  different squares of 200 units each. That is how he goes where no route is known, and when he
+  dodges; the rest is by routes.
+
+### Routes (tried)
+
+- `object/p6_botnav.cpp`. From all start points and pickups it stands a person on a grid of 64
+  units and tries eight ways on from each spot (`Walks`, `Leaps`); in doorways and passages the
+  grid is 32; ladders get a column of spots each 40 units (`Ladder`). Last, `Parts` and `Stitch`
+  look for ways between parts that came out apart. A level that would need more than 60000 spots
+  (Great Wall) is begun again with a grid of 128.
+- 4 ms of work in each update, only while there are bots: 1 to 17 seconds for most levels, 35 for the largest. Bots
+  go straight ways meanwhile. Then it is kept in `Routes/<number>.way`, beside `Save`; the number is made
+  from the ladders, doors and start points of the level. **Change `c_nMagic` with anything that changes
+  the ways,** or old files are used on. To start afresh, delete the folder.
+- **A ray exactly in the plane of a wall's edge hits what is not there.** Levels are built on lines
+  of 16, 32 and 64, and the grid lay on them: on Stasi 60 in 100 places could be reached, and 83
+  with the grid 0.37 units off (`c_fOff`).
+- What a person can do, and so what counts as a way: steps of 32, jumps onto 82, falls of 250, leaps
+  of 150 (185 to lower ground).
+- Doors that move count as open. `AtDoor` presses the use key at those that want one, and the others
+  open by their triggers. Doors that begin open (`DF_STARTOPEN`) and locked ones count as walls.
+- One search (A*) goes on at a time, 6000 spots in an update. If there is no way to a place, the search
+  knows every spot he can get to, and picks one of those. He asks for the next route 10 spots before the end.
+- Where a bot gets nowhere, that way is dear for 40 seconds, and closed after four times
+  (`P6BotNav_Failed`), but not if somebody stood in it. Bots who meet keep to the right. Who is wedged
+  in for 10 seconds is put on the nearest spot.
+- **What it costs** (this PC, Linux, 15 bots): about 0.03 ms for each bot in an update once the routes are
+  known, so half a millisecond of 16.7, and up to five times that while they are worked out; the longest single
+  update 9 ms. A search takes under 0.3 ms. What drawing 16 people costs was not measured: a hidden screen says
+  nothing about it.
+- All 37 levels were played by 15 bots who shoot, half a minute each: none went through a wall, none had
+  to be freed. How many of a level's places can be reached from each other: over 90 in 100 on 15, 60 to 90
+  on 18, fewer on Castle (46), 06Storm (44, not looked into), Cloud-City (19) and Zipper (11).
+- A shot told of while a level loads was lit through a light grid that was not there, and the game
+  crashed (`ClientCommonLT::GetPointShade`): seen once, at a change of level. It says "no world" now.
+- **There is no lift to ride.** The only one in the 37 levels (Abduction, `Door14`) goes up in a shaft
+  that is closed at the top.
+- **Not reached:** the other islands of Cloud-City, and likely Zipper's (zip cords, a gadget), the other fort of Castle (its
+  drawbridges come down only when somebody works them), the upper floor of Abduction from below.
 
 ### Seeing and shooting (tried)
 
@@ -149,8 +189,8 @@ Read from the code, not tried yet, except where it says so.
   single player, autosaved, and crashed saving a bot (or another guest: no bot is needed for it).
   Now nobody is respawned who has not come (`P6HasCome`), and with bots a first round waits for a
   person.
-- **In `01Constructionsite_AM` the teams hardly meet:** one starts a floor above the other, and no
-  straight way leads there. Team games want the routes of step 2.
+- In `01Constructionsite_AM` the teams hardly met: one starts a floor above the other, and no
+  straight way leads there. With routes they do, by the ladder.
 - **Eleven minutes** (Linux): 15 bots with a guest, about 350 frags and a change of level by the
   frag limit; and 8 bots by rounds, ten rounds. No crash, memory steady. Rounds of 60 seconds
   mostly end by the clock. A guest who joins late is shot at like anybody, and one who leaves is
@@ -181,7 +221,7 @@ single `AINode`. What can be learned from: aim and spread (`UpdateFiring`), seei
 ### The maps
 
 37 multiplayer levels. All have spawn points (10 to 66 mentions of `GameStartPoint`). 17 mention
-`AIVolume` in their files, 20 do not. Whether those volumes are usable was not looked at.
+`AIVolume` in their files, 20 do not. Not needed: routes are made from the walls and floors.
 
 With: 001ThePad, 002Rebar, 004Lotsabrick, 007ClubDead, 008Inc2001, 009SerpentClaw (DM);
 01Constructionsite, 02Blizzard, 03Marrakech, 04CityInRuins, 05Beaujolais, 06Storm, GreatWall,
@@ -191,10 +231,7 @@ Without: 003ChillKill, 005Unity, 006Highlands, Abduction, Checkmate, FastLane, G
 Guns & Hockeypucks, Mudtown, Ruination, Ruins, SpaceCruiser, Subway (DM); 07Hydro, Abduction,
 Castle, Cloud-City, ColdColdGround, Protect_The_King, Zipper (AM).
 
-So routes have to be made for all: from the spawn points and weapons outwards, stand a box of
-the player's size on the floor step by step (`IntersectSegment` down and ahead), note where one
-gets to by walking, dropping or jumping, thin that out to a graph, and keep it in a file
-beside the saves. Walls and floors do not change; doors and lifts are looked up as they are.
+So routes are made for all: see "Routes".
 
 ### Where our own files should go
 
