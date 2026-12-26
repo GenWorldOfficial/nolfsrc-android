@@ -13,6 +13,8 @@
 #include "stdafx.h"
 #include "WeaponFX.h"
 #include "cshell/p5_blood.h"	// M-P5-24
+#include "cshell/p5_shots.h"	// M-P5-38
+#include "cshell/p5_debris.h"	// M-P5-39
 #include "cshell/p5_ragdoll.h"
 #include "iltclient.h"
 #include "ClientUtilities.h"
@@ -562,7 +564,11 @@ LTBOOL CWeaponFX::CreateObject(ILTClient* pClientDE)
 
 	// Only do fly-by sounds for weapons that leave bullet trails...
 
+#ifdef NOLF_NATIVE
+	if (IsBulletTrailWeapon() && !P5Shots_Fly())	// M-P5-38: it is heard when it goes by
+#else
 	if (IsBulletTrailWeapon())
+#endif
 	{
 		PlayBulletFlyBySound();
 	}
@@ -957,6 +963,17 @@ void CWeaponFX::CreateWeaponSpecificFX()
 			cs.fBlastRadius = (LTFLOAT) m_pAmmo->nAreaDamageRadius;
 			cs.fTintRange   = (LTFLOAT) (m_pAmmo->nAreaDamageRadius * 5);
 
+#ifdef NOLF_NATIVE
+			// M-P5-39: a plain bullet strikes chips and dust, no fireworks
+			if (m_pAmmo->pImpactFX && m_pAmmo->eType == VECTOR && m_pAmmo->eInstDamageType == DT_BULLET && !m_pAmmo->nAreaDamage &&
+				(strstr(m_pAmmo->szName, "fmj") || strstr(m_pAmmo->szName, "dum") || !strcmp(m_pAmmo->szName, "50cal")) && P5Debris_Knows(m_eSurfaceType))
+			{
+				IMPACTFX plain = *m_pAmmo->pImpactFX;
+				plain.nNumScaleFXTypes = plain.nNumPolyDebrisFX = plain.nNumPShowerFX = plain.nNumPExplFX = 0;
+				g_pFXButeMgr->CreateImpactFX(&plain, cs);
+			}
+			else
+#endif
 			g_pFXButeMgr->CreateImpactFX(m_pAmmo->pImpactFX, cs);
 		}
 	}
@@ -989,7 +1006,7 @@ void CWeaponFX::CreateSurfaceSpecificFX()
 			CreateBloodSplatFX();
 #ifdef NOLF_NATIVE
 			// M-P5-24: and mist, and drops
-			if (!IsLiquid(m_eCode))
+			if (!IsLiquid(m_eCode) && !P5Shots_InBody(m_vPos))
 				P5Blood_Hit(m_vPos, m_vDir, false, (float)m_pAmmo->nInstDamage);
 #endif
 		}
@@ -1013,6 +1030,11 @@ void CWeaponFX::CreateSurfaceSpecificFX()
 
 	int i;
 	SURFACE* pSurf = g_pSurfaceMgr->GetSurface(m_eSurfaceType);
+#ifdef NOLF_NATIVE
+	// M-P5-39: what breaks off it, in the place of the original's streaks
+	bool bP5Debris = m_pAmmo->eType == VECTOR && m_pAmmo->eInstDamageType == DT_BULLET && !IsLiquid(m_eCode) &&
+		P5Debris_Hit(m_eSurfaceType, m_vPos, m_vSurfaceNormal, m_vDir, (float)m_pAmmo->nInstDamage);
+#endif
 	if (pSurf)
 	{
 		if (IsLiquid(m_eCode))
@@ -1049,7 +1071,11 @@ void CWeaponFX::CreateSurfaceSpecificFX()
 
 			// Create any impact poly debris fx associated with this surface...
 
+#ifdef NOLF_NATIVE
+			if (g_vtCreatePolyDebris.GetFloat() && !bP5Debris)
+#else
 			if (g_vtCreatePolyDebris.GetFloat())
+#endif
 			{
 				for (i=0; i < pSurf->nNumImpactPolyDebrisFX; i++)
 				{

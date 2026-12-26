@@ -469,7 +469,7 @@ void CCharacterHitBox::P6Hit(CProjectile* pProj, IntersectInfo& iInfo, LTVector 
 	}
 	iInfo.m_hObject = m_hModel;
 	CAttachments* pAttachments = GetAttachments();
-	if (pAttachments)
+	if (pAttachments && nPart >= 0)		// (M-P5-38: the player of a single player game has none that count)
 		pAttachments->HandleProjectileImpact(pProj, iInfo, vDir, vFrom, eSkeleton, eNode);
 }
 #endif

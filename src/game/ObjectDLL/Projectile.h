@@ -116,6 +116,9 @@ class CProjectile : public GameBase
 		AMMO*			m_pAmmoData;
 
 	private :
+#ifdef NOLF_NATIVE
+		friend struct P5Flight;		// M-P5-38
+#endif
 
 		void InitialUpdate(int nInfo);
 		void Update();

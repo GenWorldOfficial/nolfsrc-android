@@ -67,6 +67,16 @@ the modern build.
 | `RagdollSpine` | 1 | How firmly a body's hips, stomach and chest hold together (0: loose, as before 1.0.15; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
 | `GoreChunks` | 1 | How many bits bullets tear out (0: none; at most 3). |
+| `ProjectileBullets` | 1 | Bullets fly (0: they are there at once, as in the original); single player. |
+| `BulletSpeed` | 12000 | How fast the player's go, units a second (a person is about 100 units tall). |
+| `EnemyBulletSpeed` | 5000 | How fast everybody else's go. |
+| `RifleBulletSpeed` | 1.4 | How much faster those of rifles go, times. |
+| `BulletTimeBullets` | 0.4 | How fast bullets go in bullet time, times: besides the game's own slower pace. |
+| `EnemyBulletLead` | 0.8 | How well enemies aim ahead of who runs (0: at where she is, 1: at where she will be). |
+| `EnemyBulletSize` | 5 | How much wider than her body a standing player is to bullets, units. |
+| `BulletTrails` | 1 | How bright streaks and wakes are (0: none; at most 2). |
+| `DebrisAmount` | 1 | How much bullets break off walls and things (0: the original's; at most 3). |
+| `DebrisTime` | 10 | How many seconds pieces lie there. |
 | `Gibs` | 1 | How readily limbs and heads come off (0: never; at most 3). |
 | `ThirdPerson` | 0 | 1: third person, over the shoulder. First / third person (B) turns it on and off, as does the cheat `mpasscam`. |
 | `ThirdPersonBack`, `ThirdPersonSide`, `ThirdPersonUp` | 82, 21, 6 | Third person: how far the camera is behind her, to her side and above her eyes. |

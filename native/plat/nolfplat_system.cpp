@@ -5,6 +5,7 @@
 #include "nolfplat.h"
 #include "nolfplat_vr.h"
 #include "../../src/modern/gibs.h"
+#include "../../src/modern/shots.h"
 
 #include <SDL.h>
 #include <atomic>
@@ -88,6 +89,30 @@ extern "C" void plat_GameClock(double* pTime)
     }
     *pTime = s_fClockGame;
 }
+
+// ---- bullets that fly (M-P5-38, src/modern/shots.h) -----------------------------------------------
+
+static ShotNote s_aShots[c_nShots];
+static ShotRules s_ShotRules;
+static std::mutex s_ShotLock;
+
+extern "C" void plat_ShotSet(int nPlace, const ShotNote* pNote)
+{
+    std::lock_guard<std::mutex> lock(s_ShotLock);
+    if (nPlace >= 0 && nPlace < c_nShots)
+        s_aShots[nPlace] = *pNote;
+}
+extern "C" int plat_ShotGet(int nPlace, ShotNote* pNote)
+{
+    std::lock_guard<std::mutex> lock(s_ShotLock);
+    if (nPlace < 0 || nPlace >= c_nShots)
+        return SHOT_NONE;
+    if (pNote)
+        *pNote = s_aShots[nPlace];
+    return s_aShots[nPlace].nState;
+}
+extern "C" void plat_ShotRulesSet(const ShotRules* p) { std::lock_guard<std::mutex> lock(s_ShotLock); s_ShotRules = *p; }
+extern "C" void plat_ShotRulesGet(ShotRules* p) { std::lock_guard<std::mutex> lock(s_ShotLock); *p = s_ShotRules; }
 
 // ---- ragdolls -------------------------------------------------------------------------------------
 //

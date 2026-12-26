@@ -73,6 +73,8 @@
 #include "cshell/p8_vr.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
+#include "cshell/p5_shots.h"
+#include "cshell/p5_debris.h"
 #endif
 
 #ifdef STRICT
@@ -1645,6 +1647,8 @@ void CGameClientShell::OnExitWorld()
 	m_sfxMgr.RemoveAll();					// Remove all the sfx
 #ifdef NOLF_NATIVE
 	P5Blood_Reset();						// M-P5-24
+	P5Shots_Reset();						// M-P5-38
+	P5Debris_Reset();						// M-P5-39
 	P5Kick_Reset();							// M-P5-27
 #endif
     m_PlayerCamera.AttachToObject(LTNULL);   // Detatch camera
@@ -1742,6 +1746,8 @@ void CGameClientShell::Update()
 	P5Bullet_Update();
 #ifdef NOLF_NATIVE
 	P5Blood_Update(m_fFrameTime);	// M-P5-24
+	P5Shots_Update(m_fFrameTime);	// M-P5-38
+	P5Debris_Update(m_fFrameTime);	// M-P5-39
 #endif
 
 	// M-P7-10: the second screen
@@ -7087,6 +7093,8 @@ void CGameClientShell::FirstUpdate()
 	P5Bullet_Reset();	// M-P5-21
 #ifdef NOLF_NATIVE
 	P5Blood_Reset();	// M-P5-24
+	P5Shots_Reset();	// M-P5-38
+	P5Debris_Reset();	// M-P5-39
 #endif
 #endif
 }

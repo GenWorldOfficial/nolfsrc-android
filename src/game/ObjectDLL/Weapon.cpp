@@ -11,6 +11,9 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#ifdef NOLF_NATIVE
+#include "object/p5_shots.h"	// M-P5-38
+#endif
 #include "weapon.h"
 #include "ServerUtilities.h"
 #include "iltserver.h"
@@ -281,6 +284,11 @@ WeaponState CWeapon::Fire(WFireInfo & info)
 					// parent's projectile object to do vector calculations...
 
 					CProjectile* pProj = m_pParent->GetVecProjectile();
+#ifdef NOLF_NATIVE
+					// M-P5-38: or one that flies
+					CProjectile* pFlies = P5Shots_New(this, info);
+					if (pFlies) pProj = pFlies;
+#endif
 					if (pProj)
 					{
 						pProj->Setup(this, info);

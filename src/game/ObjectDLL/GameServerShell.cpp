@@ -11,6 +11,9 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#ifdef NOLF_NATIVE
+#include "object/p5_shots.h"	// M-P5-38
+#endif
 #include "GameServerShell.h"
 #include "PlayerObj.h"
 #include "iltserver.h"
@@ -636,6 +639,9 @@ void CGameServerShell::PreStartWorld(LTBOOL bSwitchingWorlds)
 	m_TeamMgr.AddTeam(TEAM_1, "TEAM1");
 	m_TeamMgr.AddTeam(TEAM_2, "TEAM2");
 
+#ifdef NOLF_NATIVE
+	P5Shots_Reset();	// M-P5-38
+#endif
 	m_charMgr.PreStartWorld();
 	g_DialogueWindow.Term();
 
@@ -2487,6 +2493,9 @@ void CGameServerShell::Update(LTFLOAT timeElapsed)
 #ifdef NOLFSRC_MODERN
 	// M-P2-11: DisplayTriggers
 	P2Server_Update();
+#endif
+#ifdef NOLF_NATIVE
+	P5Shots_Update();	// M-P5-38
 #endif
 
 	// Did the server want to say something?

@@ -12,6 +12,12 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Bullets fly** in single player, the player's and the enemies': they can be
+  seen coming, heard going by, and dodged. Running straight on is no use, for
+  enemies aim ahead; turning, diving and sliding are. In bullet time the
+  bullet itself is seen, with the air it stirs behind it. (M-P5-38)
+- **Debris**: bullets break chips, dust, splinters, shards and sparks off
+  what they hit, by what it is made of. (M-P5-39)
 - **Tactical multiplayer**: Multiplayer > Host tactical game. Everybody plays in
   third person, with prone, slide, dive, leaning and the kick, and sees the others
   do them. Deathmatch, H.A.R.M. vs. UNITY, Last One Standing and Team Elimination,

@@ -11,6 +11,9 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#ifdef NOLF_NATIVE
+#include "object/p5_shots.h"	// M-P5-38
+#endif
 #include "WeaponMgr.h"
 #include "Weapons.h"
 #include "PlayerObj.h"
@@ -54,6 +57,9 @@ CWeapons::CWeapons()
 
 CWeapons::~CWeapons()
 {
+#ifdef NOLF_NATIVE
+	P5Shots_Gone(m_hCharacter);		// M-P5-38
+#endif
 	DeleteWeapons();
 
 	if (m_pAmmo)

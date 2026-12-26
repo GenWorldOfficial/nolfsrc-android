@@ -36,6 +36,8 @@
 #ifdef NOLFSRC_MODERN
 #include "cshell/p5_gameplay.h"	// M-P5-18
 #include "cshell/p5_ragdoll.h"	// M-P5-23
+#include "cshell/p5_shots.h"
+#include "cshell/p5_debris.h"
 #include "cshell/p7_rumble.h"	// M-P7-16
 #endif
 
@@ -2836,7 +2838,7 @@ void CWeaponModel::ClientFire(LTVector & vPath, LTVector & vFirePos)
 
 #ifdef NOLF_NATIVE
 	// M-P5-23: bodies feel it
-	if (m_pAmmo->eType == VECTOR)
+	if (m_pAmmo->eType == VECTOR && !(m_pAmmo->eInstDamageType == DT_BULLET && P5Shots_Fly()))	// (M-P5-38: or when it is there)
 		P5Ragdoll_Shot(vFirePos, vPath, (float)m_pWeapon->nRange, (float)m_pAmmo->nInstDamage);
 #endif
 

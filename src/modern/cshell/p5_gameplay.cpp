@@ -24,6 +24,8 @@
 #include "cshell/p5_lean.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_ragdoll.h"
+#include "cshell/p5_shots.h"
+#include "cshell/p5_debris.h"
 #include "cshell/p5_blood.h"
 #include "cshell/p5_kick.h"
 #include "cshell/p5_third.h"
@@ -71,6 +73,8 @@ void P5_OnEngineInitialized()
 #ifdef NOLF_NATIVE
 	P5Ragdoll_Init();	// M-P5-22
 	P5Blood_Init();		// M-P5-24
+	P5Shots_Init();		// M-P5-38
+	P5Debris_Init();	// M-P5-39
 	P5Kick_Init();		// M-P5-27
 	P5Stance_Init();		// M-P5-36
 	P5Third_Init();		// M-P5-34

@@ -37,6 +37,7 @@
 #include "Camera.h"
 #ifdef NOLF_NATIVE
 #include "object/p6_tactical.h"
+#include "object/p5_shots.h"
 #endif
 
 BEGIN_CLASS(CProjectile)
@@ -46,6 +47,9 @@ extern uint16 g_wIgnoreFX;
 extern uint8  g_nRandomWeaponSeed;
 
 static LTBOOL DoVectorFilterFn(HOBJECT hObj, void *pUserData);
+#ifdef NOLF_NATIVE
+LTBOOL (*g_pP5VectorFilter)(HOBJECT hObj, void* pUserData) = DoVectorFilterFn;	// M-P5-38
+#endif
 
 #define MAX_MODEL_NODES			9999
 #define UPDATE_DELTA			0.001f
@@ -991,6 +995,7 @@ LTBOOL DoVectorFilterFn(HOBJECT hObj, void *pUserData)
 #ifdef NOLF_NATIVE
 				// M-P6-18: DoVector looks for those itself
 				if (P6Tac_On() && IsPlayer(hTestObj)) return LTFALSE;
+				if (P5Shots_NotHer(hTestObj)) return LTFALSE;	// M-P5-38
 #endif
 
 				if (hTestObj == hUs)
@@ -1141,6 +1146,9 @@ void CProjectile::DoProjectile()
 
 void CProjectile::DoVector()
 {
+#ifdef NOLF_NATIVE
+	if (P5Shots_Launch(this)) return;	// M-P5-38: it flies
+#endif
 	IntersectInfo iInfo;
 	IntersectQuery qInfo;
 

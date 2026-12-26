@@ -129,6 +129,7 @@ She keeps her gun on what you aim at through all of it.
 | **Kick** | Makes enemies stumble, and knocks down those who are staggering already. |
 | **Third person** | Over the shoulder, and back, at any time. Swap shoulders with a button. |
 | **Bullet time** | The world slows down, you aim at full speed. A meter refills it. |
+| **Dodging bullets** | Bullets fly in single player. Change direction, dive or slide to get out of their way; bullet time shows them coming. |
 
 ## Multiplayer
 
