@@ -60,4 +60,6 @@ BEGIN
     IDS_P6_BOT_WEAPON               "Weapon"
     IDS_P6_HELP_BOT_WEAPON          "A gun the bot always comes in with, and likes best"
     IDS_P6_BOT_ANYWEAPON            "Any"
+    IDS_P6_BOTS_FOLLOW              "Bots that follow you"
+    IDS_P6_HELP_BOTS_FOLLOW         "In team games: how many of your team stay with you, and with each other player"
 END

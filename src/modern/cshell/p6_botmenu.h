@@ -19,10 +19,11 @@ public:
 	void	OnFocus(LTBOOL bFocus);
 	LTBOOL	Render(HSURFACE hDestSurf);
 
-	enum { SLIDERS = 9 };
+	enum { SKILLS = 9, SLIDERS };		// (what presets set, and how many there are)
 
 protected:
 	uint32	OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2);
+	void	AddOne(int i);
 	int		PresetNow();				// the one the sliders are at, or "your own"
 
 	CCycleCtrl*		m_pPresetCtrl;

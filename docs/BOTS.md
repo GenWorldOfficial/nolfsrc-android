@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: step 4 done (1.0.29); of step 2 what they cost on the Thor is open; step 5 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: all five steps done (1.0.30); of step 2 what they cost on the Thor is open.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -48,6 +48,8 @@ reaction, aggression); how often they dive, slide, lean, lie down; each one's na
 team and weapon; presets: Easy, Normal, Hard, Acrobat. Under Host and Host tactical game.
 
 ### 5. Teams
+- [x] Done (1.0.30): "Teams (tried)" below.
+
 H.A.R.M. vs. UNITY with its intelligence items, Team Elimination, and following a player.
 
 ### Later, perhaps
@@ -244,6 +246,38 @@ Read from the code, not tried yet, except where it says so.
   with the default one, and looks for more.
 - A text in `cres/*.rc` goes through a formatter: a percent sign is `%%`.
 
+### Teams (tried)
+
+- **The briefcase is not carried.** In all 18 team maps each side has one `Intelligence`, photograph only
+  (`PhotoOnly`), for the other team (`PlayerTeamFilter`; 1 is UNITY, 2 H.A.R.M.). A photograph with the
+  camera glasses gives `NetIntelScore` points on the spot; the thing vanishes and is back after 30 seconds.
+  For a bot: stand still, look at it from up to 450 away for 1.2 seconds, then the message the glasses send
+  (`Gadget`). He does not put glasses on, so nobody sees him do it but by his standing there.
+- **Who does what** (`object/p6_botteam.cpp`), by his place in the team, always the same: first those who
+  follow people (`NetBotsFollow` each), then of every three one runs for the briefcase and
+  shoots on the way without stopping, one goes for it but fights whom he meets, and one guards their own, from post to post
+  within sight of it. While the case is away they walk about.
+- **By rounds:** in threes, one ahead and two after him; who sees an enemy calls those of his team within 3000.
+  After 40 % of a round (20 to 90 seconds) they get to know where the nearest enemy is, every three
+  seconds. So do bots in Last One Standing.
+- **Following:** up to 230 behind, then he stands and looks about; on again at 380. Who bumps into him makes
+  him step aside. Until a person is past the briefing, and while he is dead, they do as the others.
+- Fighting comes before all of it but for the runners (`BotWish::bFights`); what they hear does not lead them off, but for guards near
+  the case.
+- **An errand** (`BotWish::bErrand`) is a far place by route. When its end moves he goes on for three spots
+  and gets a new route from there. If there is no way he walks about, and asks again after 8, 16, ... 64 seconds.
+- **Mended on the way, from step 2:** on large maps spots are 96 apart, and a short cut over nine of them was longer
+  than the 900 at which he takes himself for carried off: he dropped the route, asked again, and stood there for good.
+- **The maps,** 8 peaceful bots, up to 100 seconds each: photographs by them on 13 of the 18. Not on Cloud-City, Zipper and
+  06Storm (no way there without a zip cord, it seems: on Storm a hook lies by the start), Castle (its drawbridges),
+  and Protect_The_King (they stand before a door that something else than the use key opens). There they fight and guard.
+- With shooting, 12 bots, three minutes: 3 photographs and 42 frags on 01Constructionsite; none and 51 on Stasi, where two
+  equal sides hold each other in the middle. Before there were runners: one on the first, none on the second.
+- **Eleven minutes** (Linux): H.A.R.M. vs. UNITY with 14 bots, a guest, two followers each, and a change of level; and nine bots in
+  Team Elimination: no crash, memory levels off. Rounds of 60 seconds all ended by the clock there (the
+  walk across takes 20, and the host stood still); of 300, the one that was watched to its end was won. 15 bots cost 0.25 ms of an update.
+- People find the camera glasses lying about (Storm has them by the start). Bots need none.
+
 ### How he is seen: the dive comes nearly for free
 
 Ten times a second the server tells everybody how each player holds himself (`SendBodies`,
@@ -283,4 +317,4 @@ So routes are made for all: see "Routes".
 
 `src/modern/object/p6_bots.cpp/.h` (who they are, what they want), `p6_botmove.cpp` (moving),
 `p6_botnav.cpp` (routes), `p6_botfight.cpp` (what he does about others), `p6_botstance.cpp` (how he
-holds himself), `p6_botwits.cpp` (who is where, hearing, cover), and `src/modern/cshell/p6_botmenu.cpp` in step 4.
+holds himself), `p6_botwits.cpp` (who is where, hearing, cover), `p6_botteam.cpp` (what he does for his team), and `src/modern/cshell/p6_botmenu.cpp` in step 4.

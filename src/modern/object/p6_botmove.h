@@ -20,6 +20,9 @@ struct BotWish
 	bool  bNeeds;				// a weapon or ammunition: to where things lie
 	bool  bGoTo;				// straight to a spot near by, and stay there
 	LTVector vGoTo;
+	bool  bErrand;				// there, however far it is, in place of going round the map
+	LTVector vErrand;
+	bool  bFights;				// he sees somebody, or is behind cover from him
 	bool  bHold;				// stay where he is
 	bool  bDuck, bProne;
 	int   nLean;				// -1, 1: to the left, the right

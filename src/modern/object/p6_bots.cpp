@@ -31,6 +31,7 @@
 #include "object/p6_botmove.h"
 #include "object/p6_botfight.h"
 #include "object/p6_botstance.h"
+#include "object/p6_botteam.h"
 #include "object/p6_botwits.h"
 
 extern CGameServerShell* g_pGameServerShell;
@@ -122,6 +123,7 @@ namespace
 			pPlayer->P6BotWeapon(pWeapon->szName);
 		P6BotMove_Spawned(i);
 		P6BotFight_Spawned(i);
+		P6BotTeam_Spawned(i);
 	}
 }
 
@@ -214,6 +216,7 @@ void P6Bots_Update()
 			BotWish wish;
 			memset(&wish, 0, sizeof(wish));
 			P6BotFight_Update(i, pPlayer, wish, fTime);
+			P6BotTeam_Update(i, pPlayer, wish, fTime);
 			P6BotMove_Update(i, pPlayer, wish, fTime);
 		}
 

@@ -227,6 +227,7 @@ the modern build.
 | `NetBotHearing` | 1 | Native builds: how well bots hear shots and running steps. 0: not at all; 2: twice as far. Walk or crouch and they do not hear you. |
 | `NetBotRespawn`, `NetBotShoot` | 3, 1 | Native builds: seconds until a dead bot comes back; 0 for bots that do not shoot. |
 | `NetBotsMakeRoom` | 0 | Native builds: 1 and each person who joins takes the place of one bot. |
+| `NetBotsFollow` | 1 | Native builds: in team games, how many bots of your team stay with you, and with each other person. 0: none. |
 | `NetBotAggression` | 1 | Native builds: 2 and bots come after you, 0 and they keep to cover. |
 | `NetBotDives`, `NetBotSlides`, `NetBotLeans`, `NetBotLies`, `NetBotKicks` | 1 | Native builds: how often bots do it in tactical games. 0: never; 2: twice as often; up to 4. |
 | `NetBot1Name`, `NetBot1Figure`, `NetBot1Team`, `NetBot1Weapon` | Avery, HARMGUARD,ACTION, 0, Any | Native builds: who the first bot is; `NetBot2Name` and so on for the others, up to 15. Team: 0 either, 1 UNITY, 2 H.A.R.M. Weapon: a gun it always comes in with, such as `Sterling` or `AK47`. |

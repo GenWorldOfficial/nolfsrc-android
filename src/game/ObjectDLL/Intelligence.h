@@ -23,6 +23,10 @@ class Intelligence : public Prop
 		Intelligence();
 		~Intelligence();
 
+#ifdef NOLF_NATIVE
+		int		P6Team() { return m_nPlayerTeamFilter; }	// M-P6-19: who may take it; 0 is anybody
+#endif
+
 	protected :
 
         virtual uint32  EngineMessageFn(uint32 messageID, void *pData, LTFLOAT lData);

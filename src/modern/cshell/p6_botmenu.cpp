@@ -63,11 +63,13 @@ namespace
 		{ "NetBotLeans",      1.0f, 0.01f,  IDS_P6_BOTS_LEANS,      IDS_P6_HELP_BOTS_MOVES,      0, 300, 25 },
 		{ "NetBotLies",       1.0f, 0.01f,  IDS_P6_BOTS_LIES,       IDS_P6_HELP_BOTS_MOVES,      0, 300, 25 },
 		{ "NetBotKicks",      1.0f, 0.01f,  IDS_P6_BOTS_KICKS,      IDS_P6_HELP_BOTS_MOVES,      0, 300, 25 },
+		// (no preset says anything of this one)
+		{ "NetBotsFollow",    1.0f, 1.0f,   IDS_P6_BOTS_FOLLOW,     IDS_P6_HELP_BOTS_FOLLOW,     0, 4, 1 },
 	};
 
-	// (all sliders but the first: a preset says nothing of how many)
+	// (sliders 1 to SKILLS - 1: a preset says nothing of how many)
 	enum { PRESETS = 4 };
-	const int s_aPresets[PRESETS][CFolderBots::SLIDERS - 1] =
+	const int s_aPresets[PRESETS][CFolderBots::SKILLS - 1] =
 	{
 		{ 1000, 6,  50,  50,  50,  50,  50,  50 },		// Easy
 		{  500, 3, 100, 100, 100, 100, 100, 100 },		// Normal: the defaults
@@ -119,24 +121,21 @@ CFolderBots::CFolderBots()
 
 LTBOOL CFolderBots::Build()
 {
-	int nGap = 250, nWidth = 160;
+	int nGap = 250;
 
 	CreateTitle(IDS_P6_TITLE_BOTS);
 	if (g_pLayoutMgr->HasCustomValue(FOLDER_ID_BOTS, "ColumnWidth"))
 		nGap = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_BOTS, "ColumnWidth");
-	if (g_pLayoutMgr->HasCustomValue(FOLDER_ID_BOTS, "SliderWidth"))
-		nWidth = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_BOTS, "SliderWidth");
 	nGap = P3_MenuLen(nGap);
-	nWidth = P3_MenuLen(nWidth);
 
-	for (int i = 0; i < SLIDERS; i++)
+	for (int i = 0; i < SKILLS; i++)
 	{
-		const SliderIs& s = s_aSliders[i];
 		if (i == 1)
 		{
 			CToggleCtrl* pToggle = AddToggle(IDS_P6_BOTS_ROOM, IDS_P6_HELP_BOTS_ROOM, nGap, &m_bMakeRoom);
 			pToggle->SetOnString(IDS_YES);
 			pToggle->SetOffString(IDS_NO);
+			AddOne(SKILLS);
 			AddTextItem(IDS_P6_BOTS_EACH, CMD_EACH, IDS_P6_HELP_BOTS_EACH);
 
 			m_pPresetCtrl = AddCycleItem(IDS_P6_BOTS_PRESET, IDS_P6_HELP_BOTS_PRESET, nGap - 25, 25, &m_nPreset);
@@ -144,10 +143,7 @@ LTBOOL CFolderBots::Build()
 				m_pPresetCtrl->AddString(s_aPresetNames[n]);
 			m_pPresetCtrl->NotifyOnChange(CMD_PRESET, this);
 		}
-		m_apSliders[i] = AddSlider(s.nName, s.nHelp, nGap, nWidth, &m_anValues[i]);
-		m_apSliders[i]->SetSliderRange(s.nMin, s.nMax);
-		m_apSliders[i]->SetSliderIncrement(s.nStep);
-		m_apSliders[i]->SetNumericDisplay(LTTRUE);
+		AddOne(i);
 	}
 
 	if (!CBaseFolder::Build()) return LTFALSE;
@@ -155,14 +151,29 @@ LTBOOL CFolderBots::Build()
 	return LTTRUE;
 }
 
+void CFolderBots::AddOne(int i)
+{
+	int nGap = 250, nWidth = 160;
+	if (g_pLayoutMgr->HasCustomValue(FOLDER_ID_BOTS, "ColumnWidth"))
+		nGap = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_BOTS, "ColumnWidth");
+	if (g_pLayoutMgr->HasCustomValue(FOLDER_ID_BOTS, "SliderWidth"))
+		nWidth = g_pLayoutMgr->GetFolderCustomInt(FOLDER_ID_BOTS, "SliderWidth");
+
+	const SliderIs& s = s_aSliders[i];
+	m_apSliders[i] = AddSlider(s.nName, s.nHelp, P3_MenuLen(nGap), P3_MenuLen(nWidth), &m_anValues[i]);
+	m_apSliders[i]->SetSliderRange(s.nMin, s.nMax);
+	m_apSliders[i]->SetSliderIncrement(s.nStep);
+	m_apSliders[i]->SetNumericDisplay(LTTRUE);
+}
+
 int CFolderBots::PresetNow()
 {
 	for (int n = 0; n < PRESETS; n++)
 	{
 		int i = 1;
-		while (i < SLIDERS && m_apSliders[i]->GetSliderPos() == s_aPresets[n][i - 1])
+		while (i < SKILLS && m_apSliders[i]->GetSliderPos() == s_aPresets[n][i - 1])
 			i++;
-		if (i == SLIDERS)
+		if (i == SKILLS)
 			return n;
 	}
 	return PRESETS;
@@ -185,7 +196,7 @@ uint32 CFolderBots::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 			if (m_nPreset >= PRESETS)
 				m_nPreset = m_nPresetWas == 0 ? PRESETS - 1 : 0;
 			m_nPresetWas = m_nPreset;
-			for (int i = 1; i < SLIDERS; i++)
+			for (int i = 1; i < SKILLS; i++)
 				m_anValues[i] = s_aPresets[m_nPreset][i - 1];
 			UpdateData(LTFALSE);
 			return 1;

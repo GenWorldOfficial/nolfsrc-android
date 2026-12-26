@@ -39,6 +39,7 @@
 #include "object/p6_botmove.h"
 #include "object/p6_botfight.h"
 #include "object/p6_botstance.h"
+#include "object/p6_botteam.h"
 #include "object/p6_botwits.h"
 #include "object/p6_bots.h"
 
@@ -351,6 +352,7 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 			a.hEnemy = pEnemy->hObj;
 			a.fLost = 0.0f;
 			a.fHeard = a.fLooksAt = 0.0f;
+			P6BotTeam_Saw(pPlayer, pEnemy->vPos);
 		}
 		else if (a.hEnemy)
 			a.fLost += c_fLooks;
@@ -534,6 +536,9 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 			WayTo(vEyes, a.fTurn > 0.0f ? a.vHurt : a.vHeard + LTVector(0.0f, 30.0f, 0.0f), &wish.fYaw, &wish.fPitch);
 		}
 	}
+
+	// (who has something to do for his team does not run after one who has gone)
+	wish.bFights = a.hEnemy && (a.fLost <= 0.6f || wish.bGoTo || wish.bHold);
 
 	// Round the corner after him, or out of the fire: on his back
 	if (bMay && nIs == BOTIS_UP && a.fSlide <= 0.0f && !wish.bDodge && a.nPlan != PLAN_COVER &&

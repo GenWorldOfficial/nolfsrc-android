@@ -31,7 +31,7 @@ namespace
 	{
 		{ "NetBots", 0.0f }, { "NetBotRespawn", 3.0f }, { "NetBotShoot", 1.0f },
 		{ "NetBotReaction", 0.5f }, { "NetBotSpread", 3.0f },
-		{ "NetBotMoves", 1.0f }, { "NetBotHearing", 1.0f }, { "NetBotsMakeRoom", 0.0f },
+		{ "NetBotMoves", 1.0f }, { "NetBotHearing", 1.0f }, { "NetBotsMakeRoom", 0.0f }, { "NetBotsFollow", 1.0f },
 		{ "NetBotAggression", 1.0f }, { "NetBotDives", 1.0f }, { "NetBotSlides", 1.0f },
 		{ "NetBotLeans", 1.0f }, { "NetBotLies", 1.0f }, { "NetBotKicks", 1.0f }
 	};

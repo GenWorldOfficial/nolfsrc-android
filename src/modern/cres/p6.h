@@ -66,5 +66,7 @@
 #define IDS_P6_BOT_WEAPON               31552
 #define IDS_P6_HELP_BOT_WEAPON          31553
 #define IDS_P6_BOT_ANYWEAPON            31554
+#define IDS_P6_BOTS_FOLLOW              31555
+#define IDS_P6_HELP_BOTS_FOLLOW         31556
 
 #endif // __P6_STRINGS_H__

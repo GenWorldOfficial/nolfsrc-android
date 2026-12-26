@@ -34,6 +34,7 @@
 #include "object/p6_botmove.h"
 #include "object/p6_botnav.h"
 #include "object/p6_botstance.h"
+#include "object/p6_botteam.h"
 #include "object/p6_botwits.h"
 #include "Door.h"
 
@@ -75,6 +76,11 @@ namespace
 		bool     bAside;					// he keeps to the right, past somebody
 		bool     bGoTo, bThere, bBlocked;	// (BotWish::vGoTo)
 		LTVector vGoTo;
+		bool     bErrand;					// (BotWish::vErrand)
+		LTVector vErrand;
+		float    fNoErrand;					// there is no way there: for so long he goes elsewhere
+		bool     bAskedErrand;
+		int      nNoErrand;					// ..and so many times there was none
 	};
 
 	Mover    s_a[c_nBots];
@@ -239,6 +245,25 @@ namespace
 	{
 		int   nBest = -1;
 		float fBest = 0.0f;
+		m.bAskedErrand = false;
+		if (m.bErrand && m.fNoErrand <= 0.0f)
+		{
+			int nTo = P6BotNav_Near(m.vErrand);
+			if (nTo < 0)
+				nTo = P6BotNav_Near(m.vErrand, true);
+			if (nTo == nFrom)
+			{
+				m.fTries = 0.5f;
+				return;
+			}
+			if (nTo >= 0)
+			{
+				m.bAsked = m.bAskedErrand = true;
+				P6BotNav_Ask(nBot, nFrom, nTo, false);
+				return;
+			}
+			m.fNoErrand = 5.0f;
+		}
 		for (int nTry = 0; nTry < 10 && s_nPlaces > 0; nTry++)
 		{
 			int i = GetRandom(0, s_nPlaces - 1);
@@ -449,6 +474,7 @@ void P6BotMove_Level()
 	s_nPlaces = -1;
 	P6BotWits_Level();
 	P6BotNav_Level();
+	P6BotTeam_Level();
 }
 
 void P6BotMove_Spawned(int nBot)
@@ -556,7 +582,8 @@ static bool Follow(int nBot, Mover& m, CPlayerObj* pPlayer, const LTVector& vPos
 					continue;
 				LTVector vEnd, v = P6BotNav_Pos(m.aPath[nAt]), d = v - vPos;
 				float    fLen = Flat(d);
-				if (P6BotMove_Walk(vPos, d, fLen, &vEnd, 26.0f, true) >= fLen - 1.0f && fabs(vEnd.y - v.y) < 25.0f)
+				if (fLen < 850.0f &&		// (more counts as carried off, above; spots may be 100 apart)
+					P6BotMove_Walk(vPos, d, fLen, &vEnd, 26.0f, true) >= fLen - 1.0f && fabs(vEnd.y - v.y) < 25.0f)
 				{
 					m.nAt = nAt;
 					break;
@@ -653,6 +680,7 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 
 	m.fDoor -= fTime;
 	m.fTries -= fTime;
+	m.fNoErrand -= fTime;
 	if (m.bOff && bGround && m.nAt < m.nPath && m.nAt > 0 && P6BotNav_Kind(m.aPath[m.nAt - 1], m.aPath[m.nAt]) != BOTWAY_LADDER &&
 		m.fCheck > 0.25f)
 		m.bOff = false;			// (down again, wherever)
@@ -703,6 +731,25 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 			m.vLast = vPos;
 		}
 	}
+
+	// An errand, or its end has moved: on along what he has for a few spots,
+	// and from there by a new route
+	if (!wish.bErrand || wish.bAfter || bDodge || bGoTo || bHold)
+		m.bErrand = false;
+	else if (!m.bErrand || (wish.vErrand - m.vErrand).Mag() > 100.0f + 0.15f * (wish.vErrand - vPos).Mag())
+	{
+		m.bErrand = true;
+		m.vErrand = wish.vErrand;
+		m.bGoal = false;
+		if (m.fNoErrand <= 0.0f)
+		{
+			if (m.nPath > m.nAt + 3)
+				m.nPath = m.nAt + 3;
+			m.bAsked = false;
+			m.fTries = 0.0f;
+			P6BotNav_Forget(nBot);
+		}
+	}
 	m.bDodge = bDodge;
 	m.bAfter = wish.bAfter && (m.bAfter || (!m.bOff && !bGoTo && !bHold));
 
@@ -745,7 +792,7 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 				m.bOff = false;
 			}
 			// (the next one in time, not to stand and wait for it)
-			else if (!m.bAsked && m.nAt + 10 >= m.nPath)
+			else if (!m.bAsked && m.nAt + 10 >= m.nPath && m.fTries <= 0.0f)
 				AskRoute(nBot, m, m.aPath[m.nPath - 1], P6BotNav_Pos(m.aPath[m.nPath - 1]), wish.bNeeds);
 		}
 		if (!bRoute && !m.bGoal && m.bAsked)
@@ -758,10 +805,19 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 				m.nAt = 0;
 				m.fCheck = m.fWaits = m.fSkip = 0.0f;
 				m.vLast = vPos;
-				if (!m.nPath)
+				if (!m.nPath && m.bAskedErrand)
+				{
+					// (to find that out is the longest search there is)
+					m.fNoErrand = 8.0f * (1 << m.nNoErrand);
+					if (m.nNoErrand < 3)
+						m.nNoErrand++;
+				}
+				else if (!m.nPath)
 					m.fTries = 3.0f;
 				else
 				{
+					if (m.bAskedErrand)
+						m.nNoErrand = 0;
 					bRoute = Follow(nBot, m, pPlayer, vPos, bGround, fTime, &vWant, &bJump, &bFly, &bStands);
 				}
 			}

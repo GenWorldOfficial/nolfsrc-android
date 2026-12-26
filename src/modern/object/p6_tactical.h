@@ -14,6 +14,7 @@ void P6Tac_Level(int nMode, int nRounds, int nRoundTime);						// a level begins
 int  P6Tac_Mode();
 bool P6Tac_On();									// this level is a tactical one
 bool P6Tac_Rounds();
+bool P6Tac_RoundIsLong();							// time to look for who is left
 bool P6Tac_Body(CPlayerObj* pPlayer, uint8 nFlags, int8 nLean, uint8 nHead);	// CP_BODY
 void P6Tac_Update();
 bool P6Tac_MayRespawn(CPlayerObj* pPlayer);			// or he is to watch

@@ -21,6 +21,10 @@ Since the first public release:
   way on every map: up stairs and ladders, over gaps, through doors. In tactical games they fight
   as players do: they lie down, slide, dive aside, lean out from cover and kick.
   They hear shots and running steps; who walks or crouches they do not hear.
+  In H.A.R.M. vs. UNITY they photograph the other side's briefcase and guard their
+  own; in Team Elimination they go in threes, come when one of them sees somebody,
+  and look for who is left when a round gets long. Some follow you
+  (`NetBotsFollow`, 1).
   `NetBotMoves 0` turns the moves off, `NetBotHearing 0` their ears. (M-P6-19)
 - **Rounds** in a tactical game no longer begin for somebody who is still coming
   in, which could end the game with a crash.

@@ -236,6 +236,13 @@ int  P6Tac_Mode()   { return s_nMode; }
 bool P6Tac_On()	    { return g_pGameServerShell && g_pGameServerShell->GetGameType() != SINGLE && P6Mode_Tactical(s_nMode); }
 bool P6Tac_Rounds() { return P6Tac_On() && P6Mode_Rounds(s_nMode); }
 
+// 40 % of its time has gone, but no less than 20 seconds and no more than 90
+bool P6Tac_RoundIsLong()
+{
+	float f = s_nTime > 0 ? s_nTime * 0.4f : 90.0f;
+	return P6Tac_Rounds() && s_eRound == R_ON && Now() - s_fSince > (f < 20.0f ? 20.0f : f > 90.0f ? 90.0f : f);
+}
+
 void P6Tac_Level(int nMode, int nRounds, int nRoundTime)
 {
 	s_nMode = nMode;
