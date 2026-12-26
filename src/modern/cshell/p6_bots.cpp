@@ -21,28 +21,47 @@
 
 extern CGameClientShell* g_pGameClientShell;
 
+namespace
+{
+	// what the host sets here, and his server goes by (with its defaults)
+	struct Told { const char* pName; float fDefault, fWas; };
+	Told s_aTold[] =
+	{
+		{ "NetBots", 0.0f }, { "NetBotRespawn", 3.0f }
+	};
+}
+
 void P6Bots_Tell(float fTime)
 {
 	static float s_fSince;
-	static int   s_nTold = -1;
+	static bool  s_bTold;
 
 	if (!g_pGameClientShell->IsHosting())
 	{
-		s_nTold = -1;
+		s_bTold = false;
 		return;
 	}
 
 	// (again every second, for the server may be another one)
-	int nBots = GetConsoleInt("NetBots", 0);
 	s_fSince += fTime;
-	if (nBots == s_nTold && s_fSince < 1.0f)
-		return;
+	bool bAll = !s_bTold || s_fSince >= 1.0f;
+	for (int i = 0; i < sizeof(s_aTold) / sizeof(s_aTold[0]); i++)
+	{
+		Told& t = s_aTold[i];
+		float f = GetConsoleFloat((char*)t.pName, t.fDefault);
+		if (!bAll && f == t.fWas)
+			continue;
 
-	char sLine[40];
-	sprintf(sLine, "serv NetBots %d", nBots);
-	g_pLTClient->RunConsoleString(sLine);
-	s_nTold = nBots;
-	s_fSince = 0.0f;
+		char sLine[60];
+		sprintf(sLine, "serv %s %g", t.pName, f);
+		g_pLTClient->RunConsoleString(sLine);
+		t.fWas = f;
+	}
+	if (bAll)
+	{
+		s_bTold = true;
+		s_fSince = 0.0f;
+	}
 }
 
 #endif // NOLF_NATIVE

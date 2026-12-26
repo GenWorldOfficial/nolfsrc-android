@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: steps 1.1 and 1.2 done; 1.3 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: steps 1.1 to 1.3 done; 1.4 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -20,7 +20,8 @@ deathmatch (`NetGameType` 4).
 - [x] **1.2 He is there:** at a spawn point, with a name on the score list, seen by the host
       and by a guest (`PLAYERS=2 dev/mp.sh`). He leaves without a trace when the level ends.
       Each has a figure of his own and the default weapon in hand. He stands still.
-- [ ] **1.3 He can be hit** where he is seen, dies, counts as a frag, and comes back.
+- [x] **1.3 He can be hit** where he is seen, dies, counts as a frag, and comes back
+      after `NetBotRespawn` seconds (3).
 - [ ] **1.4 He moves:** towards a point, on the floor, not through walls, down stairs. Look at
       it from the host's side and a guest's: smooth, with the legs going the right way.
 - [ ] **1.5 He goes round the map** between spawn points and weapons, by whatever is simplest

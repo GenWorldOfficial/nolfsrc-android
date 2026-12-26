@@ -23,8 +23,11 @@
 #include "NetDefs.h"
 #include "bots.h"
 #include "object/p6_bots.h"
+#include "object/p6_tactical.h"
 
 extern CGameServerShell* g_pGameServerShell;
+extern CVarTrack g_NetUseSpawnLimit;
+extern CVarTrack g_NetSpawnLimit;
 
 namespace
 {
@@ -43,7 +46,7 @@ namespace
 		"FEMALEBYSTANDER,ACTION", "OVERCOATAGENT,ACTION", "WINTERGUARD,ACTION", "MOROCCANAGENT,ACTION", "BUTLER,ACTION"
 	};
 
-	CVarTrack s_NetBots;
+	CVarTrack s_NetBots, s_Respawn;
 	HCLIENT   s_aBots[c_nMost];			// each name's, or LTNULL
 
 	LTBOOL NoPeople(HOBJECT hObj, void*)
@@ -72,6 +75,8 @@ void P6Bots_Update()
 {
 	if (!s_NetBots.IsInitted())
 		s_NetBots.Init(g_pLTServer, "NetBots", LTNULL, 0.0f);
+	if (!s_Respawn.IsInitted())
+		s_Respawn.Init(g_pLTServer, "NetBotRespawn", LTNULL, 3.0f);
 
 	BotEngine* pEngine = (BotEngine*)plat_BotEngine();
 	if (!pEngine)
@@ -110,6 +115,23 @@ void P6Bots_Update()
 				g_pGameServerShell->SendPlayerInfoMsgToClients(LTNULL, pPlayer, LTTRUE);
 				pPlayer->Respawn();
 			}
+		}
+
+		// Dead: after a while he asks to come back, as a person does by a key
+		// (MID_PLAYER_RESPAWN).  In a game by rounds he watches till the next.
+		else if (pPlayer->GetState() == PS_DEAD && P6Tac_MayRespawn(pPlayer) &&
+			g_pLTServer->GetTime() - pPlayer->m_fP6Died > s_Respawn.GetFloat())
+		{
+			bool bMay = true;
+			if (g_pGameServerShell->GetGameType() == COOPERATIVE_ASSAULT && g_NetUseSpawnLimit.GetFloat() > 0.0f)
+			{
+				pPlayer->IncRespawnCount();
+				bMay = pPlayer->GetRespawnCount() <= (int)g_NetSpawnLimit.GetFloat();
+			}
+			if (bMay)
+				pPlayer->Respawn();
+			else
+				pPlayer->ChangeState(PS_GHOST);
 		}
 
 		// Nobody waits for him when a level has ended

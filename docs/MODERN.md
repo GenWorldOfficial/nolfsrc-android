@@ -139,6 +139,7 @@ typed as `+Name value`; see `VARIABLES.md`.
 | `CrawlSpeed` | float | 1 | how fast she crawls | M-P5-36 |
 | `NetRounds`, `NetRoundTime` | int | 5, 180 | tactical games: the rounds to win, and the seconds of one (0: no limit) | M-P6-18 |
 | `NetBots` | int | 0 | how many bots are in a game one hosts, up to 15 (so far they stand where they come in) | M-P6-19 |
+| `NetBotRespawn` | float | 3 | seconds until a dead bot comes back, outside games by rounds | M-P6-19 |
 | `GyroAim`, `GyroSpeed` | int, float | 1, 1.5 | turning the handheld aims (0: it does not); how far the view turns for it, 1 being as far; Controller options | M-P7-12 |
 | `Rumble` | float | 1 | how strong the rumble is, 0 to 1 (0: none); Controller options | M-P7-16 |
 | `UIScale` | float | 0.5 (native port: 1.0) | HUD element scale, multiplied by the screen's height ratio (never drawn smaller than retail); Interface options' HUD size | M-P3-12 |
