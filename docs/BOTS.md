@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: step 1 not begun.** Keep this line, the steps' ticks and "Found out" current.
+**State: step 1.1 done; 1.2 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -15,9 +15,8 @@ Each ends with a build to play, a number in `VERSION`, and a push.
 He spawns, walks about one map, shoots, dies and comes back. `001ThePad_DM`, tactical
 deathmatch (`NetGameType` 4).
 
-- [ ] **1.1 A player without a connection.** Try way A below first: see that a client whose
-      packets go nowhere can be made and removed, and that the game's `OnClientEnterWorld`
-      takes it. A console variable, `NetBots` (0), for how many.
+- [x] **1.1 A player without a connection.** Way A below. `NetBots` (0) says how many, 0 to 15.
+      They join, are on the score list, go to the next level, and leave; no figure yet.
 - [ ] **1.2 He is there:** at a spawn point, with a name on the score list, seen by the host
       and by a guest (`PLAYERS=2 dev/mp.sh`). He leaves without a trace when the level ends.
 - [ ] **1.3 He can be hit** where he is seen, dies, counts as a frag, and comes back.
@@ -67,18 +66,35 @@ Read from the code, not tried yet, except where it says so.
 
 ### Three ways to have one without a person
 
-- **A. A client in the engine without a connection (try this first).** The engine is ours
-  too. `sm_AddClientForConnection` (`src/engine/server/smgr.cpp`) makes a `Client` for a
-  `NetConnection`; give it one that takes every packet and throws it away. Then all of
-  `CPlayerObj` works as it is: ids, names, messages to nowhere. And a bot can press keys:
-  `si_IsCommandOn` reads `m_CommandStates` of the `Client`. To look into: what the engine waits
-  for from a client before it is in the world (its state, `m_State`, and handshakes such as
-  `HasDoneHandshake`), time-outs, and what it spends on updates for 15 of them. The engine's
-  files have layouts that must not change: read the notes in them before editing.
+- **A. A client in the engine without a connection: done so (1.1), and it works.** A `Client`
+  whose `m_pConnection` is null: the engine sends nothing to one of those, so no made-up
+  `NetConnection` is needed. All of `CPlayerObj` works as it is: ids, names, messages to
+  nowhere. And a bot can press keys: `si_IsCommandOn` reads `m_CommandStates` of the `Client`.
+  See "The client of a bot".
 - **B. A `CPlayerObj` without a client.** Every one of the 90 places needs a look, and ids
   must be made up. More work, and easy to miss one.
 - **C. Copies of the game as clients.** Works at once, but 15 of them is too much for any
   handheld. Useful as a comparison: `PLAYERS=3 dev/mp.sh`.
+
+### The client of a bot (tried)
+
+- `src/engine/server/smgr.cpp`, at its end: `bot_Add`, `bot_Remove`, `sm_UpdateBot`. The game's
+  half gets them by `plat_BotEngine()` (`src/modern/bots.h`).
+- The engine waits for two things before a client is in the world, at each level anew: that he
+  has all files (`sm_PrepClientEnterWorld`), and his answer to the list of them (`m_Unknown3BC`
+  3, `sm_UpdateClientState2`). For a bot both are taken as said.
+- The engine does not write him updates of the world: a sound written to a client is kept until he
+  says it has ended, which a bot never would. But an update also keeps the objects around a client
+  awake, so `sm_UpdateBot` does that part, around `m_Position` (`SetClientViewPos`, which
+  `CPlayerObj::Update` sets once he has respawned). Not seen at work yet: they have no place.
+- `KickClient` does nothing to him, for it closes the connection. `NetBots` is how he goes.
+- The game's own handshake (`ProcessHandshake`, `HasDoneHandshake`) is not done for him yet, nor
+  `MultiplayerInit` and `Respawn`: that is 1.2. Until then `CPlayerObj::Update` returns at once,
+  and tactical rounds do not count him.
+- When a level has ended he is always `ReadyToExit`, or all would wait for him.
+- `NetMaxPlayers` counts connections, so bots take nobody's place; the 16 of the score list they do.
+- The console does not open in multiplayer: `NetBots` is for the command line or `autoexec.cfg`
+  until there is a menu (step 4).
 
 ### Moving
 

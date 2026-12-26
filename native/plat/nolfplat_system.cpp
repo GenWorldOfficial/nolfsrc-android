@@ -114,6 +114,12 @@ extern "C" int plat_ShotGet(int nPlace, ShotNote* pNote)
 extern "C" void plat_ShotRulesSet(const ShotRules* p) { std::lock_guard<std::mutex> lock(s_ShotLock); s_ShotRules = *p; }
 extern "C" void plat_ShotRulesGet(ShotRules* p) { std::lock_guard<std::mutex> lock(s_ShotLock); *p = s_ShotRules; }
 
+// ---- bots (M-P6-19, src/modern/bots.h) ------------------------------------------------------------
+
+static void* s_pBotEngine;
+extern "C" void  plat_BotEngineSet(void* pEngine) { s_pBotEngine = pEngine; }
+extern "C" void* plat_BotEngine() { return s_pBotEngine; }
+
 // ---- ragdolls -------------------------------------------------------------------------------------
 //
 // What the server's bodies (ObjectDLL/Body.cpp) and the client's ragdolls

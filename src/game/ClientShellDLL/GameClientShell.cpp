@@ -69,6 +69,7 @@
 #include "cshell/p5_third.h"
 #include "cshell/p5_stance.h"
 #include "cshell/p6_tactical.h"
+#include "cshell/p6_bots.h"
 #include "cres/p6.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p5_bullettime.h"
@@ -1748,6 +1749,7 @@ void CGameClientShell::Update()
 	P5Blood_Update(m_fFrameTime);	// M-P5-24
 	P5Shots_Update(m_fFrameTime);	// M-P5-38
 	P5Debris_Update(m_fFrameTime);	// M-P5-39
+	P6Bots_Tell(m_fFrameTime);		// M-P6-19
 #endif
 
 	// M-P7-10: the second screen

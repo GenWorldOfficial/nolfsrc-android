@@ -66,7 +66,7 @@ In the app's Code tab, start a session in **WSL: Ubuntu-24.04**
 | `build.sh` | `test`, `linux`, `windows`, `android` or `all`; what can be given out goes to `~/nolf-dev/release` |
 | `play.sh` | the test build in a window |
 | `record.sh`, `frames.sh` | plays by script on a hidden screen and films it; pictures of the film |
-| `mp.sh` | multiplayer by script: one to three copies on this PC |
+| `mp.sh` | multiplayer by script: one to three copies on this PC; `HOST="+NetBots 3"` for bots |
 | `NetHost.txt` | the hosting options `mp.sh` begins with |
 
 Each begins with how to use it. Everything they make is in `~/nolf-dev`: `film/` has the films, pictures and logs,

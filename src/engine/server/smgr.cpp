@@ -16,6 +16,15 @@
 #include "packet.h"
 #include "de_error.h"
 #include "ltengineobjects.h"
+#ifdef NOLF_NATIVE
+#include "bots.h"
+
+// M-P6-19: a client without a person, nor a connection.  The bit is one the
+// engine has no use for.
+#define CLIENTFLAG_BOT 0x10000
+static void sm_UpdateBot(CServerMgr* pMgr, Client* pClient);
+extern BotEngine g_BotEngine;
+#endif
 
 // Three of servermgr.h's declarations for functions defined in this file
 // have the wrong return type -- each body ends `xor %eax,%eax` on its only
@@ -1216,6 +1225,9 @@ LTBOOL CServerMgr::Init()
 		dl_InitList(&m_List44);
 		dl_InitList(&m_List54);
 
+#ifdef NOLF_NATIVE
+		plat_BotEngineSet(&g_BotEngine);	// M-P6-19
+#endif
 		m_SkyDef.m_Min.Init(-10.0f, -10.0f, -10.0f);
 		m_SkyDef.m_Max.Init(10.0f, 10.0f, 10.0f);
 		m_SkyDef.m_ViewMin.Init();
@@ -2280,6 +2292,13 @@ void sm_WriteClientUpdate(CServerMgr* pMgr, Client* pClient)
 	LTLink* pCur;
 	uint32 i;
 
+#ifdef NOLF_NATIVE
+	if (pClient->m_ClientFlags & CLIENTFLAG_BOT)
+	{
+		sm_UpdateBot(pMgr, pClient);
+		return;
+	}
+#endif
 	if (sm_SkipClientUpdate(pClient))
 		return;
 
@@ -2601,6 +2620,11 @@ LTRESULT sm_UpdateClientState2(CServerMgr* pMgr, Client* pClient)
 	LTLink* pCur;
 	CObjInfo* pInfo;
 
+#ifdef NOLF_NATIVE
+	// M-P6-19: a bot has all files, and nobody who would say so
+	if (pClient->m_ClientFlags & CLIENTFLAG_BOT)
+		pClient->m_Unknown3BC = 3;
+#endif
 	// Stage one: tell the client which files it needs.
 	if (pClient->m_Unknown3BC == 1 || (pClient->m_ClientFlags & 2))
 	{
@@ -6262,6 +6286,10 @@ int sm_PrepClientEnterWorld(CServerMgr* pMgr, Client* pClient)
 
 		if (nFlags & 2)
 			return 1;
+#ifdef NOLF_NATIVE
+		if (nFlags & CLIENTFLAG_BOT)	// M-P6-19: (he never says what he has got)
+			return 1;
+#endif
 
 		if (nFlags & 1)
 		{
@@ -12197,3 +12225,83 @@ void sm_Unknown26755(CServerMgr* pMgr, Client* pClient)
 
 	pLAClient->m_nChanges = 0;
 }
+
+
+#ifdef NOLF_NATIVE
+// ---- M-P6-19: bots --------------------------------------------------------- //
+//
+// A bot is a Client whose m_pConnection is null: the engine sends nothing to
+// one of those.  What it waits for from a client is taken as said, in
+// sm_PrepClientEnterWorld and sm_UpdateClientState2.
+
+static void* bot_Add(const void* pData, unsigned nLen)
+{
+	Client* pClient;
+
+	if (!g_pServerMgr)
+		return LTNULL;
+
+	pClient = sm_AddClientForConnection(g_pServerMgr, LTNULL, 0);
+
+	// as if his packet with it had come (sub_1002a193)
+	if (nLen)
+	{
+		pClient->m_pClientData = new uint8[nLen];
+		memcpy(pClient->m_pClientData, pData, nLen);
+		pClient->m_ClientDataLen = nLen;
+	}
+	pClient->m_ClientFlags |= CLIENTFLAG_BOT | 0x100;
+
+	return pClient;
+}
+
+static void bot_Remove(void* hClient)
+{
+	if (g_pServerMgr && hClient && (((Client*)hClient)->m_ClientFlags & CLIENTFLAG_BOT))
+		sm_RemoveClient(g_pServerMgr, (Client*)hClient);
+}
+
+BotEngine g_BotEngine = { bot_Add, bot_Remove };
+
+// In place of sm_WriteClientUpdate: what he would be told is forgotten, and
+// what is around him stays awake.  No sound is written for him, for the
+// server keeps one until all who were told of it say that it has ended.
+static void sm_UpdateBot(CServerMgr* pMgr, Client* pClient)
+{
+	LTLink* pCur;
+
+	if (pClient->m_State != 3)
+		return;
+
+	pCur = pClient->m_List3CC.m_Head.m_pNext;
+	while (pCur != &pClient->m_List3CC.m_Head)
+	{
+		LTLink* pNext = pCur->m_pNext;
+		CQueuedMsg* pRec = (CQueuedMsg*)pCur->m_pData;
+
+		dl_RemoveAt(&pClient->m_List3CC, pCur);
+		pRec->Release();
+
+		pCur = pNext;
+	}
+
+	if (!pClient->m_RateControl.Update())
+		return;
+
+	{
+		CUpdateContext ctx;
+		CVisQuery query;
+
+		ctx.m_pMgr = pMgr;
+		ctx.m_pClient = pClient;
+		ctx.m_bLocal = (pClient->m_ClientFlags & CLIENTFLAG_AUTOACTIVATE) != 0;
+
+		query.m_Position = pClient->m_Position;
+		query.m_Radius = 10000.0f;
+		query.m_Fn1 = sm_VisCallbackA;
+		query.m_Fn2 = (int (*)(void*, void*))sm_VisGatherObjects;
+		query.m_pUser = &ctx;
+		((IObjectQuery*)&pMgr->m_Unknown210)->FindObjects(&query);
+	}
+}
+#endif

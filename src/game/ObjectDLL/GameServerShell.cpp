@@ -13,6 +13,7 @@
 #include "stdafx.h"
 #ifdef NOLF_NATIVE
 #include "object/p5_shots.h"	// M-P5-38
+#include "object/p6_bots.h"		// M-P6-19
 #endif
 #include "GameServerShell.h"
 #include "PlayerObj.h"
@@ -289,6 +290,9 @@ void CGameServerShell::OnAddClient(HCLIENT hClient)
 
 void CGameServerShell::OnRemoveClient(HCLIENT hClient)
 {
+#ifdef NOLF_NATIVE
+	P6Bots_Gone(hClient);	// M-P6-19
+#endif
 	// Clear our client data...
 
     CPlayerObj* pPlayer = (CPlayerObj*)g_pLTServer->GetClientUserData(hClient);
@@ -2436,6 +2440,9 @@ void CGameServerShell::UpdateClientPingTimes()
             while(hClient = g_pLTServer->GetNextClient(hClient))
 			{
                 clientID = g_pLTServer->GetClientID(hClient);
+#ifdef NOLF_NATIVE
+				ping = 0.0f;	// M-P6-19: a bot has none
+#endif
                 g_pLTServer->GetClientPing(hClient, ping);
 
                 g_pLTServer->WriteToMessageWord(hWrite, (uint16)clientID);
@@ -2520,6 +2527,9 @@ void CGameServerShell::Update(LTFLOAT timeElapsed)
 
 	// The rest is multiplayer only....
 	if (GetGameType() == SINGLE)  return;
+#ifdef NOLF_NATIVE
+	P6Bots_Update();	// M-P6-19
+#endif
 
 	// Update client ping times
 	UpdateClientPingTimes();
