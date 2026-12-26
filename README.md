@@ -7,6 +7,9 @@ On top of the original game it adds:
 
 - **New movement:** prone, slide, dives in every direction, leaning, a kick, third person
   and bullet time. [More](#movement)
+- **Bullets that fly:** you can see them coming, hear them pass, and dodge them.
+  [More](#gunfights)
+- **Debris:** bullets knock chips, dust, splinters, glass and sparks off what they hit.
 - **Online play** between Android, Windows and Linux, with a **tactical** third person
   playlist. [More](#multiplayer)
 - **Controller, touch, gyro, keyboard and mouse,** and you can change the bindings.
@@ -129,7 +132,34 @@ She keeps her gun on what you aim at through all of it.
 | **Kick** | Makes enemies stumble, and knocks down those who are staggering already. |
 | **Third person** | Over the shoulder, and back, at any time. Swap shoulders with a button. |
 | **Bullet time** | The world slows down, you aim at full speed. A meter refills it. |
-| **Dodging bullets** | Bullets fly in single player. Change direction, dive or slide to get out of their way; bullet time shows them coming. |
+
+## Gunfights
+
+**Bullets fly, in single player.** In the original a bullet hits the moment it is fired.
+Here yours and the enemies' travel, and hit what is there when they arrive.
+
+- **Dodging:** change direction, dive or slide. Enemies aim ahead of you, so running
+  straight on does not help.
+- **Bullet time** shows the bullet itself, with a trail of air behind it.
+- **What can be hit** is her body as you see it, so lying down, diving or leaning makes her a
+  smaller target.
+- **Your own bullets** are more than twice as fast as the enemies'. Aim ahead only of those
+  who run far away.
+
+**Debris**, in single player and multiplayer, goes by what is hit: chips and dust from stone
+and plaster, splinters from wood, shards from glass, sparks from metal, clods from earth and
+snow. The pieces bounce, and lie there for about ten seconds.
+
+To change it, put a line like `EnemyBulletSpeed 4000` in `autoexec.cfg` in the game's folder,
+while the game is not running:
+
+| Setting | Default | |
+|---|---|---|
+| `ProjectileBullets` | 1 | 0: bullets hit at once, as in the original |
+| `EnemyBulletSpeed` | 5000 | lower is easier to dodge |
+| `BulletSpeed` | 12000 | how fast yours are |
+| `BulletTimeBullets` | 0.4 | lower: slower still in bullet time |
+| `DebrisAmount` | 1 | 0: the original's; 3: the most. Lower it if long bursts slow the game down |
 
 ## Multiplayer
 
@@ -238,6 +268,7 @@ bring along keeps the keys you had.
 **The game**
 
 - **[Movement](#movement):** prone, slide, dives, leaning, the kick, third person, bullet time.
+- **[Gunfights](#gunfights):** bullets that fly and can be dodged, and debris.
 - **[Multiplayer](#multiplayer)** between all the versions, and tactical games.
 - **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
@@ -260,10 +291,12 @@ Any of it can be turned off or tuned:
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
 | VR | **Not yet in a headset**: only with a simulated one. |
 
+**New in 1.0.25, and tested on Linux only so far:** bullets that fly, and debris.
+
 Other Android devices have not been tried. If you do, tell us how it went.
 
-The Game of the Year Edition is what it is made for. Bullet time, ragdolls and gibs
-are for single player only. Leaning, prone, slide, dive, the kick and third person are for single
+The Game of the Year Edition is what it is made for. Bullet time, bullets that
+fly, ragdolls and gibs are for single player only. Leaning, prone, slide, dive, the kick and third person are for single
 player and tactical games.
 
 If it stops working, the file **`nolf.log`** in the game's folder says where. Keep it with
