@@ -12,6 +12,13 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Bots in multiplayer**, the first of them: up to 15 in a game you host. They
+  walk about, look for weapons, shoot whom they see, reload, die and come back,
+  and count on the score list. `NetBots 5`, before hosting, says how many;
+  `NetBotReaction` and `NetBotSpread` how good they are. They go straight ways
+  only as yet, so they do not get everywhere, and teams seldom meet. (M-P6-19)
+- **Rounds** in a tactical game no longer begin for somebody who is still coming
+  in, which could end the game with a crash.
 - **Bullets fly** in single player, the player's and the enemies': they can be
   seen coming, heard going by, and dodged. Running straight on is no use, for
   enemies aim ahead; turning, diving and sliding are. In bullet time the

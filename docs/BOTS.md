@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: steps 1.1 to 1.6 done; 1.7 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: step 1 done (1.0.26); step 2 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -27,7 +27,7 @@ deathmatch (`NetGameType` 4).
 - [x] **1.5 He goes round the map** between spawn points and weapons, by whatever is simplest
       (straight lines with a clear way): real routes are step 2.
 - [x] **1.6 He shoots** at whom he sees: turns to him, with a delay and a spread, reloads.
-- [ ] **1.7 Checks:** ten minutes without a crash; games without bots as they were; a guest
+- [x] **1.7 Checks:** ten minutes without a crash; games without bots as they were; a guest
       who joins late and one who leaves.
 
 ### 2. Everywhere, and fifteen of them
@@ -151,6 +151,10 @@ Read from the code, not tried yet, except where it says so.
   person.
 - **In `01Constructionsite_AM` the teams hardly meet:** one starts a floor above the other, and no
   straight way leads there. Team games want the routes of step 2.
+- **Eleven minutes** (Linux): 15 bots with a guest, about 350 frags and a change of level by the
+  frag limit; and 8 bots by rounds, ten rounds. No crash, memory steady. Rounds of 60 seconds
+  mostly end by the clock. A guest who joins late is shot at like anybody, and one who leaves is
+  gone from the list; without bots a game is as it was. Not tried: Windows, Android, handhelds.
 - Tests: a crash there leaves a save in `run/mp1/Save`, which shifts the main menu by a line, and
   `dev/mp.sh` then quits the game. Delete it.
 
