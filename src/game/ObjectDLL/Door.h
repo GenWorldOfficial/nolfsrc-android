@@ -88,6 +88,12 @@ class Door : public GameBase
 
         LTBOOL   IsAITriggerable() const { return m_bAITriggerable; }
         LTBOOL   IsLocked() const { return m_bLocked; }
+#ifdef NOLF_NATIVE
+		// M-P6-19: for bots (object/p6_botnav.cpp)
+		uint32          P6Flags()     const { return m_dwStateFlags; }
+		const LTVector& P6OpenPos()   const { return m_vOpenPos; }
+		const LTVector& P6ClosedPos() const { return m_vClosedPos; }
+#endif
 
 	protected:
 

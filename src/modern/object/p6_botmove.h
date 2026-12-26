@@ -25,7 +25,7 @@ void P6BotMove_Spawned(int nBot);
 void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float fTime);
 void P6BotMove_Way(int nBot, float* pYaw, float* pPitch);	// he looks
 bool P6BotMove_Hits(const LTVector& vFrom, const LTVector& vTo, LTVector* pAt = LTNULL);	// anything but people
-float P6BotMove_Walk(const LTVector& vFrom, LTVector vDir, float fLen, LTVector* pEnd, float fWide = 26.0f);	// how far one can
+float P6BotMove_Walk(const LTVector& vFrom, LTVector vDir, float fLen, LTVector* pEnd, float fWide = 26.0f, bool bDoors = false);	// how far one can
 
 #endif
 

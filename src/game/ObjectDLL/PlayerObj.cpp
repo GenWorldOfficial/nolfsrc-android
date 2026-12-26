@@ -3563,7 +3563,7 @@ LTBOOL CPlayerObj::P6BotInit(const char* pName, const char* pFigure)
 
 // How he goes over the floor (vVel), looks, and which way his legs go.  The
 // engine's physics do the rest, as they do in a client.
-void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool bFires, bool* pBack)
+void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool bFires, bool bFly, bool* pBack)
 {
 	LTRotation rRot;
 	g_pLTServer->SetupEuler(&rRot, 0.0f, fYaw, 0.0f);
@@ -3580,6 +3580,8 @@ void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool 
 	g_pLTServer->GetVelocity(m_hObject, &vNow);
 	vNow.x = vVel.x;
 	vNow.z = vVel.z;
+	if (bFly)		// (on a ladder)
+		vNow.y = vVel.y;
 	if (bJump)
 	{
 		vNow.y = m_fJumpVel * m_fJumpMultiplier;
@@ -3600,8 +3602,9 @@ void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool 
 		m_nMotionStatus = MS_NONE;
 	g_pLTServer->SetVelocity(m_hObject, &vNow);
 	uint32 dwFlags = g_pLTServer->GetObjectFlags(m_hObject);
-	if (!(dwFlags & FLAG_GRAVITY))
-		g_pLTServer->SetObjectFlags(m_hObject, dwFlags | FLAG_GRAVITY);
+	uint32 dwNew = bFly ? dwFlags & ~FLAG_GRAVITY : dwFlags | FLAG_GRAVITY;
+	if (dwNew != dwFlags)
+		g_pLTServer->SetObjectFlags(m_hObject, dwNew);
 
 	// the keys a person would hold to go there
 	float    fSpeed = (float)sqrt(vVel.x * vVel.x + vVel.z * vVel.z);
