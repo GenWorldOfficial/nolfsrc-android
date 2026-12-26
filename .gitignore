@@ -35,3 +35,5 @@ __pycache__/
 # signing keys
 *.jks
 /lineage
+# each developer's own paths
+/dev/local.sh

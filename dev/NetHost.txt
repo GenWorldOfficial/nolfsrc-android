@@ -1,0 +1,39 @@
+
+
+[Host]
+SendBandwidth = 4000.000000f
+NetPassword = "password"
+NetNumLevels = 4.000000f
+NetLevel4 = ""
+NetHitLocation = 0.000000f
+NetDMGameEnd = 0.000000f
+NetDefaultWeapon = 22.000000f
+NetLevel3 = "Worlds\Multi\DeathMatch\004Lotsabrick_DM"
+NetLevel2 = "Worlds\Multi\DeathMatch\003ChillKill_DM"
+NetLevel0 = "Worlds\Multi\DeathMatch\001ThePad_DM"
+NetLevel1 = "Worlds\Multi\DeathMatch\002Rebar_DM"
+NetRunSpeed = 1.000000f
+NetRespawnScale = 1.000000f
+NetFragScore = 1.000000f
+NetFallDamageScale = 1.000000f
+NetFriendlyFire = 0.000000f
+NetMaxPlayers = 16.000000f
+NetIntelScore = 20.000000f
+NetAudioTaunts = 1.000000f
+NetArmorHealthPercent = 0.000000f
+NetUsePassword = 0.000000f
+NetEndFrags = 25.000000f
+NetEndScore = 50.000000f
+NetEndTime = 15.000000f
+NetSessionName = "Good vs. Evil"
+NetCANumLevels = 6.000000f
+NetCAGameEnd = 0.000000f
+NetCALevel6 = ""
+NetCALevel5 = "Worlds\Multi\AssaultMap\06Storm_AM"
+NetCALevel4 = "Worlds\Multi\AssaultMap\05Beaujolais_AM"
+NetCALevel0 = "Worlds\Multi\AssaultMap\01Constructionsite_AM"
+NetCALevel2 = "Worlds\Multi\AssaultMap\03Marrakech_AM"
+NetCALevel3 = "Worlds\Multi\AssaultMap\04CityInRuins_AM"
+NetCALevel1 = "Worlds\Multi\AssaultMap\02Blizzard_AM"
+NetWeaponsStay = 0.000000f
+MasterServer = ""
