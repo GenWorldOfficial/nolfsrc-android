@@ -291,7 +291,7 @@ Any of it can be turned off or tuned:
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
 | VR | **Not yet in a headset**: only with a simulated one. |
 
-**New in 1.0.25 to 1.0.30, and tested on Linux only so far:** bullets that fly, debris, and the first bots
+**New in 1.0.25 to 1.0.31, and tested on Linux only so far:** bullets that fly, debris, and the first bots
 (Host > Bots; see [`docs/VARIABLES.md`](docs/VARIABLES.md)).
 
 Other Android devices have not been tried. If you do, tell us how it went.
