@@ -52,7 +52,7 @@ extern "C" void plat_ThirdLegs(int nWay, int bRun);
 
 namespace
 {
-	VarTrack s_vtOn, s_vtBack, s_vtSide, s_vtUp, s_vtFeet;
+	VarTrack s_vtOn, s_vtBack, s_vtSide, s_vtUp, s_vtFeet, s_vtLeft;
 
 	bool     s_bAim;
 	float    s_fAim;				// 0..1, on the way there
@@ -62,7 +62,9 @@ namespace
 	int      s_aNode[NUM_N];
 	float    s_fDead;				// 0..1, the camera is looking after her
 	LTVector s_vDead;
-	bool     s_bOther;				// the left one for want of room
+	bool     s_bOther;				// the other one for want of room
+	bool     s_bLeft;				// where it is, or is going
+	bool     s_bChosen;				// the player's word, over a lean or a wall
 	float    s_fFree = 1.0f;		// how much of the way back is free
 	float    s_fEyeY;				// what stairs do to it, evened
 	bool     s_bEye;
@@ -210,6 +212,15 @@ void P5Third_Init()
 	s_vtSide.Init(g_pLTClient, "ThirdPersonSide", LTNULL, 21.0f);
 	s_vtUp.Init(g_pLTClient, "ThirdPersonUp", LTNULL, 6.0f);
 	s_vtFeet.Init(g_pLTClient, "ThirdPersonFeet", LTNULL, 1.0f);
+	s_vtLeft.Init(g_pLTClient, "ThirdPersonLeft", LTNULL, 0.0f);
+
+	static const int s_aCommands[] = { COMMAND_ID_THIRD_PERSON, COMMAND_ID_SHOULDER };
+	char szCmd[128];
+	for (int i = 0; i < 2; i++)
+	{
+		sprintf(szCmd, "AddAction %s %d", CommandName(s_aCommands[i]), s_aCommands[i]);
+		g_pLTClient->RunConsoleString(szCmd);
+	}
 }
 
 bool P5Third_Wanted()
@@ -219,7 +230,18 @@ bool P5Third_Wanted()
 
 void P5Third_Toggle()
 {
-	s_vtOn.SetFloat(s_vtOn.GetFloat() != 0.0f ? 0.0f : 1.0f);
+	// (this way it is kept in the config)
+	WriteConsoleInt("ThirdPerson", s_vtOn.GetFloat() != 0.0f ? 0 : 1);
+}
+
+// To the other one than the camera is at, or on its way to, whatever took it there.
+void P5Third_Shoulder()
+{
+	if (!P5Third_On())
+		return;
+	WriteConsoleInt("ThirdPersonLeft", s_bLeft ? 0 : 1);
+	s_bOther = false;
+	s_bChosen = true;
 }
 
 bool P5Third_On()
@@ -278,7 +300,9 @@ void P5Third_Camera(LTVector& vPos, LTRotation& rRot)
 
 	fSide = Mix(fSide, fSide * 1.05f, s_fAim);
 
-	// the shoulder she leans by; or the left one, while there is much more room by it
+	// the shoulder she leans by; or the player's, or the other one while there is
+	// much more room by it
+	bool bLeft = s_vtLeft.GetFloat() != 0.0f;
 	if (fabs(fLean) > 0.1f)
 		s_bOther = false;
 	else
@@ -286,16 +310,19 @@ void P5Third_Camera(LTVector& vPos, LTRotation& rRot)
 		float aRoom[2];
 		for (int i = 0; i < 2; i++)
 		{
-			LTVector vWay = vRight * (i ? -fSide : fSide) + vRise;
+			LTVector vWay = vRight * ((i != 0) != bLeft ? -fSide : fSide) + vRise;
 			float    fWay = Clear(vEye, vWay, vForward, vUp, 5.0f);
 			aRoom[i] = Clear(vEye + vWay * fWay, vBack, vRight, vUp, 7.0f) * (0.5f + 0.5f * fWay);
 		}
-		if (aRoom[0] < 0.6f && aRoom[1] > aRoom[0] + 0.3f)
+		if (aRoom[0] > 0.9f)
+			s_bChosen = false;
+		if (!s_bChosen && aRoom[0] < 0.6f && aRoom[1] > aRoom[0] + 0.3f)
 			s_bOther = true;
 		else if (aRoom[0] > 0.9f || aRoom[0] > aRoom[1])
 			s_bOther = false;
 	}
-	s_fSide = Near(s_fSide, fLean < -0.1f || s_bOther ? -1.0f : 1.0f, 8.0f, fTime);
+	s_bLeft = fabs(fLean) > 0.1f && !s_bChosen ? fLean < 0.0f : bLeft != s_bOther;
+	s_fSide = Near(s_fSide, s_bLeft ? -1.0f : 1.0f, 8.0f, fTime);
 
 	LTVector vOut = vRight * (s_fSide * fSide) + vRise;
 	vOut = vOut * Clear(vEye, vOut, vForward, vUp, 5.0f);
@@ -661,9 +688,11 @@ void P5Third_Kick() { s_fKick = 0.0f; }
 
 void P5Third_Reset()
 {
-	s_bAim = s_bOther = false;
+	s_bAim = s_bOther = s_bChosen = false;
 	s_fAim = 0.0f;
-	s_fSide = s_fFree = 1.0f;
+	s_fFree = 1.0f;
+	s_bLeft = s_vtLeft.IsInitted() && s_vtLeft.GetFloat() != 0.0f;
+	s_fSide = s_bLeft ? -1.0f : 1.0f;
 	s_bEye = false;
 	s_hBody = LTNULL;
 	plat_ThirdLegs(0, 0);

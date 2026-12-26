@@ -78,6 +78,9 @@
 #define COMMAND_ID_BULLET_TIME		84
 // M-P5-27
 #define COMMAND_ID_KICK				85
+// M-P5-35
+#define COMMAND_ID_THIRD_PERSON		86
+#define COMMAND_ID_SHOULDER			87
 #endif
 
 #ifdef NOLFSRC_MODERN

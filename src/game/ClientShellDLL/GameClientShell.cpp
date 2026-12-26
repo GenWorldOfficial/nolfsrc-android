@@ -4335,6 +4335,9 @@ void CGameClientShell::OnCommandOn(int command)
 	// M-P2-01: no game command while the developer console is open
 	if (P2_OnCommandOn(command)) return;
 #endif
+#ifdef NOLF_NATIVE
+	if (P7Pad_Hold(command, true)) return;		// M-P5-35
+#endif
 	// Let the interface handle the command first...
 
 	if (IsPlayerInWorld())
@@ -4487,6 +4490,19 @@ void CGameClientShell::OnCommandOn(int command)
 			P5Kick_Command();
 		}
 		break;
+
+		case COMMAND_ID_THIRD_PERSON :	// M-P5-35
+		{
+			if (m_ePlayerState == PS_ALIVE && !m_nZoomView && GetGameType() == SINGLE)
+				P5Third_Toggle();
+		}
+		break;
+
+		case COMMAND_ID_SHOULDER :
+		{
+			P5Third_Shoulder();
+		}
+		break;
 #endif
 
 		case COMMAND_ID_TOGGLE_ZOOM :
@@ -4600,6 +4616,9 @@ void CGameClientShell::OnCommandOn(int command)
 
 void CGameClientShell::OnCommandOff(int command)
 {
+#ifdef NOLF_NATIVE
+	if (P7Pad_Hold(command, false)) return;		// M-P5-35
+#endif
 	// Let the interface handle the command first...
 	if (m_InterfaceMgr.OnCommandOff(command))
 	{

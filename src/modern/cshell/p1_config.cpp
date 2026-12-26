@@ -130,11 +130,11 @@ void P1Config_AfterInit()
 
 	// M-P5-20: the controls for leaning, once, where they do nothing else.
 	// Not by ModPatchNum: the Modernizer's own (3.1) is in many a config.
-	// (1: leaning; 2: M-P5-21's bullet time as well)
-	if (GetConsoleInt("LeanControls", 0) < 2)
+	// (1: leaning; 2: M-P5-21's bullet time as well; 3: M-P5-35's keys)
+	if (GetConsoleInt("LeanControls", 0) < 3)
 	{
 		P7Pad_BindLean(true, GetConsoleInt("LeanControls", 0));
-		WriteConsoleInt("LeanControls", 2);
+		WriteConsoleInt("LeanControls", 3);
 		g_pLTClient->WriteConfigFile("autoexec.cfg");
 	}
 

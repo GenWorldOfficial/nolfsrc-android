@@ -22,5 +22,9 @@ BEGIN
     IDS_P5_BLOOD                    "Extra blood"
     IDS_P5_CONTROL_KICK             "Kick"
     IDS_P5_ACTIONSTRING_KICK        "Kick"
+    IDS_P5_CONTROL_THIRD            "First / third person"
+    IDS_P5_ACTIONSTRING_THIRD       "ThirdPersonView"
+    IDS_P5_CONTROL_SHOULDER         "Swap shoulder"
+    IDS_P5_ACTIONSTRING_SHOULDER    "SwapShoulder"
     IDS_P5_HELP_BLOOD               "How much mist, spray and blood on the ground a bullet makes. 0 is the original game."
 END

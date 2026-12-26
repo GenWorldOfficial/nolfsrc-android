@@ -68,9 +68,10 @@ the modern build.
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
 | `GoreChunks` | 1 | How many bits bullets tear out (0: none; at most 3). |
 | `Gibs` | 1 | How readily limbs and heads come off (0: never; at most 3). |
-| `ThirdPerson` | 0 | 1: third person, over the shoulder. The cheat `mpasscam` turns it on and off. |
+| `ThirdPerson` | 0 | 1: third person, over the shoulder. First / third person (B) turns it on and off, as does the cheat `mpasscam`. |
 | `ThirdPersonBack`, `ThirdPersonSide`, `ThirdPersonUp` | 82, 21, 6 | Third person: how far the camera is behind her, to her side and above her eyes. |
 | `ThirdPersonFeet` | 1 | Third person: 0 leaves her feet to the original animations, which slide. |
+| `ThirdPersonLeft` | 0 | Third person: 1 puts the camera over her left shoulder. Swap shoulder changes it. |
 | `GyroAim`, `GyroSpeed` | 1, 1.5 | Aiming by turning the handheld (0: off), and how far the view turns for it. |
 | `Rumble` | 1 | How strongly shots, hits, kicks, reloads and jumps are felt in the hands, 0 to 1. 0: not at all. |
 | `QuickSwitch` | 0 | 1: next/previous weapon switch at once, without confirming. Game options: "Quick weapon switch". |

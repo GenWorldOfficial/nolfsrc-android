@@ -33,6 +33,9 @@ void	P7Pad_MoveFlags(uint32* pdwFlags);		// M-P7-04: the left stick's direction 
 void	P7Pad_VehicleFlags(uint32* pdwFlags);	// M-P7-04: on a vehicle, its throttle, brake and steering
 bool	P7Pad_GetMove(float* pRight, float* pForward);	// the left stick, -1..1, past the dead zone
 float	P7Pad_SpeedScale();						// M-P7-04: the share of the walk speed the stick asks for
+#ifdef NOLF_NATIVE
+bool	P7Pad_Hold(int nCommand, bool bOn);		// M-P5-35: a d-pad button that does something else when held; whether it is taken
+#endif
 void	P7Pad_SetCapture(bool bCapture);		// the Controls folder is waiting for a control
 
 #endif // __P7_PAD_H__

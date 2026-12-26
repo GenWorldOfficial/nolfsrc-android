@@ -53,6 +53,7 @@
 #include "cshell/p7_pad.h"
 #include "cshell/p7_rumble.h"
 #include "cshell/p5_bullettime.h"
+#include "cshell/p5_third.h"
 #include "engine/p7_padread.h"
 
 #include <math.h>
@@ -245,6 +246,90 @@ namespace
 	}
 }
 
+#ifdef NOLF_NATIVE
+// M-P5-35: every button of a controller has its work.  Two of the d-pad's have
+// a second one when they are held: what they are bound to waits until they are
+// let go, and is not done if they were held.  (In the hands of the player: by
+// the clock, not by the game's time, which may be slowed.)
+namespace
+{
+	struct PadHold { WORD wButton; int nTap, nHeld; bool bDown, bDone; DWORD dwSince; };
+
+	PadHold	s_aHolds[] =
+	{
+		{ P7PAD_DPAD_UP, COMMAND_ID_NEXT_AMMO, COMMAND_ID_THIRD_PERSON },
+		{ P7PAD_DPAD_LEFT, COMMAND_ID_FLASHLIGHT, COMMAND_ID_SHOULDER }
+	};
+	const int	c_nHolds = sizeof(s_aHolds) / sizeof(s_aHolds[0]);
+	const DWORD	c_dwHold = 350;				// milliseconds
+	bool		s_bTapping;
+
+	void Command(int nCommand)
+	{
+		IClientShell* pShell = g_pGameClientShell;
+
+		s_bTapping = true;
+		pShell->OnCommandOn(nCommand);
+		pShell->OnCommandOff(nCommand);
+		s_bTapping = false;
+	}
+
+	void UpdateHolds()
+	{
+		for (int i = 0; i < c_nHolds; i++)
+		{
+			PadHold& h = s_aHolds[i];
+
+			if (!h.bDown)
+				continue;
+			if (!InPlay())
+				h.bDone = true;				// (a menu came up)
+			else if (!h.bDone && GetTickCount() - h.dwSince >= c_dwHold)
+			{
+				h.bDone = true;
+				Command(h.nHeld);
+			}
+		}
+	}
+}
+
+bool P7Pad_Hold(int nCommand, bool bOn)
+{
+	if (s_bTapping)
+		return false;
+
+	for (int i = 0; i < c_nHolds; i++)
+	{
+		PadHold&   h = s_aHolds[i];
+		P7PadState pad;
+
+		if (nCommand != h.nTap)
+			continue;
+
+		if (bOn)
+		{
+			// (the button itself, not a key bound to the same; and the
+			// shoulders only where they are seen)
+			if (!InPlay() || g_pGameClientShell->GetGameType() != SINGLE ||
+				(h.nHeld == COMMAND_ID_SHOULDER && !P5Third_On()) ||
+				!P7PadRead_Available() || !P7PadRead_State(&pad) || !(pad.wButtons & h.wButton))
+				return false;
+			h.bDown = true;
+			h.bDone = false;
+			h.dwSince = GetTickCount();
+			return true;
+		}
+		if (!h.bDown)
+			return false;
+		h.bDown = false;
+		if (!h.bDone && InPlay())
+			Command(h.nTap);
+		return true;
+	}
+	return false;
+}
+#endif
+
 void P7Pad_InitVars()
 {
 	s_vtLookSpeed.Init(g_pLTClient, "PadLookSpeed", LTNULL, 1.0f);
@@ -281,6 +366,8 @@ void P7Pad_ApplyDefaultBindings()
 	g_pLTClient->RunConsoleString("AddAction LeanRight 83");
 	g_pLTClient->RunConsoleString("AddAction BulletTime 84");
 	g_pLTClient->RunConsoleString("AddAction Kick 85");
+	g_pLTClient->RunConsoleString("AddAction ThirdPersonView 86");
+	g_pLTClient->RunConsoleString("AddAction SwapShoulder 87");
 	g_pLTClient->RunConsoleString("enabledevice \"##gamepad\"");
 	for (i = 0; i < (int)(sizeof(s_Defaults) / sizeof(s_Defaults[0])); i++)
 	{
@@ -315,7 +402,8 @@ void P7Pad_ApplyDefaultBindings()
 // and, asked to, the keys Q and G, where they do nothing.
 //
 // M-P5-21: likewise the d-pad's right (it was Score, which Tab has) and V for
-// bullet time.  nHave is what the config already has: 1 leaning.
+// bullet time.  M-P5-35: B and Z, for third person and its shoulders.  nHave
+// is what the config already has: 1 leaning, 2 bullet time.
 void P7Pad_BindLean(bool bKeys, int nHave)
 {
 	static const struct { int nDevice; const char *pDevice, *pTrigger, *pWas, *pLean, *pKey; int nNew; } s_Lean[] =
@@ -325,6 +413,8 @@ void P7Pad_BindLean(bool bKeys, int nHave)
 #ifdef NOLF_NATIVE
 		{ DEVICETYPE_JOYSTICK, "##gamepad", "D-Pad Right", "Score", "BulletTime", "", 2 },
 		{ DEVICETYPE_KEYBOARD, "##keyboard", "##47", LTNULL, "BulletTime", "V", 2 },
+		{ DEVICETYPE_KEYBOARD, "##keyboard", "##48", LTNULL, "ThirdPersonView", "B", 3 },
+		{ DEVICETYPE_KEYBOARD, "##keyboard", "##44", LTNULL, "SwapShoulder", "Z", 3 },
 #endif
 		{ DEVICETYPE_KEYBOARD, "##keyboard", "##16", LTNULL, "LeanLeft", "Q", 1 },
 		{ DEVICETYPE_KEYBOARD, "##keyboard", "##34", LTNULL, "LeanRight", "G", 1 }
@@ -446,6 +536,10 @@ void P7Pad_Update(float fFrameTime)
 		(g_pLTClient->IsCommandOn(COMMAND_ID_LOOKUP) ? 4 : 0) | (g_pLTClient->IsCommandOn(COMMAND_ID_LOOKDOWN) ? 8 : 0));
 	if (s_bPad)
 		P7Pad_FirstUse();
+#endif
+
+#ifdef NOLF_NATIVE
+	UpdateHolds();
 #endif
 
 	wPressed       = s_Pad.wButtons & ~s_wPrevButtons;

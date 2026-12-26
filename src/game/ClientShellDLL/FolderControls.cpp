@@ -14,6 +14,9 @@
 #ifdef NOLFSRC_MODERN
 // M-P7-06: the Controller options folder
 #include "cres/p7.h"
+#ifdef NOLF_NATIVE
+#include "cshell/p7_pad.h"
+#endif
 #endif
 
 namespace
@@ -308,6 +311,10 @@ void CFolderControls::ConfirmSetting(LTBOOL bConfirm)
 			{
 				ClearBindings();
 				g_pLTClient->ReadConfigFile ("defctrls.cfg");
+#ifdef NOLF_NATIVE
+				P7Pad_ApplyDefaultBindings();	// M-P5-35: what an original one does not know
+				P7Pad_BindLean(true);
+#endif
 			}
 	        g_pLTClient->WriteConfigFile("autoexec.cfg");
 

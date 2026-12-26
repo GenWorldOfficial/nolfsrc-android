@@ -20,6 +20,10 @@ Since the first public release:
   the right edge opens it over the game, and closes it; the game goes a little
   slower behind it in single player. (M-P5-30) Once a controller has
   been used, a touch no longer brings up the touch controls.
+- **Keys for third person**: First / third person (B) and Swap shoulder (Z), in
+  Options > Controls. On a controller, hold the D-pad up, or left. The view is
+  remembered. Restore defaults keeps the controller's buttons and the newer
+  keys. (M-P5-35)
 - **Third person**, over the shoulder: the cheat `mpasscam` turns the camera
   the game was left with into a way to play, in single player. She aims at what
   the reticle is on, steps as far as she goes, leans, and changes shoulders

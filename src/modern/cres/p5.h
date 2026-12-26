@@ -36,4 +36,10 @@
 #define IDS_P5_CONTROL_KICK             31416
 #define IDS_P5_ACTIONSTRING_KICK        31417
 
+// M-P5-35: third person (controls)
+#define IDS_P5_CONTROL_THIRD            31418
+#define IDS_P5_ACTIONSTRING_THIRD       31419
+#define IDS_P5_CONTROL_SHOULDER         31420
+#define IDS_P5_ACTIONSTRING_SHOULDER    31421
+
 #endif // __P5_STRINGS_H__

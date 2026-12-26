@@ -7,7 +7,8 @@
 #ifdef NOLF_NATIVE
 void  P5Third_Init();
 void  P5Third_Reset();									// a level begins
-void  P5Third_Toggle();									// the cheat
+void  P5Third_Toggle();									// the cheat, and its key (M-P5-35)
+void  P5Third_Shoulder();								// M-P5-35: the camera to the other shoulder
 bool  P5Third_Wanted();									// it is switched on
 bool  P5Third_On();										// and that is what is seen now
 void  P5Third_Update(float fTime);						// once a frame

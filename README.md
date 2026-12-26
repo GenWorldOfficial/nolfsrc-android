@@ -119,6 +119,8 @@ Debian 12 and up).
 | **Bullet time** | D-pad right | V |
 | **Kick** | Reload's button, with a full weapon | R, with a full weapon |
 | Other ammunition, holster, light | D-pad up, down, left | Ctrl, H, L |
+| **First / third person** | hold D-pad up | B |
+| **Swap shoulder** (third person) | hold D-pad left | Z |
 | Objectives, menu | Back, Start | O, Esc |
 | Quick save, quick load | | F6, F9 |
 
@@ -157,9 +159,9 @@ keys you had.
 - **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Leaning** around corners, as in Rainbow Six Siege.
-- **Third person:** press T, type `mpasscam`, press Enter. The camera goes over her
+- **Third person:** press B, or hold the D-pad up. The camera goes over her
   shoulder, and she walks, leans, aims and kicks as you do. Zoom aims closer; leaning
-  changes shoulders. The same again goes back to first person.
+  changes shoulders, and so does Z, or holding the D-pad left.
 - **Blood:** mist, spray and pools. It follows the game's own Gore setting.
 - Many of the original's bugs fixed, from [nolfsrc](https://github.com/nolffan/nolfsrc)'s
   modern build ([changelog](https://github.com/GenWorldOfficial/nolfsrc-android/blob/android-port/CHANGELOG.md)).
