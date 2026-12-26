@@ -32,7 +32,7 @@ struct XState { DWORD nPacket; XPad pad; };
 
 enum {
     X_UP = 1, X_DOWN = 2, X_LEFT = 4, X_RIGHT = 8, X_START = 0x10, X_BACK = 0x20, X_LS = 0x40, X_RS = 0x80,
-    X_LB = 0x100, X_RB = 0x200, X_A = 0x1000, X_B = 0x2000, X_X = 0x4000, X_Y = 0x8000,
+    X_LB = 0x100, X_RB = 0x200, X_M1 = 0x400, X_M2 = 0x800, X_A = 0x1000, X_B = 0x2000, X_X = 0x4000, X_Y = 0x8000,
     T_LT = 0x10000, T_RT = 0x20000          // the triggers, for the touch buttons
 };
 
@@ -80,6 +80,18 @@ extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeKey(JNIE
     std::lock_guard<std::mutex> lock(s_SeenLock);
     snprintf(s_Seen.Key, sizeof(s_Seen.Key), "%s", p);
     env->ReleaseStringUTFChars(s, p);
+}
+static std::atomic<int> s_nBack;            // the buttons on the back that are down, X_M1 | X_M2 (M-P7-18)
+extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeBack(JNIEnv*, jclass, jint nWhich, jboolean bDown)
+{
+    int n = nWhich ? X_M2 : X_M1;
+    if (bDown)
+    {
+        s_nBack |= n;
+        s_nPadTime = SDL_GetTicks() | 1;
+    }
+    else
+        s_nBack &= ~n;
 }
 extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeLog(JNIEnv* env, jclass, jstring s)
 {
@@ -163,6 +175,9 @@ static bool ReadPad(XPad* p)
         { SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, X_RB }, { SDL_CONTROLLER_BUTTON_DPAD_UP, X_UP },
         { SDL_CONTROLLER_BUTTON_DPAD_DOWN, X_DOWN }, { SDL_CONTROLLER_BUTTON_DPAD_LEFT, X_LEFT },
         { SDL_CONTROLLER_BUTTON_DPAD_RIGHT, X_RIGHT },
+        // (a pad's own paddles, where SDL knows them: the left hand's, the right's)
+        { SDL_CONTROLLER_BUTTON_PADDLE2, X_M1 }, { SDL_CONTROLLER_BUTTON_PADDLE4, X_M1 },
+        { SDL_CONTROLLER_BUTTON_PADDLE1, X_M2 }, { SDL_CONTROLLER_BUTTON_PADDLE3, X_M2 },
     };
     memset(p, 0, sizeof(*p));
     if (s_Pads.empty())
@@ -190,6 +205,7 @@ static bool ReadPad(XPad* p)
     p->bLT = (BYTE)(Axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) >> 7);
     p->bRT = (BYTE)(Axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) >> 7);
 #ifdef __ANDROID__
+    p->wButtons |= (WORD)s_nBack;
     {
         std::lock_guard<std::mutex> lock(s_AxesLock);
         auto S = [](float f) { return (SHORT)((f < -1 ? -1 : f > 1 ? 1 : f) * 32767); };

@@ -60,6 +60,8 @@ enum
 	P7PAD_RIGHT_THUMB		= 0x0080,
 	P7PAD_LEFT_SHOULDER		= 0x0100,
 	P7PAD_RIGHT_SHOULDER	= 0x0200,
+	P7PAD_M1				= 0x0400,	// M-P7-18: on the back, left and right (none of XInput's)
+	P7PAD_M2				= 0x0800,
 	P7PAD_A					= 0x1000,
 	P7PAD_B					= 0x2000,
 	P7PAD_X					= 0x4000,

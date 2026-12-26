@@ -69,6 +69,7 @@ public class NolfActivity extends SDLActivity {
     private static native void nativeSticks(float lx, float ly, float rx, float ry, float lt, float rt);
     private static native void nativeLog(String s);
     private static native void nativeKey(String s);
+    private static native void nativeBack(int which, boolean down);
 
     private Sticks sticks;
     private final Set<String> told = new HashSet<>();
@@ -126,6 +127,12 @@ public class NolfActivity extends SDLActivity {
                 padUsed = true;
                 rumble.used(d);
             }
+        }
+        // the two buttons on a handheld's back (M-P7-18), from whatever they
+        // are part of: SDL's controllers have no place for them
+        if (!drop && (k == KeyEvent.KEYCODE_BUTTON_C || k == KeyEvent.KEYCODE_BUTTON_Z)) {
+            nativeBack(k == KeyEvent.KEYCODE_BUTTON_C ? 0 : 1, e.getAction() == KeyEvent.ACTION_DOWN);
+            return true;
         }
         return drop || super.dispatchKeyEvent(e);
     }
@@ -252,6 +259,8 @@ public class NolfActivity extends SDLActivity {
         if (gyro != null)
             gyro.stop();
         rumble.stop();
+        nativeBack(0, false);
+        nativeBack(1, false);
         taken.clear();
         if (over != null)
             over.leave();

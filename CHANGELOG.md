@@ -20,6 +20,8 @@ Since the first public release:
   the right edge opens it over the game, and closes it; the game goes a little
   slower behind it in single player. (M-P5-30) Once a controller has
   been used, a touch no longer brings up the touch controls.
+- **The buttons on a handheld's back** (AYN Odin: M1 and M2) can have any action,
+  in Options > Controls. At first: third person, and its shoulders. (M-P7-18)
 - **Keys for third person**: First / third person (B) and Swap shoulder (Z), in
   Options > Controls. On a controller, hold the D-pad up, or left. The view is
   remembered. Restore defaults keeps the controller's buttons and the newer

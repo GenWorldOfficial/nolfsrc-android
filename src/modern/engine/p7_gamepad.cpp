@@ -98,18 +98,20 @@ namespace
 		{ "D-Pad Right",		&GUID_Button,	P7_BUTTON,	13,	DIJOFS_BUTTON(13),	0, 0 },
 		{ "Left Trigger",		&GUID_Button,	P7_BUTTON,	14,	DIJOFS_BUTTON(14),	0, 0 },
 		{ "Right Trigger",		&GUID_Button,	P7_BUTTON,	15,	DIJOFS_BUTTON(15),	0, 0 },
+		{ "M1 Button",			&GUID_Button,	P7_BUTTON,	16,	DIJOFS_BUTTON(16),	0, 0 },	// M-P7-18
+		{ "M2 Button",			&GUID_Button,	P7_BUTTON,	17,	DIJOFS_BUTTON(17),	0, 0 },
 	};
 
 	enum
 	{
 		P7_OBJECTS	= sizeof(s_Objects) / sizeof(s_Objects[0]),
 		P7_AXES		= 6,
-		P7_BUTTONS	= 16,
+		P7_BUTTONS	= 18,
 		P7_BUFFER	= 256				// the most events a buffer holds
 	};
 
 	// The button each XInput bit is, in s_Objects' order from 6.
-	const WORD s_ButtonBits[P7_BUTTONS - 2] =
+	const WORD s_ButtonBits[14] =
 	{
 		P7PAD_A, P7PAD_B, P7PAD_X, P7PAD_Y, P7PAD_LEFT_SHOULDER, P7PAD_RIGHT_SHOULDER, P7PAD_BACK, P7PAD_START,
 		P7PAD_LEFT_THUMB, P7PAD_RIGHT_THUMB, P7PAD_DPAD_UP, P7PAD_DPAD_DOWN, P7PAD_DPAD_LEFT, P7PAD_DPAD_RIGHT
@@ -151,11 +153,13 @@ namespace
 		pValues[4] = ScaleThumb(pad.sThumbRY, TRUE);
 		pValues[5] = ((LONG)pad.bRightTrigger * 1000) / 255;
 
-		for (i = 0; i < P7_BUTTONS - 2; i++)
+		for (i = 0; i < 14; i++)
 			pValues[P7_AXES + i] = (pad.wButtons & s_ButtonBits[i]) ? 0x80 : 0;
 
 		pValues[P7_AXES + 14] = pad.bLeftTrigger > P7PAD_TRIGGER_THRESHOLD ? 0x80 : 0;
 		pValues[P7_AXES + 15] = pad.bRightTrigger > P7PAD_TRIGGER_THRESHOLD ? 0x80 : 0;
+		pValues[P7_AXES + 16] = (pad.wButtons & P7PAD_M1) ? 0x80 : 0;
+		pValues[P7_AXES + 17] = (pad.wButtons & P7PAD_M2) ? 0x80 : 0;
 	}
 
 	// The object a property header names, or -1.

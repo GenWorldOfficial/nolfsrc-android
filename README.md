@@ -119,8 +119,8 @@ Debian 12 and up).
 | **Bullet time** | D-pad right | V |
 | **Kick** | Reload's button, with a full weapon | R, with a full weapon |
 | Other ammunition, holster, light | D-pad up, down, left | Ctrl, H, L |
-| **First / third person** | hold D-pad up | B |
-| **Swap shoulder** (third person) | hold D-pad left | Z |
+| **First / third person** | M1 on the back, or hold D-pad up | B |
+| **Swap shoulder** (third person) | M2 on the back, or hold D-pad left | Z |
 | Objectives, menu | Back, Start | O, Esc |
 | Quick save, quick load | | F6, F9 |
 
@@ -129,6 +129,8 @@ keys you had.
 
 - **Touch:** put a finger on the screen and the touch controls appear. A controller's
   button puts them away.
+- **Back buttons (AYN Odin):** M1 and M2 take any action, in Options > Controls. In the
+  Odin's own settings leave both on Default: otherwise they press another button.
 - **Gyro (Android):** turning the device aims, always, beside the right stick. Speed and
   an off switch are in Options > Controls > Controller.
 - **Rumble:** shots, hits, the kick, reloads and jumps. Strength, or off, is in Options >

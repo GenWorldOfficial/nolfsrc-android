@@ -264,6 +264,22 @@ namespace
 	const DWORD	c_dwHold = 350;				// milliseconds
 	bool		s_bTapping;
 
+	// M-P7-18: whether a button of the controller has it, or (pTrigger) whether
+	// that one is bound to anything
+	bool PadHas(const char* pAction, const char* pTrigger = LTNULL)
+	{
+		DeviceBinding* pFirst = g_pLTClient->GetDeviceBindings(DEVICETYPE_JOYSTICK);
+		bool bHas = false;
+
+		for (DeviceBinding* p = pFirst; p; p = p->pNext)
+			for (GameAction* pHas = p->pActionHead; pHas; pHas = pHas->pNext)
+				if ((pAction && !_stricmp(pHas->strActionName, pAction)) || (pTrigger && !_stricmp(p->strTriggerName, pTrigger)))
+					bHas = true;
+		if (pFirst)
+			g_pLTClient->FreeDeviceBindings(pFirst);
+		return bHas;
+	}
+
 	void Command(int nCommand)
 	{
 		IClientShell* pShell = g_pGameClientShell;
@@ -314,6 +330,9 @@ bool P7Pad_Hold(int nCommand, bool bOn)
 				(h.nHeld == COMMAND_ID_SHOULDER && !P5Third_On()) ||
 				!P7PadRead_Available() || !P7PadRead_State(&pad) || !(pad.wButtons & h.wButton))
 				return false;
+			// (nor where there are buttons on the back, and one has it)
+			if (GetConsoleInt("BackButtons", 0) && PadHas(CommandName(h.nHeld)))
+				return false;
 			h.bDown = true;
 			h.bDone = false;
 			h.dwSince = GetTickCount();
@@ -357,7 +376,8 @@ void P7Pad_ApplyDefaultBindings()
 		{ "B Button", "Duck" }, { "X Button", "Activate" }, { "Y Button", "Reload" },
 		{ "Right Bumper", "NextWeapon" }, { "Left Bumper", "PrevWeapon" }, { "Back", "Mission" },
 		{ "Left Stick Click", "LeanLeft" }, { "Right Stick Click", "LeanRight" }, { "D-Pad Up", "NextAmmo" },
-		{ "D-Pad Down", "HolsterWeapon" }, { "D-Pad Left", "FlashLight" }, { "D-Pad Right", "BulletTime" }
+		{ "D-Pad Down", "HolsterWeapon" }, { "D-Pad Left", "FlashLight" }, { "D-Pad Right", "BulletTime" },
+		{ "M1 Button", "ThirdPersonView" }, { "M2 Button", "SwapShoulder" }		// M-P7-18
 	};
 	int i;
 
@@ -514,6 +534,17 @@ static void P7Pad_FirstUse()
 
 	if (!bBound)
 		P7Pad_ApplyDefaultBindings();
+
+	// M-P7-18: a config from before the back's buttons: once, where neither
+	// they nor what they would do are bound
+	if (!GetConsoleInt("BackButtonsBound", 0))
+	{
+		if (!PadHas("ThirdPersonView", "M1 Button"))
+			g_pLTClient->RunConsoleString("rangebind \"##gamepad\" \"M1 Button\" 0.000000 0.000000 \"ThirdPersonView\"");
+		if (!PadHas("SwapShoulder", "M2 Button"))
+			g_pLTClient->RunConsoleString("rangebind \"##gamepad\" \"M2 Button\" 0.000000 0.000000 \"SwapShoulder\"");
+		WriteConsoleInt("BackButtonsBound", 1);
+	}
 }
 #endif
 
@@ -544,6 +575,10 @@ void P7Pad_Update(float fFrameTime)
 
 	wPressed       = s_Pad.wButtons & ~s_wPrevButtons;
 	s_wPrevButtons = s_Pad.wButtons;
+#ifdef NOLF_NATIVE
+	if ((wPressed & (P7PAD_M1 | P7PAD_M2)) && !GetConsoleInt("BackButtons", 0))
+		WriteConsoleInt("BackButtons", 1);		// this one has them
+#endif
 
 	if (InPlay())
 	{
