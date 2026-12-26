@@ -164,6 +164,7 @@ class CPlayerObj : public CCharacter
 
 		// M-P6-18 (p6_tactical.cpp): how he holds himself; and his rounds
 		uint8   m_nP6Body;
+		uint8   m_nP6Head;			// (which way he lies: a 256th of a circle)
 		int8    m_nP6Lean, m_nP6Pitch;
 		int     m_nP6Wins;
 		LTFLOAT m_fP6Died;

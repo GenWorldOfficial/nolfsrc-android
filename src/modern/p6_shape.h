@@ -19,6 +19,7 @@ struct P6Shape
 	float    fLean;			// -1..1, to the right
 	int      nStance;		// P5Stance
 	bool     bDucks;
+	float    fHead;			// lying: the way from his feet to his head
 };
 
 namespace P6ShapeImpl
@@ -76,7 +77,9 @@ inline float P6Shape_Meets(const P6Shape& s, const LTVector& vFrom, const LTVect
 		return -1.0f;
 
 	const float (*p)[3] = (const float (*)[3])&Of(s);
-	float  a[NUM][3], fSin = (float)sin(s.fYaw), fCos = (float)cos(s.fYaw);
+	// (a slide is feet first, whatever he looks at)
+	float  fYaw = s.nStance == 2 ? s.fHead + 3.14159265f : s.fYaw;
+	float  a[NUM][3], fSin = (float)sin(fYaw), fCos = (float)cos(fYaw);
 	LTVector v[NUM];
 	int    i;
 
@@ -105,6 +108,28 @@ inline float P6Shape_Meets(const P6Shape& s, const LTVector& vFrom, const LTVect
 		float fLean = i == HIPS ? 11.0f : i == NECK || i == HAND ? 18.0f : i == HEAD ? 20.0f : i == KNEEL || i == KNEER ? 6.0f : 0.0f;
 		float x = a[i][0] + (s.nStance ? 0.0f : fLean * s.fLean);
 		v[i] = s.vPos + LTVector(x * fCos + a[i][2] * fSin, a[i][1], a[i][2] * fCos - x * fSin);
+	}
+
+	// who lies does so one way, and is turned over to what he looks at
+	if (s.nStance == 1 || s.nStance == 3)
+	{
+		LTVector vHead((float)sin(s.fHead), 0, (float)cos(s.fHead)), vLooks(fSin, 0, fCos), vUp(0, 1, 0);
+		float    fTo = vHead.Dot(vLooks), fBack = 0.5f - 0.5f * fTo;
+		LTVector vChest = vLooks - vHead * fTo - vUp * fTo;
+		LTVector vAcross(vHead.y * vChest.z - vHead.z * vChest.y, vHead.z * vChest.x - vHead.x * vChest.z, vHead.x * vChest.y - vHead.y * vChest.x);
+		LTVector vHips = s.vPos - vHead * 20.0f - vUp * 5.0f;
+
+		v[HIPS]  = vHips;
+		v[NECK]  = s.vPos + vHead * 2.0f - vUp * (2.0f - 4.0f * fBack);
+		v[HEAD]  = s.vPos + vHead * 8.0f + vUp * 8.0f;
+		v[HAND]  = v[NECK] + (vLooks * (float)cos(s.fPitch) - vUp * (float)sin(s.fPitch)) * 26.0f;
+		v[KNEEL] = vHips - vHead * 21.0f - vAcross * 7.0f + vChest * 3.0f;
+		v[KNEER] = vHips - vHead * (21.0f - 5.0f * fBack) + vAcross * 7.0f + vChest * (3.0f + 9.0f * fBack);
+		v[FOOTL] = vHips - vHead * 45.0f - vAcross * 6.0f;
+		v[FOOTR] = vHips - vHead * (45.0f - 13.0f * fBack) + vAcross * 6.0f;
+		for (i = 0; i < NUM; i++)
+			if (v[i].y < s.vPos.y - 10.0f)
+				v[i].y = s.vPos.y - 10.0f;
 	}
 
 	struct Stick { int a, b; float r; P6Part ePart; };

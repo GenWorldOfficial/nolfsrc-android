@@ -304,6 +304,7 @@ CPlayerObj::CPlayerObj() : CCharacter()
 	m_nP5Stance = 0;
 	m_nP6Body = 0;
 	m_nP6Lean = m_nP6Pitch = 0;
+	m_nP6Head = 0;
 	m_nP6Wins = 0;
 	m_fP6Died = 0.0f;
 	m_fP6Kick = -9.0f;
@@ -4747,7 +4748,9 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 			uint8 nFlags = g_pLTServer->ReadFromMessageByte(hRead);
 			int8  nLean = (int8)g_pLTServer->ReadFromMessageByte(hRead);
 
-			P6Tac_Body(this, nFlags, nLean);
+			uint8 nHead = g_pLTServer->ReadFromMessageByte(hRead);
+
+			P6Tac_Body(this, nFlags, nLean, nHead);
 		}
 		break;
 #endif

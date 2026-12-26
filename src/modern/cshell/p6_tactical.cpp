@@ -32,6 +32,7 @@ namespace
 	int      s_nMode;
 	uint8    s_nSent;
 	int8     s_nLean;
+	uint8    s_nHead;
 	float    s_fSince;
 	int      s_nWatched;			// which of those who live
 	LTVector s_vAt;
@@ -76,14 +77,15 @@ bool P6Tac_Moves()
 bool P6Tac_Watches() { return P6Tac_On() && g_pGameClientShell->GetPlayerState() == PS_GHOST; }
 void P6Tac_NextOne() { s_nWatched++; }
 
-void P6Tac_Send(int nWay, bool bRun, float fLean, float fTime)
+void P6Tac_Send(int nWay, bool bRun, float fLean, float fHead, float fTime)
 {
 	uint8 n = (uint8)((int)P5Stance_Is() | (nWay & 3) << 2 | (bRun ? P6BODY_RUN : 0));
 	int8  nLean = (int8)(fLean * 100.0f);
 	int   nMoved = nLean > s_nLean ? nLean - s_nLean : s_nLean - nLean;
+	uint8 nHead = P6BODY_STANCE(n) ? (uint8)(int)floor(fHead * (256.0f / MATH_CIRCLE) + 0.5f) : s_nHead;
 
 	s_fSince += fTime;
-	if (n == s_nSent && (nMoved == 0 || (nMoved < 12 && nLean != 0 && nLean != 100 && nLean != -100)))
+	if (n == s_nSent && nHead == s_nHead && (nMoved == 0 || (nMoved < 12 && nLean != 0 && nLean != 100 && nLean != -100)))
 		return;
 	if (P6BODY_STANCE(n) == P6BODY_STANCE(s_nSent) && s_fSince < 0.06f)
 		return;
@@ -92,9 +94,11 @@ void P6Tac_Send(int nWay, bool bRun, float fLean, float fTime)
 	g_pLTClient->WriteToMessageByte(hMessage, CP_BODY);
 	g_pLTClient->WriteToMessageByte(hMessage, n);
 	g_pLTClient->WriteToMessageByte(hMessage, (uint8)nLean);
+	g_pLTClient->WriteToMessageByte(hMessage, nHead);
 	g_pLTClient->EndMessage(hMessage);
 	s_nSent = n;
 	s_nLean = nLean;
+	s_nHead = nHead;
 	s_fSince = 0.0f;
 }
 

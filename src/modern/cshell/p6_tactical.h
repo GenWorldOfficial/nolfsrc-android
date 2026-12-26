@@ -17,7 +17,7 @@ bool P6Tac_Moves();								// a game with prone, slide, dive, leaning, the kick
 bool P6Tac_Watches();							// the player is dead, and looks on
 void P6Tac_NextOne();							// ..at another one
 void P6Tac_Watch(HLOCALOBJ hCamera);			// the camera there, before it draws
-void P6Tac_Send(int nWay, bool bRun, float fLean, float fTime);	// how the player holds himself, when it changes
+void P6Tac_Send(int nWay, bool bRun, float fLean, float fHead, float fTime);	// how the player holds himself, when it changes
 void P6Tac_Hosted(int nChoice, NetGame* pGame);	// the levels and kinds of a game that is hosted
 
 #endif

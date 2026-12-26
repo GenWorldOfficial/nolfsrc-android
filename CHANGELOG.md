@@ -26,8 +26,10 @@ Since the first public release:
   been used, a touch no longer brings up the touch controls.
 - **Prone, slide and dive**: Duck twice, or the Prone key (P), to lie down and
   crawl, low enough to get under things and out of sight; Duck at a run to
-  slide; Duck in the air of a running jump, or Prone at a run, to dive. In
-  single player. (M-P5-36)
+  slide; Duck in the air of a running jump, or Prone at a run, to dive, in any
+  direction. She lands on her belly, a side or her back, and stays that way as
+  you look around: she rolls over instead. In single player and tactical
+  multiplayer. (M-P5-36, M-P5-37)
 - **The buttons on a handheld's back** (AYN Odin: M1 and M2) can have any action,
   in Options > Controls. At first: third person, and its shoulders. (M-P7-18)
 - **Keys for third person**: First / third person (B) and Swap shoulder (Z), in

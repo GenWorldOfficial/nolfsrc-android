@@ -260,7 +260,7 @@ enum HitLocation
 // M-P6-15: the native port has no cshell.dll to compare.  Where the original
 // sends its file's CRC, this says plainly what it is, the same on Android,
 // Windows and Linux.  A new number whenever what goes over the network changes.
-#define P6_NATIVE_SHELL	0x4E4C4632		// "NLF2": M-P6-18's messages
+#define P6_NATIVE_SHELL	0x4E4C4633		// "NLF3": M-P6-18's messages
 #endif
 
 inline void P6_MaskPassword(char* pBuf, int nLen, uint32 nMask)

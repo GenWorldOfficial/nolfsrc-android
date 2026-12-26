@@ -14,7 +14,12 @@
 //           and then crouched, or up again if Duck was let go.
 //
 //           Dive: Duck in the air of a jump at a run, or the Prone control at
-//           a run.  Head first, and prone where she lands.
+//           a run.  Head first, whichever way she runs, and prone where she
+//           lands.
+//
+//           Down there she lies one way, whichever way she looks (M-P5-37):
+//           on her belly, a side or her back, as what she looks at is before
+//           her head, beside her or past her feet.  Crawling turns her.
 //
 //           The server is asked for the crouching animations meanwhile, and
 //           told how low she is (plat_Stance).  What is seen of her is posed
@@ -64,6 +69,7 @@ namespace
 	bool     s_bEatJump;					// Jump got her up, and is still held
 	bool     s_bLook;						// a level begins: is there room to stand?
 	bool     s_bLanded;
+	bool     s_bStay;						// ..and lies as she fell, until the player lets go of where he went
 	LTVector s_vWay;						// of the slide or the dive
 	float    s_fFast;
 	float    s_fHeld;						// seconds it has got nowhere
@@ -75,6 +81,7 @@ namespace
 	float    s_fEyeTime;
 	float    s_aShare[P5ST_DIVE + 1];
 	float    s_fCrawl;
+	float    s_fHead;						// from her feet to her head: an angle in the world
 
 	float Var(VarTrack& vt, float f) { return vt.IsInitted() ? vt.GetFloat() : f; }
 	float Near(float f, float fTo, float fRate, float fTime) { return fTo + (f - fTo) * (float)exp(-fRate * fTime); }
@@ -134,8 +141,17 @@ namespace
 		return true;
 	}
 
+	float Turn(float a)
+	{
+		while (a > MATH_PI)	 a -= MATH_CIRCLE;
+		while (a < -MATH_PI) a += MATH_CIRCLE;
+		return a;
+	}
+
 	void Be(P5Stance e)
 	{
+		if (s_eIs == P5ST_NONE && e != P5ST_NONE)
+			s_fHead = g_pGameClientShell->GetYaw();
 		if (e != s_eIs)
 			s_fSince = 0.0f;
 		s_eIs = e;
@@ -176,8 +192,8 @@ namespace
 		return false;
 	}
 
-	// How she goes: along the ground, if at a run the way she looks.
-	bool Running(LTVector* pWay, float* pFast)
+	// How she goes along the ground, if at a run; and if bAhead the way she looks.
+	bool Running(LTVector* pWay, float* pFast, bool bAhead)
 	{
 		LTVector v = Mover()->GetVelocity();
 		float    fYaw = g_pGameClientShell->GetYaw(), f;
@@ -188,7 +204,7 @@ namespace
 			return false;
 		*pWay = v * (1.0f / f);
 		*pFast = f;
-		return pWay->x * (float)sin(fYaw) + pWay->z * (float)cos(fYaw) > 0.35f;
+		return !bAhead || pWay->x * (float)sin(fYaw) + pWay->z * (float)cos(fYaw) > 0.35f;
 	}
 
 	void Lie()
@@ -201,10 +217,11 @@ namespace
 	{
 		CMoveMgr* pMove = Mover();
 
-		if (Var(s_vtDive, 1.0f) == 0.0f || !Running(&s_vWay, &s_fFast))
+		if (Var(s_vtDive, 1.0f) == 0.0f || !Running(&s_vWay, &s_fFast, false))
 			return false;
 		bool bGround = pMove->CanDoFootstep() != LTFALSE;
 		Be(P5ST_DIVE);
+		s_fHead = (float)atan2(s_vWay.x, s_vWay.z);
 		s_bLanded = false;
 		s_fFast = (s_fFast < 300.0f ? 300.0f : s_fFast) * 1.12f;
 		if (s_fFast > 360.0f)
@@ -216,9 +233,10 @@ namespace
 
 	bool Slide()
 	{
-		if (Var(s_vtSlide, 1.0f) == 0.0f || !Mover()->CanDoFootstep() || !Running(&s_vWay, &s_fFast))
+		if (Var(s_vtSlide, 1.0f) == 0.0f || !Mover()->CanDoFootstep() || !Running(&s_vWay, &s_fFast, true))
 			return false;
 		Be(P5ST_SLIDE);
+		s_fHead = (float)atan2(-s_vWay.x, -s_vWay.z);		// (feet first)
 		s_fFast = (s_fFast < 280.0f ? 280.0f : s_fFast) * 1.25f;
 		if (s_fFast > 370.0f)
 			s_fFast = 370.0f;
@@ -280,7 +298,7 @@ void P5Stance_Reset()
 {
 	s_eIs = P5ST_NONE;
 	s_fSince = s_fHeld = s_fBack = 0.0f;
-	s_bPressed = s_bThenProne = s_bEatJump = s_bEye = false;
+	s_bPressed = s_bThenProne = s_bEatJump = s_bEye = s_bStay = false;
 	s_bLook = true;
 	for (int i = 0; i <= P5ST_DIVE; i++)
 		s_aShare[i] = 0.0f;
@@ -291,6 +309,7 @@ P5Stance P5Stance_Is()	{ return s_eIs; }
 bool     P5Stance_Low()	{ return s_eIs != P5ST_NONE; }
 float    P5Stance_Dims() { return s_eIs == P5ST_NONE ? 0.0f : c_fLow; }
 float    P5Stance_Crawl() { return s_fCrawl; }
+float    P5Stance_Head() { return s_fHead; }
 
 float P5Stance_Share(P5Stance e)
 {
@@ -347,9 +366,21 @@ void P5Stance_MoveFlags(uint32* pdwFlags)
 	}
 	if (s_eIs == P5ST_NONE)
 		return;
+	if (s_bStay)
+	{
+		const uint32 c_dwWays = BC_CFLG_FORWARD | BC_CFLG_REVERSE | BC_CFLG_STRAFE_RIGHT | BC_CFLG_STRAFE_LEFT;
+		float fTo = (float)cos(s_fHead - g_pGameClientShell->GetYaw());
+		// (straight on she may go on, and on her back away: neither turns her)
+		if (s_eIs != P5ST_PRONE || !(*pdwFlags & c_dwWays) || fTo > 0.8f || (fTo < -0.8f && (*pdwFlags & BC_CFLG_REVERSE)))
+			s_bStay = false;
+		else
+			*pdwFlags &= ~(c_dwWays | BC_CFLG_MOVING);
+	}
 	*pdwFlags |= BC_CFLG_DUCK;
 	*pdwFlags &= ~(BC_CFLG_JUMP | BC_CFLG_RUN);
 }
+
+bool P5Stance_Stays() { return s_bStay; }
 
 float P5Stance_Speed() { return s_eIs == P5ST_PRONE ? 0.42f * Var(s_vtCrawl, 1.0f) : 1.0f; }
 
@@ -357,7 +388,8 @@ void P5Stance_Shares(float* pShare, P5Stance eStance, float fTime)
 {
 	for (int i = P5ST_PRONE; i <= P5ST_DIVE; i++)
 	{
-		float fRate = i == P5ST_PRONE ? 3.6f : 5.5f, fTo = i == eStance ? 1.0f : 0.0f;
+		// (from one to another as fast as that comes: she is not to rise between)
+		float fRate = (eStance != P5ST_NONE ? (int)eStance : i) == P5ST_PRONE ? 3.6f : 5.5f, fTo = i == eStance ? 1.0f : 0.0f;
 		pShare[i] = pShare[i] < fTo ? pShare[i] + fRate * fTime : pShare[i] - fRate * fTime;
 		if ((fTo > 0.0f) == (pShare[i] > fTo) || pShare[i] < 0.0f)
 			pShare[i] = fTo;
@@ -402,6 +434,17 @@ void P5Stance_Move(CMoveMgr* pMove, float fTime)
 		{
 			float fYaw = g_pGameClientShell->GetYaw();
 			bool  bBack = vWent.x * (float)sin(fYaw) + vWent.z * (float)cos(fYaw) < -0.01f;
+
+			// she crawls where she looks; or on her back, away from it
+			if (fWent > 10.0f)
+			{
+				float fFrom = Turn(fYaw - s_fHead);
+				float fTo = Turn((bBack && (float)fabs(fFrom) > 1.4f ? fYaw + MATH_PI : fYaw) - s_fHead);
+				float fMost = 4.2f * fTime;
+				fTo *= 1.0f - (float)exp(-7.0f * fTime);
+				s_fHead = Turn(s_fHead + (fTo > fMost ? fMost : fTo < -fMost ? -fMost : fTo));
+			}
+			bBack = vWent.x * (float)sin(s_fHead) + vWent.z * (float)cos(s_fHead) < -0.01f;
 			s_fCrawl += (bBack ? -1.0f : 1.0f) * fWent * fTime * 0.105f;
 		}
 		return;
@@ -442,6 +485,7 @@ void P5Stance_Move(CMoveMgr* pMove, float fTime)
 			if (f >= 1.0f || s_fHeld > 0.09f)
 			{
 				Lie();
+				s_bStay = true;
 				return;
 			}
 			fFast *= 0.62f * (1.0f - f);
@@ -488,6 +532,11 @@ void P5Stance_AdjustCamera(LTVector& vEye)
 	vEye.y = fFloor + s_fEye;
 }
 
-float P5Stance_Roll() { return P5Stance_Share(P5ST_SLIDE) * -0.07f; }
+// (in first person, over to the side she dives to)
+float P5Stance_Roll()
+{
+	float f = g_pGameClientShell ? (float)sin(s_fHead - g_pGameClientShell->GetYaw()) : 0.0f;
+	return P5Stance_Share(P5ST_SLIDE) * -0.07f - P5Stance_Share(P5ST_DIVE) * 0.16f * f;
+}
 
 #endif // NOLF_NATIVE

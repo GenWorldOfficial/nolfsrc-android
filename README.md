@@ -165,7 +165,8 @@ keys you had.
   ragdolls: shots, explosions and your feet still move them.
 - **Leaning** around corners, as in Rainbow Six Siege.
 - **Prone, slide and dive.** Lying down she fits under things, and is hard to see and to hit.
-  Duck crouches from there, jump stands up.
+  Duck crouches from there, jump stands up. Dive any way you run: backwards she lands on her
+  back, and aiming elsewhere from there rolls her over, not around.
 - **Tactical multiplayer:** Multiplayer > Host tactical game. Third person for everybody, with
   leaning, prone, slide, dive and the kick. Deathmatch, H.A.R.M. vs. UNITY, and two modes by
   rounds, with one life each: Last One Standing and Team Elimination.

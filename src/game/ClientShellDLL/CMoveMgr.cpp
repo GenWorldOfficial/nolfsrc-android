@@ -1322,6 +1322,9 @@ void CMoveMgr::UpdateNormalMotion()
 		// (GetMaxVelMag).  Up and down in liquid are the buttons' still.
 		float fPadRight, fPadForward;
 		bool bPadMove = P7Pad_GetMove(&fPadRight, &fPadForward);
+#ifdef NOLF_NATIVE
+		if (P5Stance_Stays()) bPadMove = false;		// M-P5-37
+#endif
 
 		if (bPadMove)
 		{

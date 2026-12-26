@@ -210,6 +210,7 @@ namespace
 			g_pLTServer->WriteToMessageByte(hMessage, (uint8)(apAll[i]->m_nP6Body | (Now() - apAll[i]->m_fP6Kick < 0.35f ? P6BODY_KICK : 0)));
 			g_pLTServer->WriteToMessageByte(hMessage, (uint8)apAll[i]->m_nP6Lean);
 			g_pLTServer->WriteToMessageByte(hMessage, (uint8)apAll[i]->m_nP6Pitch);
+			g_pLTServer->WriteToMessageByte(hMessage, apAll[i]->m_nP6Head);
 		}
 		// (the client counts for itself, but knows no rounds)
 		g_pLTServer->WriteToMessageByte(hMessage, (uint8)s_aWins[TEAM_1]);
@@ -236,12 +237,13 @@ void P6Tac_Level(int nMode, int nRounds, int nRoundTime)
 }
 
 // What a client says of himself.
-bool P6Tac_Body(CPlayerObj* pPlayer, uint8 nFlags, int8 nLean)
+bool P6Tac_Body(CPlayerObj* pPlayer, uint8 nFlags, int8 nLean, uint8 nHead)
 {
 	if (!pPlayer || !P6Tac_On())
 		return false;
 	pPlayer->m_nP6Body = nFlags & 31;
 	pPlayer->m_nP6Lean = nLean < -100 ? -100 : nLean > 100 ? 100 : nLean;
+	pPlayer->m_nP6Head = nHead;
 	return true;
 }
 
@@ -295,6 +297,7 @@ CPlayerObj* P6Tac_Shot(HOBJECT hBy, const LTVector& vFrom, const LTVector& vTo, 
 		s.fPitch  = p->m_nP6Pitch * 0.1f;
 		s.fLean   = p->m_nP6Lean * 0.01f;
 		s.nStance = P6BODY_STANCE(p->m_nP6Body);
+		s.fHead   = p->m_nP6Head * (MATH_CIRCLE / 256.0f);
 		s.bDucks  = vDims.y < 45.0f;
 
 		float f = P6Shape_Meets(s, vFrom, vDir, fLen, fMore, &nPart);
