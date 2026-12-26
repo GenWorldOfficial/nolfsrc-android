@@ -159,6 +159,17 @@ static LTBOOL ActivateFilterFn(HOBJECT hObj, void *pUserData)
 	return LTTRUE;
 }
 
+#ifdef NOLF_NATIVE
+// M-P5-34 (native/plat/nolfplat_system.cpp)
+extern "C" int plat_ThirdLegsAre();
+static int GetThirdLegs(int* pRun)
+{
+	int n = plat_ThirdLegsAre();
+	if (pRun) *pRun = n >> 4;
+	return n & 15;
+}
+#endif
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CPlayerObj::CPlayerObj
@@ -1403,6 +1414,20 @@ void CPlayerObj::UpdateCommands()
 			m_Animator.SetDirection(CAnimatorPlayer::eStrafeLeft);
 		}
 	}
+
+#ifdef NOLF_NATIVE
+	// M-P5-34: over the shoulder the client says how her legs go, and turns
+	// them itself
+	{
+		int nRun = 0, nWay = GetThirdLegs(&nRun);
+		if (nWay && m_nMotionStatus == MS_NONE && !bSwimming)
+		{
+			m_Animator.SetDirection(nWay == 2 ? CAnimatorPlayer::eForward : nWay == 3 ? CAnimatorPlayer::eBackward : CAnimatorPlayer::eNone);
+			if (!g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) && !m_bForceDuck)
+				m_Animator.SetMovement(nRun ? CAnimatorPlayer::eRunning : CAnimatorPlayer::eWalking);
+		}
+	}
+#endif
 
 	if ( m_bBodyOnLadder )
 	{
@@ -3856,6 +3881,9 @@ LTBOOL CPlayerObj::ClientUpdate(HMESSAGEREAD hMessage)
 				LTFLOAT fPitch = ((LTFLOAT)(int8)g_pLTServer->ReadFromMessageByte(hMessage))/10.0f;
 				//g_pLTServer->CPrint("Server pitch = %f", fPitch);
 				fPitch = (1.0f + fPitch/(MATH_PI/2.0f))/2.0f;
+#ifdef NOLF_NATIVE
+				if (GetThirdLegs(LTNULL)) fPitch = 0.5f;	// M-P5-34: the client bends her
+#endif
 
 				if ( fPitch < 0.01f )
 				{
@@ -4496,7 +4524,11 @@ void CPlayerObj::HandleWeaponFireMessage(HMESSAGEREAD hRead)
 
 	// If we're in 3rd person view, use the hand held weapon fire pos.
 
+#ifdef NOLF_NATIVE
+	if (m_b3rdPersonView && g_pGameServerShell->GetGameType() != SINGLE)	// M-P5-34: from her eyes, to what the reticle is on
+#else
 	if (m_b3rdPersonView)
+#endif
 	{
 		fireInfo.vFirePos  = HandHeldWeaponFirePos(pWeapon);
 		fireInfo.vFlashPos = fireInfo.vFirePos;

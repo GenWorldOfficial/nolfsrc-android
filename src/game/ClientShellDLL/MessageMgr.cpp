@@ -928,6 +928,14 @@ LTBOOL CCheatMgr::Check( char *pzText )
 
 	// copy their text
 	strncpy(buf, pzText, sizeof(buf)-1);
+#ifdef NOLF_NATIVE
+	// M-P5-34: in capitals too; and none is this long
+	if (strlen(pzText) >= sizeof(buf) - 1)
+		return LTFALSE;
+	for (char* pc = buf; *pc; pc++)
+		if (*pc >= 'A' && *pc <= 'Z')
+			*pc += 'a' - 'A';
+#endif
 
 	// It should start with "MP"
 	if ( strncmp(buf, "mp", 2) != 0 )

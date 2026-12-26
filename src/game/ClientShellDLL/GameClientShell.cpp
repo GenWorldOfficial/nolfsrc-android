@@ -66,6 +66,7 @@
 #include "cshell/p7_panel.h"
 #include "cshell/p5_lean.h"
 #include "cshell/p5_kick.h"
+#include "cshell/p5_third.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
@@ -1730,6 +1731,9 @@ void CGameClientShell::Update()
 
 	// M-P5-20: leaning around corners
 	P5Lean_Update(m_fFrameTime);
+#ifdef NOLF_NATIVE
+	P5Third_Update(m_fFrameTime);	// M-P5-34
+#endif
 
 	// M-P5-21: bullet time
 	P5Bullet_Update();
@@ -2528,6 +2532,9 @@ void CGameClientShell::SetExternalCamera(LTBOOL bExternal)
 		m_PlayerCamera.GoChaseMode();
 		m_PlayerCamera.CameraUpdate(0.0f);
 
+#ifdef NOLF_NATIVE
+		if (!P5Third_Wanted())	// M-P5-34: it has one
+#endif
         m_InterfaceMgr.EnableCrosshair(LTFALSE); // Disable cross hair in 3rd person...
 	}
 	else if (!bExternal && !m_PlayerCamera.IsFirstPerson()) // Go Internal
@@ -2538,6 +2545,9 @@ void CGameClientShell::SetExternalCamera(LTBOOL bExternal)
 		m_PlayerCamera.GoFirstPerson();
 		m_PlayerCamera.CameraUpdate(0.0f);
 
+#ifdef NOLF_NATIVE
+		if (!P5Third_Wanted())
+#endif
         m_InterfaceMgr.EnableCrosshair(LTTRUE);
 
 		if (m_h3rdPersonCrosshair)
@@ -2858,6 +2868,9 @@ void CGameClientShell::CalculateCameraRotation()
 		if (!m_PlayerCamera.IsFirstPerson())
 		{
             LTFLOAT fMinY = DEG2RAD(45.0f) - 0.1f;
+#ifdef NOLF_NATIVE
+			if (P5Third_On()) fMinY = DEG2RAD(75.0f);	// M-P5-34
+#endif
 
 			if (m_fPitch < -fMinY) m_fPitch = -fMinY;
 			if (m_fPitch > fMinY)  m_fPitch = fMinY;
@@ -2964,6 +2977,20 @@ LTBOOL CGameClientShell::UpdateCameraRotation()
 	}
 	else
 	{
+#ifdef NOLF_NATIVE
+		// M-P5-34
+		if (P5Third_On())
+		{
+			LTVector   vCam;
+			LTRotation rCam;
+
+			P5Third_Camera(vCam, rCam);
+			g_pLTClient->SetObjectPos(m_hCamera, &vCam);
+			g_pLTClient->SetObjectRotation(m_hCamera, &rCam);
+			g_pLTClient->SetupEuler(&m_rRotation, m_fPitch, m_fYaw, m_fRoll);
+			return LTTRUE;
+		}
+#endif
 		// Set the camera to use the rotation calculated by the player camera,
 		// however we still need to calculate the correct rotation to be sent
 		// to the player...
@@ -3373,7 +3400,11 @@ void CGameClientShell::UpdateWeaponModel()
 
 	// Do fire camera jitter...
 
+#ifdef NOLF_NATIVE
+	if (FiredWeapon(eWeaponState) && (m_PlayerCamera.IsFirstPerson() || P5Third_On()))	// M-P5-34
+#else
 	if (FiredWeapon(eWeaponState) && m_PlayerCamera.IsFirstPerson())
+#endif
 	{
 		StartWeaponRecoil();
 	}
@@ -4366,6 +4397,9 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_ZOOM_IN :
 		{
 			if (m_weaponModel.IsDisabled()) break;
+#ifdef NOLF_NATIVE
+			if (P5Third_Zoom(command)) break;	// M-P5-34
+#endif
 
 			CPlayerStats* pStats = m_InterfaceMgr.GetPlayerStats();
             uint8 nScopeId = pStats->GetScope();
@@ -4404,6 +4438,9 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_ZOOM_OUT :
 		{
 			if (m_weaponModel.IsDisabled()) break;
+#ifdef NOLF_NATIVE
+			if (P5Third_Zoom(command)) break;
+#endif
 
 			CPlayerStats* pStats = m_InterfaceMgr.GetPlayerStats();
             uint8 nScopeId = pStats->GetScope();
@@ -4454,6 +4491,9 @@ void CGameClientShell::OnCommandOn(int command)
 
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{
+#ifdef NOLF_NATIVE
+			if (P5Third_Zoom(COMMAND_ID_TOGGLE_ZOOM)) break;	// M-P5-34
+#endif
 			OnCommandOn(P5_ToggleZoomCommand(m_nZoomView));
 		}
 		break;
@@ -6648,7 +6688,11 @@ void CGameClientShell::UpdateDebugInfo()
 
 		if (fovX != g_vtFOVXNormal.GetFloat() || fovY != g_vtFOVYNormal.GetFloat())
 		{
+#ifdef NOLF_NATIVE
+			SetCameraFOV(DEG2RAD(g_vtFOVXNormal.GetFloat()) * P5Third_Fov(), DEG2RAD(g_vtFOVYNormal.GetFloat()) * P5Third_Fov());	// M-P5-34
+#else
 			SetCameraFOV(DEG2RAD(g_vtFOVXNormal.GetFloat()), DEG2RAD(g_vtFOVYNormal.GetFloat()));
+#endif
 		}
 	}
 
@@ -6830,6 +6874,11 @@ void CGameClientShell::ToggleDebugCheat(CheatCode eCheat)
 		{
 			if (m_ePlayerState == PS_ALIVE && !m_nZoomView)
 			{
+#ifdef NOLF_NATIVE
+				if (GetGameType() == SINGLE)
+					P5Third_Toggle();	// M-P5-34
+				else
+#endif
 				SetExternalCamera(m_PlayerCamera.IsFirstPerson());
 			}
 		}
@@ -6979,6 +7028,9 @@ void CGameClientShell::FirstUpdate()
 	// M-P5-14: undo shadows lost to a cinematic before a save or a quit
 	P5_OnWorldStarted();
 	P5Lean_Reset();		// M-P5-20
+#ifdef NOLF_NATIVE
+	P5Third_Reset();	// M-P5-34
+#endif
 	P5Bullet_Reset();	// M-P5-21
 #ifdef NOLF_NATIVE
 	P5Blood_Reset();	// M-P5-24
@@ -7170,6 +7222,9 @@ void CGameClientShell::RenderCamera(LTBOOL bDrawInterface)
 	// Make sure the rendered player object is right where it should be.
 
 	UpdateServerPlayerModel();
+#ifdef NOLF_NATIVE
+	P5Third_Pose(m_fFrameTime);		// M-P5-34
+#endif
 
 	// Make sure we process attachments before updating the weapon model
 	// and special fx...(some fx are based on attachment positions/rotations)
@@ -8243,6 +8298,9 @@ void CGameClientShell::DoActivate(LTBOOL bEditMode)
 		g_pLTClient->GetObjectRotation(m_hCamera, &rRot);
 		g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
 	}
+#ifdef NOLF_NATIVE
+	else if (P5Third_Look(vPos, vF)) { }	// M-P5-34
+#endif
 	else  // Use player pos/rot
 	{
 		HLOCALOBJ hPlayerObj = g_pLTClient->GetClientObject();

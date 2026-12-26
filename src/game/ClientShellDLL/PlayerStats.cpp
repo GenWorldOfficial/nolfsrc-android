@@ -11,6 +11,9 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#ifdef NOLF_NATIVE
+#include "cshell/p5_third.h"	// M-P5-34
+#endif
 #include "PlayerStats.h"
 #include "WeaponMgr.h"
 #include <stdio.h>
@@ -3289,6 +3292,26 @@ void CPlayerStats::DrawCrosshair(HSURFACE hScreen, int nCenterX,
 	WEAPON* pWeaponData = g_pWeaponMgr->GetWeapon(m_nCurrentWeapon);
 	if (!pWeaponData) return;
 
+#ifdef NOLF_NATIVE
+	// M-P5-34: over the shoulder, what is in the way of the shot
+	{
+		uint32 nWide = 0, nHigh = 0;
+		int    x, y;
+		g_pLTClient->GetSurfaceDims(hScreen, &nWide, &nHigh);
+		if (pWeaponData->bLooksDangerous && P5Third_Blocked((int)nWide, (int)nHigh, &x, &y))
+		{
+			int n = (int)nHigh / 90 + 2, t = (int)nHigh / 480 + 1;
+			HLTCOLOR hRed = g_pLTClient->SetupColor1(1.0f, 0.15f, 0.1f, LTFALSE);
+			for (int i = -n; i <= n; i++)
+			{
+				LTRect a(x + i, y + i, x + i + t, y + i + t), b(x + i, y - i, x + i + t, y - i + t);
+				g_pLTClient->FillRect(hScreen, &a, hRed);
+				g_pLTClient->FillRect(hScreen, &b, hRed);
+			}
+		}
+	}
+#endif
+
 	if (pWeaponData->bLooksDangerous)
 	{
 		DrawArmedCrosshair(pWeapon, hScreen, nCenterX, nCenterY);
@@ -3704,6 +3727,9 @@ HOBJECT CPlayerStats::TestForActivationObject(uint32 & dwUsrFlags, LTFLOAT & fDi
     g_pLTClient->GetObjectPos(hCamera, &vPos);
     g_pLTClient->GetObjectRotation(hCamera, &rRot);
     g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
+#ifdef NOLF_NATIVE
+	P5Third_Look(vPos, vF);		// M-P5-34: from her eyes
+#endif
 
   	HOBJECT hPlayerObj = g_pLTClient->GetClientObject();
 	if (!hPlayerObj) return LTNULL;

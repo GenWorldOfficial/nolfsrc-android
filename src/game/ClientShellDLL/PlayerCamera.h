@@ -81,6 +81,7 @@ class CPlayerCamera
         void SetDistDiag(LTFLOAT f)          { m_CameraDistDiag = f; }
         void SetPointAtOffset(LTVector v)    { VEC_COPY(m_TargetPointAtOffset, v); }
         void SetChaseOffset(LTVector v)      { VEC_COPY(m_TargetChaseOffset, v); }
+        LTVector GetFirstPersonOffset() const { return m_TargetFirstPersonOffset; }
         void SetFirstPersonOffset(LTVector v) { VEC_COPY(m_TargetFirstPersonOffset, v); }
 
         void SetOptZ(LTFLOAT f)   { m_OptZ = f; }

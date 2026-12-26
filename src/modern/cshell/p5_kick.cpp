@@ -29,6 +29,7 @@
 #include "ClientSoundMgr.h"
 #include "cshell/p5_ragdoll.h"
 #include "cshell/p7_rumble.h"
+#include "cshell/p5_third.h"
 
 extern CGameClientShell*	g_pGameClientShell;
 
@@ -107,7 +108,10 @@ void P5Kick_Command()
 	s_fLast = fNow;
 	s_bOut = true;
 	g_pClientSoundMgr->PlaySoundLocal("Guns\\Snd\\Karatechop\\fire.wav", SOUNDPRIORITY_PLAYER_HIGH, 0, 80, 0.8f);
-	P5Leg_Start();
+	if (P5Third_On())
+		P5Third_Kick();		// M-P5-34
+	else
+		P5Leg_Start();
 }
 
 // What is before the foot, for how it feels (the server finds it for itself)
@@ -133,7 +137,7 @@ static bool Meets(const LTVector& vFrom, const LTVector& vDir)
 static void Land()
 {
 	LTRotation rRot;
-	LTVector   vUp, vRight, vForward, vPos = g_pGameClientShell->GetPlayerCamera()->GetPos();
+	LTVector   vUp, vRight, vForward, vPos = P5Third_On() ? P5Third_Eye() : g_pGameClientShell->GetPlayerCamera()->GetPos();
 
 	g_pLTClient->SetupEuler(&rRot, g_pGameClientShell->GetPitch(), g_pGameClientShell->GetYaw(), 0.0f);
 	g_pLTClient->GetRotationVectors(&rRot, &vUp, &vRight, &vForward);

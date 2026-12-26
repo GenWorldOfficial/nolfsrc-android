@@ -16,6 +16,7 @@ void  P5Lean_Command(int nCommand, bool bOn);		// LeanLeft and LeanRight, presse
 void  P5Lean_Update(float fFrameTime);				// once a frame (CGameClientShell::Update)
 void  P5Lean_MoveFlags(uint32* pdwFlags);			// leaning is done walking (CMoveMgr, VehicleMgr has none of it)
 void  P5Lean_AdjustCamera(LTVector& vPos);			// the first-person camera's place
+float P5Lean_Amount();								// how far out it is, -1 (left) to 1
 float P5Lean_Roll();								// and its tilt, radians
 
 #endif // __P5_LEAN_H__

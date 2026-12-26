@@ -181,6 +181,11 @@ extern "C" int plat_RagdollWhere(int nDoll, float* pPos)
     return d.nState;
 }
 
+// M-P5-34: how the client wants the player's legs animated (cshell/p5_third.cpp).
+static std::atomic<int> s_nThirdLegs;
+extern "C" void plat_ThirdLegs(int nWay, int bRun) { s_nThirdLegs = nWay | (bRun ? 16 : 0); }
+extern "C" int  plat_ThirdLegsAre() { return s_nThirdLegs; }
+
 // M-P5-33: what has come off which body (src/modern/gibs.h).
 static std::map<unsigned, Gibs> s_Gibs;
 static std::mutex s_GibLock;

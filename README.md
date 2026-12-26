@@ -157,6 +157,9 @@ keys you had.
 - **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Leaning** around corners, as in Rainbow Six Siege.
+- **Third person:** press T, type `mpasscam`, press Enter. The camera goes over her
+  shoulder, and she walks, leans, aims and kicks as you do. Zoom aims closer; leaning
+  changes shoulders. The same again goes back to first person.
 - **Blood:** mist, spray and pools. It follows the game's own Gore setting.
 - Many of the original's bugs fixed, from [nolfsrc](https://github.com/nolffan/nolfsrc)'s
   modern build ([changelog](https://github.com/GenWorldOfficial/nolfsrc-android/blob/android-port/CHANGELOG.md)).
@@ -173,8 +176,8 @@ Any of it can be turned off or tuned:
 | VR | **Not yet tried in a headset**: only with a simulated one. |
 | Linux | Played on a PC. **Not yet tried on a Steam Deck.** |
 
-The Game of the Year Edition is what it is made for. Leaning, bullet time and ragdolls are
-for single player.
+The Game of the Year Edition is what it is made for. Leaning, bullet time, ragdolls
+and third person are for single player.
 
 If it stops working, the file **`nolf.log`** in the game's folder says where. Keep it with
 your report.

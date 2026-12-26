@@ -20,6 +20,10 @@ Since the first public release:
   the right edge opens it over the game, and closes it; the game goes a little
   slower behind it in single player. (M-P5-30) Once a controller has
   been used, a touch no longer brings up the touch controls.
+- **Third person**, over the shoulder: the cheat `mpasscam` turns the camera
+  the game was left with into a way to play, in single player. She aims at what
+  the reticle is on, steps as far as she goes, leans, and changes shoulders
+  with it. Cheats may be typed in capitals. (M-P5-34)
 - **Gibs**: the shot that kills takes the arm or leg off, blows pieces out of a
   head or bursts it; explosions take several limbs. (M-P5-33)
 - **More gore**: bits fly, walls are splashed and run, heads burst, bodies leave

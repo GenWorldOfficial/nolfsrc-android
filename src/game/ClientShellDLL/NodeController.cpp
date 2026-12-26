@@ -19,6 +19,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P2-10: big head mode
 #include "cshell/p2_bighead.h"
+#include "cshell/p5_third.h"
 #endif
 
 VarTrack	g_vtLipSyncMaxRot;
@@ -260,6 +261,14 @@ void CNodeController::Update()
 
 #ifdef NOLFSRC_MODERN
 	// M-P2-10: big head mode needs the callback even with nothing else to control
+#ifdef NOLF_NATIVE
+	// M-P5-34
+	LTBOOL bControl = m_cNodeControls > 0 || P2BigHead_Factor() > 0.0f;
+	if ( P5Third_Chain(GetCFX()->GetServerObj(), bControl ? CNodeController::NodeControlFn : LTNULL, this) )
+	{
+	}
+	else
+#endif
 	if ( m_cNodeControls > 0 || P2BigHead_Factor() > 0.0f )
 #else
 	if ( m_cNodeControls > 0 )

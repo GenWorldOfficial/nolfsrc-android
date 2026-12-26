@@ -147,6 +147,9 @@ class CGameClientShell : public IClientShell
         LTBOOL      UsingNightVision()  const       { return m_bNightVision; }
 
         LTBOOL      IsFirstPerson()                 { return m_PlayerCamera.IsFirstPerson(); }
+#ifdef NOLF_NATIVE
+        void        P5SetChase(LTBOOL b)            { SetExternalCamera(b); }	// M-P5-34
+#endif
 
 		CPlayerCamera* GetPlayerCamera() { return &m_PlayerCamera; }
 

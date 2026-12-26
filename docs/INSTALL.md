@@ -230,7 +230,8 @@ players' game files with its own, and refuses another program's.
   usually cannot host.
 - **On Android**, keep the game on the screen while hosting: Android pauses
   it when you leave it, and the match with it.
-- Bullet time, the kick, leaning and ragdolls are for single player only.
+- Bullet time, the kick, leaning, ragdolls and third person are for
+  single player only.
 
 ## A dedicated server
 

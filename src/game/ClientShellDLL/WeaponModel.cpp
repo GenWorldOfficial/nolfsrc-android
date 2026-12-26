@@ -11,6 +11,9 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#ifdef NOLF_NATIVE
+#include "cshell/p5_third.h"	// M-P5-34
+#endif
 #include "WeaponModel.h"
 #include "ClientUtilities.h"
 #include "GameClientShell.h"
@@ -2749,6 +2752,14 @@ LTBOOL CWeaponModel::GetFireInfo(LTVector & vU, LTVector & vR, LTVector & vF,
 		vFirePos = GetModelPos();
 		rRot	 = GetModelRot();
 		g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
+#ifdef NOLF_NATIVE
+		// M-P5-34: at what the reticle is on
+		if (P5Third_Look(vFirePos, vF))
+		{
+			g_pLTClient->AlignRotation(&rRot, &vF, LTNULL);
+			g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
+		}
+#endif
 	}
 
     return LTTRUE;

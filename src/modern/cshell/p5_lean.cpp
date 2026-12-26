@@ -38,6 +38,7 @@
 #include "MsgIDs.h"
 #include "VarTrack.h"
 #include "cshell/p5_lean.h"
+#include "cshell/p5_third.h"
 
 #include <math.h>
 
@@ -84,8 +85,15 @@ namespace
 
 		if (g_pGameClientShell->GetGameType() != SINGLE || !g_pGameClientShell->IsPlayerInWorld() ||
 			g_pGameClientShell->IsPlayerDead() || g_pGameClientShell->IsSpectatorMode() ||
-			g_pGameClientShell->IsUsingExternalCamera() || !g_pGameClientShell->IsFirstPerson())
+			g_pGameClientShell->IsUsingExternalCamera())
 			return false;
+#ifdef NOLF_NATIVE
+		if (!g_pGameClientShell->IsFirstPerson() && !P5Third_On())		// M-P5-34
+			return false;
+#else
+		if (!g_pGameClientShell->IsFirstPerson())
+			return false;
+#endif
 
 		pMove = g_pGameClientShell->GetMoveMgr();
 
@@ -309,6 +317,8 @@ void P5Lean_AdjustCamera(LTVector& vPos)
 	vPos += s_vOffset;
 	Send();
 }
+
+float P5Lean_Amount() { return s_fNow; }
 
 float P5Lean_Roll()
 {
