@@ -24,6 +24,7 @@
 #include "bots.h"
 #include "object/p6_bots.h"
 #include "object/p6_tactical.h"
+#include "object/p6_botmove.h"
 
 extern CGameServerShell* g_pGameServerShell;
 extern CVarTrack g_NetUseSpawnLimit;
@@ -48,27 +49,6 @@ namespace
 
 	CVarTrack s_NetBots, s_Respawn;
 	HCLIENT   s_aBots[c_nMost];			// each name's, or LTNULL
-
-	LTBOOL NoPeople(HOBJECT hObj, void*)
-	{
-		return !IsCharacter(hObj) && !IsCharacterHitBox(hObj);
-	}
-
-	// What is in the way from one place to another, players aside?
-	bool Hits(const LTVector& vFrom, const LTVector& vTo, LTVector* pAt = LTNULL)
-	{
-		IntersectQuery q;
-		IntersectInfo  i;
-		q.m_From     = vFrom;
-		q.m_To       = vTo;
-		q.m_Flags    = IGNORE_NONSOLID | INTERSECT_OBJECTS | INTERSECT_HPOLY;
-		q.m_FilterFn = NoPeople;
-		if (!g_pLTServer->IntersectSegment(&q, &i))
-			return false;
-		if (pAt)
-			*pAt = i.m_Point;
-		return true;
-	}
 }
 
 void P6Bots_Update()
@@ -82,7 +62,8 @@ void P6Bots_Update()
 	if (!pEngine)
 		return;
 
-	int nWanted = (int)s_NetBots.GetFloat();
+	int   nWanted = (int)s_NetBots.GetFloat();
+	float fTime = g_pLTServer->GetFrameTime();
 	for (int i = 0; i < c_nMost; i++)
 	{
 		if (i < nWanted && !s_aBots[i])
@@ -110,10 +91,12 @@ void P6Bots_Update()
 		if (!pPlayer->HasDoneHandshake())
 		{
 			pPlayer->FinishHandshake();
+			P6BotMove_Level();
 			if (pPlayer->P6BotInit(c_aNames[i], c_aFigures[i]))
 			{
 				g_pGameServerShell->SendPlayerInfoMsgToClients(LTNULL, pPlayer, LTTRUE);
 				pPlayer->Respawn();
+				P6BotMove_Spawned(i);
 			}
 		}
 
@@ -132,6 +115,15 @@ void P6Bots_Update()
 				pPlayer->Respawn();
 			else
 				pPlayer->ChangeState(PS_GHOST);
+			P6BotMove_Spawned(i);
+		}
+		else if (g_pGameServerShell->P6LevelOver())
+			pPlayer->P6BotStop();
+		else if (pPlayer->GetState() == PS_ALIVE && !pPlayer->IsDead())
+		{
+			BotWish wish;
+			memset(&wish, 0, sizeof(wish));
+			P6BotMove_Update(i, pPlayer, wish, fTime);
 		}
 
 		// Nobody waits for him when a level has ended
@@ -147,6 +139,13 @@ bool P6Bots_Is(HCLIENT hClient)
 			return true;
 	}
 	return false;
+}
+
+void P6Bots_Keys(HCLIENT hClient, unsigned nDown)
+{
+	BotEngine* pEngine = (BotEngine*)plat_BotEngine();
+	if (pEngine)
+		pEngine->Keys(hClient, nDown);
 }
 
 bool P6Bots_Any()
@@ -175,8 +174,8 @@ void P6Bots_Place(CPlayerObj* pPlayer, LTVector* pPos)
 		LTVector vTo = *pPos + vDir * fFar;
 
 		// room for his width, and a floor near by
-		if (Hits(*pPos, vTo + vDir * 30.0f) || Hits(vTo - vSide * 30.0f, vTo + vSide * 30.0f) ||
-			!Hits(vTo, vTo - LTVector(0.0f, 450.0f, 0.0f)))
+		if (P6BotMove_Hits(*pPos, vTo + vDir * 30.0f) || P6BotMove_Hits(vTo - vSide * 30.0f, vTo + vSide * 30.0f) ||
+			!P6BotMove_Hits(vTo, vTo - LTVector(0.0f, 450.0f, 0.0f)))
 			continue;
 		if (!g_pGameServerShell->IsPositionOccupied(vTo, pPlayer))
 		{
@@ -191,7 +190,7 @@ bool P6Bots_Floor(LTVector* pPos)
 	const float c_fHalf = 53.1f;		// (of a person, and a little)
 	LTVector    vFloor;
 
-	if (!Hits(*pPos, *pPos - LTVector(0.0f, 10000.0f, 0.0f), &vFloor) || pPos->y - vFloor.y <= c_fHalf)
+	if (!P6BotMove_Hits(*pPos, *pPos - LTVector(0.0f, 10000.0f, 0.0f), &vFloor) || pPos->y - vFloor.y <= c_fHalf)
 		return false;
 	pPos->y = vFloor.y + c_fHalf;
 	return true;

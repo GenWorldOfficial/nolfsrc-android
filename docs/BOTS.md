@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: steps 1.1 to 1.3 done; 1.4 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: steps 1.1 to 1.5 done; 1.6 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -22,9 +22,9 @@ deathmatch (`NetGameType` 4).
       Each has a figure of his own and the default weapon in hand. He stands still.
 - [x] **1.3 He can be hit** where he is seen, dies, counts as a frag, and comes back
       after `NetBotRespawn` seconds (3).
-- [ ] **1.4 He moves:** towards a point, on the floor, not through walls, down stairs. Look at
+- [x] **1.4 He moves:** towards a point, on the floor, not through walls, down stairs. Look at
       it from the host's side and a guest's: smooth, with the legs going the right way.
-- [ ] **1.5 He goes round the map** between spawn points and weapons, by whatever is simplest
+- [x] **1.5 He goes round the map** between spawn points and weapons, by whatever is simplest
       (straight lines with a clear way): real routes are step 2.
 - [ ] **1.6 He shoots** at whom he sees: turns to him, with a delay and a spread, reloads.
 - [ ] **1.7 Checks:** ten minutes without a crash; games without bots as they were; a guest
@@ -122,6 +122,19 @@ Read from the code, not tried yet, except where it says so.
   Single player's enemies are moved on the server (`AIHumanStrategy`, `MoveObject`): a model
   for how.
 - His speeds must be the players' own, prone and slides included (`P5Stance_Speed`).
+
+### Moving a bot (tried)
+
+- `object/p6_botmove.cpp`, `CPlayerObj::P6BotMove`. The server's physics are the client's: with
+  `FLAG_GRAVITY` and a speed over the floor set at each update, he slides along walls, climbs
+  stairs and falls. The keys he "holds" (`BotEngine::Keys`) and `P6Tac_Body` make the legs go.
+- `P6BotMove_Walk` walks a straight line in thought, by rays each 24 units: at the shins, the
+  head and across; the floor below; no drop over 250; no liquid (bots drowned in the pool of
+  `001ThePad_DM`); up to 60 high he jumps. Rays must leave volumes out (`OT_CONTAINER`), or they
+  stop at the water's face and take it for a floor.
+- He goes to start points and pickups he can walk to straight, or where there is room and he has
+  not been. In a minute on seven maps: none through a wall, none stuck for long, 50 to 110
+  different squares of 200 units each. Ladders, lifts and doors that want a key: step 2.
 
 ### How he is seen: the dive comes nearly for free
 

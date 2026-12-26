@@ -12261,7 +12261,18 @@ static void bot_Remove(void* hClient)
 		sm_RemoveClient(g_pServerMgr, (Client*)hClient);
 }
 
-BotEngine g_BotEngine = { bot_Add, bot_Remove };
+// The keys he holds (sm_ReadClientCommands, without the news to the game)
+static void bot_Keys(void* hClient, unsigned nDown)
+{
+	Client* pClient = (Client*)hClient;
+
+	if (!pClient || !(pClient->m_ClientFlags & CLIENTFLAG_BOT))
+		return;
+	for (int i = 0; i < 32; i++)
+		pClient->m_CommandStates[pClient->m_nCurCommands][i] = (nDown >> i) & 1;
+}
+
+BotEngine g_BotEngine = { bot_Add, bot_Remove, bot_Keys };
 
 // In place of sm_WriteClientUpdate: what he would be told is forgotten, and
 // what is around him stays awake.  No sound is written for him, for the

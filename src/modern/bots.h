@@ -13,6 +13,7 @@ struct BotEngine
 	// this for his client data.
 	void* (*Add)(const void* pData, unsigned nLen);		// an HCLIENT
 	void  (*Remove)(void* hClient);
+	void  (*Keys)(void* hClient, unsigned nDown);		// the commands 0 to 31, a bit each
 };
 
 extern "C" void  plat_BotEngineSet(void* pEngine);		// a BotEngine; the engine's

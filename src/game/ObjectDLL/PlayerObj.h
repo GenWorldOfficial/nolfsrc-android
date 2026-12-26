@@ -86,6 +86,9 @@ class CPlayerObj : public CCharacter
         LTBOOL MultiplayerInit(HMESSAGEREAD hMessage);
 #ifdef NOLF_NATIVE
 		LTBOOL P6BotInit(const char* pName, const char* pFigure);	// M-P6-19: the same for a bot; "HERO,ACTION"
+		void    P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool* pBack);	// in place of a client's MID_PLAYER_UPDATE
+		void    P6BotStop();
+		float   P6RunSpeed()	{ return m_fRunVel * m_fMoveMultiplier; }
 #endif
 
         void Respawn(uint8 nServerLoadGameFlags=LOAD_NEW_LEVEL);

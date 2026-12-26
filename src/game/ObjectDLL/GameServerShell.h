@@ -294,6 +294,9 @@ class CGameServerShell : public IServerShell
 #ifdef NOLF_NATIVE
 	public:		// M-P6-19
 #endif
+#ifdef NOLF_NATIVE
+		bool   P6LevelOver() const { return m_bShowMultiplayerSummary != LTFALSE; }
+#endif
 		LTBOOL IsPositionOccupied(LTVector & vPos, CPlayerObj* pPlayer);
 #ifdef NOLF_NATIVE
 	private:

@@ -2073,6 +2073,9 @@ void CPlayerObj::Respawn(uint8 nServerLoadGameFlags)
 			m_eModelStyle = pStartPt->GetPlayerModelStyle();
 		}
 
+#ifdef NOLF_NATIVE
+		if (!P6Bots_Is(m_hClient))	// M-P6-19: (bots do not drive)
+#endif
 		SetPhysicsModel(pStartPt->GetPlayerPhysicsModel());
 	}
 
@@ -3556,6 +3559,77 @@ LTBOOL CPlayerObj::P6BotInit(const char* pName, const char* pFigure)
 	SetPhysicsModel(PPM_NORMAL);
 
 	return LTTRUE;
+}
+
+// How he goes over the floor (vVel), looks, and which way his legs go.  The
+// engine's physics do the rest, as they do in a client.
+void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool* pBack)
+{
+	LTRotation rRot;
+	g_pLTServer->SetupEuler(&rRot, 0.0f, fYaw, 0.0f);
+	g_pLTServer->SetObjectRotation(m_hObject, &rRot);
+
+	m_nP6Pitch = (int8)(fPitch * 10.0f);
+	if (m_pAnimator)
+	{
+		float f = P5Legs(LTNULL) ? 0.5f : (1.0f + fPitch / (MATH_PI / 2.0f)) / 2.0f;
+		m_pAnimator->SetPitch(f < 0.01f ? 0.01f : f > 0.99f ? 0.99f : f);
+	}
+
+	LTVector vNow;
+	g_pLTServer->GetVelocity(m_hObject, &vNow);
+	vNow.x = vVel.x;
+	vNow.z = vVel.z;
+	if (bJump)
+	{
+		vNow.y = m_fJumpVel * m_fJumpMultiplier;
+		m_nMotionStatus = MS_JUMPED;
+
+		// (as for CP_MOTION_STATUS)
+		LTVector vPos;
+		g_pLTServer->GetObjectPos(m_hObject, &vPos);
+		HMESSAGEWRITE hMessage = g_pLTServer->StartInstantSpecialEffectMessage(&vPos);
+		g_pLTServer->WriteToMessageByte(hMessage, SFX_PLAYERSOUND_ID);
+		g_pLTServer->WriteToMessageByte(hMessage, PSI_JUMP);
+		g_pLTServer->WriteToMessageByte(hMessage, 0);
+		g_pLTServer->WriteToMessageByte(hMessage, (uint8)g_pLTServer->GetClientID(m_hClient));
+		g_pLTServer->WriteToMessageCompPosition(hMessage, &vPos);
+		g_pLTServer->EndMessage2(hMessage, MESSAGE_NAGGLEFAST);
+	}
+	else if (bGround && vNow.y <= 1.0f && m_nMotionStatus != MS_NONE)
+		m_nMotionStatus = MS_NONE;
+	g_pLTServer->SetVelocity(m_hObject, &vNow);
+	uint32 dwFlags = g_pLTServer->GetObjectFlags(m_hObject);
+	if (!(dwFlags & FLAG_GRAVITY))
+		g_pLTServer->SetObjectFlags(m_hObject, dwFlags | FLAG_GRAVITY);
+
+	// the keys a person would hold to go there
+	float    fSpeed = (float)sqrt(vVel.x * vVel.x + vVel.z * vVel.z);
+	unsigned nKeys = 0;
+	int      nWay = 1;
+	if (fSpeed > 25.0f)
+	{
+		float f = (float)atan2(vVel.x, vVel.z) - fYaw;
+		float fAhead = (float)cos(f), fRight = (float)sin(f);
+		nKeys = 1 << COMMAND_ID_RUN;
+		if (fAhead > 0.38f)		nKeys |= 1 << COMMAND_ID_FORWARD;
+		if (fAhead < -0.38f)	nKeys |= 1 << COMMAND_ID_REVERSE;
+		if (fRight > 0.38f)		nKeys |= 1 << COMMAND_ID_STRAFE_RIGHT;
+		if (fRight < -0.38f)	nKeys |= 1 << COMMAND_ID_STRAFE_LEFT;
+		// (as p5_third.cpp has it: backwards from 105 degrees on)
+		*pBack = fAhead < (*pBack ? 0.03f : -0.26f);
+		nWay = *pBack ? 3 : 2;
+	}
+	P6Bots_Keys(m_hClient, nKeys);
+	P6Tac_Body(this, (uint8)(nWay << 2 | (fSpeed > 25.0f ? P6BODY_RUN : 0)), 0, 0);
+}
+
+void CPlayerObj::P6BotStop()
+{
+	LTVector vNone(0, 0, 0);
+	g_pLTServer->SetVelocity(m_hObject, &vNone);
+	P6Bots_Keys(m_hClient, 0);
+	P6Tac_Body(this, 1 << 2, 0, 0);
 }
 #endif
 

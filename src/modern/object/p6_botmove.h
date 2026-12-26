@@ -1,0 +1,28 @@
+// p6_botmove.h -- M-P6-19 (MODERN.md): how a bot moves, and where to.
+// See p6_botmove.cpp.  Native port only (NOLF_NATIVE).
+
+#ifndef __P6_BOTMOVE_H__
+#define __P6_BOTMOVE_H__
+
+#ifdef NOLF_NATIVE
+
+class CPlayerObj;
+
+// What the rest of him wants of his legs and eyes
+struct BotWish
+{
+	bool  bLook;				// at something, whichever way he goes
+	float fYaw, fPitch;			// (radians; down is +)
+	bool  bDodge;				// to and fro, in place of going round the map
+};
+
+void P6BotMove_Level();									// another level: look again where things are
+void P6BotMove_Spawned(int nBot);
+void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float fTime);
+void P6BotMove_Way(int nBot, float* pYaw, float* pPitch);	// he looks
+bool P6BotMove_Hits(const LTVector& vFrom, const LTVector& vTo, LTVector* pAt = LTNULL);	// anything but people
+float P6BotMove_Walk(const LTVector& vFrom, LTVector vDir, float fLen, LTVector* pEnd, float fWide = 26.0f);	// how far one can
+
+#endif
+
+#endif // __P6_BOTMOVE_H__
