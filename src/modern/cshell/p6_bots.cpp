@@ -17,6 +17,8 @@
 
 #include "GameClientShell.h"
 #include "ClientUtilities.h"
+#include "p6_botwho.h"
+#include "cshell/p5_gameplay.h"
 #include "cshell/p6_bots.h"
 
 extern CGameClientShell* g_pGameClientShell;
@@ -29,7 +31,9 @@ namespace
 	{
 		{ "NetBots", 0.0f }, { "NetBotRespawn", 3.0f }, { "NetBotShoot", 1.0f },
 		{ "NetBotReaction", 0.5f }, { "NetBotSpread", 3.0f },
-		{ "NetBotMoves", 1.0f }, { "NetBotHearing", 1.0f }
+		{ "NetBotMoves", 1.0f }, { "NetBotHearing", 1.0f }, { "NetBotsMakeRoom", 0.0f },
+		{ "NetBotAggression", 1.0f }, { "NetBotDives", 1.0f }, { "NetBotSlides", 1.0f },
+		{ "NetBotLeans", 1.0f }, { "NetBotLies", 1.0f }, { "NetBotKicks", 1.0f }
 	};
 }
 
@@ -47,6 +51,24 @@ void P6Bots_Tell(float fTime)
 	// (again every second, for the server may be another one)
 	s_fSince += fTime;
 	bool bAll = !s_bTold || s_fSince >= 1.0f;
+
+	// Who they are (p6_botwho.h), before how many: what is not set, the
+	// server knows itself
+	for (int i = 0; bAll && i < P6BOTS_MOST; i++)
+	{
+		static const char* const aWhat[] = { "Name", "Figure", "Team", "Weapon" };
+		for (int n = 0; n < 4; n++)
+		{
+			char sVar[32], sTell[160];
+			sprintf(sVar, "NetBot%d%s", i + 1, aWhat[n]);
+			const char* pValue = P5_GetConsoleStr(sVar);
+			if (!pValue[0] || strlen(pValue) > 100)
+				continue;
+			sprintf(sTell, "serv %s \"%s\"", sVar, pValue);
+			g_pLTClient->RunConsoleString(sTell);
+		}
+	}
+
 	for (int i = 0; i < sizeof(s_aTold) / sizeof(s_aTold[0]); i++)
 	{
 		Told& t = s_aTold[i];

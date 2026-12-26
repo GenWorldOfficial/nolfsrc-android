@@ -76,6 +76,9 @@
 // M-P7-06: the Controller options folder
 #include "cshell/p7_foldercontroller.h"
 #endif
+#ifdef NOLF_NATIVE
+#include "cshell/p6_botmenu.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 //////////////////////////////////////////////////////////////////////
@@ -586,6 +589,15 @@ void CFolderMgr::AddFolder(eFolderID folderID)
 	// M-P7-06: the Controller options folder
 	case FOLDER_ID_CONTROLLER:
 		pFolder = debug_new(CFolderController);
+		break;
+#endif
+#ifdef NOLF_NATIVE
+	// M-P6-19: multiplayer bots, and each of them
+	case FOLDER_ID_BOTS:
+		pFolder = debug_new(CFolderBots);
+		break;
+	case FOLDER_ID_BOT:
+		pFolder = debug_new(CFolderBot);
 		break;
 #endif
 	}

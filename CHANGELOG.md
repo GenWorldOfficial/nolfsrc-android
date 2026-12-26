@@ -14,8 +14,10 @@ Since the first public release:
 
 - **Bots in multiplayer**, the first of them: up to 15 in a game you host. They
   walk about, look for weapons, shoot whom they see, reload, die and come back,
-  and count on the score list. `NetBots 5`, before hosting, says how many;
-  `NetBotReaction` and `NetBotSpread` how good they are. They find their
+  and count on the score list. Host > Bots sets them up, and Escape > Bots during
+  a game: how many, whether they make room for people, Easy, Normal, Hard or
+  Acrobat, how often they do each move, and each one's name, figure, team and
+  weapon. They find their
   way on every map: up stairs and ladders, over gaps, through doors. In tactical games they fight
   as players do: they lie down, slide, dive aside, lean out from cover and kick.
   They hear shots and running steps; who walks or crouches they do not hear.

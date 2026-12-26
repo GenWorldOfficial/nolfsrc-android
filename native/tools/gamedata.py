@@ -8,7 +8,7 @@ that is an original one (GameButeMgr.cpp adds them to what it reads).
 import os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 DATA = os.path.join(ROOT, 'src', 'modern', 'data')
-SECTIONS = ['FolderInterface', 'FolderController', 'FolderJukebox']
+SECTIONS = ['FolderInterface', 'FolderController', 'FolderBots', 'FolderBot', 'FolderJukebox']
 
 def quoted(lines):
     return '\n'.join('\t"%s\\r\\n"' % l.rstrip().replace('\\', '\\\\').replace('"', '\\"') for l in lines)

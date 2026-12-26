@@ -306,6 +306,11 @@ char s_aFolderTag[FOLDER_ID_UNASSIGNED+1][32] =
 	// M-P7-06: the Controller options folder
 	"FolderController",		//FOLDER_ID_CONTROLLER,
 #endif
+#ifdef NOLF_NATIVE
+	// M-P6-19: multiplayer bots, and each of them
+	"FolderBots",			//FOLDER_ID_BOTS,
+	"FolderBot",			//FOLDER_ID_BOT,
+#endif
 
 	LO_DEFAULT_TAG			//FOLDER_ID_UNASSIGNED,
 

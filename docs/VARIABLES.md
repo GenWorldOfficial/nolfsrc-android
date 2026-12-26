@@ -221,11 +221,15 @@ the modern build.
 | `NetMaxPlayers` | 8 | Players on a hosted game. |
 | `NetGameType` | 2 | Hosted game type: 2 deathmatch, 1 co-op assault (H.A.R.M. vs. UNITY). Native builds, tactical: 3 H.A.R.M. vs. UNITY, 4 deathmatch, 5 last one standing, 6 team elimination, 7 all in turn. |
 | `NetRounds`, `NetRoundTime` | 5, 180 | Tactical games by rounds: how many win a level, and the seconds of one (0: no limit). Host > Game options. |
-| `NetBots` | 0 | Native builds, experimental: how many bots are in a game you host (0-15). They walk about, fight, die and come back; they climb ladders, jump and open doors. The first time on a map they need some seconds to find their way; the game keeps it in the folder `Routes`. Set it before hosting (`autoexec.cfg`, or `+NetBots 3`): the console does not open in multiplayer. |
+| `NetBots` | 0 | Native builds, experimental: how many bots are in a game you host (0-15). Host > Bots, or Escape > Bots in a game you host, sets this and most of the next ones. They walk about, fight, die and come back; they climb ladders, jump and open doors. The first time on a map they need some seconds to find their way; the game keeps it in the folder `Routes`. Set it before hosting (`autoexec.cfg`, or `+NetBots 3`): the console does not open in multiplayer. |
 | `NetBotReaction`, `NetBotSpread` | 0.5, 3 | Native builds: how good bots are. Seconds until one shoots at whom he sees, and how many degrees beside him the shots may go. Harder: 0.2 and 1. Easier: 1 and 6. |
 | `NetBotMoves` | 1 | Native builds: 0 for bots that do not lie down, slide, dive, lean or kick in tactical games. They still crouch and take cover. |
 | `NetBotHearing` | 1 | Native builds: how well bots hear shots and running steps. 0: not at all; 2: twice as far. Walk or crouch and they do not hear you. |
 | `NetBotRespawn`, `NetBotShoot` | 3, 1 | Native builds: seconds until a dead bot comes back; 0 for bots that do not shoot. |
+| `NetBotsMakeRoom` | 0 | Native builds: 1 and each person who joins takes the place of one bot. |
+| `NetBotAggression` | 1 | Native builds: 2 and bots come after you, 0 and they keep to cover. |
+| `NetBotDives`, `NetBotSlides`, `NetBotLeans`, `NetBotLies`, `NetBotKicks` | 1 | Native builds: how often bots do it in tactical games. 0: never; 2: twice as often; up to 4. |
+| `NetBot1Name`, `NetBot1Figure`, `NetBot1Team`, `NetBot1Weapon` | Avery, HARMGUARD,ACTION, 0, Any | Native builds: who the first bot is; `NetBot2Name` and so on for the others, up to 15. Team: 0 either, 1 UNITY, 2 H.A.R.M. Weapon: a gun it always comes in with, such as `Sterling` or `AK47`. |
 | `NetEndFrags`, `NetEndTime`, `NetEndScore` | 25, 15, 50 | When a hosted game ends. Host options. |
 | `NetFriendlyFire`, `NetWeaponsStay`, `NetHitLocation`, `NetAudioTaunts`, `NetFallDamageScale`, `NetRunSpeed`, `NetRespawnScale` | | A hosted game's rules. Host options. |
 | `SendBandwidth` | 0 | Server: the bandwidth to use, set by the host options' connection choice. |

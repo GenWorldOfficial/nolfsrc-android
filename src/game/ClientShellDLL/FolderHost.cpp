@@ -53,6 +53,9 @@ namespace
 		CMD_SET_LEVELS,
 		CMD_EDIT_BANDWIDTH,
 		CMD_LAUNCH,
+#ifdef NOLF_NATIVE
+		CMD_SET_BOTS,		// M-P6-19
+#endif
 	};
 
 
@@ -149,6 +152,9 @@ LTBOOL CFolderHost::Build()
 
 	AddTextItem(IDS_HOST_OPTIONS, CMD_SET_OPTIONS, IDS_HELP_HOST_OPTIONS);
 	AddTextItem(IDS_HOST_LEVELS, CMD_SET_LEVELS, IDS_HELP_HOST_LEVELS);
+#ifdef NOLF_NATIVE
+	AddTextItem(IDS_P6_BOTS, CMD_SET_BOTS, IDS_P6_HELP_BOTS);		// M-P6-19
+#endif
 
 #ifdef NOLFSRC_MODERN
 	// M-P3-03: the columns scale with the menu page
@@ -371,6 +377,12 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 		{
 			g_pInterfaceMgr->SwitchToFolder(FOLDER_ID_HOST_OPTIONS);
 		} break;
+#ifdef NOLF_NATIVE
+	case CMD_SET_BOTS:
+		{
+			g_pInterfaceMgr->SwitchToFolder(FOLDER_ID_BOTS);
+		} break;
+#endif
 	case CMD_SET_LEVELS:
 		{
 #ifdef NOLF_NATIVE

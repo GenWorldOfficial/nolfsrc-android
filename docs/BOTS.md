@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: step 3 done (1.0.28); of step 2 what they cost on the Thor is open; step 4 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: step 4 done (1.0.29); of step 2 what they cost on the Thor is open; step 5 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -41,6 +41,8 @@ deathmatch (`NetGameType` 4).
 - [x] Dodging, cover, weapons he likes, hearing.
 
 ### 4. The menu
+- [x] Done (1.0.29): "The menu (tried)" below.
+
 How many (1 to 15), and whether they make room for people who join; difficulty (aim,
 reaction, aggression); how often they dive, slide, lean, lie down; each one's name, figure,
 team and weapon; presets: Easy, Normal, Hard, Acrobat. Under Host and Host tactical game.
@@ -98,7 +100,7 @@ Read from the code, not tried yet, except where it says so.
   skins), `SendPlayerInfoMsgToClients`, `Respawn`.
 - When a level has ended he is always `ReadyToExit`, or all would wait for him.
 - `NetMaxPlayers` counts connections, so bots take nobody's place; the 16 of the score list they do.
-- The console does not open in multiplayer: `NetBots` is for the command line or `autoexec.cfg`
+- The console does not open in multiplayer: `NetBots` is for the menu (step 4), the command line or `autoexec.cfg`
   until there is a menu (step 4).
 
 ### Coming in (tried)
@@ -223,6 +225,24 @@ Read from the code, not tried yet, except where it says so.
   seen, or lying too long. Now a quarter to a third, and nearly all of that lying, kneeling or behind cover.
 - All 37 levels, 27 seconds each with 15 bots: no crash, none through a wall, none had to be freed. 15 bots cost
   0.3 ms of an update (this PC, Linux); once a level, as they all come in, one of 60 ms.
+
+### The menu (tried)
+
+- Host > Bots, and Escape > Bots in a game one hosts: `cshell/p6_botmenu.cpp`, two pages. Host
+  tactical game opens the same Host page, so it needs nothing of its own. The pages' layouts are in
+  `src/modern/data/ATTRIBUTES/LAYOUT.txt.patch`; `native/tools/gamedata.py` puts them into the program.
+- Everything in it is a console variable of the host's, told to his server every second
+  (`cshell/p6_bots.cpp`), names before `NetBots`: so a change in the middle of a game counts at once.
+  A bot whose name, figure or team changes leaves and comes in again as the other, with no frags.
+- A preset is not kept anywhere: it sets the sliders, and the page shows the one they are at, or
+  "Your own".
+- Who they are unless said otherwise is in `src/modern/p6_botwho.h`, for the server and the menu.
+  A figure that does not exist, or an empty name, is the usual one; an unknown weapon is none.
+- 1 in the "how often" variables (100 % in the menu) is step 3 as it was. In 50 seconds with 12 bots on
+  ThePad: Easy 14 kills, Normal 58, Hard 92; with all moves at 0 nobody lay, slid, dived, leaned or kicked.
+- A bot's own weapon comes with what a player's first weapon has in it; when that is shot he goes on
+  with the default one, and looks for more.
+- A text in `cres/*.rc` goes through a formatter: a percent sign is `%%`.
 
 ### How he is seen: the dive comes nearly for free
 

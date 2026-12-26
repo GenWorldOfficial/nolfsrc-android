@@ -16,6 +16,9 @@
 #include "GameClientShell.h"
 #include "ClientRes.h"
 #include "MsgIDs.h"
+#ifdef NOLF_NATIVE
+#include "cres/p6.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 namespace
@@ -28,6 +31,9 @@ namespace
 		CMD_DISCONNECT,
 		CMD_OPTIONS,
 		CMD_VIEW,
+#ifdef NOLF_NATIVE
+		CMD_BOTS,		// M-P6-19
+#endif
 
 	};
 }
@@ -44,6 +50,10 @@ void CMultiplayerMenu::Build()
 	if (g_pGameClientShell->GetGameType() == COOPERATIVE_ASSAULT)
 		m_pMenuWnd->AddItem(IDS_CHOOSETEAM,CMD_TEAM);
 	m_pMenuWnd->AddItem(IDS_HOST_OPTIONS,CMD_OPTIONS);
+#ifdef NOLF_NATIVE
+	if (g_pGameClientShell->IsHosting())
+		m_pMenuWnd->AddItem(IDS_P6_BOTS,CMD_BOTS);
+#endif
 	if (g_pGameClientShell->IsHosting())
 	{
 		m_pMenuWnd->AddItem(IDS_SHUTDOWN,CMD_DISCONNECT);
@@ -76,6 +86,11 @@ void CMultiplayerMenu::Select(uint8 byItem)
 			g_pInterfaceMgr->ViewOptions();
 		}
 		break;
+#ifdef NOLF_NATIVE
+	case CMD_BOTS:
+		g_pInterfaceMgr->SwitchToFolder(FOLDER_ID_BOTS);
+		break;
+#endif
 	case CMD_DISCONNECT:
 		if (g_pGameClientShell->IsHosting())
 		{

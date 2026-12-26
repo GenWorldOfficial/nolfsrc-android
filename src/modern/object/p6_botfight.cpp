@@ -40,6 +40,7 @@
 #include "object/p6_botfight.h"
 #include "object/p6_botstance.h"
 #include "object/p6_botwits.h"
+#include "object/p6_bots.h"
 
 namespace
 {
@@ -66,7 +67,7 @@ namespace
 		float    fHealth, fTurn;			// (he was hit: he turns)
 		LTVector vHurt;
 
-		int      nPlan;
+		int      nPlan, nLeans;				// (leaning on a knee: -1, 1)
 		float    fPlan;						// seconds left of it
 		BotCover cover;
 		int      nCover, nPeeks;
@@ -82,6 +83,18 @@ namespace
 
 	Fighter   s_a[c_nBots];
 	CVarTrack s_Shoot, s_Reaction, s_Spread;
+	// how often, 1 as it is meant to be: 0 never, 2 twice as often
+	CVarTrack s_Aggression, s_Dives, s_Slides, s_Leans, s_Lies, s_Kicks;
+
+	float Often(CVarTrack& v)
+	{
+		float f = v.GetFloat();
+		return f < 0.0f ? 0.0f : f > 4.0f ? 4.0f : f;
+	}
+	// ..and how much sooner again
+	float Sooner(CVarTrack& v) { float f = Often(v); return f > 1.0f ? 1.0f / f : 1.0f; }
+	// How much he thinks of cover: less, the more he is after them
+	float Careful() { float f = 2.0f - Often(s_Aggression); return f < 0.0f ? 0.0f : f; }
 
 	// What he is like, 0 to 1: the same in every game
 	float Likes(int nBot, int nWhat)
@@ -165,6 +178,8 @@ namespace
 			float fClip = pData->nShotsPerClip * fDelay;
 			fDoes *= fClip / (fClip + c_fReload);
 		}
+		if (pData == P6Bots_Weapon(nBot))		// (his own: NetBot<i>Weapon)
+			fDoes *= 5.0f;
 		return fDoes * (0.7f + 0.6f * Likes(nBot, pWeapon->GetId()));
 	}
 
@@ -185,6 +200,8 @@ namespace
 		a.fTryCover = 1.5f;
 		if (!P6BotWits_Cover(vPos, vFoe, fMost, &a.cover))
 			return false;
+		if (a.cover.nKind == BOTCOVER_LEAN && !Chance(Often(s_Leans)))
+			a.cover.nKind = BOTCOVER_PLAIN;
 		Plan(a, PLAN_COVER, 14.0f);
 		a.nCover = COVER_GOES;
 		a.fCover = fMost / 200.0f + 1.0f;
@@ -211,6 +228,12 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 		s_Shoot.Init(g_pLTServer, "NetBotShoot", LTNULL, 1.0f);
 		s_Reaction.Init(g_pLTServer, "NetBotReaction", LTNULL, 0.5f);
 		s_Spread.Init(g_pLTServer, "NetBotSpread", LTNULL, 3.0f);
+		s_Aggression.Init(g_pLTServer, "NetBotAggression", LTNULL, 1.0f);
+		s_Dives.Init(g_pLTServer, "NetBotDives", LTNULL, 1.0f);
+		s_Slides.Init(g_pLTServer, "NetBotSlides", LTNULL, 1.0f);
+		s_Leans.Init(g_pLTServer, "NetBotLeans", LTNULL, 1.0f);
+		s_Lies.Init(g_pLTServer, "NetBotLies", LTNULL, 1.0f);
+		s_Kicks.Init(g_pLTServer, "NetBotKicks", LTNULL, 1.0f);
 	}
 
 	CPlayerAttachments* pHas = pPlayer->GetPlayerAttachments();
@@ -342,7 +365,7 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 		{
 			a.vHeard = vHeard;
 			a.fLooksAt = GetRandom(0.8f, 1.4f);
-			if (a.fHeard < -4.0f && pWeapon && Chance(0.6f))
+			if (a.fHeard < -4.0f && pWeapon && Chance(0.6f * Often(s_Aggression)))
 				a.fHeard = 6.0f;
 		}
 	}
@@ -354,7 +377,7 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 			pEnemy = LTNULL;
 	}
 	const BotPerson* pKnown = P6BotWits_Of(a.hEnemy);
-	if (a.hEnemy && (a.fLost > (a.nPlan == PLAN_COVER ? 9.0f : c_fKeeps) || (a.fLost > 0.0f && (!pKnown || !pKnown->bLives))))
+	if (a.hEnemy && (a.fLost > (a.nPlan == PLAN_COVER ? 9.0f : 0.5f + (c_fKeeps - 0.5f) * Often(s_Aggression)) || (a.fLost > 0.0f && (!pKnown || !pKnown->bLives))))
 	{
 		a.hEnemy = LTNULL;
 		Plan(a, PLAN_DODGE, 0.0f);
@@ -382,19 +405,27 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 		if (pEnemy && a.nPlan != PLAN_COVER && nIs == BOTIS_UP && fFar > 250.0f)
 		{
 			bool bWeak = fHealth < 45.0f;
-			if ((a.fReload > 1.0f || (bHit && Chance(bWeak ? 0.6f : 0.15f))) && Chance(0.4f + 0.6f * Likes(nBot, LIKES_COVER)))
+			if ((a.fReload > 1.0f || (bHit && Chance(bWeak ? 0.6f : 0.15f))) && Chance((0.4f + 0.6f * Likes(nBot, LIKES_COVER)) * Careful()))
 				TakeCover(a, vPos, vFoe, bWeak ? 620.0f : 330.0f);
 		}
 		if (pEnemy && a.fPlan <= 0.0f && a.nPlan != PLAN_COVER)
 		{
-			float f = GetRandom(0.0f, 1.0f), fLies = bMay && fFar > 700.0f ? 0.06f + 0.24f * Likes(nBot, LIKES_LYING) : 0.0f;
+			float f = GetRandom(0.0f, 1.0f), fLies = bMay && fFar > 700.0f ? (0.06f + 0.24f * Likes(nBot, LIKES_LYING)) * Often(s_Lies) : 0.0f;
+			float fLeans = bMay ? Often(s_Leans) - 1.0f : 0.0f;		// (more than usual: in the open too)
+			if (fLeans < 0.0f)
+				fLeans = 0.0f;
+			a.nLeans = 0;
 			LTVector vLow = vPos;
 			vLow.y -= 36.0f;
 			if (f < fLies && !P6BotMove_Hits(vLow, a.vSeen))
 				Plan(a, PLAN_LIE, GetRandom(1.5f, 3.5f));
-			else if (f < fLies + 0.2f && fFar > 400.0f && !P6BotMove_Hits(vPos + LTVector(0.0f, 2.0f, 0.0f), a.vSeen))
+			else if (f < fLies + 0.2f + 0.1f * fLeans && fFar > 400.0f && !P6BotMove_Hits(vPos + LTVector(0.0f, 2.0f, 0.0f), a.vSeen))
+			{
 				Plan(a, PLAN_KNEEL, GetRandom(0.8f, 1.6f));
-			else if (f > 0.95f - 0.3f * Likes(nBot, LIKES_COVER) && fFar > 400.0f && TakeCover(a, vPos, vFoe, 460.0f))
+				if (Chance(0.4f * fLeans))
+					a.nLeans = Chance(0.5f) ? 1 : -1;
+			}
+			else if (f > 1.0f - (0.05f + 0.3f * Likes(nBot, LIKES_COVER)) * Careful() && fFar > 400.0f && TakeCover(a, vPos, vFoe, 460.0f))
 				;
 			else
 				Plan(a, PLAN_DODGE, GetRandom(1.5f, 4.0f));
@@ -456,6 +487,7 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 				wish.bHold = true;
 				wish.bProne = a.nPlan == PLAN_LIE;
 				wish.bDuck = a.nPlan == PLAN_KNEEL;
+				wish.nLean = wish.bDuck ? a.nLeans : 0;
 			}
 		}
 		if (a.nPlan == PLAN_DODGE)
@@ -478,11 +510,12 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 			float fY, fP;
 			WayTo(pEnemy->vPos, vPos, &fY, &fP);
 			bool bAimed = fabs(Angle(fY - pEnemy->fYaw)) * fFar < 60.0f;
-			if ((bHit && Chance(0.35f + 0.4f * Likes(nBot, LIKES_DIVES))) || (bLooks && bAimed && Chance(0.03f + 0.07f * Likes(nBot, LIKES_DIVES))))
+			if ((bHit && Chance((0.35f + 0.4f * Likes(nBot, LIKES_DIVES)) * Often(s_Dives))) ||
+				(bLooks && bAimed && Chance((0.03f + 0.07f * Likes(nBot, LIKES_DIVES)) * Often(s_Dives))))
 			{
 				a.nTrick = BOTIS_DIVE;
 				a.fTricks = 0.8f;
-				a.fTrick = GetRandom(5.0f, 10.0f);
+				a.fTrick = GetRandom(5.0f, 10.0f) * Sooner(s_Dives);
 			}
 		}
 	}
@@ -506,8 +539,8 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 	if (bMay && nIs == BOTIS_UP && a.fSlide <= 0.0f && !wish.bDodge && a.nPlan != PLAN_COVER &&
 		((wish.bAfter && (wish.vAfter - vPos).Mag() < 900.0f) || (bHit && !pEnemy)))
 	{
-		a.fSlide = GetRandom(6.0f, 12.0f);
-		if (Chance(0.35f + 0.5f * Likes(nBot, LIKES_DIVES)))
+		a.fSlide = GetRandom(6.0f, 12.0f) * Sooner(s_Slides);
+		if (Chance((0.35f + 0.5f * Likes(nBot, LIKES_DIVES)) * Often(s_Slides)))
 		{
 			a.nTrick = BOTIS_SLIDE;
 			a.fTricks = 3.0f;
@@ -521,7 +554,7 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 	}
 
 	// The kick
-	if (bMay && pEnemy && nIs == BOTIS_UP && a.fKick <= 0.0f)
+	if (bMay && pEnemy && nIs == BOTIS_UP && a.fKick <= 0.0f && Often(s_Kicks) > 0.0f)
 	{
 		LTVector v = pEnemy->vPos - vPos;
 		float    fUp = (float)fabs(v.y);
@@ -529,7 +562,7 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 		if (v.Mag() < c_fKicks && fUp < 40.0f && a.fSees > a.fReact * 0.6f && fabs(Angle(wish.fYaw - fYaw)) < 0.5f)
 		{
 			a.fKick = GetRandom(1.0f, 1.8f);
-			if (!pWeapon || a.fReload > 0.0f || Chance(0.4f + 0.5f * Likes(nBot, LIKES_KICKS)))
+			if (!pWeapon || a.fReload > 0.0f || Chance((0.4f + 0.5f * Likes(nBot, LIKES_KICKS)) * Often(s_Kicks)))
 			{
 				pPlayer->P6BotKick(LTVector((float)sin(fYaw), 0.0f, (float)cos(fYaw)));
 				if (a.fNext < 0.35f)
@@ -586,7 +619,7 @@ void P6BotFight_Update(int nBot, CPlayerObj* pPlayer, BotWish& wish, float fTime
 		a.nBurst = bAuto ? GetRandom(3, 7) : GetRandom(2, 4);
 	a.fNext = bAuto ? (fDelay > 0.1f ? fDelay : 0.1f) : (fDelay > 0.35f ? fDelay : 0.35f) * GetRandom(1.0f, 1.4f);
 	if (--a.nBurst <= 0)
-		a.fNext += GetRandom(0.4f, 1.0f);
+		a.fNext += GetRandom(0.4f, 1.0f) * (0.5f + 0.5f * Careful());
 	if (bLast && pHas->GetAmmoCount(pWeapon->GetAmmoId()) > 0)
 	{
 		// (the clip itself is full again: CWeapon::Fire)

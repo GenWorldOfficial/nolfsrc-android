@@ -84,6 +84,11 @@ enum eFolderID
 	// M-P7-06: the Controller options folder
 	FOLDER_ID_CONTROLLER,
 #endif
+#ifdef NOLF_NATIVE
+	// M-P6-19: multiplayer bots, and each of them
+	FOLDER_ID_BOTS,
+	FOLDER_ID_BOT,
+#endif
 
 	//this must be the last id
 	FOLDER_ID_UNASSIGNED,
