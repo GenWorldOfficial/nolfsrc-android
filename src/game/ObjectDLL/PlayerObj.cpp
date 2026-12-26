@@ -42,6 +42,7 @@
 #include "object/p5_fixes.h"
 #include "object/p5_lean.h"
 #include "object/p6_tactical.h"
+#include "object/p6_bots.h"
 #include "object/p5_kick.h"
 #endif
 
@@ -2088,6 +2089,9 @@ void CPlayerObj::Respawn(uint8 nServerLoadGameFlags)
 
 		dwMultiFlags = FLAG_MODELTINT;
 
+#ifdef NOLF_NATIVE
+		P6Bots_Place(this, &vPos);	// M-P6-19: more players than start points
+#endif
 		TeleFragObjects(vPos);
 	}
 
@@ -2105,6 +2109,14 @@ void CPlayerObj::Respawn(uint8 nServerLoadGameFlags)
         HMESSAGEWRITE hMessage = g_pLTServer->StartMessage(m_hClient, MID_PLAYER_ORIENTATION);
         g_pLTServer->WriteToMessageVector(hMessage, &vVec);
         g_pLTServer->EndMessage(hMessage);
+#ifdef NOLF_NATIVE
+		if (P6Bots_Is(m_hClient))	// M-P6-19: (a client would turn him)
+		{
+			LTRotation rRot;
+			g_pLTServer->SetupEuler(&rRot, 0.0f, vVec.y, 0.0f);
+			g_pLTServer->SetObjectRotation(m_hObject, &rRot);
+		}
+#endif
 
 
 		// Get start point trigger info...
@@ -2139,6 +2151,9 @@ void CPlayerObj::Respawn(uint8 nServerLoadGameFlags)
 	// Make sure we start on the ground...
 
 	MoveObjectToFloor(m_hObject);
+#ifdef NOLF_NATIVE
+	P6Bots_ToFloor(this);	// M-P6-19
+#endif
 
 
 	// Play the respawn sound if multiplayer...
@@ -2837,6 +2852,13 @@ void CPlayerObj::ResetModel()
 void CPlayerObj::ChangeWeapon(uint8 nCommandId, LTBOOL bAuto, int32 nAmmoId)
 {
 	if (!m_hClient) return;
+#ifdef NOLF_NATIVE
+	if (P6Bots_Is(m_hClient))	// M-P6-19: (a client would do it, and say so)
+	{
+		DoWeaponChange((uint8)g_pWeaponMgr->GetWeaponId(nCommandId));
+		return;
+	}
+#endif
 
     HMESSAGEWRITE hMessage = g_pLTServer->StartMessage(m_hClient, MID_WEAPON_CHANGE);
     g_pLTServer->WriteToMessageByte(hMessage, nCommandId);
@@ -3485,6 +3507,57 @@ LTBOOL CPlayerObj::MultiplayerInit(HMESSAGEREAD hMessage)
 
     return LTTRUE;
 }
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CPlayerObj::P6BotInit
+//
+//	PURPOSE:	M-P6-19: MultiplayerInit for one who has no client to ask
+//
+// ----------------------------------------------------------------------- //
+
+#ifdef NOLF_NATIVE
+LTBOOL CPlayerObj::P6BotInit(const char* pName, const char* pFigure)
+{
+	if (!g_pGameServerShell || !m_hClient) return LTFALSE;
+
+	m_eGameType = g_pGameServerShell->GetGameType();
+	SetNetName(pName);
+
+	char szModel[64], szTag[64];
+	SAFE_STRCPY(szModel, pFigure);
+	SAFE_STRCPY(szTag, pFigure);
+	char* pStyle = strchr(szModel, ',');
+	if (!pStyle) return LTFALSE;
+	*pStyle++ = '\0';
+	*strchr(szTag, ',') = '_';
+	_strlwr(szTag);
+
+	m_eModelId = g_pModelButeMgr->GetModelId(szModel);
+	if (m_eModelId >= g_pModelButeMgr->GetNumModels())
+		m_eModelId = g_pModelButeMgr->GetModelId("HERO");
+	m_eModelSkeleton = g_pModelButeMgr->GetModelSkeleton(m_eModelId);
+	m_eModelStyle = g_pModelButeMgr->GetModelStyleFromProperty(pStyle);
+
+	// (as the client looks them up: "<name>,<file>")
+	SAFE_STRCPY(m_szMultiplayerSkin, g_pModelButeMgr->GetBodySkinFilename(m_eModelId, m_eModelStyle));
+	SAFE_STRCPY(m_szMultiplayerHead, g_pModelButeMgr->GetHeadSkinFilename(m_eModelId, m_eModelStyle));
+	if (g_pModelButeMgr->GetButeMgr()->Exist(szTag))
+	{
+		char szSkin[256];
+		SAFE_STRCPY(szSkin, (const char*)g_pModelButeMgr->GetButeMgr()->GetString(szTag, "Skin0"));
+		if (strchr(szSkin, ',')) SAFE_STRCPY(m_szMultiplayerSkin, strchr(szSkin, ',') + 1);
+		SAFE_STRCPY(szSkin, (const char*)g_pModelButeMgr->GetButeMgr()->GetString(szTag, "Head0"));
+		if (strchr(szSkin, ',')) SAFE_STRCPY(m_szMultiplayerHead, strchr(szSkin, ',') + 1);
+	}
+
+	ResetModel();
+	g_pGameServerShell->SetUpdateGameServ();
+	SetPhysicsModel(PPM_NORMAL);
+
+	return LTTRUE;
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //

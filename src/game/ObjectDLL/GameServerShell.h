@@ -145,7 +145,13 @@ class CGameServerShell : public IServerShell
         LPBASECLASS OnClientEnterWorld(HCLIENT hClient, void *pClientData, uint32 clientDataLen);
 		void		OnClientExitWorld(HCLIENT hClient);
 
+#ifdef NOLF_NATIVE
+	public:		// M-P6-19: bots are told of too
+#endif
         void        SendPlayerInfoMsgToClients(HCLIENT hClients, CPlayerObj *pPlayer, LTBOOL bNewPlayer);
+#ifdef NOLF_NATIVE
+	protected:
+#endif
         void        OnMessage(HCLIENT hSender, uint8 messageID, HMESSAGEREAD hMessage);
 		void		OnCommandOn(HCLIENT hClient, int command);
         void        PreStartWorld(LTBOOL bSwitchingWorlds);
@@ -285,7 +291,13 @@ class CGameServerShell : public IServerShell
         LTBOOL       IsClientInList(HCLIENT hClient);
 		CPlayerObj*	GetPlayerFromClientList(HCLIENT hClient);
 
+#ifdef NOLF_NATIVE
+	public:		// M-P6-19
+#endif
 		LTBOOL IsPositionOccupied(LTVector & vPos, CPlayerObj* pPlayer);
+#ifdef NOLF_NATIVE
+	private:
+#endif
 #ifdef NOLF_NATIVE
 		void   P6BeginLevel();		// M-P6-18: what kind of game m_nCurLevel is
 #endif

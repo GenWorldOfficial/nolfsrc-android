@@ -24,6 +24,8 @@
 #include "bots.h"
 #include "object/p6_bots.h"
 
+extern CGameServerShell* g_pGameServerShell;
+
 namespace
 {
 	enum { c_nMost = 15 };
@@ -34,8 +36,36 @@ namespace
 		"Indigo", "Jules", "Kit", "Lane", "Morgan", "Noel", "Quinn"
 	};
 
+	const char* const c_aFigures[c_nMost] =		// (chars/models/multi)
+	{
+		"HARMGUARD,ACTION", "UNITYAGENT,ACTION", "BARONESS,ACTION", "WORKGUARD,ACTION", "COSMONAUT,ACTION",
+		"HERO,WINTER", "SCOTSMAN,ACTION", "MAID,ACTION", "MENTOR,ACTION", "STASIGUARD,ACTION",
+		"FEMALEBYSTANDER,ACTION", "OVERCOATAGENT,ACTION", "WINTERGUARD,ACTION", "MOROCCANAGENT,ACTION", "BUTLER,ACTION"
+	};
+
 	CVarTrack s_NetBots;
 	HCLIENT   s_aBots[c_nMost];			// each name's, or LTNULL
+
+	LTBOOL NoPeople(HOBJECT hObj, void*)
+	{
+		return !IsCharacter(hObj) && !IsCharacterHitBox(hObj);
+	}
+
+	// What is in the way from one place to another, players aside?
+	bool Hits(const LTVector& vFrom, const LTVector& vTo, LTVector* pAt = LTNULL)
+	{
+		IntersectQuery q;
+		IntersectInfo  i;
+		q.m_From     = vFrom;
+		q.m_To       = vTo;
+		q.m_Flags    = IGNORE_NONSOLID | INTERSECT_OBJECTS | INTERSECT_HPOLY;
+		q.m_FilterFn = NoPeople;
+		if (!g_pLTServer->IntersectSegment(&q, &i))
+			return false;
+		if (pAt)
+			*pAt = i.m_Point;
+		return true;
+	}
 }
 
 void P6Bots_Update()
@@ -66,14 +96,97 @@ void P6Bots_Update()
 			pEngine->Remove(s_aBots[i]);		// (and P6Bots_Gone)
 		}
 
-		// Nobody waits for him when a level has ended
-		if (s_aBots[i])
+		CPlayerObj* pPlayer = s_aBots[i] ? (CPlayerObj*)g_pLTServer->GetClientUserData(s_aBots[i]) : LTNULL;
+		if (!pPlayer)
+			continue;
+
+		// He is new in this level: what a client does by its handshake and
+		// MID_PLAYER_MULTIPLAYER_INIT.
+		if (!pPlayer->HasDoneHandshake())
 		{
-			CPlayerObj* pPlayer = (CPlayerObj*)g_pLTServer->GetClientUserData(s_aBots[i]);
-			if (pPlayer)
-				pPlayer->ReadyToExit(LTTRUE);
+			pPlayer->FinishHandshake();
+			if (pPlayer->P6BotInit(c_aNames[i], c_aFigures[i]))
+			{
+				g_pGameServerShell->SendPlayerInfoMsgToClients(LTNULL, pPlayer, LTTRUE);
+				pPlayer->Respawn();
+			}
+		}
+
+		// Nobody waits for him when a level has ended
+		pPlayer->ReadyToExit(LTTRUE);
+	}
+}
+
+bool P6Bots_Is(HCLIENT hClient)
+{
+	for (int i = 0; hClient && i < c_nMost; i++)
+	{
+		if (s_aBots[i] == hClient)
+			return true;
+	}
+	return false;
+}
+
+bool P6Bots_Any()
+{
+	for (int i = 0; i < c_nMost; i++)
+	{
+		if (s_aBots[i])
+			return true;
+	}
+	return false;
+}
+
+// Sixteen come in where a level has a dozen start points, and the original
+// kills who stands on the one it picks.
+void P6Bots_Place(CPlayerObj* pPlayer, LTVector* pPos)
+{
+	if (!P6Bots_Any() || !g_pGameServerShell->IsPositionOccupied(*pPos, pPlayer))
+		return;
+
+	for (int i = 0; i < 24; i++)
+	{
+		float    fAngle = (i % 8) * (MATH_CIRCLE / 8.0f);
+		float    fFar = 80.0f + 70.0f * (i / 8);
+		LTVector vDir((float)sin(fAngle), 0.0f, (float)cos(fAngle));
+		LTVector vSide(vDir.z, 0.0f, -vDir.x);
+		LTVector vTo = *pPos + vDir * fFar;
+
+		// room for his width, and a floor near by
+		if (Hits(*pPos, vTo + vDir * 30.0f) || Hits(vTo - vSide * 30.0f, vTo + vSide * 30.0f) ||
+			!Hits(vTo, vTo - LTVector(0.0f, 450.0f, 0.0f)))
+			continue;
+		if (!g_pGameServerShell->IsPositionOccupied(vTo, pPlayer))
+		{
+			*pPos = vTo;
+			return;
 		}
 	}
+}
+
+bool P6Bots_Floor(LTVector* pPos)
+{
+	const float c_fHalf = 53.1f;		// (of a person, and a little)
+	LTVector    vFloor;
+
+	if (!Hits(*pPos, *pPos - LTVector(0.0f, 10000.0f, 0.0f), &vFloor) || pPos->y - vFloor.y <= c_fHalf)
+		return false;
+	pPos->y = vFloor.y + c_fHalf;
+	return true;
+}
+
+// MoveObjectToFloor takes people for floor, and his own hit box, which is still
+// where he was. A person's client lets him fall, on who came in below by then;
+// a bot has none.
+void P6Bots_ToFloor(CPlayerObj* pPlayer)
+{
+	LTVector vPos;
+
+	if (!P6Bots_Any())
+		return;
+	g_pLTServer->GetObjectPos(pPlayer->m_hObject, &vPos);
+	if (P6Bots_Floor(&vPos))
+		g_pLTServer->TeleportObject(pPlayer->m_hObject, &vPos);
 }
 
 void P6Bots_Gone(HCLIENT hClient)

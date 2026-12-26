@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: step 1.1 done; 1.2 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: steps 1.1 and 1.2 done; 1.3 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -16,9 +16,10 @@ He spawns, walks about one map, shoots, dies and comes back. `001ThePad_DM`, tac
 deathmatch (`NetGameType` 4).
 
 - [x] **1.1 A player without a connection.** Way A below. `NetBots` (0) says how many, 0 to 15.
-      They join, are on the score list, go to the next level, and leave; no figure yet.
-- [ ] **1.2 He is there:** at a spawn point, with a name on the score list, seen by the host
+      They join, are on the score list, go to the next level, and leave.
+- [x] **1.2 He is there:** at a spawn point, with a name on the score list, seen by the host
       and by a guest (`PLAYERS=2 dev/mp.sh`). He leaves without a trace when the level ends.
+      Each has a figure of his own and the default weapon in hand. He stands still.
 - [ ] **1.3 He can be hit** where he is seen, dies, counts as a frag, and comes back.
 - [ ] **1.4 He moves:** towards a point, on the floor, not through walls, down stairs. Look at
       it from the host's side and a guest's: smooth, with the legs going the right way.
@@ -86,15 +87,31 @@ Read from the code, not tried yet, except where it says so.
 - The engine does not write him updates of the world: a sound written to a client is kept until he
   says it has ended, which a bot never would. But an update also keeps the objects around a client
   awake, so `sm_UpdateBot` does that part, around `m_Position` (`SetClientViewPos`, which
-  `CPlayerObj::Update` sets once he has respawned). Not seen at work yet: they have no place.
+  `CPlayerObj::Update` sets once he has respawned). Not seen at work yet: that wants a door beside a
+  lone bot.
 - `KickClient` does nothing to him, for it closes the connection. `NetBots` is how he goes.
-- The game's own handshake (`ProcessHandshake`, `HasDoneHandshake`) is not done for him yet, nor
-  `MultiplayerInit` and `Respawn`: that is 1.2. Until then `CPlayerObj::Update` returns at once,
-  and tactical rounds do not count him.
+- What a client does by the game's handshake and `MID_PLAYER_MULTIPLAYER_INIT`, `P6Bots_Update`
+  does for him, once in each level: `FinishHandshake`, `CPlayerObj::P6BotInit` (name, figure,
+  skins), `SendPlayerInfoMsgToClients`, `Respawn`.
 - When a level has ended he is always `ReadyToExit`, or all would wait for him.
 - `NetMaxPlayers` counts connections, so bots take nobody's place; the 16 of the score list they do.
 - The console does not open in multiplayer: `NetBots` is for the command line or `autoexec.cfg`
   until there is a menu (step 4).
+
+### Coming in (tried)
+
+- Two things a client does when told, the server does for a bot: turn the way the start point
+  looks (`Respawn`), and take the weapon in hand (`ChangeWeapon`).
+- Start points hang above the floor, up to 314 units (001ThePad). The original looks for people
+  around the point itself, so it takes one for free while somebody stands under it. People walk
+  away; bots stood on heads and inside each other. With bots in the game `IsPositionOccupied`
+  looks at the floor below (`P6Bots_Floor`).
+- 001ThePad has some 15 places for 16 players, and the original kills who stands on the one it picks. With
+  bots in the game one comes in beside it (`P6Bots_Place`).
+- `MoveObjectToFloor` stops on people, and on one's own hit box, which is still where one was: who
+  drew his own start point again at a new round hung a head's height up. A client falls; a bot has
+  no gravity yet. `P6Bots_ToFloor` sees to it, for people too where there are bots.
+- Two test games must not start in the same second: both unpack `/tmp/cres.dll`.
 
 ### Moving
 

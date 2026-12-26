@@ -4107,8 +4107,18 @@ void CGameServSendHandler::SendTo(const void *pData, unsigned long len, const ch
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef NOLF_NATIVE
+LTBOOL CGameServerShell::IsPositionOccupied(LTVector & vPoint, CPlayerObj* pPlayer)
+{
+	// M-P6-19: start points hang above the floor, some of them high, and a bot
+	// may stay where he came in: look where one would stand
+	LTVector vPos = vPoint;
+	if (P6Bots_Any()) P6Bots_Floor(&vPos);
+
+#else
 LTBOOL CGameServerShell::IsPositionOccupied(LTVector & vPos, CPlayerObj* pPlayer)
 {
+#endif
 	ObjArray <HOBJECT, MAX_OBJECT_ARRAY_SIZE> objArray;
     g_pLTServer->FindNamedObjects(DEFAULT_PLAYERNAME, objArray);
 	int numObjects = objArray.NumObjects();
