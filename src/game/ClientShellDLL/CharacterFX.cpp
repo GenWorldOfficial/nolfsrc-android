@@ -57,6 +57,9 @@ extern VarTrack	g_vtTestBleedingFX;
 extern VarTrack	g_vtTestPoisonFX;
 extern VarTrack	g_vtTestStunFX;
 extern VarTrack	g_vtTestSleepingFX;
+#ifdef NOLF_NATIVE
+#include "cshell/p5_third.h"
+#endif
 extern VarTrack	g_vtTestBurnFX;
 extern VarTrack	g_vtTestChokeFX;
 extern VarTrack	g_vtTestElectrocuteFX;
@@ -516,6 +519,10 @@ LTBOOL CCharacterFX::Update()
 			nAnim = g_pLTClient->GetModelAnimation(m_hServerObject);
 		LTVector vDims;
 		g_pLTClient->Common()->GetModelAnimUserDims(m_hServerObject, &vDims, nAnim);
+#ifdef NOLF_NATIVE
+		if (m_cs.bIsPlayer && P5Others_Dims(m_hServerObject) > 0.0f)
+			vDims.y = P5Others_Dims(m_hServerObject);	// M-P6-18
+#endif
 		g_pPhysicsLT->SetObjectDims(m_hServerObject, &vDims, 0);
 	}
 

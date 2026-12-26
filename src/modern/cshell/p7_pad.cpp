@@ -54,6 +54,7 @@
 #include "cshell/p7_rumble.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_third.h"
+#include "cshell/p6_tactical.h"
 #include "engine/p7_padread.h"
 
 #include <math.h>
@@ -326,7 +327,7 @@ bool P7Pad_Hold(int nCommand, bool bOn)
 		{
 			// (the button itself, not a key bound to the same; and the
 			// shoulders only where they are seen)
-			if (!InPlay() || g_pGameClientShell->GetGameType() != SINGLE ||
+			if (!InPlay() || (g_pGameClientShell->GetGameType() != SINGLE && !(P6Tac_On() && h.nHeld == COMMAND_ID_SHOULDER)) ||
 				(h.nHeld == COMMAND_ID_SHOULDER && !P5Third_On()) ||
 				!P7PadRead_Available() || !P7PadRead_State(&pad) || !(pad.wButtons & h.wButton))
 				return false;

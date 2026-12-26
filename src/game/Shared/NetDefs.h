@@ -129,6 +129,11 @@ typedef struct NetGame_t
     LTFLOAT  m_fOptions[MAX_GAME_OPTIONS];
 	LTBOOL	m_bUsePassword;
 	char	m_sPassword[MAX_PASSWORD];
+#ifdef NOLF_NATIVE
+	uint8	m_aP6Modes[MAX_GAME_LEVELS];	// M-P6-18: each level's P6Mode; 0: as m_byType has it
+	uint8	m_nP6Rounds;					// ..the rounds to win
+	uint16	m_nP6RoundTime;					// ..and the seconds of one; 0: no end
+#endif
 
 }	NetGame;
 

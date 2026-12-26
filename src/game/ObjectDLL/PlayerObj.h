@@ -158,6 +158,17 @@ class CPlayerObj : public CCharacter
 #ifdef NOLFSRC_MODERN
 		// M-P5-20: how far the head is out, leaning (object/p5_lean.h)
 		const LTVector& GetLean() const { return m_vLean; }
+#ifdef NOLF_NATIVE
+		int     P5StanceIs();			// M-P5-36: half his height lying, in tenths, or 0
+		int     P5Legs(int* pRun);		// M-P5-34: which way his legs go, as his client has it, or 0
+
+		// M-P6-18 (p6_tactical.cpp): how he holds himself; and his rounds
+		uint8   m_nP6Body;
+		int8    m_nP6Lean, m_nP6Pitch;
+		int     m_nP6Wins;
+		LTFLOAT m_fP6Died;
+		LTFLOAT m_fP6Kick;
+#endif
 #endif
 
         void    DoWeaponChange(uint8 nWeaponId);
@@ -336,7 +347,7 @@ class CPlayerObj : public CCharacter
 		LTBOOL				m_bReadyToExit;
 		LTBOOL				m_bForceDuck;
 #ifdef NOLF_NATIVE
-		int					m_nP5Stance;		// M-P5-36: plat_StanceIs, as last heeded
+		int					m_nP5Stance;		// M-P5-36: P5StanceIs, as last heeded
 #endif
 
 		CPlayerSummaryMgr	m_PlayerSummary;

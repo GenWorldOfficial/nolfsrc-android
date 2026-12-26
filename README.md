@@ -166,6 +166,9 @@ keys you had.
 - **Leaning** around corners, as in Rainbow Six Siege.
 - **Prone, slide and dive.** Lying down she fits under things, and is hard to see and to hit.
   Duck crouches from there, jump stands up.
+- **Tactical multiplayer:** Multiplayer > Host tactical game. Third person for everybody, with
+  leaning, prone, slide, dive and the kick. Deathmatch, H.A.R.M. vs. UNITY, and two modes by
+  rounds, with one life each: Last One Standing and Team Elimination.
 - **Third person:** press B, or hold the D-pad up. The camera goes over her
   shoulder, and she walks, leans, aims and kicks as you do. Zoom aims closer; leaning
   changes shoulders, and so does Z, or holding the D-pad left.
@@ -186,7 +189,8 @@ Any of it can be turned off or tuned:
 | Linux | Played on a PC. **Not yet tried on a Steam Deck.** |
 
 The Game of the Year Edition is what it is made for. Leaning, prone, slide and dive,
-bullet time, ragdolls and third person are for single player.
+bullet time, ragdolls and third person are for single player; tactical multiplayer has them
+too, but for bullet time and ragdolls.
 
 If it stops working, the file **`nolf.log`** in the game's folder says where. Keep it with
 your report.

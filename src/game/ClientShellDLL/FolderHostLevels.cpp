@@ -17,6 +17,9 @@ extern CGameClientShell* g_pGameClientShell;
 
 
 
+#ifdef NOLF_NATIVE
+#include "p6_mode.h"
+#endif
 extern VarTrack	g_vtNetGameType;
 
 
@@ -344,6 +347,9 @@ void    CFolderHostLevels::OnFocus(LTBOOL bFocus)
 	if (bFocus)
 	{
 		m_nGameType = (int)g_vtNetGameType.GetFloat();
+#ifdef NOLF_NATIVE
+		m_nGameType = P6Mode_Type(m_nGameType);		// M-P6-18
+#endif
 
 		if (m_nGameType == COOPERATIVE_ASSAULT)
 		{

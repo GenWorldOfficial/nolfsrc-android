@@ -209,7 +209,8 @@ the modern build.
 | `NetPort` | 27888 | The port a hosted game uses. Host options. |
 | `NetSessionName`, `NetPassword`, `NetUsePassword` | | A hosted game's name and password. Host options. |
 | `NetMaxPlayers` | 8 | Players on a hosted game. |
-| `NetGameType` | 2 | Hosted game type: 2 deathmatch, 1 co-op assault (H.A.R.M. vs. UNITY). |
+| `NetGameType` | 2 | Hosted game type: 2 deathmatch, 1 co-op assault (H.A.R.M. vs. UNITY). Native builds, tactical: 3 H.A.R.M. vs. UNITY, 4 deathmatch, 5 last one standing, 6 team elimination, 7 all in turn. |
+| `NetRounds`, `NetRoundTime` | 5, 180 | Tactical games by rounds: how many win a level, and the seconds of one (0: no limit). Host > Game options. |
 | `NetEndFrags`, `NetEndTime`, `NetEndScore` | 25, 15, 50 | When a hosted game ends. Host options. |
 | `NetFriendlyFire`, `NetWeaponsStay`, `NetHitLocation`, `NetAudioTaunts`, `NetFallDamageScale`, `NetRunSpeed`, `NetRespawnScale` | | A hosted game's rules. Host options. |
 | `SendBandwidth` | 0 | Server: the bandwidth to use, set by the host options' connection choice. |

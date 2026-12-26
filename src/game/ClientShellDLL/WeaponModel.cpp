@@ -13,6 +13,7 @@
 #include "stdafx.h"
 #ifdef NOLF_NATIVE
 #include "cshell/p5_third.h"	// M-P5-34
+#include "cshell/p6_tactical.h"	// M-P6-18
 #endif
 #include "WeaponModel.h"
 #include "ClientUtilities.h"
@@ -2664,10 +2665,27 @@ void CWeaponModel::SendFireMsg()
 	wp.vR		 = vR;
 	wp.fPerturbR = fPerturb;
 	wp.fPerturbU = wp.fPerturbR;
+#ifdef NOLF_NATIVE
+	// M-P6-18: in a tactical game the very shots that the server makes
+	// (CWeapon::Fire), so that what is seen to hit has hit
+	const bool bSame = P6Tac_On();
+	if (bSame)
+	{
+		wp.vU = LTVector(0.0f, 1.0f, 0.0f);
+		wp.fPerturbR = wp.fPerturbU = (float)(uint8)(fPerturb * 255.0f) / 255.0f;
+	}
+#endif
 
 	for (int i=0; i < m_pWeapon->nVectorsPerRound; i++)
 	{
 		wp.vPath = vF;
+#ifdef NOLF_NATIVE
+		if (bSame)
+		{
+			srand(g_nRandomWeaponSeed);
+			g_nRandomWeaponSeed = GetRandom(2, 255);
+		}
+#endif
 
 		//srand(g_nRandomWeaponSeed);
 		//g_nRandomWeaponSeed = GetRandom(2, 255);
@@ -2681,6 +2699,10 @@ void CWeaponModel::SendFireMsg()
 
 		ClientFire(wp.vPath, vFirePos);
 	}
+#ifdef NOLF_NATIVE
+	if (bSame)
+		srand(GetTickCount());
+#endif
 
 
 	// Play Fire sound...
@@ -2971,7 +2993,21 @@ void CWeaponModel::DoVector()
 	qInfo.m_From = m_vFirePos;
 	qInfo.m_To = m_vEndPos;
 
+#ifdef NOLF_NATIVE
+	// M-P6-18: the others as they lie, or lean
+	qInfo.m_FilterFn = P5Others_Filter;
+	LTBOOL bMet = g_pLTClient->IntersectSegment(&qInfo, &iInfo);
+	if (P5Others_Shot(qInfo.m_From, bMet ? iInfo.m_Point : qInfo.m_To, m_pAmmo->eInstDamageType == DT_MELEE ? 8.0f : 0.0f,
+		&iInfo.m_Point, &iInfo.m_hObject))
+	{
+		bMet = LTTRUE;
+		iInfo.m_hPoly = INVALID_HPOLY;
+		iInfo.m_Plane.m_Normal = -m_vPath;
+	}
+	if (bMet)
+#else
     if (g_pLTClient->IntersectSegment(&qInfo, &iInfo))
+#endif
 	{
 		HandleVectorImpact(qInfo, iInfo);
 	}

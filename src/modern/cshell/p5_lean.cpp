@@ -40,6 +40,7 @@
 #include "cshell/p5_lean.h"
 #include "cshell/p5_third.h"
 #include "cshell/p5_stance.h"
+#include "cshell/p6_tactical.h"
 
 #include <math.h>
 
@@ -84,7 +85,14 @@ namespace
 		if (!g_pGameClientShell || !g_pInterfaceMgr)
 			return false;
 
-		if (g_pGameClientShell->GetGameType() != SINGLE || !g_pGameClientShell->IsPlayerInWorld() ||
+#ifdef NOLF_NATIVE
+		if (!P6Tac_Moves())		// M-P6-18
+			return false;
+#else
+		if (g_pGameClientShell->GetGameType() != SINGLE)
+			return false;
+#endif
+		if (!g_pGameClientShell->IsPlayerInWorld() ||
 			g_pGameClientShell->IsPlayerDead() || g_pGameClientShell->IsSpectatorMode() ||
 			g_pGameClientShell->IsUsingExternalCamera())
 			return false;

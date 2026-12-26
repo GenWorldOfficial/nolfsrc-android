@@ -514,6 +514,9 @@ void CGameServerShell::SendGameDataToClient(HCLIENT hClient)
     hWrite = g_pLTServer->StartMessage(hClient, MID_MULTIPLAYER_DATA);
 
     g_pLTServer->WriteToMessageByte(hWrite, (uint8)GetGameType());
+#ifdef NOLF_NATIVE
+	g_pLTServer->WriteToMessageByte(hWrite, (uint8)P6Tac_Mode());	// M-P6-18
+#endif
 
 	if (GetGameType() != SINGLE)
 	{
@@ -1041,6 +1044,9 @@ void CGameServerShell::OnMessage(HCLIENT hSender, uint8 messageID, HMESSAGEREAD 
 			if (pPlayer && pPlayer->GetState() == PS_DEAD)
 			{
 				LTBOOL bRespawn = LTTRUE;
+#ifdef NOLF_NATIVE
+				if (!P6Tac_MayRespawn(pPlayer)) return;		// M-P6-18
+#endif
 				if (GetGameType() == COOPERATIVE_ASSAULT && g_NetUseSpawnLimit.GetFloat() > 0.0f)
 				{
 					pPlayer->IncRespawnCount();
@@ -2936,7 +2942,29 @@ void CGameServerShell::SetupGameInfo()
 	{
 		memcpy(&m_GameInfo, pGameInfo, sizeof(NetGame));
 	}
+#ifdef NOLF_NATIVE
+	P6BeginLevel();
+#endif
 }
+
+#ifdef NOLF_NATIVE
+// M-P6-18: a tactical game may be another kind on each level
+void CGameServerShell::P6BeginLevel()
+{
+	int nMode = 0;
+
+	if (m_GameInfo.m_byType != SINGLE)
+	{
+		if (m_nCurLevel >= 0 && m_nCurLevel < MAX_GAME_LEVELS)
+			nMode = m_GameInfo.m_aP6Modes[m_nCurLevel];
+		if (nMode)
+			m_GameInfo.m_byType = (uint8)P6Mode_Type(nMode);
+		else
+			nMode = m_GameInfo.m_byType;
+	}
+	P6Tac_Level(nMode, m_GameInfo.m_nP6Rounds, m_GameInfo.m_nP6RoundTime);
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -3096,6 +3124,21 @@ void CGameServerShell::UpdateMultiplayer()
 
 	}
 
+#ifdef NOLF_NATIVE
+	// M-P6-18
+	P6Tac_Update();
+	if (P6Tac_Rounds())
+	{
+		bool bTime;
+		if (P6Tac_LevelOver(&bTime))
+		{
+			m_eLevelEnd = bTime ? LE_TIMELIMIT : LE_FRAGLIMIT;
+			ShowMultiplayerSummary();
+		}
+		return;
+	}
+#endif
+
     uint8 byEnd = NGE_NEVER;
 	if (GetGameType() == COOPERATIVE_ASSAULT)
 	{
@@ -3108,6 +3151,11 @@ void CGameServerShell::UpdateMultiplayer()
 
 
 	m_eLevelEnd = LE_UNKNOWN;
+#ifdef NOLF_NATIVE
+	// (a playlist goes on)
+	if (m_GameInfo.m_byNumLevels > 1 && m_GameInfo.m_aP6Modes[0] && m_GameInfo.m_aP6Modes[0] != m_GameInfo.m_aP6Modes[1])
+		byEnd = NGE_FRAGSANDTIME;
+#endif
 
 
     LTBOOL bStartLevel = LTFALSE;
@@ -3242,6 +3290,9 @@ LTRESULT CGameServerShell::SwitchToWorld(char *pWorldName, char *pNextWorldName)
 		{
 			pPlayer->SetFragCount(0);
 			pPlayer->SetRespawnCount(0);
+#ifdef NOLF_NATIVE
+			pPlayer->m_nP6Wins = 0;		// M-P6-18
+#endif
 		}
 	}
 
@@ -3303,6 +3354,12 @@ void CGameServerShell::StartNextMultiplayerLevel()
 		m_CompletedObjectives[i].Clear();
 	}
 
+#ifdef NOLF_NATIVE
+	uint8 byP6Was = m_GameInfo.m_byType;
+	P6BeginLevel();		// M-P6-18
+	if (m_GameInfo.m_byType != byP6Was)
+		SetServerOptions();
+#endif
 	SwitchToWorld(pLevelName, pNextLevelName);
 }
 

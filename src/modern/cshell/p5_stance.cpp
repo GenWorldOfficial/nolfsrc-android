@@ -38,6 +38,7 @@
 #include "VarTrack.h"
 #include "cshell/p5_gameplay.h"
 #include "cshell/p7_rumble.h"
+#include "cshell/p6_tactical.h"
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -84,7 +85,7 @@ namespace
 	{
 		CMoveMgr* pMove = Mover();
 
-		return Var(s_vtOn, 1.0f) != 0.0f && pMove && pMove->GetObject() && g_pGameClientShell->GetGameType() == SINGLE &&
+		return Var(s_vtOn, 1.0f) != 0.0f && pMove && pMove->GetObject() && P6Tac_Moves() &&
 			g_pGameClientShell->IsPlayerInWorld() && !g_pGameClientShell->IsPlayerDead() &&
 			!g_pGameClientShell->IsSpectatorMode() && !g_pGameClientShell->IsUsingExternalCamera() &&
 			!pMove->IsFreeMovement() && !pMove->IsBodyInLiquid() && !pMove->IsBodyOnLadder() && !pMove->IsZipCordOn() &&
@@ -352,18 +353,21 @@ void P5Stance_MoveFlags(uint32* pdwFlags)
 
 float P5Stance_Speed() { return s_eIs == P5ST_PRONE ? 0.42f * Var(s_vtCrawl, 1.0f) : 1.0f; }
 
+void P5Stance_Shares(float* pShare, P5Stance eStance, float fTime)
+{
+	for (int i = P5ST_PRONE; i <= P5ST_DIVE; i++)
+	{
+		float fRate = i == P5ST_PRONE ? 3.6f : 5.5f, fTo = i == eStance ? 1.0f : 0.0f;
+		pShare[i] = pShare[i] < fTo ? pShare[i] + fRate * fTime : pShare[i] - fRate * fTime;
+		if ((fTo > 0.0f) == (pShare[i] > fTo) || pShare[i] < 0.0f)
+			pShare[i] = fTo;
+	}
+}
+
 void P5Stance_Move(CMoveMgr* pMove, float fTime)
 {
-	int i;
-
 	// what is seen follows
-	for (i = P5ST_PRONE; i <= P5ST_DIVE; i++)
-	{
-		float fRate = i == P5ST_PRONE ? 3.6f : 5.5f, fTo = i == s_eIs ? 1.0f : 0.0f;
-		s_aShare[i] = s_aShare[i] < fTo ? s_aShare[i] + fRate * fTime : s_aShare[i] - fRate * fTime;
-		if ((fTo > 0.0f) == (s_aShare[i] > fTo) || s_aShare[i] < 0.0f)
-			s_aShare[i] = fTo;
-	}
+	P5Stance_Shares(s_aShare, s_eIs, fTime);
 	s_fEyeTime = fTime;
 
 	if (!Allowed())

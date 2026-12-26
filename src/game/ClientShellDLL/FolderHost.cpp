@@ -5,6 +5,13 @@
 #include "FolderHost.h"
 #ifdef NOLFSRC_MODERN
 #include "cshell/p6_multiplayer.h"
+#ifdef NOLF_NATIVE
+#include "cshell/p6_tactical.h"
+#include "cres/p6.h"
+static const int c_nLastType = P6MODE_COUNT - 1;	// M-P6-18
+#else
+static const int c_nLastType = DEATHMATCH;
+#endif
 #endif
 #include "FolderMgr.h"
 #include "FolderCommands.h"
@@ -131,6 +138,14 @@ LTBOOL CFolderHost::Build()
 	m_pTypeCtrl->AddString(IDS_SPACER);
 	m_pTypeCtrl->AddString(IDS_COOPERATIVE_ASSAULT);
 	m_pTypeCtrl->AddString(IDS_DEATHMATCH);
+#ifdef NOLF_NATIVE
+	// M-P6-18: in P6Mode's order
+	m_pTypeCtrl->AddString(IDS_P6_TAC_HVU);
+	m_pTypeCtrl->AddString(IDS_P6_TAC_DM);
+	m_pTypeCtrl->AddString(IDS_P6_TAC_LAST);
+	m_pTypeCtrl->AddString(IDS_P6_TAC_TEAMS);
+	m_pTypeCtrl->AddString(IDS_P6_TAC_ALL);
+#endif
 
 	AddTextItem(IDS_HOST_OPTIONS, CMD_SET_OPTIONS, IDS_HELP_HOST_OPTIONS);
 	AddTextItem(IDS_HOST_LEVELS, CMD_SET_LEVELS, IDS_HELP_HOST_LEVELS);
@@ -358,6 +373,17 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 		} break;
 	case CMD_SET_LEVELS:
 		{
+#ifdef NOLF_NATIVE
+			// M-P6-18: the playlist has no list of its own
+			m_pTypeCtrl->UpdateData(LTTRUE);
+			if (m_nGameType == P6MODE_TAC_ALL)
+			{
+				HSTRING hText = g_pLTClient->FormatString(IDS_P6_TAC_LEVELS);
+				g_pInterfaceMgr->ShowMessageBox(hText, LTMB_OK, LTNULL, LTNULL);
+				g_pLTClient->FreeString(hText);
+				break;
+			}
+#endif
 			g_pInterfaceMgr->SwitchToFolder(FOLDER_ID_HOST_LEVELS);
 		} break;
 	case CMD_LAUNCH:
@@ -452,7 +478,11 @@ void    CFolderHost::OnFocus(LTBOOL bFocus)
 		m_nBandwidth = (uint32)g_vtNetBandwidthSelection.GetFloat();
 		m_bUsePassword = (g_vtNetUsePassword.GetFloat() > 0.0f);
 		m_nGameType = (int)g_vtNetGameType.GetFloat();
+#ifdef NOLF_NATIVE
+		if (m_nGameType <= P6MODE_NONE || m_nGameType >= P6MODE_COUNT)	// M-P6-18
+#else
 		if (m_nGameType != DEATHMATCH && m_nGameType != COOPERATIVE_ASSAULT)
+#endif
 			m_nGameType = DEATHMATCH;
 
 		m_pPassGroup->Enable(m_bUsePassword);
@@ -489,7 +519,7 @@ LTBOOL CFolderHost::OnLeft()
 		int nGameType = m_pTypeCtrl->GetSelIndex();
 		--nGameType;
 		if (nGameType < COOPERATIVE_ASSAULT)
-			nGameType = DEATHMATCH;
+			nGameType = c_nLastType;
 		m_pTypeCtrl->SetSelIndex(nGameType);
         return LTTRUE;
 	}
@@ -513,7 +543,7 @@ LTBOOL CFolderHost::OnRight()
 	{
 		int nGameType = m_pTypeCtrl->GetSelIndex();
 		++nGameType;
-		if (nGameType > DEATHMATCH)
+		if (nGameType > c_nLastType)
 			nGameType = COOPERATIVE_ASSAULT;
 		m_pTypeCtrl->SetSelIndex(nGameType);
         return LTTRUE;
@@ -557,7 +587,7 @@ LTBOOL CFolderHost::OnLButtonUp(int x, int y)
 				{
 					int nGameType = m_pTypeCtrl->GetSelIndex();
 					++nGameType;
-					if (nGameType > DEATHMATCH)
+					if (nGameType > c_nLastType)
 						nGameType = COOPERATIVE_ASSAULT;
 					m_pTypeCtrl->SetSelIndex(nGameType);
                     return LTTRUE;
@@ -617,7 +647,7 @@ LTBOOL CFolderHost::OnRButtonUp(int x, int y)
 					int nGameType = m_pTypeCtrl->GetSelIndex();
 					--nGameType;
 					if (nGameType < COOPERATIVE_ASSAULT)
-						nGameType = DEATHMATCH;
+						nGameType = c_nLastType;
 					m_pTypeCtrl->SetSelIndex(nGameType);
                     return LTTRUE;
 				}
@@ -650,6 +680,9 @@ void CFolderHost::FillGameStruct(NetGame *pNG)
 {
 	SAFE_STRCPY(pNG->m_sSession,m_szSessionName);	
 
+#ifdef NOLF_NATIVE
+	const int nChoice = m_nGameType, m_nGameType = P6Mode_Type(nChoice);	// M-P6-18: which is what counts here
+#endif
     pNG->m_byType = (uint8)m_nGameType;
 
 	pNG->m_byNumLevels = 0;
@@ -661,6 +694,9 @@ void CFolderHost::FillGameStruct(NetGame *pNG)
 	{
         pNG->m_byNumLevels = (uint8)GetConsoleInt("NetNumLevels", 0);
 	}
+#ifdef NOLF_NATIVE
+	if (nChoice != P6MODE_TAC_ALL)
+#endif
 	if (pNG->m_byNumLevels <= 0) return;
 
 
@@ -691,7 +727,11 @@ void CFolderHost::FillGameStruct(NetGame *pNG)
 	for (i = 0; i < pNG->m_byNumOptions; i++)
 	{
 		OPTION* pOpt = g_pServerOptionMgr->GetOption(i);
+#ifdef NOLF_NATIVE
+		if (m_nGameType == pOpt->eGameType || pOpt->eGameType == SINGLE || nChoice == P6MODE_TAC_ALL)
+#else
 		if (m_nGameType == pOpt->eGameType || pOpt->eGameType == SINGLE)
+#endif
 		{
 			pNG->m_fOptions[i] = pOpt->GetValue();
 		}
@@ -699,6 +739,9 @@ void CFolderHost::FillGameStruct(NetGame *pNG)
 
 	pNG->m_bUsePassword = m_bUsePassword;
 	SAFE_STRCPY(pNG->m_sPassword,m_szPassword);	
+#ifdef NOLF_NATIVE
+	P6Tac_Hosted(nChoice, pNG);		// M-P6-18
+#endif
 
 }
 
@@ -717,7 +760,15 @@ void CFolderHost::HandleLaunch()
 		return;
 
 	int cLevels = 0;
+#ifdef NOLF_NATIVE
+	if (m_nGameType == P6MODE_TAC_ALL)
+	{
+		cLevels = 1;		// M-P6-18: it has some of its own
+	}
+	else if (P6Mode_Type(m_nGameType) == COOPERATIVE_ASSAULT)
+#else
 	if (m_nGameType == COOPERATIVE_ASSAULT)
+#endif
 	{
 		cLevels = GetConsoleInt("NetCANumLevels", 0);
 	}
@@ -791,7 +842,12 @@ LTBOOL CFolderHost::LaunchGame()
 	FilterFormatChars(req.m_HostInfo.m_sName);
 #endif
 
+#ifdef NOLF_NATIVE
+	g_pGameClientShell->SetGameType((GameType)gameInfo.m_byType);	// M-P6-18
+	P6Tac_SetMode(0);
+#else
 	g_pGameClientShell->SetGameType( (GameType)m_nGameType );
+#endif
 	g_pInterfaceMgr->DrawFragCount(LTFALSE);
 	char *pWorld = strrchr(req.m_WorldName,'\\');
 	pWorld++;

@@ -194,6 +194,10 @@
 #define CP_LEAN						20
 // M-P5-27: the player kicks (the way she looks, a vector); single player
 #define CP_KICK						21
+// M-P6-18: how a player holds himself (p6_mode.h): a byte, and his lean in hundredths
+#define CP_BODY						22
+// ..and everybody, to everybody: how many; each: object, that byte, lean, pitch
+#define MID_P6_BODIES				246
 #endif
 
 // Client update flags

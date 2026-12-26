@@ -16,6 +16,11 @@ extern CGameClientShell* g_pGameClientShell;
 
 
 
+#ifdef NOLF_NATIVE
+#include "p6_mode.h"
+#include "cres/p6.h"
+static int s_nP6Rounds, s_nP6Time;		// M-P6-18
+#endif
 extern VarTrack	g_vtNetGameType;
 
 
@@ -104,6 +109,9 @@ void    CFolderHostOptions::OnFocus(LTBOOL bFocus)
 	if (bFocus)
 	{
 		m_nGameType = (int)g_vtNetGameType.GetFloat();
+#ifdef NOLF_NATIVE
+		m_nGameType = P6Mode_Type(m_nGameType);		// M-P6-18
+#endif
 		int defStrId = IDS_SPACER;
 		for (int i = 0; i < g_pServerOptionMgr->GetNumOptions(); i++)
 		{
@@ -191,11 +199,34 @@ void    CFolderHostOptions::OnFocus(LTBOOL bFocus)
 			}
 		}
 
+#ifdef NOLF_NATIVE
+		if (P6Mode_Rounds((int)g_vtNetGameType.GetFloat()) || (int)g_vtNetGameType.GetFloat() == P6MODE_TAC_ALL)
+		{
+			s_nP6Rounds = GetConsoleInt("NetRounds", 5);
+			s_nP6Time = GetConsoleInt("NetRoundTime", 180);
+			CSliderCtrl* pRounds = AddSlider(IDS_P6_ROUNDS, IDS_P6_HELP_ROUNDS, kTotalWidth, kSliderWidth, &s_nP6Rounds);
+			pRounds->SetSliderRange(1, 15);
+			pRounds->SetSliderIncrement(1);
+			pRounds->SetNumericDisplay(LTTRUE);
+			CSliderCtrl* pTime = AddSlider(IDS_P6_ROUNDTIME, IDS_P6_HELP_ROUNDTIME, kTotalWidth, kSliderWidth, &s_nP6Time);
+			pTime->SetSliderRange(0, 600);
+			pTime->SetSliderIncrement(30);
+			pTime->SetNumericDisplay(LTTRUE);
+		}
+#endif
+
         UpdateData(LTFALSE);
 	}
 	else
 	{
 		UpdateData();
+#ifdef NOLF_NATIVE
+		if (P6Mode_Rounds((int)g_vtNetGameType.GetFloat()) || (int)g_vtNetGameType.GetFloat() == P6MODE_TAC_ALL)
+		{
+			WriteConsoleInt("NetRounds", s_nP6Rounds);
+			WriteConsoleInt("NetRoundTime", s_nP6Time);
+		}
+#endif
 		int i; for (i = 0; i < g_pServerOptionMgr->GetNumOptions(); i++)
 		{
 			OPTION* pOpt = g_pServerOptionMgr->GetOption(i);

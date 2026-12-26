@@ -7,10 +7,6 @@
 #include "AnimatorPlayer.h"
 #include "PlayerObj.h"
 
-#ifdef NOLF_NATIVE
-extern "C" int plat_StanceIs();		// M-P5-36: half her height lying, in tenths (nolfplat_system.cpp)
-#endif
-
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CAnimatorPlayer::CAnimatorPlayer()
@@ -546,12 +542,11 @@ void CAnimatorPlayer::UpdateDims()
 		LTRESULT dResult = g_pLTServer->GetModelAnimUserDims(m_hObject, &vDims, hAni);
 		_ASSERT(dResult == LT_OK);
 
-#ifdef NOLF_NATIVE
-		if (plat_StanceIs())				// M-P5-36
-			vDims.y = plat_StanceIs() * 0.1f;
-#endif
-
 		CPlayerObj* pPlayer = (CPlayerObj*)g_pLTServer->HandleToObject(m_hObject);
+#ifdef NOLF_NATIVE
+		if (pPlayer->P5StanceIs())			// M-P5-36
+			vDims.y = pPlayer->P5StanceIs() * 0.1f;
+#endif
 
 		pPlayer->ForceDuck(LTFALSE);
 

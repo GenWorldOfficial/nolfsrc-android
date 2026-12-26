@@ -27,6 +27,7 @@ extern "C" int plat_RagdollMeets(int nDoll, const float* pFrom, const float* pDi
 // M-P2-10: big head mode
 #include "object/p2_server.h"
 #include "object/p5_lean.h"
+#include "object/p6_tactical.h"
 #endif
 
 static CVarTrack g_vtShowNodeRadii;
@@ -436,6 +437,42 @@ LTBOOL CCharacterHitBox::HandleVectorImpact(CProjectile* pProj, IntersectInfo& i
 //	PURPOSE:	See if the projectile actually hit us
 //
 // ----------------------------------------------------------------------- //
+
+#ifdef NOLF_NATIVE
+// M-P6-18: a shot has met the player of a tactical game (P6Tac_Shot)
+void CCharacterHitBox::P6Hit(CProjectile* pProj, IntersectInfo& iInfo, LTVector vDir, LTVector& vFrom, int nPart)
+{
+	ModelSkeleton eSkeleton = GetModelSkeleton();
+	ModelNode     eNode = (ModelNode)0;
+	int           cNodes = g_pModelButeMgr->GetSkeletonNumNodes(eSkeleton);
+	bool          bFound = false;
+
+	for (int nTry = 0; nTry < 2 && !bFound; nTry++)
+	{
+		const char* pName = P6Tac_Node(nPart, nTry);
+		for (int i = 0; pName && i < cNodes && !bFound; i++)
+		{
+			const char* pNode = g_pModelButeMgr->GetSkeletonNodeName(eSkeleton, (ModelNode)i);
+			if (pNode && !stricmp(pNode, pName))
+			{
+				eNode = (ModelNode)i;
+				bFound = true;
+			}
+		}
+	}
+
+	SetModelNodeLastHit(eNode);
+	if (IsCharacter(m_hModel))
+	{
+		CCharacter* pCharacter = (CCharacter*)g_pLTServer->HandleToObject(m_hModel);
+		pProj->AdjustDamage(pCharacter->ComputeDamageModifier(eNode));
+	}
+	iInfo.m_hObject = m_hModel;
+	CAttachments* pAttachments = GetAttachments();
+	if (pAttachments)
+		pAttachments->HandleProjectileImpact(pProj, iInfo, vDir, vFrom, eSkeleton, eNode);
+}
+#endif
 
 LTBOOL CCharacterHitBox::DidProjectileImpact(CProjectile* pProjectile)
 {

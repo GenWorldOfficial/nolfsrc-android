@@ -21,6 +21,15 @@ void  P5Third_Kick();
 bool  P5Third_Look(LTVector& vFrom, LTVector& vDir);	// from her eyes to what the reticle is on
 bool  P5Third_Blocked(int nWidth, int nHeight, int* pX, int* pY);	// something is in the way of that: where on the screen
 LTVector P5Third_Eye();
+
+// M-P6-18: the other players of a tactical game
+void  P5Others_Hear(HMESSAGEREAD hMessage);				// MID_P6_BODIES
+void  P5Others_Pose(float fTime);						// once a frame, before they are drawn
+void  P5Others_Gone(HOBJECT hObj);
+float P5Others_Dims(HOBJECT hObj);						// half his height lying, or 0
+bool  P5Others_Shot(const LTVector& vFrom, const LTVector& vTo, float fMore, LTVector* pAt, HOBJECT* phObj);	// whom it meets first
+LTBOOL P5Others_Filter(HOBJECT hObj, void* pUserData);	// ObjListFilterFn, and not them
+bool  P5Others_Where(int& nWhich, LTVector& vPos);		// one of those who live
 #endif
 
 #endif // __P5_THIRD_H__

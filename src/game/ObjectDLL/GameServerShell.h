@@ -286,8 +286,15 @@ class CGameServerShell : public IServerShell
 		CPlayerObj*	GetPlayerFromClientList(HCLIENT hClient);
 
 		LTBOOL IsPositionOccupied(LTVector & vPos, CPlayerObj* pPlayer);
+#ifdef NOLF_NATIVE
+		void   P6BeginLevel();		// M-P6-18: what kind of game m_nCurLevel is
+#endif
 };
 
+
+#ifdef NOLF_NATIVE
+#include "object/p6_tactical.h"
+#endif
 
 inline  LTBOOL CGameServerShell::IsMultiplayerTeamBasedGame()
 {

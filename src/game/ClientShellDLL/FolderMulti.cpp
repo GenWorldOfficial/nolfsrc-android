@@ -6,6 +6,11 @@
 #include "FolderMgr.h"
 #include "FolderCommands.h"
 #include "ClientRes.h"
+#ifdef NOLF_NATIVE
+#include "p6_mode.h"
+#include "cres/p6.h"
+#include "ClientUtilities.h"
+#endif
 
 #include "GameClientShell.h"
 extern CGameClientShell* g_pGameClientShell;
@@ -13,6 +18,7 @@ extern CGameClientShell* g_pGameClientShell;
 namespace
 {
 	const uint32 FOLDER_CMD_JOIN_LAN = FOLDER_CMD_CUSTOM+1;
+	const uint32 FOLDER_CMD_HOST_TAC = FOLDER_CMD_CUSTOM+2;
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -39,6 +45,9 @@ LTBOOL CFolderMulti::Build()
 	AddTextItem(IDS_JOIN,			FOLDER_CMD_JOIN,		IDS_HELP_JOIN);
 	AddTextItem(IDS_JOIN_LAN,		FOLDER_CMD_JOIN_LAN,	IDS_HELP_JOIN_LAN);
 	AddTextItem(IDS_HOST,			FOLDER_CMD_HOST,		IDS_HELP_HOST);
+#ifdef NOLF_NATIVE
+	AddTextItem(IDS_P6_HOST_TAC,	FOLDER_CMD_HOST_TAC,	IDS_P6_HELP_HOST_TAC);	// M-P6-18
+#endif
 
  	// Make sure to call the base class
 	return CBaseFolder::Build();
@@ -63,6 +72,14 @@ uint32 CFolderMulti::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam
 			m_pFolderMgr->SetCurrentFolder(FOLDER_ID_JOIN_LAN);
 			break;
 		}
+#ifdef NOLF_NATIVE
+	case FOLDER_CMD_HOST_TAC:		// M-P6-18: the playlist, chosen already
+		{
+			WriteConsoleFloat("NetGameType", (float)P6MODE_TAC_ALL);
+			m_pFolderMgr->SetCurrentFolder(FOLDER_ID_HOST);
+			break;
+		}
+#endif
 	case FOLDER_CMD_HOST:
 		{
 			m_pFolderMgr->SetCurrentFolder(FOLDER_ID_HOST);

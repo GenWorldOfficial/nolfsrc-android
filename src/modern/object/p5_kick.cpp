@@ -25,6 +25,7 @@
 #include "ServerUtilities.h"
 #include "ServerSoundMgr.h"
 #include "object/p5_kick.h"
+#include "object/p6_tactical.h"
 #include "P5Pace.h"
 #include "SFXMsgIds.h"
 
@@ -74,7 +75,7 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 
 	while ((hObj = g_pLTServer->GetNextObject(hObj)) != LTNULL)
 	{
-		if (hObj == pPlayer->m_hObject || g_pLTServer->GetObjectType(hObj) != OT_MODEL || !IsKindOf(hObj, "CAI"))
+		if (hObj == pPlayer->m_hObject || g_pLTServer->GetObjectType(hObj) != OT_MODEL || (!IsKindOf(hObj, "CAI") && !(P6Tac_On() && IsPlayer(hObj) && !((CPlayerObj*)g_pLTServer->HandleToObject(hObj))->IsDead())))
 			continue;
 
 		LTVector vAt, vWay;
@@ -93,9 +94,21 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 	if (hBest)
 	{
 		LTVector vAt;
-		CAI*     pAI = (CAI*)g_pLTServer->HandleToObject(hBest);
 
 		g_pLTServer->GetObjectPos(hBest, &vAt);
+		if (IsPlayer(hBest))				// M-P6-18: another player
+		{
+			DamageStruct damage;
+			damage.eType = DT_MELEE;
+			damage.fDamage = c_fP5KickPlayers;
+			damage.hDamager = pPlayer->m_hObject;
+			damage.vDir = vFlat;
+			damage.DoDamage(pPlayer, hBest);
+			Thud(vAt, LTFALSE);
+			return;
+		}
+
+		CAI*     pAI = (CAI*)g_pLTServer->HandleToObject(hBest);
 		if (IsKindOf(hBest, "CAIHuman"))
 		{
 			if (((CAIHuman*)pAI)->Kick(pPlayer, vFlat))

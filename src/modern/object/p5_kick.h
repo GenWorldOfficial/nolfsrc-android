@@ -9,6 +9,7 @@
 class CPlayerObj;
 
 const LTFLOAT c_fP5KickDamage	= 3.0f;		// most of them have 25 hit points
+const LTFLOAT c_fP5KickPlayers	= 20.0f;	// ..and players in a tactical game 100
 const LTFLOAT c_fP5KickStumble	= 1.3f;		// seconds until he fights again
 const LTFLOAT c_fP5KickDown		= 0.6f;		// seconds on the ground, before he gets up
 const LTFLOAT c_fP5KickHits		= 2.0f;		// two hits within these seconds stagger him

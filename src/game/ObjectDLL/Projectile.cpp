@@ -35,6 +35,9 @@
 #include "CharacterHitBox.h"
 #include "GameServerShell.h"
 #include "Camera.h"
+#ifdef NOLF_NATIVE
+#include "object/p6_tactical.h"
+#endif
 
 BEGIN_CLASS(CProjectile)
 END_CLASS_DEFAULT_FLAGS(CProjectile, GameBase, NULL, NULL, CF_HIDDEN)
@@ -985,6 +988,10 @@ LTBOOL DoVectorFilterFn(HOBJECT hObj, void *pUserData)
 
 				HOBJECT hTestObj = pCharHitBox->GetModelObject();
                 if (!hTestObj) return LTFALSE;
+#ifdef NOLF_NATIVE
+				// M-P6-18: DoVector looks for those itself
+				if (P6Tac_On() && IsPlayer(hTestObj)) return LTFALSE;
+#endif
 
 				if (hTestObj == hUs)
 				{
@@ -1149,6 +1156,10 @@ void CProjectile::DoVector()
 	int nLoopCount = 0; // No infinite loops thanks.
 
 	HOBJECT hLastHitbox = LTNULL;
+#ifdef NOLF_NATIVE
+	HOBJECT ahP6Hit[8];			// M-P6-18: the players it has been through
+	int     nP6Hit = 0;
+#endif
 
 	while (!bDone)
 	{
@@ -1159,7 +1170,34 @@ void CProjectile::DoVector()
 		qInfo.m_From = vFrom;
 		qInfo.m_To   = vTo;
 
+#ifdef NOLF_NATIVE
+		LTBOOL bP6Met = g_pLTServer->IntersectSegment(&qInfo, &iInfo);
+		if (P6Tac_On() && nP6Hit < 8)
+		{
+			LTVector    vAt;
+			int         nPart = 0;
+			CPlayerObj* pPlayer = P6Tac_Shot(m_hFiredFrom, vFrom, bP6Met ? iInfo.m_Point : vTo, ahP6Hit, nP6Hit,
+				m_pAmmoData->eInstDamageType == DT_MELEE ? 8.0f : 0.0f, &vAt, &nPart);
+			CCharacterHitBox* pBox = pPlayer && pPlayer->GetHitBox() ?
+				(CCharacterHitBox*)g_pLTServer->HandleToObject(pPlayer->GetHitBox()) : LTNULL;
+			if (pBox)
+			{
+				ahP6Hit[nP6Hit++] = pPlayer->m_hObject;
+				iInfo.m_Point = vAt;
+				iInfo.m_hPoly = INVALID_HPOLY;
+				iInfo.m_hObject = pPlayer->m_hObject;
+				iInfo.m_Plane.m_Normal = -m_vDir;
+				iInfo.m_Plane.m_Dist = iInfo.m_Plane.m_Normal.Dot(vAt);
+				vOriginalFrom = vFrom;
+				pBox->P6Hit(this, iInfo, m_vDir, vFrom, nPart);
+				HandleVectorImpact(iInfo, vOriginalFrom, vTo);
+				return;
+			}
+		}
+		if (bP6Met)
+#else
         if (g_pLTServer->IntersectSegment(&qInfo, &iInfo))
+#endif
 		{
             HCLASS hClass = g_pLTServer->GetObjectClass(iInfo.m_hObject);
 

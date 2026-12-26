@@ -21,6 +21,7 @@ float    P5Stance_Speed();								// what the walking speed is times
 void     P5Stance_AdjustCamera(LTVector& vEye);			// her eyes, wherever the view is
 float    P5Stance_Roll();								// of the view in first person
 float    P5Stance_Share(P5Stance eStance);				// how much of it there is to be seen, 0..1
+void     P5Stance_Shares(float* pShare, P5Stance eStance, float fTime);	// each on its way to 0 or 1
 float    P5Stance_Crawl();								// how far she has crawled, in turns of her legs (radians)
 #endif
 

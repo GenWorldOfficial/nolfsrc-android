@@ -1,5 +1,8 @@
 #include "stdafx.h"
 #include "ClientInfoMgr.h"
+#ifdef NOLF_NATIVE
+#include "cshell/p6_tactical.h"
+#endif
 #include "iltclient.h"
 #include "GameClientShell.h"
 #include "clientres.h"
@@ -447,7 +450,11 @@ void CClientInfoMgr::AddFrag (uint32 nID)
 			// add to the frag count
 			ptr->nFrags++;
 
+#ifdef NOLF_NATIVE
+			if ((ptr->team == 1 || ptr->team == 2) && m_bFragScore && !P6Tac_TeamRounds())	// M-P6-18
+#else
 			if ((ptr->team == 1 || ptr->team == 2) && m_bFragScore)
+#endif
 			{
 				m_Teams[ptr->team-1].nScore++;
 			}

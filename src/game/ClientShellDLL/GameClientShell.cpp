@@ -68,6 +68,8 @@
 #include "cshell/p5_kick.h"
 #include "cshell/p5_third.h"
 #include "cshell/p5_stance.h"
+#include "cshell/p6_tactical.h"
+#include "cres/p6.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
@@ -4551,6 +4553,10 @@ void CGameClientShell::OnCommandOn(int command)
 
 		case COMMAND_ID_FIRING :
 		{
+#ifdef NOLF_NATIVE
+			if (P6Tac_Watches())
+				P6Tac_NextOne();	// M-P6-18
+#endif
 			if (IsPlayerDead())
 			{
 				if (IsMultiplayerGame())
@@ -5035,6 +5041,14 @@ void CGameClientShell::OnMessage(uint8 messageID, HMESSAGEREAD hMessage)
 		}
 		break;
 
+#ifdef NOLF_NATIVE
+		case MID_P6_BODIES :
+		{
+			P5Others_Hear(hMessage);	// M-P6-18
+		}
+		break;
+#endif
+
 		case MID_UPDATE_OPTIONS :
 		{
 			HandleServerOptions(hMessage);
@@ -5409,7 +5423,12 @@ void CGameClientShell::HandlePlayerStateChange(HMESSAGEREAD hMessage)
 
 			m_InterfaceMgr.ForceScreenFadeIn(g_vtScreenFadeInTime.GetFloat());
 
+#ifdef NOLF_NATIVE
+			// M-P6-18
+			m_InterfaceMgr.GetMessageMgr()->AddLine(P6Tac_On() ? IDS_P6_WATCHING : IDS_NO_RESPAWN);
+#else
 			m_InterfaceMgr.GetMessageMgr()->AddLine(IDS_NO_RESPAWN);
+#endif
 
 /*
             SetExternalCamera(LTTRUE);
@@ -5630,6 +5649,9 @@ void CGameClientShell::HandleMultiplayerGameData(HMESSAGEREAD hMessage)
 
     uint8 byGameType = g_pLTClient->ReadFromMessageByte(hMessage);
 	m_eGameType = (GameType)byGameType;
+#ifdef NOLF_NATIVE
+	P6Tac_SetMode(g_pLTClient->ReadFromMessageByte(hMessage));	// M-P6-18
+#endif
 
 	if (m_eGameType != SINGLE)
 	{
@@ -6166,6 +6188,9 @@ void CGameClientShell::OnObjectRemove(HLOCALOBJ hObj)
 {
 	if (!hObj) return;
 
+#ifdef NOLF_NATIVE
+	P5Others_Gone(hObj);	// M-P6-18
+#endif
 	m_sfxMgr.RemoveSpecialFX(hObj);
 }
 
@@ -7279,6 +7304,12 @@ void CGameClientShell::RenderCamera(LTBOOL bDrawInterface)
 	// Update the flash light...
 
 	m_FlashLight.Update();
+#ifdef NOLF_NATIVE
+	// M-P6-18
+	P5Others_Pose(m_fFrameTime);
+	if (P6Tac_Watches())
+		P6Tac_Watch(m_hCamera);
+#endif
 
     g_pLTClient->Start3D();
 #ifdef NOLF_NATIVE

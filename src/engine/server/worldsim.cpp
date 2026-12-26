@@ -1866,6 +1866,12 @@ void ws_MoveObject(CMoveState* pIn, CBounceState* pState)
 			fStepHeight = pIn->m_vDims.y * 0.5f;
 
 		fStepHeight = (fStepHeight + 0.5f) * 0.5f;
+#ifdef NOLF_NATIVE
+		// M-P5-36: one lower than that would have less than no height left,
+		// and meet nothing
+		if (fStepHeight >= pIn->m_vDims.y)
+			fStepHeight = pIn->m_vDims.y * 0.6f;
+#endif
 
 		g_vMoveBase.y = -(pIn->m_vDims.y - fStepHeight);
 

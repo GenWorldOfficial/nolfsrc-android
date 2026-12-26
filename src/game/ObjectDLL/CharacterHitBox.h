@@ -56,6 +56,9 @@ class CCharacterHitBox : public GameBase
             LTVector vDir, LTVector & vFrom);
 
         LTBOOL DidProjectileImpact(CProjectile* pProjectile);
+#ifdef NOLF_NATIVE
+		void	P6Hit(CProjectile* pProj, IntersectInfo& iInfo, LTVector vDir, LTVector& vFrom, int nPart);	// M-P6-18
+#endif
 
 		HOBJECT	GetModelObject() const { return m_hModel; }
 

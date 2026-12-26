@@ -12,6 +12,10 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Tactical multiplayer**: Multiplayer > Host tactical game. Everybody plays in
+  third person, with prone, slide, dive, leaning and the kick, and sees the others
+  do them. Deathmatch, H.A.R.M. vs. UNITY, Last One Standing and Team Elimination,
+  in turn or one of them. Everybody needs this version. (M-P6-18)
 - **Multiplayer in the native builds**, between Android, Windows, Linux and
   the Steam Deck: host or join from any of them. The LAN search and the
   internet list work there, and a server can be joined by typing its address

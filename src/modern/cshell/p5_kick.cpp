@@ -17,6 +17,7 @@
 #include "stdafx.h"
 #include "cshell/p5_kick.h"
 #include "cshell/p5_stance.h"
+#include "cshell/p6_tactical.h"
 
 #ifdef NOLF_NATIVE
 
@@ -46,7 +47,7 @@ namespace
 
 	bool Allowed()
 	{
-		if (!g_pGameClientShell || !g_pInterfaceMgr || g_pGameClientShell->GetGameType() != SINGLE ||
+		if (!g_pGameClientShell || !g_pInterfaceMgr || !P6Tac_Moves() ||
 			!g_pGameClientShell->IsPlayerInWorld() || g_pGameClientShell->IsPlayerDead() ||
 			g_pGameClientShell->IsUsingExternalCamera() || g_pInterfaceMgr->GetGameState() != GS_PLAYING)
 			return false;

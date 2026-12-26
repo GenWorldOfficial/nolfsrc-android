@@ -41,6 +41,7 @@
 // M-P5-04: facing an object
 #include "object/p5_fixes.h"
 #include "object/p5_lean.h"
+#include "object/p6_tactical.h"
 #include "object/p5_kick.h"
 #endif
 
@@ -163,11 +164,30 @@ static LTBOOL ActivateFilterFn(HOBJECT hObj, void *pUserData)
 // M-P5-34 (native/plat/nolfplat_system.cpp)
 extern "C" int plat_ThirdLegsAre();
 extern "C" int plat_StanceIs();		// M-P5-36: half her height lying, in tenths, or 0
-static int GetThirdLegs(int* pRun)
+int CPlayerObj::P5StanceIs()
 {
-	int n = plat_ThirdLegsAre();
-	if (pRun) *pRun = n >> 4;
-	return n & 15;
+	// (the player of a single player game is in this very process)
+	if (g_pGameServerShell->GetGameType() == SINGLE)
+		return plat_StanceIs();
+	return P6Tac_On() && P6BODY_STANCE(m_nP6Body) ? (int)(c_fP6LowDims * 10.0f + 0.5f) : 0;
+}
+
+int CPlayerObj::P5Legs(int* pRun)
+{
+	int nRun = 0, nWay = 0;
+	if (g_pGameServerShell->GetGameType() == SINGLE)
+	{
+		int n = plat_ThirdLegsAre();
+		nRun = n >> 4;
+		nWay = n & 15;
+	}
+	else if (P6Tac_On())
+	{
+		nRun = m_nP6Body & P6BODY_RUN;
+		nWay = P6BODY_WAY(m_nP6Body);
+	}
+	if (pRun) *pRun = nRun;
+	return nWay;
 }
 #endif
 
@@ -282,6 +302,11 @@ CPlayerObj::CPlayerObj() : CCharacter()
 	m_bForceDuck = LTFALSE;
 #ifdef NOLF_NATIVE
 	m_nP5Stance = 0;
+	m_nP6Body = 0;
+	m_nP6Lean = m_nP6Pitch = 0;
+	m_nP6Wins = 0;
+	m_fP6Died = 0.0f;
+	m_fP6Kick = -9.0f;
 #endif
 	m_bRespawnCalled = LTFALSE;
 
@@ -1196,9 +1221,9 @@ LTBOOL CPlayerObj::Update()
 	}
 #ifdef NOLF_NATIVE
 	// M-P5-36: as soon as she is lower, or no longer
-	else if (m_nP5Stance != plat_StanceIs())
+	else if (m_nP5Stance != P5StanceIs())
 	{
-		m_nP5Stance = plat_StanceIs();
+		m_nP5Stance = P5StanceIs();
 		m_Animator.UpdateDims();
 	}
 #endif
@@ -1323,7 +1348,7 @@ void CPlayerObj::UpdateCommands()
 		m_Animator.SetMain(CAnimatorPlayer::eSnowmobile);
 	}
 #ifdef NOLF_NATIVE
-    else if ( m_nMotionStatus != MS_NONE && !g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) && !plat_StanceIs() )	// M-P5-36
+    else if ( m_nMotionStatus != MS_NONE && !g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) && !P5StanceIs() )	// M-P5-36
 #else
     else if ( m_nMotionStatus != MS_NONE && !g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) )
 #endif
@@ -1366,7 +1391,7 @@ void CPlayerObj::UpdateCommands()
         if (!m_bBodyOnLadder && !m_bSpectatorMode && !IsLiquid(m_eContainerCode))
         {
 #ifdef NOLF_NATIVE
-            if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) || m_bForceDuck || plat_StanceIs())	// M-P5-36
+            if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) || m_bForceDuck || P5StanceIs())	// M-P5-36
 #else
             if (g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) || m_bForceDuck)
 #endif
@@ -1439,11 +1464,11 @@ void CPlayerObj::UpdateCommands()
 	// M-P5-34: over the shoulder the client says how her legs go, and turns
 	// them itself
 	{
-		int nRun = 0, nWay = GetThirdLegs(&nRun);
+		int nRun = 0, nWay = P5Legs(&nRun);
 		if (nWay && m_nMotionStatus == MS_NONE && !bSwimming)
 		{
 			m_Animator.SetDirection(nWay == 2 ? CAnimatorPlayer::eForward : nWay == 3 ? CAnimatorPlayer::eBackward : CAnimatorPlayer::eNone);
-			if (!g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) && !m_bForceDuck && !plat_StanceIs())
+			if (!g_pLTServer->IsCommandOn(m_hClient, COMMAND_ID_DUCK) && !m_bForceDuck && !P5StanceIs())
 				m_Animator.SetMovement(nRun ? CAnimatorPlayer::eRunning : CAnimatorPlayer::eWalking);
 		}
 	}
@@ -1989,6 +2014,9 @@ void CPlayerObj::PreMultiplayerInit()
 
 void CPlayerObj::Respawn(uint8 nServerLoadGameFlags)
 {
+#ifdef NOLF_NATIVE
+	m_nP6Body = 0;
+#endif
 	m_bRespawnCalled = LTTRUE;
     m_nZipState = ZC_OFF;
 
@@ -2508,6 +2536,10 @@ void CPlayerObj::HandleDead(LTBOOL)
 		// make sure progressive damage is reset
 		m_damage.ClearProgressiveDamage();
 
+#ifdef NOLF_NATIVE
+		m_fP6Died = g_pLTServer->GetTime();
+		m_nP6Body = 0;
+#endif
 		ChangeState(PS_DEAD);
 	}
 }
@@ -3898,11 +3930,16 @@ LTBOOL CPlayerObj::ClientUpdate(HMESSAGEREAD hMessage)
 		{ // BL 10/05/00 - character waist pitching
 			if ( m_pAnimator )
 			{
+#ifdef NOLF_NATIVE
+				m_nP6Pitch = (int8)g_pLTServer->ReadFromMessageByte(hMessage);	// M-P6-18: the others see it
+				LTFLOAT fPitch = (LTFLOAT)m_nP6Pitch/10.0f;
+#else
 				LTFLOAT fPitch = ((LTFLOAT)(int8)g_pLTServer->ReadFromMessageByte(hMessage))/10.0f;
+#endif
 				//g_pLTServer->CPrint("Server pitch = %f", fPitch);
 				fPitch = (1.0f + fPitch/(MATH_PI/2.0f))/2.0f;
 #ifdef NOLF_NATIVE
-				if (GetThirdLegs(LTNULL)) fPitch = 0.5f;	// M-P5-34: the client bends her
+				if (P5Legs(LTNULL)) fPitch = 0.5f;	// M-P5-34: the client bends her
 #endif
 
 				if ( fPitch < 0.01f )
@@ -4545,7 +4582,7 @@ void CPlayerObj::HandleWeaponFireMessage(HMESSAGEREAD hRead)
 	// If we're in 3rd person view, use the hand held weapon fire pos.
 
 #ifdef NOLF_NATIVE
-	if (m_b3rdPersonView && g_pGameServerShell->GetGameType() != SINGLE)	// M-P5-34: from her eyes, to what the reticle is on
+	if (m_b3rdPersonView && g_pGameServerShell->GetGameType() != SINGLE && !P6Tac_On())	// M-P5-34: from her eyes, to what the reticle is on
 #else
 	if (m_b3rdPersonView)
 #endif
@@ -4682,7 +4719,11 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 			LTVector vLean;
 			g_pLTServer->ReadFromMessageVector(hRead, &vLean);
 
+#ifdef NOLF_NATIVE
+			if (P5Lean_IsValid(vLean) && (g_pGameServerShell->GetGameType() == SINGLE || P6Tac_On()))
+#else
 			if (P5Lean_IsValid(vLean) && g_pGameServerShell->GetGameType() == SINGLE)
+#endif
 				m_vLean = vLean;
 		}
 		break;
@@ -4693,8 +4734,20 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 			LTVector vDir;
 			g_pLTServer->ReadFromMessageVector(hRead, &vDir);
 
-			if (g_pGameServerShell->GetGameType() == SINGLE)
+			if (g_pGameServerShell->GetGameType() == SINGLE || P6Tac_On())
+			{
+				m_fP6Kick = g_pLTServer->GetTime();
 				P5Kick_Do(this, vDir);
+			}
+		}
+		break;
+
+		case CP_BODY :		// M-P6-18
+		{
+			uint8 nFlags = g_pLTServer->ReadFromMessageByte(hRead);
+			int8  nLean = (int8)g_pLTServer->ReadFromMessageByte(hRead);
+
+			P6Tac_Body(this, nFlags, nLean);
 		}
 		break;
 #endif
@@ -5243,7 +5296,7 @@ LTFLOAT	CPlayerObj::GetFootstepVolume()
 		case CAnimatorPlayer::eCrouching:
 		{
 #ifdef NOLF_NATIVE
-			if (plat_StanceIs())		// M-P5-36: crawling
+			if (P5StanceIs())		// M-P5-36: crawling
 				return g_pServerButeMgr->GetPlayerAttributeFloat(PLAYER_BUTE_CROUCHVOLUME) * 0.5f;
 #endif
 			return g_pServerButeMgr->GetPlayerAttributeFloat(PLAYER_BUTE_CROUCHVOLUME);
@@ -5349,6 +5402,9 @@ void  CPlayerObj::SetFragCount(int nFrags)
 void  CPlayerObj::AddToScore(int nAdd)
 {
 	m_nFragCount += nAdd;
+#ifdef NOLF_NATIVE
+	if (P6Tac_Rounds()) return;		// M-P6-18
+#endif
 	if (m_dwTeamID > 0)
 	{
 		uint32	nID = g_pLTServer->GetClientID(GetClient());
@@ -5359,6 +5415,9 @@ void  CPlayerObj::AddToScore(int nAdd)
 void  CPlayerObj::IncFragCount()
 {
 	m_nFragCount++;
+#ifdef NOLF_NATIVE
+	if (P6Tac_Rounds()) return;		// M-P6-18: teams score by rounds
+#endif
 	if (m_dwTeamID > 0 && g_NetFragScore.GetFloat() > 0.0f)
 	{
 		uint32	nID = g_pLTServer->GetClientID(GetClient());

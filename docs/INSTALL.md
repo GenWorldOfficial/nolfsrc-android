@@ -221,6 +221,11 @@ version. They do not play with the original program: each server compares the
 players' game files with its own, and refuses another program's.
 
 - **To host:** Multiplayer > Host, choose the levels and options, Launch.
+- **To host a tactical game:** Multiplayer > Host tactical game, Launch. All play
+  in third person, with leaning, prone, slide, dive and the kick. The levels are
+  those chosen for Deathmatch and H.A.R.M. vs. UNITY, with four kinds of game in
+  turn; Game type picks one of them. Two go by rounds, with one life each: Game
+  options has how many win, and how long one lasts. Its name starts with [TAC].
 - **On the same network:** Multiplayer > Join LAN > Find servers, and choose
   the server.
 - **Over the internet:** Multiplayer > Join Internet, or Join LAN > Join
@@ -230,8 +235,8 @@ players' game files with its own, and refuses another program's.
   usually cannot host.
 - **On Android**, keep the game on the screen while hosting: Android pauses
   it when you leave it, and the match with it.
-- Bullet time, the kick, leaning, prone, slide and dive, ragdolls and third person are for
-  single player only.
+- Bullet time and ragdolls are for single player only. The kick, leaning, prone,
+  slide and dive, and third person, are for that and for tactical games.
 
 ## A dedicated server
 
