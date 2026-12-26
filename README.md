@@ -1,9 +1,20 @@
 # No One Lives Forever for Android, Windows and Linux
 
 The spy shooter of 2000, running **natively** on Android handhelds and phones,
-on 64-bit Windows, and on Linux and the Steam Deck. No emulator, no Wine. On top
-of the original game it adds full controller, touch and gyro controls, a second
-screen for the AYN Thor, bullet time, leaning, ragdolls and more.
+on 64-bit Windows, and on Linux and the Steam Deck. No emulator, no Wine.
+
+On top of the original game it adds:
+
+- **New movement:** prone, slide, dives in every direction, leaning, a kick, third person
+  and bullet time. [More](#movement)
+- **Online play** between Android, Windows and Linux, with a **tactical** third person
+  playlist. [More](#multiplayer)
+- **Controller, touch, gyro, keyboard and mouse,** and you can change the bindings.
+  [The defaults](#controls)
+- Ragdolls, blood, rumble, and a second screen for the AYN Thor.
+
+Played on the **AYN Thor**, the **AYN Odin 3** and **Windows 11**. The Steam Deck is next.
+[What has been tested](#what-has-been-tested)
 
 > **This add-on is not made by or supported by Monolith Productions, or any of its
 > affiliates and subsidiaries.**
@@ -104,36 +115,102 @@ bash NOLF-Linux-Installer.run --game "/path/to/your/NOLF folder"
 It needs a system from 2022 or newer (glibc 2.35: SteamOS 3.5, Ubuntu 22.04, Fedora 36,
 Debian 12 and up).
 
+## Movement
+
+She keeps her gun on what you aim at through all of it.
+
+| Move | How it works |
+|---|---|
+| **Prone** | Lies down and crawls: under things, harder to see and to hit. |
+| **Slide** | Feet first from a run. It ends in a crouch, or lying if you ask for prone in it. |
+| **Dive** | Any way you run: forward, back or to a side. She lands on her belly, her back or her side. |
+| **On the ground** | She stays as she fell. Aim elsewhere and she rolls over to it, and can shoot from there. Duck crouches, jump stands up. |
+| **Lean** | Around corners, left and right, as in Rainbow Six Siege. |
+| **Kick** | Makes enemies stumble, and knocks down those who are staggering already. |
+| **Third person** | Over the shoulder, and back, at any time. Swap shoulders with a button. |
+| **Bullet time** | The world slows down, you aim at full speed. A meter refills it. |
+
+## Multiplayer
+
+Android, Windows, Linux and the Steam Deck build play with each other, and any of them can
+host.
+
+- **Host:** Multiplayer > Host, choose the levels and options, Launch.
+- **Same network:** Multiplayer > Join LAN > Find servers.
+- **Over the internet:** Multiplayer > Join Internet, or Join LAN > Join address with the
+  host's address. The host's router must forward UDP port 27888.
+- **Everybody needs the same version.** The original game, and the servers that run it,
+  cannot be joined.
+
+### Tactical games
+
+**Multiplayer > Host tactical game.** Everybody plays in third person with leaning, prone,
+slide, dive and the kick, and sees the others do them. Shots hit the body you see, so who lies
+down or leans is a smaller target.
+
+| Game | |
+|---|---|
+| **Tactical Deathmatch** | Everybody for himself. |
+| **Tactical H.A.R.M. vs. UNITY** | Two teams, and the other one's intelligence to photograph. |
+| **Tactical Last One Standing** | Rounds, with one life each. |
+| **Tactical Team Elimination** | Rounds, with one life each: the last team standing wins. |
+
+The playlist runs all four in turn; **Game type** picks one of them. Who is out watches the
+others until the next round. The rounds to win, the time of a round, the weapon to begin with
+and the damage by where a shot hits are in **Game options**.
+
+Deathmatch and H.A.R.M. vs. UNITY as the original has them, in first person, are there too.
+
 ## Controls
+
+These are the defaults.
 
 | | Controller | Keyboard and mouse |
 |---|---|---|
 | Move, look | left stick, right stick | W A S D, mouse |
-| Fire | right trigger | left button |
+| Fire | right trigger | left button, F |
 | Zoom | left trigger | middle button |
-| Use, search, open | X | E, right button |
-| Jump, duck | A, B | Space, C |
+| Zoom a scope in, out | | N, M |
+| Use, search, open | X | right button, E |
+| Jump | A | Space |
+| Duck | B | C |
 | Reload | Y | R |
-| Next, previous weapon | right bumper, left bumper | wheel, 1 to 0 |
-| **Prone** | duck twice | C twice, or P |
+| Next, previous weapon | right bumper, left bumper | wheel; Shift, ] |
+| A weapon by its number | | 1 to 0 |
+| Other ammunition | D-pad up | Ctrl |
+| Holster | D-pad down | H |
+| Light | D-pad left | L |
+| **Prone** | duck twice | P, or C twice |
 | **Slide** | duck at a run | C at a run |
-| **Dive** | duck in a running jump | C in a running jump, or P at a run |
+| **Dive**, any direction | jump at a run, then duck in the air | P at a run, or Space, then C in the air |
 | **Lean** left, right | click the left stick, the right stick | Q, G |
+| **Kick** | Y, with a full weapon | R, with a full weapon |
 | **Bullet time** | D-pad right | V |
-| **Kick** | Reload's button, with a full weapon | R, with a full weapon |
-| Other ammunition, holster, light | D-pad up, down, left | Ctrl, H, L |
 | **First / third person** | M1 on the back, or hold D-pad up | B |
-| **Swap shoulder** (third person) | M2 on the back, or hold D-pad left | Z |
-| Objectives, menu | Back, Start | O, Esc |
+| **Swap shoulder** | M2 on the back, or hold D-pad left | Z |
+| Objectives | Back | O |
+| Inventory | | I |
+| Scores; say, say to the team (multiplayer) | | Tab; T, Y |
+| Walk or run, always run | how far the stick is pushed | Enter, Caps Lock |
+| Turn around | | Backspace |
+| Crosshair on, off | | X |
+| Menu | Start | Esc |
 | Quick save, quick load | | F6, F9 |
 
-Everything can be changed in **Options > Controls**. A config you bring along keeps the
-keys you had.
+### Change them
 
+**Options > Controls > Configure controls** has the actions, for the keyboard, the mouse and the
+controller: choose one, then press what it is to be. Prone, the kick, bullet time, both leans,
+third person and swapping shoulders can each have a button of their own there. **Weapon
+controls** has the number keys, and **Restore defaults** brings back this table.
+
+Only the menu (Esc, Start) and quick save and load (F6, F9) are not in those lists. A config you
+bring along keeps the keys you had.
+
+- **Back buttons (AYN Odin):** M1 and M2 take any action. In the Odin's own settings leave
+  both on Default: otherwise they press another button.
 - **Touch:** put a finger on the screen and the touch controls appear. A controller's
   button puts them away.
-- **Back buttons (AYN Odin):** M1 and M2 take any action, in Options > Controls. In the
-  Odin's own settings leave both on Default: otherwise they press another button.
 - **Gyro (Android):** turning the device aims, always, beside the right stick. Speed and
   an off switch are in Options > Controls > Controller.
 - **Rumble:** shots, hits, the kick, reloads and jumps. Strength, or off, is in Options >
@@ -159,20 +236,10 @@ keys you had.
 
 **The game**
 
-- **Bullet time:** the world slows down, you aim at full speed. A meter refills it.
-- **Kick:** Reload kicks when the weapon is full, and you see her leg do it. It makes enemies stumble, and knocks down those who are staggering already. Kick can have a button of its own in the controls.
+- **[Movement](#movement):** prone, slide, dives, leaning, the kick, third person, bullet time.
+- **[Multiplayer](#multiplayer)** between all the versions, and tactical games.
 - **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
-- **Leaning** around corners, as in Rainbow Six Siege.
-- **Prone, slide and dive.** Lying down she fits under things, and is hard to see and to hit.
-  Duck crouches from there, jump stands up. Dive any way you run: backwards she lands on her
-  back, and aiming elsewhere from there rolls her over, not around.
-- **Tactical multiplayer:** Multiplayer > Host tactical game. Third person for everybody, with
-  leaning, prone, slide, dive and the kick. Deathmatch, H.A.R.M. vs. UNITY, and two modes by
-  rounds, with one life each: Last One Standing and Team Elimination.
-- **Third person:** press B, or hold the D-pad up. The camera goes over her
-  shoulder, and she walks, leans, aims and kicks as you do. Zoom aims closer; leaning
-  changes shoulders, and so does Z, or holding the D-pad left.
 - **Blood:** mist, spray and pools. It follows the game's own Gore setting.
 - Many of the original's bugs fixed, from [nolfsrc](https://github.com/nolffan/nolfsrc)'s
   modern build ([changelog](https://github.com/GenWorldOfficial/nolfsrc-android/blob/android-port/CHANGELOG.md)).
@@ -184,14 +251,19 @@ Any of it can be turned off or tuned:
 
 | | |
 |---|---|
-| Android | Played on an AYN Thor (Snapdragon 8 Gen 2, Android 13). Other devices: not yet tried. |
-| Windows | Played on a Windows PC, at 120 frames a second. |
-| VR | **Not yet tried in a headset**: only with a simulated one. |
-| Linux | Played on a PC. **Not yet tried on a Steam Deck.** |
+| **AYN Thor** | Played. Snapdragon 8 Gen 2, Android 13. |
+| **AYN Odin 3** | Played. Snapdragon 8 Elite, Android 15. |
+| **Windows** | Played on Windows 11, at 120 frames a second. |
+| **Steam Deck** | **Not yet: to be tested soon.** |
+| Linux | Played on a PC. |
+| Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
+| VR | **Not yet in a headset**: only with a simulated one. |
 
-The Game of the Year Edition is what it is made for. Leaning, prone, slide and dive,
-bullet time, ragdolls and third person are for single player; tactical multiplayer has them
-too, but for bullet time and ragdolls.
+Other Android devices have not been tried. If you do, tell us how it went.
+
+The Game of the Year Edition is what it is made for. Bullet time, ragdolls and gibs
+are for single player only. Leaning, prone, slide, dive, the kick and third person are for single
+player and tactical games.
 
 If it stops working, the file **`nolf.log`** in the game's folder says where. Keep it with
 your report.
