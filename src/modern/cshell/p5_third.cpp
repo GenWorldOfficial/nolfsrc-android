@@ -265,6 +265,8 @@ float P5Third_Fov() { return P5Third_On() ? 1.0f - 0.26f * s_fAim : 1.0f; }
 
 bool P5Third_Zoom(int nCommand)
 {
+	if (nCommand == COMMAND_ID_ZOOM_OUT)
+		s_bAim = false;			// (M-P5-40: whatever she has in hand by now)
 	if (!P5Third_On() || Scoped())
 		return false;
 	s_bAim = nCommand == COMMAND_ID_ZOOM_IN || (nCommand != COMMAND_ID_ZOOM_OUT && !s_bAim);

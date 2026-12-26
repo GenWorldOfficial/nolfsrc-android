@@ -34,7 +34,8 @@ deathmatch (`NetGameType` 4).
 - [x] Routes made by the game itself for each map, kept in a file; jumps, ladders, doors. (Lifts: none
       to ride, see "Routes".)
 - [x] 15 bots on every map.
-- [ ] What they cost on an AYN Thor: only he can measure that.
+- [ ] What they cost on an AYN Thor: only he can measure that. (AYN Odin 3: 15 bots in several modes, a
+      steady 60 frames a second, 32 degrees Celsius, the fan stays off.)
 
 ### 3. As players fight
 - [x] Prone, slide, dives, leaning, the kick, in tactical games; crouching in all.

@@ -22,6 +22,7 @@ public:
 protected:
 	int		m_nLookSpeed;
 	LTBOOL	m_bGyro;
+	LTBOOL	m_bZoomHold;
 	int		m_nGyroSpeed;
 	int		m_nRumble;			// Rumble, in percent
 	LTBOOL	m_bInvertLook;		// PadInvertY

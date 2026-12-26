@@ -1740,6 +1740,7 @@ void CGameClientShell::Update()
 	// M-P5-20: leaning around corners
 	P5Lean_Update(m_fFrameTime);
 #ifdef NOLF_NATIVE
+	P5Zoom_Update();				// M-P5-40
 	P5Third_Update(m_fFrameTime);	// M-P5-34
 #endif
 
@@ -4354,6 +4355,7 @@ void CGameClientShell::OnCommandOn(int command)
 #ifdef NOLF_NATIVE
 	if (P7Pad_Hold(command, true)) return;		// M-P5-35
 	if (P5Stance_Command(command, true)) return;	// M-P5-36
+	if (P5Zoom_Step(command)) return;	// M-P5-40
 #endif
 	// Let the interface handle the command first...
 
@@ -4471,10 +4473,23 @@ void CGameClientShell::OnCommandOn(int command)
 
 			int nZoomLevel = pMod->nZoomLevel;
 
+#ifdef NOLF_NATIVE
+			// M-P5-40: let go while it was still coming up
+			if (m_bZooming && m_bZoomingIn && P5Zoom_LettingGo())
+			{
+				m_bZooming = LTFALSE;
+				m_InterfaceMgr.EndZoom();
+			}
+#endif
+
 			if (!m_bZooming && nZoomLevel > 0)
 			{
 				int nOldZoom = m_nZoomView;
+#ifdef NOLF_NATIVE
+				m_nZoomView = P5Zoom_Out(m_nZoomView);
+#else
 				m_nZoomView = 0;
+#endif
 
 				if (m_nZoomView != nOldZoom)
 				{
@@ -4525,6 +4540,7 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{
 #ifdef NOLF_NATIVE
+			if (P5Zoom_Press()) break;	// M-P5-40
 			if (P5Third_Zoom(COMMAND_ID_TOGGLE_ZOOM)) break;	// M-P5-34
 #endif
 			OnCommandOn(P5_ToggleZoomCommand(m_nZoomView));

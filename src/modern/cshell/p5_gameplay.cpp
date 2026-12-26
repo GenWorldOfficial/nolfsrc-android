@@ -37,6 +37,10 @@
 
 extern CGameClientShell* g_pGameClientShell;
 
+#ifdef NOLF_NATIVE
+static VarTrack	s_vtZoomHold;		// M-P5-40
+#endif
+
 // QuickSwitch (M-P5-12): next/previous weapon change the weapon at once.
 static VarTrack s_vtQuickSwitch;
 
@@ -76,6 +80,7 @@ void P5_OnEngineInitialized()
 	P5Shots_Init();		// M-P5-38
 	P5Debris_Init();	// M-P5-39
 	P5Kick_Init();		// M-P5-27
+	s_vtZoomHold.Init(g_pLTClient, "ZoomHold", NULL, 1.0f);	// M-P5-40
 	P5Stance_Init();		// M-P5-36
 	P5Third_Init();		// M-P5-34
 	P8VR_Init();		// M-P8-01
@@ -254,6 +259,86 @@ int P5_ToggleZoomCommand(int nZoomView)
 
 	return COMMAND_ID_ZOOM_IN;
 }
+
+#ifdef NOLF_NATIVE
+// ----------------------------------------------------------------------- //
+//
+//	M-P5-40: hold to zoom
+//
+// ----------------------------------------------------------------------- //
+
+static bool s_bZoomHeld;		// the button is down
+static bool s_bZoomIn;			// ..and the scope is still to come up
+static bool s_bZoomGo;			// let go: the scope is still to go down
+static bool s_bZoomBack;		// one step back, not out
+
+static void ZoomCommand(int nCommand)
+{
+	IClientShell* pShell = g_pGameClientShell;
+	pShell->OnCommandOn(nCommand);
+}
+
+bool P5Zoom_Press()
+{
+	if (!s_vtZoomHold.IsInitted() || s_vtZoomHold.GetFloat() == 0.0f)
+		return false;
+	s_bZoomHeld = true;
+	s_bZoomGo = false;
+	s_bZoomIn = !P5Third_Zoom(COMMAND_ID_ZOOM_IN);
+	return true;
+}
+
+bool P5Zoom_Step(int nCommand)
+{
+	if (!s_bZoomHeld || !g_pGameClientShell->IsZoomed() || (nCommand != COMMAND_ID_NEXT_WEAPON && nCommand != COMMAND_ID_PREV_WEAPON))
+		return false;
+	s_bZoomBack = nCommand == COMMAND_ID_PREV_WEAPON;
+	ZoomCommand(s_bZoomBack ? COMMAND_ID_ZOOM_OUT : COMMAND_ID_ZOOM_IN);
+	s_bZoomBack = false;
+	return true;
+}
+
+int P5Zoom_Out(int nZoomView)
+{
+	return !s_bZoomBack ? 0 : nZoomView > 1 ? nZoomView - 1 : nZoomView;
+}
+
+bool P5Zoom_LettingGo() { return s_bZoomGo; }
+
+void P5Zoom_Update()
+{
+	if ((!s_bZoomHeld && !s_bZoomGo) || !g_pGameClientShell || !g_pInterfaceMgr)
+		return;
+	if (!g_pGameClientShell->IsPlayerInWorld() || g_pGameClientShell->IsPlayerDead())
+	{
+		s_bZoomHeld = s_bZoomIn = s_bZoomGo = false;
+		return;
+	}
+	bool bPlay = g_pInterfaceMgr->GetGameState() == GS_PLAYING;
+
+	// (a menu that comes up lets go of it too)
+	if (s_bZoomHeld && (!bPlay || !g_pLTClient->IsCommandOn(COMMAND_ID_TOGGLE_ZOOM)))
+	{
+		s_bZoomHeld = s_bZoomIn = false;
+		s_bZoomGo = true;
+		P5Third_Zoom(COMMAND_ID_ZOOM_OUT);
+	}
+	if (s_bZoomIn)
+	{
+		// (it may still be on its way out from the last time)
+		ZoomCommand(COMMAND_ID_ZOOM_IN);
+		if (g_pGameClientShell->GetZoomView() > 0)
+			s_bZoomIn = false;
+	}
+	else if (s_bZoomGo && bPlay)
+	{
+		if (g_pGameClientShell->GetZoomView() > 0)
+			ZoomCommand(COMMAND_ID_ZOOM_OUT);
+		if (g_pGameClientShell->GetZoomView() == 0)
+			s_bZoomGo = false;
+	}
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //

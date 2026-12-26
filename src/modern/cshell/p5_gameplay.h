@@ -37,6 +37,16 @@ float		P5_ChooserDelay(float fDelay);			// how long the weapon chooser stays ope
 // out from the last step), given the current zoom step.
 int			P5_ToggleZoomCommand(int nZoomView);
 
+#ifdef NOLF_NATIVE
+// M-P5-40: hold to zoom (ZoomHold): zoomed for as long as the ToggleZoom
+// button is down.  With a scope, next/previous weapon change its step then.
+bool		P5Zoom_Press();							// the button went down; whether it is held to zoom
+bool		P5Zoom_Step(int nCommand);				// whether this command changes the scope's step
+int			P5Zoom_Out(int nZoomView);				// the step that a ZOOM_OUT goes to
+bool		P5Zoom_LettingGo();						// out at once, whatever it was doing
+void		P5Zoom_Update();						// once a frame
+#endif
+
 // M-P5-14: model shadows, at the end of a cinematic (in place of the
 // retail restore) and when a world has started.
 void		P5_OnCinematicCameraOff();

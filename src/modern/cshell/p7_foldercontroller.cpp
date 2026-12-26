@@ -35,6 +35,7 @@ namespace
 CFolderController::CFolderController()
 {
 	m_nLookSpeed = 100;
+	m_bZoomHold = LTTRUE;
 	m_bGyro = LTTRUE;
 	m_nGyroSpeed = 150;
 	m_nRumble = 100;
@@ -68,6 +69,11 @@ LTBOOL CFolderController::Build()
 	pToggle->SetOffString(IDS_NO);
 
 #ifdef NOLF_NATIVE
+	// M-P5-40
+	pToggle = AddToggle(IDS_P7_ZOOMHOLD, IDS_P7_HELP_ZOOMHOLD, kGap, &m_bZoomHold);
+	pToggle->SetOnString(IDS_YES);
+	pToggle->SetOffString(IDS_NO);
+
 	// M-P7-12
 	pToggle = AddToggle(IDS_P7_GYRO, IDS_P7_HELP_GYRO, kGap, &m_bGyro);
 	pToggle->SetOnString(IDS_ON);
@@ -132,6 +138,7 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 	{
 		m_nLookSpeed = Percent("PadLookSpeed", 1.0f);
 		m_bInvertLook = (GetConsoleInt("PadInvertY", 0) != 0);
+		m_bZoomHold = (GetConsoleInt("ZoomHold", 1) != 0);
 		m_bGyro = (GetConsoleInt("GyroAim", 1) != 0);
 		m_nGyroSpeed = Percent("GyroSpeed", 1.5f);
 		m_nRumble = Percent("Rumble", 1.0f);
@@ -147,6 +154,7 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		WriteConsoleFloat("PadLookSpeed", (LTFLOAT)m_nLookSpeed / 100.0f);
 		WriteConsoleInt("PadInvertY", m_bInvertLook ? 1 : 0);
 #ifdef NOLF_NATIVE
+		WriteConsoleInt("ZoomHold", m_bZoomHold ? 1 : 0);
 		WriteConsoleInt("GyroAim", m_bGyro ? 1 : 0);
 		WriteConsoleFloat("GyroSpeed", (LTFLOAT)m_nGyroSpeed / 100.0f);
 		WriteConsoleFloat("Rumble", (LTFLOAT)m_nRumble / 100.0f);

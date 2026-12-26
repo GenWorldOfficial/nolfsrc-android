@@ -86,6 +86,7 @@ the modern build.
 | `CrawlSpeed` | 1 | How fast she crawls. 2: twice as fast. |
 | `GyroAim`, `GyroSpeed` | 1, 1.5 | Aiming by turning the handheld (0: off), and how far the view turns for it. |
 | `Rumble` | 1 | How strongly shots, hits, kicks, reloads and jumps are felt in the hands, 0 to 1. 0: not at all. |
+| `ZoomHold` | 1 | Zoomed for as long as the Zoom button is held; next and previous weapon change a scope's step then. 0: each press is a step, and out after the last. Controller options. |
 | `QuickSwitch` | 0 | 1: next/previous weapon switch at once, without confirming. Game options: "Quick weapon switch". |
 | `PadLookSpeed` | 1 | Controller: right-stick turn rate (times 180 degrees a second across, 120 up and down). Controller options. |
 | `PadInvertY` | 0 | Controller: 1 inverts the right stick's up and down. Controller options. |

@@ -143,6 +143,9 @@ class CGameClientShell : public IClientShell
 
         LTBOOL      IsPlayerMovementAllowed()       { return m_bAllowPlayerMovement;}
         LTBOOL      IsZoomed()          const       { return (m_nZoomView > 0 || m_bZooming); }
+#ifdef NOLF_NATIVE
+		int			GetZoomView()		const		{ return m_nZoomView; }	// M-P5-40
+#endif
         LTBOOL      IsUnderwater()      const       { return IsLiquid(m_eCurContainerCode); }
         LTBOOL      UsingNightVision()  const       { return m_bNightVision; }
 

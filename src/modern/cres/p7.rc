@@ -25,4 +25,6 @@ BEGIN
     IDS_P7_HELP_GYRO_SPEED          "How far the view turns when the handheld does. 100 is as far."
     IDS_P7_RUMBLE                   "Rumble"
     IDS_P7_HELP_RUMBLE              "How strongly shots, hits, kicks, reloads and jumps are felt. 0 turns it off."
+    IDS_P7_ZOOMHOLD                 "Hold to zoom"
+    IDS_P7_HELP_ZOOMHOLD            "Zoom for as long as the button is held. No: each press is a step."
 END

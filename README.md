@@ -200,8 +200,8 @@ These are the defaults.
 |---|---|---|
 | Move, look | left stick, right stick | W A S D, mouse |
 | Fire | right trigger | left button, F |
-| Zoom | left trigger | middle button |
-| Zoom a scope in, out | | N, M |
+| Zoom | hold left trigger | hold middle button |
+| Zoom a scope in, out | bumpers, while zoomed | wheel, while zoomed; N, M |
 | Use, search, open | X | right button, E |
 | Jump | A | Space |
 | Duck | B | C |
@@ -244,6 +244,8 @@ bring along keeps the keys you had.
   button puts them away.
 - **Gyro (Android):** turning the device aims, always, beside the right stick. Speed and
   an off switch are in Options > Controls > Controller.
+- **Hold to zoom:** let go and it zooms out. To have each press be a step, as it was, turn it
+  off in Options > Controls > Controller.
 - **Rumble:** shots, hits, the kick, reloads and jumps. Strength, or off, is in Options >
   Controls > Controller.
 - **One screen (AYN Odin):** the button at the right edge opens the panel below over the
@@ -291,8 +293,9 @@ Any of it can be turned off or tuned:
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
 | VR | **Not yet in a headset**: only with a simulated one. |
 
-**New in 1.0.25 to 1.0.31, and tested on Linux only so far:** bullets that fly, debris, and the first bots
-(Host > Bots; see [`docs/VARIABLES.md`](docs/VARIABLES.md)).
+**New in 1.0.25 to 1.0.32:** bullets that fly, debris, hold to zoom, and the first bots (Host > Bots; see
+[`docs/VARIABLES.md`](docs/VARIABLES.md)). 15 bots run at a steady 60 frames a second on the Odin 3; the rest
+is tested on Linux only so far.
 
 Other Android devices have not been tried. If you do, tell us how it went.
 

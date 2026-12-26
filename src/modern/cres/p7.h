@@ -30,4 +30,8 @@
 #define IDS_P7_RUMBLE                   31618
 #define IDS_P7_HELP_RUMBLE              31619
 
+// M-P5-40
+#define IDS_P7_ZOOMHOLD                 31620
+#define IDS_P7_HELP_ZOOMHOLD            31621
+
 #endif // __P7_STRINGS_H__
