@@ -26,6 +26,8 @@
 #include "object/p6_tactical.h"
 #include "object/p6_botmove.h"
 #include "object/p6_botfight.h"
+#include "object/p6_botstance.h"
+#include "object/p6_botwits.h"
 
 extern CGameServerShell* g_pGameServerShell;
 extern CVarTrack g_NetUseSpawnLimit;
@@ -65,6 +67,8 @@ void P6Bots_Update()
 
 	int   nWanted = (int)s_NetBots.GetFloat();
 	float fTime = g_pLTServer->GetFrameTime();
+	if (P6Bots_Any())
+		P6BotWits_Update();
 	for (int i = 0; i < c_nMost; i++)
 	{
 		if (i < nWanted && !s_aBots[i])

@@ -33,6 +33,8 @@
 #include "object/p6_bots.h"
 #include "object/p6_botmove.h"
 #include "object/p6_botnav.h"
+#include "object/p6_botstance.h"
+#include "object/p6_botwits.h"
 #include "Door.h"
 
 extern CGameServerShell* g_pGameServerShell;
@@ -71,6 +73,8 @@ namespace
 		LTVector vHere;						// he has got no farther than this from here,
 		float    fHere;						// ..for so long
 		bool     bAside;					// he keeps to the right, past somebody
+		bool     bGoTo, bThere, bBlocked;	// (BotWish::vGoTo)
+		LTVector vGoTo;
 	};
 
 	Mover    s_a[c_nBots];
@@ -443,6 +447,7 @@ static float Walk(const LTVector& vFrom, LTVector vDir, float fLen, LTVector* pE
 void P6BotMove_Level()
 {
 	s_nPlaces = -1;
+	P6BotWits_Level();
 	P6BotNav_Level();
 }
 
@@ -451,8 +456,12 @@ void P6BotMove_Spawned(int nBot)
 	Mover& m = s_a[nBot];
 	memset((void*)&m, 0, sizeof(m));
 	P6BotNav_Forget(nBot);
+	P6BotStance_Spawned(nBot);
 	m.fNew = 1.0f;
 }
+
+bool P6BotMove_There(int nBot)   { return s_a[nBot].bGoTo && s_a[nBot].bThere; }
+bool P6BotMove_Blocked(int nBot) { return s_a[nBot].bGoTo && s_a[nBot].bBlocked; }
 
 void P6BotMove_Way(int nBot, float* pYaw, float* pPitch)
 {
@@ -617,7 +626,7 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 	LTVector vPos, vWant(0, 0, 0);
 	bool     bJump = false, bFly = false, bStands = false;
 
-	g_pLTServer->GetObjectPos(pPlayer->m_hObject, &vPos);
+	vPos = P6BotStance_Stood(pPlayer);		// (however low he is)
 	P6BotMove_Begin();
 	if (m.fNew <= 0.0f && Flat(vPos - m.vAt) > 200.0f)		// (a new round, or a teleport)
 		P6BotMove_Spawned(nBot);
@@ -648,15 +657,28 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 		m.fCheck > 0.25f)
 		m.bOff = false;			// (down again, wherever)
 
+	// To a spot near by, or just staying: his route waits
+	bool bLow = P6BotStance_Is(nBot) != BOTIS_UP;
+	bool bGoTo = wish.bGoTo && !m.bOff && !bLow, bHold = (wish.bHold && !m.bOff) || bLow;
+	if (bGoTo && (!m.bGoTo || (wish.vGoTo - m.vGoTo).Mag() > 1.0f))
+	{
+		NoRoute(nBot, m);
+		m.bGoal = m.bThere = m.bBlocked = false;
+		m.vGoTo = wish.vGoTo;
+		m.fCheck = 0.0f;
+		m.vLast = vPos;
+	}
+	m.bGoTo = wish.bGoTo;
+
 	// He sees somebody: to and fro, but not off a ladder.  Or has lost him:
 	// after him, straight or by a route.
-	bool bDodge = wish.bDodge && !m.bOff;
+	bool bDodge = wish.bDodge && !m.bOff && !wish.bGoTo;
 	if (bDodge != m.bDodge)
 	{
 		m.bGoal = false;
 		NoRoute(nBot, m);
 	}
-	if (wish.bAfter && !m.bAfter && !m.bOff)
+	if (wish.bAfter && !m.bAfter && !m.bOff && !bGoTo && !bHold)
 	{
 		LTVector vWay = wish.vAfter - vPos, vEnd;
 		float    fFar = Flat(vWay), fLen = P6BotMove_Walk(vPos, vWay, fFar, &vEnd);
@@ -682,14 +704,37 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 		}
 	}
 	m.bDodge = bDodge;
-	m.bAfter = wish.bAfter;
+	m.bAfter = wish.bAfter && (m.bAfter || (!m.bOff && !bGoTo && !bHold));
 
 	m.fSince += fTime;
 	m.fCheck += fTime;
 
 	// By a route
 	bool bRoute = false;
-	if (!bDodge && P6BotNav_Ready())
+	if (bGoTo || bHold)
+	{
+		LTVector vWay = m.vGoTo - vPos;
+		float    fFar = Flat(vWay);
+		m.bThere = bGoTo && fFar < 14.0f;
+		if (bGoTo && !bHold && !m.bThere)
+		{
+			vWay.y = 0.0f;
+			vWay.Norm(fFar * 9.0f < pPlayer->P6RunSpeed() ? fFar * 9.0f : pPlayer->P6RunSpeed());
+			vWant = vWay;
+			if (m.fCheck > 0.5f)
+			{
+				m.bBlocked = Flat(vPos - m.vLast) < 20.0f;
+				m.fCheck = 0.0f;
+				m.vLast = vPos;
+			}
+		}
+		else
+		{
+			m.fCheck = 0.0f;
+			m.vLast = vPos;
+		}
+	}
+	else if (!bDodge && P6BotNav_Ready())
 	{
 		if (m.nPath)
 		{
@@ -759,7 +804,7 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 	}
 
 	// Or straight.  Is he there, or does he get nowhere?
-	if (!bRoute)
+	if (!bRoute && !bGoTo && !bHold)
 	{
 		if (m.bGoal && Flat(m.vGoal - vPos) < 30.0f)
 		{
@@ -822,7 +867,7 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 	// Wedged in, whatever he tries: a jump now and then, and after ten seconds
 	// he is put on the nearest spot that is known to be good
 	m.fHere += fTime;
-	if ((vPos - m.vHere).Mag() > 60.0f || bStands || bDodge || Flat(vWant) < 1.0f)
+	if ((vPos - m.vHere).Mag() > 60.0f || bStands || bDodge || bGoTo || Flat(vWant) < 1.0f)
 	{
 		m.vHere = vPos;
 		m.fHere = 0.0f;
@@ -845,7 +890,7 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 
 	float fSpeed = Flat(m.vVel);
 	m.fJump = bJump ? 0.6f : m.fJump - fTime;
-	if (!bFly && !bJump && bGround && (m.bGoal || bRoute) && fSpeed > 25.0f && m.fJump <= 0.0f)
+	if (!bFly && !bJump && bGround && (m.bGoal || bRoute || bGoTo) && !bLow && fSpeed > 25.0f && m.fJump <= 0.0f)
 	{
 		LTVector vWay = vWant;
 		vWay.Norm();
@@ -857,7 +902,15 @@ void P6BotMove_Update(int nBot, CPlayerObj* pPlayer, const BotWish& wish, float 
 	m.fYaw = Turn(m.fYaw, fYaw, fTime);
 	m.fPitch = Turn(m.fPitch, wish.bLook ? wish.fPitch : 0.0f, fTime);
 
-	pPlayer->P6BotMove(m.vVel, m.fYaw, m.fPitch, bJump, bGround, wish.bFires, bFly, &m.bBack);
+	// Down he goes, or leans, or is in the middle of it
+	BotPose pose;
+	bool    bWas = P6BotStance_Is(nBot) != BOTIS_UP;
+	if (P6BotStance_Update(nBot, pPlayer, vPos, bGround, bFly || m.bOff || bJump, wish, m.fYaw, fTime, &m.vVel, &pose) && !bWas)
+		m.bGoal = false;
+	if (bJump && pose.nIs == BOTIS_UP)
+		pose.fJump = 1.0f;
+
+	pPlayer->P6BotMove(m.vVel, m.fYaw, m.fPitch, pose, bGround, wish.bFires, bFly, &m.bBack);
 }
 
 #endif // NOLF_NATIVE

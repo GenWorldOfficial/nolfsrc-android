@@ -13,6 +13,7 @@
 #include "stdafx.h"
 #ifdef NOLF_NATIVE
 #include "object/p5_shots.h"	// M-P5-38
+#include "object/p6_botwits.h"	// M-P6-19
 #endif
 #include "weapon.h"
 #include "ServerUtilities.h"
@@ -316,6 +317,9 @@ WeaponState CWeapon::Fire(WFireInfo & info)
 		}
 
 		eRet = W_FIRED;
+#ifdef NOLF_NATIVE
+		P6BotWits_Shot(info.hFiredFrom, this);	// M-P6-19: bots hear it
+#endif
 
 		// Check to see if we need to reload...
 

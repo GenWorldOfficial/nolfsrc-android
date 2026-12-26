@@ -42,6 +42,7 @@
 #include "object/p5_fixes.h"
 #include "object/p5_lean.h"
 #include "object/p6_tactical.h"
+#include "object/p6_botstance.h"
 #include "object/p6_bots.h"
 #include "object/p5_kick.h"
 #endif
@@ -3563,7 +3564,7 @@ LTBOOL CPlayerObj::P6BotInit(const char* pName, const char* pFigure)
 
 // How he goes over the floor (vVel), looks, and which way his legs go.  The
 // engine's physics do the rest, as they do in a client.
-void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool bJump, bool bGround, bool bFires, bool bFly, bool* pBack)
+void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, const BotPose& pose, bool bGround, bool bFires, bool bFly, bool* pBack)
 {
 	LTRotation rRot;
 	g_pLTServer->SetupEuler(&rRot, 0.0f, fYaw, 0.0f);
@@ -3582,9 +3583,9 @@ void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool 
 	vNow.z = vVel.z;
 	if (bFly)		// (on a ladder)
 		vNow.y = vVel.y;
-	if (bJump)
+	if (pose.fJump > 0.0f)
 	{
-		vNow.y = m_fJumpVel * m_fJumpMultiplier;
+		vNow.y = m_fJumpVel * m_fJumpMultiplier * pose.fJump;
 		m_nMotionStatus = MS_JUMPED;
 
 		// (as for CP_MOTION_STATUS)
@@ -3608,13 +3609,14 @@ void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool 
 
 	// the keys a person would hold to go there
 	float    fSpeed = (float)sqrt(vVel.x * vVel.x + vVel.z * vVel.z);
-	unsigned nKeys = bFires ? 1 << COMMAND_ID_FIRING : 0;
+	unsigned nKeys = (bFires ? 1 << COMMAND_ID_FIRING : 0) | (pose.bDuck ? 1 << COMMAND_ID_DUCK : 0);
+	bool     bRun = fSpeed > m_fWalkVel * m_fMoveMultiplier + 10.0f;
 	int      nWay = 1;
 	if (fSpeed > 25.0f)
 	{
 		float f = (float)atan2(vVel.x, vVel.z) - fYaw;
 		float fAhead = (float)cos(f), fRight = (float)sin(f);
-		nKeys |= 1 << COMMAND_ID_RUN;
+		if (bRun)				nKeys |= 1 << COMMAND_ID_RUN;
 		if (fAhead > 0.38f)		nKeys |= 1 << COMMAND_ID_FORWARD;
 		if (fAhead < -0.38f)	nKeys |= 1 << COMMAND_ID_REVERSE;
 		if (fRight > 0.38f)		nKeys |= 1 << COMMAND_ID_STRAFE_RIGHT;
@@ -3624,7 +3626,16 @@ void CPlayerObj::P6BotMove(const LTVector& vVel, float fYaw, float fPitch, bool 
 		nWay = *pBack ? 3 : 2;
 	}
 	P6Bots_Keys(m_hClient, nKeys);
-	P6Tac_Body(this, (uint8)(nWay << 2 | (fSpeed > 25.0f ? P6BODY_RUN : 0)), 0, 0);
+	P6Tac_Body(this, (uint8)(pose.nIs | nWay << 2 | (bRun ? P6BODY_RUN : 0)), (int8)(pose.fLean * 100.0f),
+		(uint8)(int)floor(pose.fHead * (256.0f / MATH_CIRCLE) + 0.5f));
+	m_vLean = LTVector((float)cos(fYaw), 0.0f, -(float)sin(fYaw)) * (32.0f * pose.fLean);	// (CP_LEAN)
+}
+
+// (CP_KICK)
+void CPlayerObj::P6BotKick(LTVector vDir)
+{
+	m_fP6Kick = g_pLTServer->GetTime();
+	P5Kick_Do(this, vDir);
 }
 
 void CPlayerObj::P6BotStop()
@@ -3633,6 +3644,7 @@ void CPlayerObj::P6BotStop()
 	g_pLTServer->SetVelocity(m_hObject, &vNone);
 	P6Bots_Keys(m_hClient, 0);
 	P6Tac_Body(this, 1 << 2, 0, 0);
+	m_vLean.Init();
 }
 
 // He shoots with what he has in hand (HandleWeaponFireMessage)

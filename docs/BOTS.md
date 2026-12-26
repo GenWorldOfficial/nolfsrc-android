@@ -4,7 +4,7 @@ Matches for one who plays alone: up to 15 bots and the player, on the machine th
 They move as players do, dives and all, and a menu sets them up. **Experimental: on the
 `bots` branch, in no release until it is ready.**
 
-**State: step 2 done (1.0.27), but for the Thor; step 3 is next.** Keep this line, the steps' ticks and "Found out" current.
+**State: step 3 done (1.0.28); of step 2 what they cost on the Thor is open; step 4 is next.** Keep this line, the steps' ticks and "Found out" current.
 
 ## The steps
 
@@ -36,9 +36,9 @@ deathmatch (`NetGameType` 4).
 - [x] 15 bots on every map.
 - [ ] What they cost on an AYN Thor: only he can measure that.
 
-
 ### 3. As players fight
-Prone, slide, dives, leaning, the kick; dodging; cover; weapons he likes; hearing.
+- [x] Prone, slide, dives, leaning, the kick, in tactical games; crouching in all.
+- [x] Dodging, cover, weapons he likes, hearing.
 
 ### 4. The menu
 How many (1 to 15), and whether they make room for people who join; difficulty (aim,
@@ -198,6 +198,32 @@ Read from the code, not tried yet, except where it says so.
 - Tests: a crash there leaves a save in `run/mp1/Save`, which shifts the main menu by a line, and
   `dev/mp.sh` then quits the game. Delete it.
 
+### Fighting (tried)
+
+- **How he holds himself:** `object/p6_botstance.cpp` does on the server what `cshell/p5_stance.cpp`
+  and `p5_lean.cpp` do for a person, with the same speeds and times, and hands it to
+  `CPlayerObj::P6BotMove` (`BotPose`), which sets what `CP_BODY`, `CP_LEAN` and the Duck key would.
+  A slide or dive begins only at a run and where the way is clear for all of it, by
+  `P6BotMove_Walk`: nobody dives off a roof.
+- **The middle of him moves** with how low he is (53, 31.5 or 14 over the floor). Everything about ways
+  counts from where it would be if he stood (`P6BotStance_Stood`), or he "falls" off his route by lying down.
+- `CAnimatorPlayer::SetDims` made whoever lay 31.5 high again with the next animation, and he hung 17
+  over the floor. Mended for bots; where a person is, his own client says.
+- **Until 1.0.27 bots hardly saw who lay down:** they looked for him 40 units under the floor.
+- **Plans** (`p6_botfight.cpp`): for some seconds each he goes to and fro, kneels, lies (over 700 away) or
+  takes cover. Hit or aimed at he may dive; after somebody he slides; within 82 he kicks. How much
+  he likes the one or the other, and which weapon, is his own and the same in every game (`Likes`).
+- **Cover** (`p6_botwits.cpp`): 16 ways, up to six distances, by rays from the enemy's eyes. Three kinds:
+  behind something low (he gets up to shoot), round a corner (the edge is found by halving; he stands 17
+  behind it and leans out), or just out of sight, to reload. One bot looks for it in an update.
+- **Hearing:** shots as far as `AIFireSndRadius` of the weapon, 350 with a silencer, running steps 700; half as far
+  through a wall, and a tenth of the distance off. Walking, crouching and crawling are silent.
+- He uses guns only, still: no grenades, rockets or gadgets.
+- **Standing about:** at first half of them stood still in a fight on small maps, behind cover where they were
+  seen, or lying too long. Now a quarter to a third, and nearly all of that lying, kneeling or behind cover.
+- All 37 levels, 27 seconds each with 15 bots: no crash, none through a wall, none had to be freed. 15 bots cost
+  0.3 ms of an update (this PC, Linux); once a level, as they all come in, one of 60 ms.
+
 ### How he is seen: the dive comes nearly for free
 
 Ten times a second the server tells everybody how each player holds himself (`SendBodies`,
@@ -236,4 +262,5 @@ So routes are made for all: see "Routes".
 ### Where our own files should go
 
 `src/modern/object/p6_bots.cpp/.h` (who they are, what they want), `p6_botmove.cpp` (moving),
-`p6_botnav.cpp` (routes), and `src/modern/cshell/p6_botmenu.cpp` in step 4.
+`p6_botnav.cpp` (routes), `p6_botfight.cpp` (what he does about others), `p6_botstance.cpp` (how he
+holds himself), `p6_botwits.cpp` (who is where, hearing, cover), and `src/modern/cshell/p6_botmenu.cpp` in step 4.

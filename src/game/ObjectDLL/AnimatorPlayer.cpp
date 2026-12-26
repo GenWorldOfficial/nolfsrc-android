@@ -6,6 +6,9 @@
 #include "SFXMsgIds.h"
 #include "AnimatorPlayer.h"
 #include "PlayerObj.h"
+#ifdef NOLF_NATIVE
+#include "object/p6_bots.h"
+#endif
 
 // ----------------------------------------------------------------------- //
 //
@@ -586,6 +589,12 @@ LTBOOL CAnimatorPlayer::SetDims(HMODELANIM hAni)
     _ASSERT(dResult == LT_OK);
 
     CPlayerObj* pPlayer = (CPlayerObj*)g_pLTServer->HandleToObject(m_hObject);
+
+#ifdef NOLF_NATIVE
+	// M-P6-19: a bot lies here; where a person does, his client says
+	if (P6Bots_Is(pPlayer->GetClient()) && pPlayer->P5StanceIs())
+		vDims.y = pPlayer->P5StanceIs() * 0.1f;
+#endif
 
 	pPlayer->ForceDuck(LTFALSE);
 

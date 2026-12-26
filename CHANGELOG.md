@@ -16,7 +16,10 @@ Since the first public release:
   walk about, look for weapons, shoot whom they see, reload, die and come back,
   and count on the score list. `NetBots 5`, before hosting, says how many;
   `NetBotReaction` and `NetBotSpread` how good they are. They find their
-  way on every map: up stairs and ladders, over gaps, through doors. (M-P6-19)
+  way on every map: up stairs and ladders, over gaps, through doors. In tactical games they fight
+  as players do: they lie down, slide, dive aside, lean out from cover and kick.
+  They hear shots and running steps; who walks or crouches they do not hear.
+  `NetBotMoves 0` turns the moves off, `NetBotHearing 0` their ears. (M-P6-19)
 - **Rounds** in a tactical game no longer begin for somebody who is still coming
   in, which could end the game with a crash.
 - A shot in the moment a multiplayer level loads could end the game with a crash. Fixed.
