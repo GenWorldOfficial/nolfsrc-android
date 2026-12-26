@@ -202,7 +202,7 @@ These are the defaults.
 **Options > Controls > Configure controls** has the actions, for the keyboard, the mouse and the
 controller: choose one, then press what it is to be. Prone, the kick, bullet time, both leans,
 third person and swapping shoulders can each have a button of their own there. **Weapon
-controls** has the number keys, and **Restore defaults** brings back this table.
+hotkeys** has the number keys, and **Restore defaults** brings back this table.
 
 Only the menu (Esc, Start) and quick save and load (F6, F9) are not in those lists. A config you
 bring along keeps the keys you had.
