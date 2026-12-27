@@ -142,6 +142,10 @@ namespace
 		{ "Atomlaser_pv", 1, { -1.000f, 0.000f, 0.000f }, { 0.000f, -1.000f, 0.000f }, { -0.000f, 0.605f, -0.360f }, { 0.001f, 0.016f, 1.436f } },
 	};
 
+	// The left hand under and around the right on a pistol, as she has it on the
+	// revolver (on the others she shoots with one)
+	const LTVector c_vOnGun(0.097f, -0.017f, -0.123f), c_vOnGunThumb(-0.838f, 0.141f, 0.528f), c_vOnGunFingers(0.428f, -0.428f, 0.795f);
+
 	VarTrack	s_vtSize, s_vtPitch, s_vtYaw, s_vtX, s_vtY, s_vtZ, s_vtDot, s_vtTwoHands, s_vtCuff, s_vtFlash;
 	VarTrack	s_vtSteady, s_vtRecoil, s_vtDrop, s_vtToggle;
 	VarTrack	s_vtScope, s_vtScopeBase, s_vtScopeMost, s_vtScopeSize, s_vtScopeReal;
@@ -196,6 +200,14 @@ namespace
 	bool		s_bSteady;
 	float		s_aWas[3];			// the hand, and how it moves: units a second
 	LTVector	s_vHandVel, s_vHandTurn;
+	LTVector	s_aRawWas[3];		// how the weapon was turned in the room, untouched
+	float		s_fFlick;			// how fast it is flicked to the right
+	// How the left hand is drawn when it is not just where it is: on a pistol,
+	// or on what it slides in and out.  From one to the other it moves
+	enum Drawn { AS_IS, ON_GUN, ON_RAILS };
+	int			s_nDrawn;
+	float		s_fDrawn;			// 1 to 0: on its way
+	P8Pose		s_Drawn, s_DrawnWas;
 	float		s_aLeftWas[3];		// the other hand
 	LTVector	s_vLeftVel;
 
@@ -663,6 +675,23 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	memcpy(s_aWas, h.h[1].Pos, sizeof(s_aWas));
 	memcpy(s_aLeftWas, h.h[0].Pos, sizeof(s_aLeftWas));
 
+	// ..and whether it is flicked to the right: turned that way, rolled over or thrown
+	float fFlick = 0.0f;
+	if (fTime > 0.0f && !bAnew)
+	{
+		float fYaw = (vF - s_aRawWas[2]).Dot(s_aRawWas[0]) / fTime, fRoll = (vU - s_aRawWas[1]).Dot(s_aRawWas[0]) / fTime;
+		float fSide = s_vHandVel.Dot(FromBody(vR)) / Var(s_vtScale, 59.0f);
+		fFlick = fYaw / 6.0f;
+		fFlick = fRoll / 7.0f > fFlick ? fRoll / 7.0f : fFlick;
+		s_fFlick += (fFlick - s_fFlick) * (1.0f - (float)exp(-30.0f * fTime));
+		fFlick = fSide / 1.4f > s_fFlick ? fSide / 1.4f : s_fFlick;
+	}
+	else
+		s_fFlick = 0.0f;
+	s_aRawWas[0] = vR;
+	s_aRawWas[1] = vU;
+	s_aRawWas[2] = vF;
+
 	Torso(fTime);
 	s_nPlace = P8Holster_At(ToTorso(LTVector(h.h[1].Pos[0] - s_aHead[0], h.h[1].Pos[1] - s_aHead[1], h.h[1].Pos[2] - s_aHead[2])), s_fEyes);
 	Grip(pWeapon, h.h[1].fGrip, bAnew);
@@ -670,7 +699,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	// The other hand: anywhere along the fore-end of a long weapon, or where
 	// she holds it herself; or under the first on a pistol
 	LTVector vLeft(0.0f, 0.0f, 0.0f), vHands;
-	bool bLeft = h.h[0].bKnown != 0, bWasNear = s_bNear, bWasGrip = s_bGrip;
+	bool bLeft = h.h[0].bKnown != 0, bWasNear = s_bNear, bWasGrip = s_bGrip, bAgain = P8Reload_Again();
 	bool bHers = s_bRest && s_bRestLeft && s_vRestLeft.Mag() < 2.4f && s_vRestLeft.y > -0.5f && s_vRestLeft.z > -0.4f;
 	LTVector vBarrel(0.0f, 0.0f, 0.0f);
 	if (s_pGun)
@@ -694,7 +723,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 			s_bNear = d.Mag() < 0.13f;
 		}
 		else
-			s_bNear = v.Mag() < 0.16f;
+			s_bNear = v.Mag() < 0.18f || (v - c_vOnGun * fUnit).Mag() < 0.16f;
 		if (bHers)
 		{
 			LTVector d = v - s_vRestLeft * fUnit;
@@ -710,7 +739,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 			s_bGrip = false;
 		else if (P8Reload_Busy() || P8Fist_Holds(0))	// (it reloads, or has a body)
 			s_bGrip = s_bNear = false;
-		else if (!s_bGrip && s_bNear && !s_bLeftWas && h.h[0].fGrip > 0.55f)
+		else if (!s_bGrip && s_bNear && ((!s_bLeftWas && h.h[0].fGrip > 0.55f) || (bAgain && !bLong)))
 		{
 			s_bGrip = true;
 			s_vGripDir.Init(vHands.Dot(vR), vHands.Dot(vU), vHands.Dot(vF));
@@ -748,6 +777,8 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	// M-P8-03: what the hands do to it, as it is held
 	P8Hands r;
 	P8Move  aMoves[3];
+	LTVector vBody;
+	g_pLTClient->Physics()->GetVelocity(g_pGameClientShell->GetMoveMgr()->GetObject(), &vBody);
 	r.pWeapon = pWeapon;
 	r.bGun = s_pGun && !s_bEmpty;
 	r.bLeft = bLeft;
@@ -767,6 +798,14 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	r.fAway = (float)sqrt(dx * dx + dz * dz);
 	r.fGrip = h.h[0].fGrip;
 	r.fTime = fTime;
+	r.bBoth = s_bGrip || (bWasGrip && !bLong);
+	r.vGun = s_vAt;
+	r.aGun[0] = s_vR;
+	r.aGun[1] = s_vU;
+	r.aGun[2] = s_vF;
+	r.fWorld = s_fScale;
+	r.vLeftVel = s_vLeftVel + vBody;
+	r.fFlick = fFlick;
 	s_Gun.nMoves = P8Reload_Update(r, aMoves, 3);
 	for (int m = 0; m < s_Gun.nMoves; m++)
 	{
@@ -831,8 +870,68 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	RoomDir(h.h[0].Grip, 0, vX);
 	RoomDir(h.h[0].Grip, 1, vY);
 	RoomDir(h.h[0].Grip, 2, vZ);
-	const float aLeft[12] = { -vY.x, -vZ.x, vX.x, vLeft.x, -vY.y, -vZ.y, vX.y, vLeft.y, -vY.z, -vZ.z, vX.z, vLeft.z };
+	float aLeft[12] = { -vY.x, -vZ.x, vX.x, vLeft.x, -vY.y, -vZ.y, vX.y, vLeft.y, -vY.z, -vZ.z, vX.z, vLeft.z };
+
+	// ..or where what it holds is
+	P8Pose   aPose;
+	P8Loader aLoader;
+	P8Reload_Shown(&aPose, &aLoader);
+	int nDrawn = aPose.bOn ? ON_RAILS : AS_IS;
+	if (nDrawn == AS_IS && s_bGrip && !bLong && !s_bHers)
+	{
+		nDrawn = ON_GUN;
+		aPose.vAt = c_vOnGun;
+		aPose.vThumb = c_vOnGunThumb;
+		aPose.vFingers = c_vOnGunFingers;
+	}
+	if (nDrawn == AS_IS)
+	{
+		aPose.vAt = r.vLeft;
+		aPose.vThumb = r.aLeft[0];
+		aPose.vFingers = r.aLeft[1];
+	}
+	if (nDrawn != s_nDrawn)
+	{
+		s_DrawnWas = s_Drawn;
+		s_fDrawn = bLeft && !bAnew ? 1.0f : 0.0f;
+		s_nDrawn = nDrawn;
+	}
+	s_fDrawn = s_fDrawn > fTime * 7.0f ? s_fDrawn - fTime * 7.0f : 0.0f;
+	if (s_fDrawn > 0.0f)
+	{
+		float f = s_fDrawn * s_fDrawn * (3.0f - 2.0f * s_fDrawn);
+		aPose.vAt += (s_DrawnWas.vAt - aPose.vAt) * f;
+		aPose.vThumb += (s_DrawnWas.vThumb - aPose.vThumb) * f;
+		aPose.vFingers += (s_DrawnWas.vFingers - aPose.vFingers) * f;
+	}
+	s_Drawn = aPose;
+	if (nDrawn != AS_IS || s_fDrawn > 0.0f)
+	{
+		const LTVector &x = s_vR1, &y = s_vU1, &z = s_vF1;
+		LTVector vFing = x * aPose.vFingers.x + y * aPose.vFingers.y + z * aPose.vFingers.z;
+		LTVector vDown = x * -aPose.vThumb.x - y * aPose.vThumb.y - z * aPose.vThumb.z;
+		LTVector vPalm = s_vAt + (x * aPose.vAt.x + y * aPose.vAt.y + z * aPose.vAt.z) * s_fScale;
+		const LTVector* aCol[4] = { &vFing, &vDown, LTNULL, &vPalm };
+		for (int c = 0; c < 4; c++)
+			if (aCol[c])
+			{
+				aLeft[c] = aCol[c]->x;
+				aLeft[4 + c] = aCol[c]->y;
+				aLeft[8 + c] = aCol[c]->z;
+			}
+	}
 	memcpy(s_Gun.Left, aLeft, sizeof(aLeft));
+	s_Gun.bLoader = aLoader.bOn;
+	if (aLoader.bOn)
+	{
+		const LTVector* aRow[4] = { &aLoader.vAt, &aLoader.a[0], &aLoader.a[1], &aLoader.a[2] };
+		for (int i = 0; i < 4; i++)
+		{
+			s_Gun.Loader[i * 3] = aRow[i]->x;
+			s_Gun.Loader[i * 3 + 1] = aRow[i]->y;
+			s_Gun.Loader[i * 3 + 2] = aRow[i]->z;
+		}
+	}
 
 	// that space's axes and origin in the world
 	LTVector vO = P8VR_ToWorld(LTVector(0.0f, 0.0f, 0.0f));
@@ -924,6 +1023,8 @@ namespace
 	// weapon in, and how wide the glass is there
 	bool ScopeAt(LTVector& vEye, LTVector& vFront, float& fGlass)
 	{
+		if (P8Reload_Open())
+			return false;				// (it is on a barrel that is broken open)
 		LTVector a[3], v;
 		HOBJECT  hScope = (HOBJECT)(size_t)s_Gun.hOn[2];
 		if (hScope && (g_pLTClient->GetObjectFlags(hScope) & FLAG_VISIBLE))

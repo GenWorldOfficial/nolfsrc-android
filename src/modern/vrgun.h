@@ -29,6 +29,10 @@ struct VRGun {
     // the model's space
     int   nMoves;
     struct { int nNode; float M[12]; } Move[3];
+    // The body of a speed loader, in the world: its front's middle, right, up,
+    // forward
+    int   bLoader;
+    float Loader[12];
     int   bDot;                 // a dot in the world: where it points
     float Dot[3], fDot;         // its place, and half its width
     // M-P8-08: a scope that is looked through as a real one.  0: there is none

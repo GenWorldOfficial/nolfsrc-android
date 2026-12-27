@@ -19,16 +19,30 @@ struct P8Hands
 	LTVector aLeft[3];			// its axes, held: along the thumb's side of the handle, along the fingers, across
 	LTVector vUp;				// the room's up, held
 	float    fUnit;				// metres to a unit
+	bool     bBoth;				// the left holds the weapon with the right
+	LTVector vGun, aGun[3];		// the handle in the world, and the weapon's axes there: right, up, forward
+	float    fWorld;			// units of the world to one of the model's
+	LTVector vLeftVel;			// how the left hand moves: units of the world a second
+	float    fFlick;			// how fast the weapon is flicked to the right, 1: enough to shut a revolver
 	float    fDown, fAway;		// the left hand from the head, metres: below, and to the side
 	float    fGrip;
 	float    fTime;
 };
 // A joint of the model, with what hangs on it, and where to: rows, held
+// Where the left hand is to be seen while it has something that is on rails: held
+struct P8Pose { bool bOn; LTVector vAt, vThumb, vFingers; };
+// The speed loader's body in the world: its middle, right, up, forward
+struct P8Loader { bool bOn; LTVector vAt, a[3]; };
 struct P8Move { int nNode; LTVector aRow[3]; LTVector vTo; };
 
 void P8Reload_Init();
 void P8Reload_New(const char* pModel);			// another weapon, whole
 int  P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost);	// how many
+void P8Reload_Shot();							// it was fired
+bool P8Reload_Bolt();							// it wants its bolt worked after each shot
+bool P8Reload_Open();							// its barrel is not where it was
+void P8Reload_Shown(P8Pose* pPose, P8Loader* pLoader);
+bool P8Reload_Again();							// the left hand is free again, and still squeezed: once
 bool P8Reload_Busy();							// the left hand has something, or something to do
 bool P8Reload_Can();							// this weapon, in this hand
 bool P8Reload_Blocks();							// it does not fire as it is

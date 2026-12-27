@@ -631,6 +631,8 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 		s_bClicked = true;
 		bFire = LTFALSE;
 	}
+	else if (P8Reload_Bolt())
+		s_bClicked = true;		// (still pulled when it has been fired)
 #endif
 
 	if (bFire && m_bCanSetLastFire)
@@ -757,6 +759,7 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 		SendFireMsg();
 #ifdef NOLF_NATIVE
 		P8VR_Fired();		// M-P8-06
+		P8Reload_Shot();	// M-P8-03
 #endif
 	}
 	else
@@ -2279,6 +2282,17 @@ LTBOOL CWeaponModel::PlayFireAnimation(LTBOOL bResetAni)
     uint32 dwState  = g_pLTClient->GetModelPlaybackState(m_hObject);
 
     LTBOOL bIsFireAni = IsFireAni(dwAni);
+#ifdef NOLF_NATIVE
+	// M-P8-03: the rest of it works the bolt, which her own hand does
+	if (bIsFireAni && P8Reload_Bolt())
+	{
+		LTAnimTracker* pTracker = LTNULL;
+		uint32 nTime = 0;
+		if (g_pModelLT->GetMainTracker(m_hObject, pTracker) == LT_OK && pTracker &&
+			g_pModelLT->GetCurAnimTime(pTracker, nTime) == LT_OK && nTime > 420)
+			dwState |= MS_PLAYDONE;
+	}
+#endif
 
 	if (!bIsFireAni || (dwState & MS_PLAYDONE))
 	{

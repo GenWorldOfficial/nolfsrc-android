@@ -1470,6 +1470,54 @@ static void mr_LensQuad(const MRLens& l, float x0, float y0, float x1, float y1,
     }
 }
 
+// M-P8-03: the speed loader, which the revolver's model has the rounds of but
+// not the body: a disc that holds them, a neck and a knob, turned on a lathe.
+static void mr_DrawLoader(void)
+{
+    if (!g_Frame.m_bHand || !g_VRGun.bLoader)
+        return;
+    const VRGun& g = g_VRGun;
+    // from the front back: how far, how wide, how light (model units)
+    static const float s_aRing[][3] = {
+        { 0.020f, 0.000f, 0.9f }, { 0.020f, 0.118f, 0.9f }, { 0.012f, 0.126f, 1.2f }, { -0.052f, 0.126f, 1.0f }, { -0.060f, 0.118f, 1.3f },
+        { -0.060f, 0.050f, 0.8f }, { -0.085f, 0.044f, 0.9f }, { -0.092f, 0.066f, 1.2f }, { -0.150f, 0.066f, 1.0f }, { -0.158f, 0.056f, 1.4f }, { -0.158f, 0.000f, 1.1f } };
+    enum { SIDES = 24, RINGS = sizeof(s_aRing) / sizeof(s_aRing[0]) - 1 };
+    static const int s_aEnd[6] = { 0, 1, 1, 0, 1, 0 }, s_aSide[6] = { 0, 0, 1, 0, 1, 1 };
+    rd_PushAttrib(RD_ATTR_ALL);
+    rd_Disable(RD_FOG);
+    rd_Disable(RD_ALPHA_TEST);
+    rd_Disable(RD_BLEND);
+    rd_ActiveTexture(0);
+    rd_Disable(RD_TEXTURE_2D);
+    rd_MatrixMode(RD_MODELVIEW);
+    rd_PushMatrix();
+    rd_LoadIdentity();
+    rd_Begin(RD_TRIANGLES);
+    for (int i = 0; i < RINGS; i++)
+        for (int k = 0; k < SIDES; k++)
+            for (int v = 0; v < 6; v++)
+            {
+                const float* e = s_aRing[i + s_aEnd[v]];
+                int   nSide = k + s_aSide[v];
+                float a = nSide * 6.2831853f / SIDES, x = cosf(a), y = sinf(a), p[3];
+                // (light from above: how far up what is seen here looks)
+                float fUp = g.Loader[4] * x + g.Loader[7] * y;
+                float fBack = fabsf(s_aRing[i][1] - s_aRing[i + 1][1]) > fabsf(s_aRing[i][0] - s_aRing[i + 1][0]) ? 0.0f : 1.0f;
+                float f = (0.75f + 0.45f * fUp * fBack) * s_aRing[i][2];
+                if (i >= 6 && fBack > 0.0f && (k & 1))
+                    f *= 0.7f;                  // (the knob is milled)
+                for (int j = 0; j < 3; j++)
+                    p[j] = g.Loader[j] + (g.Loader[3 + j] * x * e[1] + g.Loader[6 + j] * y * e[1] + g.Loader[9 + j] * e[0]) * g.fScale;
+                rd_Color4ub((uint8_t)(40 * f), (uint8_t)(42 * f), (uint8_t)(47 * f), 255);
+                LTVector c;
+                mr_LensPoint(p, &c);
+                rd_Vertex3fv(&c.x);
+            }
+    rd_End();
+    rd_PopMatrix();
+    rd_PopAttrib();
+}
+
 static void mr_DrawLens(void)
 {
     if (!g_Frame.m_bHand || !g_VRGun.bScope || g_VRGun.bEmpty)
@@ -1749,6 +1797,7 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
     }
     mr_FlushObjects();
 #ifdef NOLF_NATIVE
+    mr_DrawLoader();
     mr_DrawLens();
     mr_DrawHandDot();
 #endif

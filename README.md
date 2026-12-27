@@ -94,12 +94,18 @@ pistol. After that each keeps the gun you last put there. Anywhere else a gun yo
 
 **You reload by hand:**
 
-1. Press **B**: the magazine drops out. (The revolver, the grenade launcher and the
-   single-shot pistol open instead. The crossbow and the spear gun skip this step.)
+1. Press **B**: the magazine slides out and falls. If your left hand is squeezing the pistol, or
+   the magazine itself, it comes down in that hand. (The revolver, the grenade launcher and
+   the single-shot pistol open instead. The crossbow and the spear gun skip this step.)
 2. Put your left hand at your waist and squeeze its grip: there is the new one.
-3. Bring it to the gun, still squeezing. It clicks in.
+3. Push it into the gun, still squeezing. It slides in and clicks.
 4. If the gun was empty, take its slide or bolt with the left grip, pull it back and let go.
    Or press **B** again.
+
+**The revolver** takes a speed loader. Then flick your right hand to the right to shut it (or press **B**).
+
+**The bolt-action rifle** (De Lisle) wants its bolt worked after every shot: take its handle with
+the left grip, lift, pull back, push forward, down. Just pulling and pushing will do.
 
 A round in the barrel stays there, so a gun you reload in time needs no step 4. Rounds left in
 a magazine you drop are not lost. The lasers need no reloading.
@@ -119,7 +125,7 @@ a magazine you drop are not lost. The lasers need no reloading.
 | Crouch, and up again | pull the right stick down; twice quickly to lie down |
 | Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
 | Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
-| Hold the gun with both hands | left grip, with the left hand at the front of the gun (you feel a tick there) |
+| Hold the gun with both hands | left grip, with the left hand at the front of the gun, or on the right hand for a pistol (you feel a tick there) |
 | Draw a gun, put it away | squeeze the right grip over your right shoulder or at your right hip; let go there |
 | Other ammunition | right stick up |
 | Punch | swing a fist at him; with a gun in it, hit him with that |
