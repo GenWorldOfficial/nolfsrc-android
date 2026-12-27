@@ -31,6 +31,16 @@ struct VRGun {
     struct { int nNode; float M[12]; } Move[3];
     int   bDot;                 // a dot in the world: where it points
     float Dot[3], fDot;         // its place, and half its width
+    // M-P8-08: a scope that is looked through as a real one.  0: there is none
+    // on it; 1: nobody looks through it, its glass is dark; 2: it has a picture
+    int   bScope;
+    float Lens[12], fLens;      // the eyepiece in the world: its middle, right, up, forward; half its width
+    float fTube, fCup;          // ..half as wide the tube is where it ends, and how far before the glass
+    float fParallax;            // 1: as a real one is looked through; 0: the picture hangs on the glass
+    float From[12];             // the picture's camera: as much
+    float fZoom;                // times
+    float fField;               // the tangent of half of what is seen in it, zoomed
+    int   bNight;               // it sees in the dark
 };
 
 // Each hand, left first: whether it is known, its place in the room (metres),

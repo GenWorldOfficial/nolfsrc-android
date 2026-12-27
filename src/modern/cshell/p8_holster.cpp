@@ -64,7 +64,7 @@ namespace
 		// (where hips are, for one as tall; one who sits has them nearer)
 		float fDown = fEyes * 0.40f;
 		fDown = fDown < 0.50f ? 0.50f : fDown > 0.70f ? 0.70f : fDown;
-		return LTVector(0.22f + Var(s_vtRight, 0.0f) * 0.01f, -fDown - Var(s_vtDown, 0.0f) * 0.01f, -0.02f);
+		return LTVector(0.22f + Var(s_vtRight, 0.0f) * 0.01f, -fDown - 0.10f - Var(s_vtDown, 0.0f) * 0.01f, -0.02f);
 	}
 }
 

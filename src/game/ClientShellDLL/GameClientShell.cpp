@@ -4548,6 +4548,7 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{
 #ifdef NOLF_NATIVE
+			if (P8VR_Scope()) break;	// M-P8-08: it is looked through as it is
 			if (P5Zoom_Press()) break;	// M-P5-40
 			if (P5Third_Zoom(COMMAND_ID_TOGGLE_ZOOM)) break;	// M-P5-34
 #endif

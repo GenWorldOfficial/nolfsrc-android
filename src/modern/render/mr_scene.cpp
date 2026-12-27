@@ -1297,6 +1297,10 @@ static void mr_ScreenQuad(void)
 // with src = scale/2), and the camera's light add brightens it.
 static void mr_ScreenPasses(SceneDesc* pScene)
 {
+#ifdef NOLF_NATIVE
+    if (g_Frame.m_fScope > 0.0f)
+        return;                         // (what it is seen in has them)
+#endif
     const LTVector& s = pScene->m_GlobalLightScale;
     const LTVector& a = pScene->m_GlobalLightAdd;
     bool bScale = s.x < 0.99f || s.x > 1.01f || s.y < 0.99f || s.y > 1.01f || s.z < 0.99f || s.z > 1.01f;
@@ -1350,7 +1354,7 @@ static void mr_SetupHand(void)
     LTMatrix& W = g_Frame.m_HandWorld;
     LTMatrix& E = g_Frame.m_HandEye;
     const MRCamera& cam = g_Frame.m_Cam;
-    g_Frame.m_bHand = g_Frame.m_bEye && rd_VRGun(&g_VRGun);
+    g_Frame.m_bHand = g_Frame.m_bEye && g_Frame.m_fScope <= 0.0f && rd_VRGun(&g_VRGun);
     if (!g_Frame.m_bHand)
         return;
     memset(&W, 0, sizeof(W));
@@ -1411,6 +1415,173 @@ static void mr_DrawHandDot(void)
     rd_PopMatrix();
     rd_PopAttrib();
 }
+
+// ---- its scope (M-P8-08) --------------------------------------------------
+//
+// A telescope shows what lies in a direction t from its axis at fZoom times t:
+// so what an eye sees through a place on the glass depends on where the eye
+// is, and nothing in it hangs on the glass.  An eye that is not behind it sees
+// the edge of the picture, or none.  That is much to ask of a hand that has no
+// weight to lean on: fParallax says how much of it there is.  The middle is
+// what the shot hits, whatever it is.
+
+static void mr_LensPoint(const float* p, LTVector* c)
+{
+    const MRCamera& cam = g_Frame.m_Cam;
+    float d[3] = { p[0] - cam.m_Pos.x, p[1] - cam.m_Pos.y, p[2] - cam.m_Pos.z };
+    c->x = cam.m_R[0][0] * d[0] + cam.m_R[1][0] * d[1] + cam.m_R[2][0] * d[2];
+    c->y = cam.m_R[0][1] * d[0] + cam.m_R[1][1] * d[1] + cam.m_R[2][1] * d[2];
+    c->z = cam.m_R[0][2] * d[0] + cam.m_R[1][2] * d[1] + cam.m_R[2][2] * d[2];
+}
+static float mr_Ease(float f, float a, float b)
+{
+    f = (f - a) / (b - a);
+    f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+    return f * f * (3.0f - 2.0f * f);
+}
+
+struct MRLens { const float *o, *r, *u, *f; LTVector e; float h; };     // the eye from its middle, along its axes
+static void mr_LensQuad(const MRLens& l, float x0, float y0, float x1, float y1, float w)
+{
+    // a line of the reticle, as directions; what is outside the glass is left out
+    float dx = x1 - x0, dy = y1 - y0, n = sqrtf(dx * dx + dy * dy), nx = -dy / n * w * 0.5f, ny = dx / n * w * 0.5f;
+    enum { PARTS = 24 };
+    for (int i = 0; i < PARTS; i++)
+    {
+        float a = (float)i / PARTS, b = (float)(i + 1) / PARTS;
+        float t[4][2] = { { x0 + dx * a + nx, y0 + dy * a + ny }, { x0 + dx * b + nx, y0 + dy * b + ny },
+                          { x0 + dx * b - nx, y0 + dy * b - ny }, { x0 + dx * a - nx, y0 + dy * a - ny } };
+        LTVector c[4];
+        bool     bIn = true;
+        for (int k = 0; k < 4; k++)
+        {
+            float x = l.e.x + t[k][0] * l.h, y = l.e.y + t[k][1] * l.h, p[3];
+            bIn = bIn && x * x + y * y < g_VRGun.fLens * g_VRGun.fLens * 0.9f &&
+                  t[k][0] * t[k][0] + t[k][1] * t[k][1] < g_VRGun.fField * g_VRGun.fField * 0.85f;
+            for (int j = 0; j < 3; j++)
+                p[j] = l.o[j] + l.r[j] * x + l.u[j] * y - l.f[j] * 0.01f;
+            mr_LensPoint(p, &c[k]);
+        }
+        if (!bIn)
+            continue;
+        static const int s_aOrder[6] = { 0, 1, 2, 0, 2, 3 };
+        for (int k = 0; k < 6; k++)
+            rd_Vertex3fv(&c[s_aOrder[k]].x);
+    }
+}
+
+static void mr_DrawLens(void)
+{
+    if (!g_Frame.m_bHand || !g_VRGun.bScope || g_VRGun.bEmpty)
+        return;
+    const VRGun& g = g_VRGun;
+    MRLens l = { g.Lens, g.Lens + 3, g.Lens + 6, g.Lens + 9 };
+    const MRCamera& cam = g_Frame.m_Cam;
+    float d[3] = { cam.m_Pos.x - l.o[0], cam.m_Pos.y - l.o[1], cam.m_Pos.z - l.o[2] };
+    l.e.x = d[0] * l.r[0] + d[1] * l.r[1] + d[2] * l.r[2];
+    l.e.y = d[0] * l.u[0] + d[1] * l.u[1] + d[2] * l.u[2];
+    l.h = -(d[0] * l.f[0] + d[1] * l.f[1] + d[2] * l.f[2]);
+    if (l.h < 0.5f)
+        return;                         // (from the front there is no eyepiece)
+    l.e.x *= g.fParallax;
+    l.e.y *= g.fParallax;
+    uint32_t nTex = g.bScope == 2 ? rd_VRScopeTexture() : 0;
+    rd_PushAttrib(RD_ATTR_ALL);
+    rd_Disable(RD_FOG);
+    rd_Disable(RD_ALPHA_TEST);
+    rd_Disable(RD_BLEND);
+    rd_ActiveTexture(0);
+    if (nTex)
+    {
+        rd_Enable(RD_TEXTURE_2D);
+        rd_BindTexture(nTex);
+        rd_TexEnv(RD_ENV_MODULATE);
+    }
+    else
+        rd_Disable(RD_TEXTURE_2D);
+    rd_MatrixMode(RD_MODELVIEW);
+    rd_PushMatrix();
+    rd_LoadIdentity();
+    enum { RINGS = 12, SIDES = 40 };
+    if (g.fCup > 0.0f)
+    {
+        // the cup of rubber around it, from the tube's end on
+        const float fRim = g.fLens * 1.10f;
+        rd_Disable(RD_TEXTURE_2D);
+        rd_Begin(RD_TRIANGLES);
+        for (int n = 0; n < 2; n++)         // its outside, and the rim that is towards the eye
+            for (int k = 0; k < SIDES; k++)
+                for (int v = 0; v < 6; v++)
+                {
+                    static const int s_aEnd[6] = { 0, 1, 1, 0, 1, 0 }, s_aSide[6] = { 0, 0, 1, 0, 1, 1 };
+                    float a = (k + s_aSide[v]) * 6.2831853f / SIDES, x = cosf(a), y = sinf(a), p[3];
+                    float r = n ? (s_aEnd[v] ? g.fLens * 0.97f : fRim) : s_aEnd[v] ? fRim : g.fTube;
+                    float z = n || s_aEnd[v] ? -0.02f : g.fCup;
+                    float f = n ? 0.8f + 0.5f * y : 0.7f + 0.6f * y;
+                    for (int j = 0; j < 3; j++)
+                        p[j] = l.o[j] + l.r[j] * x * r + l.u[j] * y * r + l.f[j] * z;
+                    rd_Color4ub((uint8_t)(20 * f), (uint8_t)(21 * f), (uint8_t)(24 * f), 255);
+                    LTVector c;
+                    mr_LensPoint(p, &c);
+                    rd_Vertex3fv(&c.x);
+                }
+        rd_End();
+        if (nTex)
+            rd_Enable(RD_TEXTURE_2D);
+    }
+    rd_Begin(RD_TRIANGLES);
+    static const int s_aCorner[6][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 0 }, { 1, 1 }, { 0, 1 } };
+    for (int i = 0; i < RINGS; i++)
+        for (int k = 0; k < SIDES; k++)
+            for (int v = 0; v < 6; v++)
+            {
+                float fOut = (float)(i + s_aCorner[v][0]) / RINGS, a = (k + s_aCorner[v][1]) * 6.2831853f / SIDES;
+                float x = cosf(a) * fOut * g.fLens, y = sinf(a) * fOut * g.fLens, p[3];
+                float s = (x - l.e.x) / l.h, t = (y - l.e.y) / l.h;
+                float fLight = 1.0f - mr_Ease(fOut, 0.90f, 1.0f);
+                for (int j = 0; j < 3; j++)
+                    p[j] = l.o[j] + l.r[j] * x + l.u[j] * y;
+                if (nTex)
+                {
+                    fLight *= 1.0f - mr_Ease(sqrtf(s * s + t * t) / g.fField, 0.80f, 0.97f);
+                    uint8_t n = (uint8_t)(fLight * 255.0f + 0.5f);
+                    rd_Color4ub(n, n, n, 255);
+                    rd_TexCoord2f(0.5f + 0.5f * s / g.fField, 0.5f + 0.5f * t / g.fField);
+                }
+                else        // (dark glass, with the sky somewhere in it)
+                {
+                    float f = fLight * (0.35f + 0.65f * mr_Ease(y / g.fLens, -0.6f, 1.0f));
+                    rd_Color4ub((uint8_t)(26 * f), (uint8_t)(34 * f), (uint8_t)(46 * f), 255);
+                }
+                LTVector c;
+                mr_LensPoint(p, &c);
+                rd_Vertex3fv(&c.x);
+            }
+    rd_End();
+    if (nTex)
+    {
+        float F = g.fField;
+        rd_Disable(RD_TEXTURE_2D);
+        rd_Enable(RD_BLEND);
+        rd_BlendFunc(RD_SRC_ALPHA, RD_ONE_MINUS_SRC_ALPHA);
+        rd_DepthMask(false);
+        rd_Begin(RD_TRIANGLES);
+        rd_Color4ub(0, 0, 0, 215);
+        const float fThin = 0.0019f, fPost = 0.008f, fGap = 0.012f, fTo = 0.075f;
+        for (int i = 0; i < 4; i++)
+        {
+            float x = i == 0 ? 1.0f : i == 1 ? -1.0f : 0.0f, y = i == 2 ? 1.0f : i == 3 ? -1.0f : 0.0f;
+            mr_LensQuad(l, x * fGap, y * fGap, x * fTo, y * fTo, fThin);
+            mr_LensQuad(l, x * fTo, y * fTo, x * F, y * F, fPost);
+        }
+        // (a point that glows, for black on black)
+        rd_Color4ub(255, 40, 30, 255);
+        mr_LensQuad(l, -0.0019f, 0.0f, 0.0019f, 0.0f, 0.0038f);
+        rd_End();
+    }
+    rd_PopMatrix();
+    rd_PopAttrib();
+}
 #else
 bool mr_InHand(LTObject*) { return false; }
 #endif
@@ -1455,7 +1626,7 @@ static void mr_EyeCamera(const float* p, MRCamera* pCam)
 }
 
 // pEye: a headset's (rd_VREyes), in place of the scene's camera
-static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* pEye, int nEyeW, int nEyeH)
+static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* pEye, int nEyeW, int nEyeH, float fScope = 0.0f)
 {
     if (!g.bContext || !pScene)
         return 0;
@@ -1473,6 +1644,9 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
 
     memset(&g_Frame, 0, sizeof(g_Frame));
     g_Frame.m_pScene = pScene;
+#ifdef NOLF_NATIVE
+    g_Frame.m_fScope = fScope;
+#endif
     g_Frame.m_pContext = pContext;
     mr_SetupCamera(pScene, &g_Frame.m_Cam);
     if (pEye)
@@ -1575,6 +1749,7 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
     }
     mr_FlushObjects();
 #ifdef NOLF_NATIVE
+    mr_DrawLens();
     mr_DrawHandDot();
 #endif
 
@@ -1603,6 +1778,18 @@ LTBOOL mr_RenderScene(SceneDesc* pScene)
     if (pScene && g.bContext && pScene->m_DrawMode == DRAWMODE_NORMAL && rd_VREyes(p, &w, &h))
     {
         LTBOOL r = 0;
+        // M-P8-08: first what is seen through the scope
+        static VRGun s_Gun;
+        if (rd_VRGun(&s_Gun) && s_Gun.bScope == 2 && !s_Gun.bEmpty && s_Gun.fZoom > 0.5f)
+        {
+            const float* f = s_Gun.From;
+            float t = s_Gun.fField / s_Gun.fZoom;
+            float c[16] = { f[0], f[1], f[2], f[3], f[6], f[9], f[4], f[7], f[10], f[5], f[8], f[11], t, t, t, t };
+            const int nSize = 1024;
+            rd_VRScope(nSize, s_Gun.bNight != 0);
+            mr_RenderView(pScene, c, c, nSize, nSize, s_Gun.fZoom);
+            rd_VRScope(0, s_Gun.bNight != 0);
+        }
         for (int i = 0; i < 2; i++)
         {
             rd_VRTarget(i);

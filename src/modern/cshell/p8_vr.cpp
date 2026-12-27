@@ -20,7 +20,8 @@
 //
 //           M-P8-02 and M-P8-06: the weapon in the right hand, held by the
 //           controller's grip, steadied by the left.  M-P8-07: and hung over
-//           the shoulder or at the hip (p8_holster.cpp).
+//           the shoulder or at the hip (p8_holster.cpp).  M-P8-08: its scope is
+//           looked through as a real one; the left trigger zooms it.
 //
 //           Native port only (NOLF_NATIVE).
 //
@@ -143,6 +144,7 @@ namespace
 
 	VarTrack	s_vtSize, s_vtPitch, s_vtYaw, s_vtX, s_vtY, s_vtZ, s_vtDot, s_vtTwoHands, s_vtCuff, s_vtFlash;
 	VarTrack	s_vtSteady, s_vtRecoil, s_vtDrop, s_vtToggle;
+	VarTrack	s_vtScope, s_vtScopeBase, s_vtScopeMost, s_vtScopeSize, s_vtScopeReal;
 
 	VRGun		s_Gun;
 	bool		s_bHeld;			// this frame
@@ -180,6 +182,14 @@ namespace
 	int			s_nPlace, s_nWasPlace;	// at which of them the hand is
 	int			s_nWant = -1;		// the weapon to change to, when it can be done
 	bool		s_bFromPlace;		// the grip that is squeezed took one from there
+
+	// M-P8-08: its scope
+	const float	c_fField = 0.36f;	// what is seen in it, zoomed: the tangent of half of that
+	float		s_fTrigger;			// how far the left one is pulled
+	float		s_fPulled;			// ..as the zoom goes
+	float		s_fZoom = 1.0f;		// times
+	float		s_fShotFar = 2000.0f;	// how far away what it points at is
+	bool		s_bZoomSound;
 
 	// How it pointed, in the room, without the hand's trembling
 	LTVector	s_vSteadyF, s_vSteadyU, s_vSteadyWas;
@@ -325,7 +335,7 @@ namespace
 	// her body's turning is no trembling)
 	void Steady(LTVector& vF, LTVector& vU, float fTime, bool bBoth)
 	{
-		float fHow = Var(s_vtSteady, 1.0f);
+		float fHow = Var(s_vtSteady, 1.0f) * (1.0f + 1.3f * s_fPulled);		// (zoomed, the more)
 		if (!s_bSteady || fHow <= 0.0f || fTime <= 0.0f || fTime > 0.2f)
 		{
 			s_vSteadyF = s_vSteadyWas = vF;
@@ -527,6 +537,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	if (!hObj || !pWeapon || !HandsOn() || !plat_VRHands(&h) || !h.h[1].bKnown)
 		return false;
 
+	s_fTrigger = h.h[0].bKnown ? h.h[0].fTrigger : 0.0f;
 	const char* pModel = pWeapon->szPVModel;
 	LTVector vObj;
 	g_pLTClient->GetObjectPos(hObj, &vObj);
@@ -881,6 +892,186 @@ void P8VR_Reset()
 	s_fLastHeld = -10.0f;
 }
 
+// ----------------------------------------------------------------------- //
+//
+//	M-P8-08: the scope
+//
+//	What it shows is drawn from where its front lens is, into a picture that
+//	the renderer puts behind the eyepiece's glass (mr_scene.cpp).  It is zeroed
+//	on what the weapon points at, as far away as that is.
+//
+// ----------------------------------------------------------------------- //
+
+namespace
+{
+	MOD* ScopeMod()
+	{
+		CPlayerStats* pStats = g_pGameClientShell->GetPlayerStats();
+		uint8 nId = pStats ? pStats->GetScope() : WMGR_INVALID_ID;
+		return nId == WMGR_INVALID_ID ? LTNULL : g_pWeaponMgr->GetMod(nId);
+	}
+
+	// Those that belong to the weapon's model: the joint that has the tube, and
+	// from there, in its axes, the eyepiece's middle and the front
+	struct GunScope { const char *pModel, *pNode; float vEye[3], vFront[3], fGlass; };
+	const GunScope c_Scopes[] =
+	{
+		{ "Dragunov_pv", "cyl9", { 0.0f, 0.0f, -0.579f }, { 0.0f, 0.0f, 0.700f }, 0.093f },
+		{ "Contender_pv", "revol2_1_1", { -0.4413f, 0.0104f, 0.1272f }, { -0.5025f, -0.0525f, -0.9623f }, 0.085f },
+	};
+
+	// Its eyepiece's middle and its front, in the space the game has the
+	// weapon in, and how wide the glass is there
+	bool ScopeAt(LTVector& vEye, LTVector& vFront, float& fGlass)
+	{
+		LTVector a[3], v;
+		HOBJECT  hScope = (HOBJECT)(size_t)s_Gun.hOn[2];
+		if (hScope && (g_pLTClient->GetObjectFlags(hScope) & FLAG_VISIBLE))
+		{
+			// (Guns\Models_pv\scope.abc: a tube along its z)
+			static const char* const s_aMount[] = { "mount", "null1", 0 };
+			if (!NodeAxes(hScope, Node(hScope, s_aMount), a, v))
+				return false;
+			LTVector b = v + a[2] * -0.655f, f = v + a[2] * 0.612f;
+			bool bTurned = (Held(f) - Held(b)).z < 0.0f;
+			vEye = bTurned ? v + a[2] * 0.616f : b;
+			vFront = bTurned ? v + a[2] * -0.651f : f;
+			fGlass = 0.094f;
+			return true;
+		}
+		for (int i = 0; i < (int)(sizeof(c_Scopes) / sizeof(c_Scopes[0])); i++)
+		{
+			const GunScope& g = c_Scopes[i];
+			const char* pName = strrchr(s_szModel, '\\');
+			pName = pName ? pName + 1 : s_szModel;
+			if (_strnicmp(pName, g.pModel, strlen(g.pModel)) != 0 || pName[strlen(g.pModel)] != '.')
+				continue;
+			const char* const aTube[] = { g.pNode, 0 };
+			HOBJECT hGun = (HOBJECT)(size_t)s_Gun.hObj;
+			if (!NodeAxes(hGun, Node(hGun, aTube), a, v))
+				return false;
+			vEye = v + a[0] * g.vEye[0] + a[1] * g.vEye[1] + a[2] * g.vEye[2];
+			vFront = v + a[0] * g.vFront[0] + a[1] * g.vFront[1] + a[2] * g.vFront[2];
+			fGlass = g.fGlass;
+			return true;
+		}
+		return false;
+	}
+
+	void Scope()
+	{
+		LTVector vEye, vFront;
+		float    fGlass, fTime = g_pGameClientShell->GetFrameTime();
+		MOD*     pMod = Var(s_vtScope, 1.0f) != 0.0f && s_pGun && !s_bEmpty ? ScopeMod() : LTNULL;
+
+		s_Gun.bScope = 0;
+		if (!pMod || pMod->nZoomLevel < 1 || !ScopeAt(vEye, vFront, fGlass))
+		{
+			s_fPulled = 0.0f;
+			s_fZoom = 1.0f;
+			return;
+		}
+
+		// From here to there as the trigger is pulled
+		float fBase = Var(s_vtScopeBase, 2.5f), fMost = Var(s_vtScopeMost, 0.0f);
+		if (fBase < 1.0f)
+			fBase = 1.0f;
+		if (fMost <= 0.0f)
+			fMost = pMod->nZoomLevel == 1 ? 5.0f : pMod->nZoomLevel == 2 ? 8.0f : 12.0f;
+		if (fMost < fBase)
+			fMost = fBase;
+		float fTo = (s_fTrigger - 0.08f) / 0.84f;
+		fTo = fTo < 0.0f ? 0.0f : fTo > 1.0f ? 1.0f : fTo;
+		float fReal = P5Bullet_RealTime(fTime);
+		s_fPulled += (fTo - s_fPulled) * (1.0f - (float)exp(-9.0f * fReal));
+		s_fZoom = fBase * (float)pow(fMost / fBase, s_fPulled);
+		bool bIn = s_bZoomSound ? fTo > 0.15f : fTo > 0.4f;
+		if (bIn != s_bZoomSound)
+		{
+			const char* pSound = bIn ? pMod->szZoomInSound : pMod->szZoomOutSound;
+			if (pSound[0])
+				g_pClientSoundMgr->PlaySoundLocal((char*)pSound, SOUNDPRIORITY_MISC_MEDIUM, 0, 55);
+			s_bZoomSound = bIn;
+		}
+
+		// where the glass is
+		// (as large as its cup makes it: more than the models have, for a face
+		// that nothing holds still behind it)
+		float fSize = Var(s_vtScopeSize, 1.5f), fReal1 = Var(s_vtScopeReal, 0.35f);
+		fSize = fSize < 1.0f ? 1.0f : fSize > 2.5f ? 2.5f : fSize;
+		s_Gun.fParallax = fReal1 < 0.0f ? 0.0f : fReal1 > 1.0f ? 1.0f : fReal1;
+		s_Gun.fTube = fGlass * 1.08f * s_fScale;
+		s_Gun.fCup = fSize > 1.01f ? 0.07f * s_fScale : 0.0f;
+		LTVector vAt = P8VR_ToWorld(vEye), vFrom = P8VR_ToWorld(vFront), vHead;
+		g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &vHead);
+		vAt -= s_vF1 * s_Gun.fCup;
+		const LTVector* aAxes[3] = { &s_vR1, &s_vU1, &s_vF1 };
+		s_Gun.Lens[0] = vAt.x;	s_Gun.Lens[1] = vAt.y;	s_Gun.Lens[2] = vAt.z;
+		for (int i = 0; i < 3; i++)
+		{
+			s_Gun.Lens[3 + i * 3] = aAxes[i]->x;
+			s_Gun.Lens[4 + i * 3] = aAxes[i]->y;
+			s_Gun.Lens[5 + i * 3] = aAxes[i]->z;
+		}
+		s_Gun.fLens = fGlass * fSize * s_fScale;
+		s_Gun.fField = c_fField;
+		s_Gun.fZoom = s_fZoom;
+		s_Gun.bNight = pMod->bNightVision != 0;
+		s_Gun.bScope = 1;
+
+		// Whether an eye is behind it: else nobody sees what it shows
+		LTVector vBack = vHead - vAt;
+		float    fFar = vBack.Mag(), fScale = Var(s_vtScale, 59.0f);
+		float    fBehind = -vBack.Dot(s_vF1);
+		if (fFar > 0.75f * fScale || fBehind < 0.02f * fScale)
+			return;
+		LTVector vAside = vBack + s_vF1 * fBehind;
+		if ((vAside.Mag() - 0.035f * fScale) * s_Gun.fParallax > fBehind * c_fField + s_Gun.fLens || vAside.Mag() > fBehind * 1.5f + 0.05f * fScale)
+			return;
+		s_Gun.bScope = 2;
+
+		// what is hit, from the muzzle; and so that this is in the middle
+		LTRotation     rRot;
+		IntersectQuery q;
+		IntersectInfo  i;
+		HOBJECT hFilter[] = { g_pLTClient->GetClientObject(), g_pGameClientShell->GetMoveMgr()->GetObject(), LTNULL };
+		P8VR_Aim(q.m_From, rRot);
+		q.m_To = q.m_From + s_vF * 10000.0f;
+		q.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
+		q.m_FilterFn = ObjListFilterFn;
+		q.m_pUserData = hFilter;
+		float fHit = g_pLTClient->IntersectSegment(&q, &i) ? (i.m_Point - q.m_From).Mag() : 10000.0f;
+		if (fHit < 150.0f)
+			fHit = 150.0f;
+		// (by its inverse: that is what turns the picture)
+		float f = 1.0f / s_fShotFar;
+		f += (1.0f / fHit - f) * (1.0f - (float)exp(-14.0f * fReal));
+		s_fShotFar = 1.0f / f;
+		LTVector vTo = q.m_From + s_vF * s_fShotFar - vFrom;
+		vTo.Norm();
+		LTVector vF = s_vF1 + (vTo - s_vF);
+		vF.Norm();
+		LTVector vR = Across(s_vU1, vF);
+		vR.Norm();
+		LTVector vU = Across(vF, vR);
+		const LTVector* aFrom[4] = { &vFrom, &vR, &vU, &vF };
+		for (int k = 0; k < 4; k++)
+		{
+			s_Gun.From[k * 3] = aFrom[k]->x;
+			s_Gun.From[1 + k * 3] = aFrom[k]->y;
+			s_Gun.From[2 + k * 3] = aFrom[k]->z;
+		}
+	}
+}
+
+// Whether the left trigger is its scope's
+bool P8VR_Scope()
+{
+	if (!HandsOn() || Var(s_vtScope, 1.0f) == 0.0f || !s_pGun)
+		return false;
+	return s_Gun.bScope != 0 || (s_bEmpty && ScopeMod());
+}
+
 // Shots leave the muzzle; but not one that was put through a wall
 bool P8VR_Aim(LTVector& vFrom, LTRotation& rRot)
 {
@@ -920,7 +1111,7 @@ bool P8VR_AimAngles(LTVector& v)
 // the eyes
 static void SendGun()
 {
-	s_Gun.bDot = 0;
+	s_Gun.bDot = s_Gun.bScope = 0;
 	P8Drop_Update(g_pGameClientShell->GetFrameTime());
 	ShowPlaces(s_bView && s_bHeld);		// M-P8-07
 	if (!s_bView || !s_bHeld)
@@ -951,6 +1142,7 @@ static void SendGun()
 		s_Gun.Dot[2] = vAt.z;
 		s_Gun.fDot = (vAt - vCam).Mag() * 0.006f * Var(s_vtDot, 0.0f);
 	}
+	Scope();			// M-P8-08
 	g_pInterfaceMgr->P8VR_Overlays(s_Gun.hHead, 8);
 	plat_VRGun(&s_Gun, -1);
 }
@@ -968,6 +1160,11 @@ void P8VR_Init()
 	P8Reload_Init();
 	P8Fist_Init();
 	P8Holster_Init();
+	s_vtScope.Init(g_pLTClient, "VRScope", LTNULL, 1.0f);
+	s_vtScopeBase.Init(g_pLTClient, "VRScopeZoom", LTNULL, 2.5f);
+	s_vtScopeSize.Init(g_pLTClient, "VRScopeSize", LTNULL, 1.5f);
+	s_vtScopeReal.Init(g_pLTClient, "VRScopeParallax", LTNULL, 0.35f);
+	s_vtScopeMost.Init(g_pLTClient, "VRScopeZoomMost", LTNULL, 0.0f);
 	s_vtSteady.Init(g_pLTClient, "VRSteady", LTNULL, 1.0f);
 	s_vtRecoil.Init(g_pLTClient, "VRRecoil", LTNULL, 1.0f);
 	s_vtDrop.Init(g_pLTClient, "VRDropGun", LTNULL, 1.0f);

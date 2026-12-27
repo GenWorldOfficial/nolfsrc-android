@@ -1123,6 +1123,13 @@ static int    s_nEye = -1;                              // the one being drawn
 static bool   s_bEyes;                                  // this frame has them
 static struct { GLuint nFBO; int w, h; } s_Flat;        // the draw target, meanwhile
 
+// M-P8-08: a scope's picture: drawn into samples, put together in a texture
+static GLuint s_nScopeFBO, s_nScopeColor, s_nScopeDepth, s_nScopeOut, s_nScopeTex, s_nScopeRaw, s_nScopeRawFBO;
+static GLuint s_nNightProgram, s_nNightVAO;
+static int    s_nScope;                                 // how large it is
+static bool   s_bScope;                                 // it is being drawn
+static struct { GLuint nFBO; int w, h; } s_NotScope;    // the draw target, meanwhile
+
 static void gu_ForgetGL(void)           // someone else has used the context
 {
     s_A.bValid = false;
@@ -1140,6 +1147,17 @@ static void gu_StopVR(void)
     glDeleteFramebuffers(4, fbos);
     glDeleteRenderbuffers(4, rbs);
     s_nEyeFBO = s_nGiveFBO = s_nMirrorFBO = s_nPlainFBO = s_nEyeColor = s_nEyeDepth = s_nMirrorColor = s_nPlainColor = 0;
+    GLuint sfbos[3] = { s_nScopeFBO, s_nScopeOut, s_nScopeRawFBO };
+    GLuint srbs[2] = { s_nScopeColor, s_nScopeDepth };
+    glDeleteFramebuffers(3, sfbos);
+    glDeleteRenderbuffers(2, srbs);
+    if (s_nScopeTex)
+        rd_DeleteTexture(s_nScopeTex);
+    if (s_nScopeRaw)
+        rd_DeleteTexture(s_nScopeRaw);
+    s_nScopeFBO = s_nScopeOut = s_nScopeRawFBO = s_nScopeColor = s_nScopeDepth = s_nScopeTex = s_nScopeRaw = 0;
+    s_nScope = 0;
+    s_bScope = false;
     s_nEye = -1;
     s_bEyes = s_bLayer = false;
 }
@@ -1281,6 +1299,119 @@ int rd_VREyes(float* p, int* pW, int* pH)
 
 int rd_VRGun(void* p) { return vr_Gun(p); }
 
+static GLuint gu_ScopeTexture(int nSize, GLuint nFBO)
+{
+    uint32_t n = rd_GenTexture();
+    uint32_t nWas = s_S.Units[s_S.nActive].nTex;
+    rd_BindTexture(n);
+    rd_TexImage(0, RD_FMT_RGBA8, nSize, nSize, RD_PIX_RGBA, NULL);
+    rd_TexFilter(RD_LINEAR, RD_LINEAR);
+    rd_TexWrap(false, false);
+    rd_BindTexture(nWas);
+    glBindFramebuffer(GL_FRAMEBUFFER, nFBO);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, n, 0);
+    return n;
+}
+
+static void gu_StartScope(int nSize)
+{
+    GLint nMax = 1;
+    glGetIntegerv(GL_MAX_SAMPLES, &nMax);
+    int nSamples = nMax < 4 ? nMax : 4;
+    if (!s_nScopeFBO)
+    {
+        glGenFramebuffers(1, &s_nScopeFBO);
+        glGenFramebuffers(1, &s_nScopeOut);
+        glGenFramebuffers(1, &s_nScopeRawFBO);
+        glGenRenderbuffers(1, &s_nScopeColor);
+        glGenRenderbuffers(1, &s_nScopeDepth);
+        s_nScopeTex = gu_ScopeTexture(nSize, s_nScopeOut);
+        s_nScopeRaw = gu_ScopeTexture(nSize, s_nScopeRawFBO);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nScopeFBO);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nScopeColor);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, nSamples, GL_RGBA8, nSize, nSize);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, s_nScopeColor);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nScopeDepth);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, nSamples, GL_DEPTH24_STENCIL8, nSize, nSize);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, s_nScopeDepth);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        gu_Log("gles.ren: VR: a scope's target is not complete");
+    s_nScope = nSize;
+}
+
+// Green, and bright where there is any light at all
+static void gu_Night(void)
+{
+    if (!s_nNightProgram)
+    {
+        GLuint vs = gu_Compile(GL_VERTEX_SHADER, "#version 300 es\nout vec2 t;\n"
+                               "void main() { t = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);\n"
+                               "gl_Position = vec4(t * 2.0 - 1.0, 0.0, 1.0); }\n");
+        GLuint fs = gu_Compile(GL_FRAGMENT_SHADER, "#version 300 es\nprecision mediump float; in vec2 t; uniform sampler2D s;\n"
+                               "out vec4 c; void main() { float l = dot(texture(s, t).rgb, vec3(0.30, 0.45, 0.35));\n"
+                               "l = min(1.0, 0.03 + 1.25 * pow(l, 0.55)); l *= 0.8; c = vec4(l * l * 0.28, l, l * l * 0.25, 1.0); }\n");
+        s_nNightProgram = glCreateProgram();
+        glAttachShader(s_nNightProgram, vs);
+        glAttachShader(s_nNightProgram, fs);
+        glLinkProgram(s_nNightProgram);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        glGenVertexArrays(1, &s_nNightVAO);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nScopeOut);
+    glViewport(0, 0, s_nScope, s_nScope);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glUseProgram(s_nNightProgram);
+    glBindVertexArray(s_nNightVAO);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, s_nScopeRaw);
+    glUniform1i(glGetUniformLocation(s_nNightProgram, "s"), 0);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+void rd_VRScope(int nSize, bool bNight)
+{
+    gu_Flush();
+    if (nSize > 0)
+    {
+        s_NotScope = { s_nDrawFBO, s_nWidth, s_nHeight };
+        if (s_nScope != nSize)
+            gu_StartScope(nSize);
+        gu_ForgetGL();
+        s_bScope = true;
+        s_nDrawFBO = s_nScopeFBO;
+        s_nWidth = s_nHeight = nSize;
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
+        glDisable(GL_SCISSOR_TEST);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthMask(GL_TRUE);
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        s_bNewFrame = false;
+        return;
+    }
+    if (!s_bScope)
+        return;
+    s_bScope = false;
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nScopeFBO);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, bNight ? s_nScopeRawFBO : s_nScopeOut);
+    glBlitFramebuffer(0, 0, s_nScope, s_nScope, 0, 0, s_nScope, s_nScope, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (bNight)
+        gu_Night();
+    s_nDrawFBO = s_NotScope.nFBO;
+    s_nWidth = s_NotScope.w;
+    s_nHeight = s_NotScope.h;
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
+    gu_ForgetGL();
+}
+uint32_t rd_VRScopeTexture(void) { return s_nScopeTex; }
+
 void rd_VRTarget(int nEye)
 {
     if (s_nEye < 0)
@@ -1317,6 +1448,8 @@ void rd_VRTarget(int nEye)
 int  rd_VREyes(float*, int*, int*) { return 0; }
 void rd_VRTarget(int) {}
 int  rd_VRGun(void*) { return 0; }
+void rd_VRScope(int, bool) {}
+uint32_t rd_VRScopeTexture(void) { return 0; }
 #endif
 
 bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindowed, int nSwapInterval,

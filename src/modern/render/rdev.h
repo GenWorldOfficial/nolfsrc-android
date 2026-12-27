@@ -63,6 +63,11 @@ int  rd_VREyes(float* p, int* pWidth, int* pHeight);
 void rd_VRTarget(int nEye);
 // M-P8-02: the weapon in the player's hand (a VRGun, vrgun.h); 0: there is none.
 int  rd_VRGun(void* pGun);
+// M-P8-08: what is drawn from now on is a scope's picture, nSize points wide
+// and high (0: it is done, and as before; bNight: seen in the dark).  The
+// texture that has it.
+void rd_VRScope(int nSize, bool bNight);
+uint32_t rd_VRScopeTexture(void);
 #endif
 // What the device is ("AMD Radeon ... (4.6 Mesa 24.0)"), for the console,
 // and its details for the "info" render command.

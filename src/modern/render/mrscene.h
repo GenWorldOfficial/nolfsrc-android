@@ -105,6 +105,7 @@ struct MRFrame {
     MRCamera   m_Head;                 // camera space's: m_Cam, or between a headset's eyes
     bool       m_bEye;                 // m_Cam is one of those
 #ifdef NOLF_NATIVE
+    float      m_fScope;               // M-P8-08: this is a scope's picture, so many times larger; or 0
     bool       m_bHand;                // M-P8-02: really-close objects are in the player's hand
     LTMatrix   m_HandWorld;            // from their space to the world
     LTMatrix   m_HandEye;              // and to m_Cam's

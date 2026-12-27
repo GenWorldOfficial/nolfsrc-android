@@ -27,6 +27,9 @@ Since the first public release:
 - **Guns you wear** in a headset: a rifle over the right shoulder, a pistol at the right hip. The
   right grip draws them and puts them away. Pulling the right stick down crouches, pressing it
   kicks, and Y shows the objectives. `VRHolsters`, `VRHolsterReach`. (M-P8-07)
+- **Scopes you look through** in a headset: a scope shows what is in front of it, larger, on its
+  own glass, and its cross is where the shot goes. The left trigger zooms it in, and the view
+  around it stays as it is. `VRScope`, `VRScopeSize`, `VRScopeZoom`. (M-P8-08)
 - **Taking hold of the living** in a headset: the grip of a free hand takes an enemy by the wrist
   or by his gun, and a sharp pull brings him down. One who does not know you are there falls when
   you pull his leg away. He cannot shoot while you hold him, and tears himself loose after a few

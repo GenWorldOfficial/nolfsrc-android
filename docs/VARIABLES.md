@@ -72,6 +72,10 @@ the modern build.
 | `VRGrabLive`, `VRPull` | 1, 1 | In a headset: 0 and hands take hold of bodies only, not of enemies who live; and how far and how fast one must be pulled to fall (0.5: half as much). |
 | `VRHolsters`, `VRHolsterReach` | 1, 1 | In a headset: 0 and no weapons hang over the shoulder and at the hip; and how near a hand must come to them (2: twice as far). |
 | `VRHipDown`, `VRHipRight` | 0, 0 | In a headset: how many centimetres lower, and farther to the right, the weapon at the hip hangs. |
+| `VRScope` | 1 | In a headset: 0 and a scope fills the view when it is zoomed, as on a screen. |
+| `VRScopeSize` | 1.5 | In a headset: how large a scope's glass is, 1 being as the weapon has it (to 2.5). |
+| `VRScopeZoom`, `VRScopeZoomMost` | 2.5, 0 | In a headset: how much a scope enlarges before the left trigger is pulled, and with it pulled all the way (0: as good as that scope is, 5, 8 or 12). |
+| `VRScopeParallax` | 0.35 | In a headset: how exactly the eye must be behind a scope: 1 as with a real one, 0 not at all. |
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
 | `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |

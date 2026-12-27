@@ -112,6 +112,10 @@ void mr_BeginObjects(void)
 // The per-type Process functions (the Mac handler table, docs/objects.md 2.3).
 void mr_QueueObject(LTObject* pObj)
 {
+#ifdef NOLF_NATIVE
+    if (g_Frame.m_fScope > 0.0f && (pObj->m_Flags & FLAG_REALLYCLOSE))
+        return;                         // (the weapon it is on, and masks)
+#endif
     switch (pObj->m_ObjectType)
     {
     case OT_WORLDMODEL:

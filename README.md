@@ -111,7 +111,8 @@ a magazine you drop are not lost. The lasers need no reloading.
 | | Touch controllers |
 |---|---|
 | Move, turn | left stick, right stick |
-| Fire, zoom | right trigger, left trigger |
+| Fire | right trigger |
+| Zoom a scope in | look through it, and pull the left trigger as far as you like |
 | Jump, use | A, X |
 | Reload | B |
 | Kick | press the right stick |

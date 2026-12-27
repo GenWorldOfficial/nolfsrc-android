@@ -983,7 +983,12 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     ModelLighting L;
     mr_SetupModelLight(pInst, model, lightWorld, normWorld, &L);
     float dx = vPos.x - cam.m_Pos.x, dy = vPos.y - cam.m_Pos.y, dz = vPos.z - cam.m_Pos.z;
-    uint32_t lod = mr_SelectLOD(model, sqrtf(dx * dx + dy * dy + dz * dz));
+    float fFar = sqrtf(dx * dx + dy * dy + dz * dz);
+#ifdef NOLF_NATIVE
+    if (g_Frame.m_fScope > 1.0f)
+        fFar /= g_Frame.m_fScope;
+#endif
+    uint32_t lod = mr_SelectLOD(model, fFar);
     uint8_t nAlpha = pInst->m_ColorA;
     uint32_t nHidden = rd<uint32_t>(pInst, 0x204);
 

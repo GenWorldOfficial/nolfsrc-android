@@ -28,6 +28,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 bool P8VR_Aim(LTVector& vFrom, LTRotation& rRot);
 LTVector P8VR_ToWorld(const LTVector& v);
 bool P8VR_AimAngles(LTVector& vPitchYaw);
+bool P8VR_Scope();							// M-P8-08: it has one that is looked through as it is
 void P8VR_Fired();							// it kicks
 // M-P8-06: she let go of it; nothing can be done with it until she has it again
 bool P8VR_Empty();
