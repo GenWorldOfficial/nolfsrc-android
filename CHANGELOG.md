@@ -18,6 +18,9 @@ Since the first public release:
   it, and what the hands touch is felt in the controllers. Weapons are chosen with the left
   thumb on its rest and the right stick. `VRGunSize`, `VRGunPitch` and others adjust it.
   (M-P8-02, M-P8-06)
+- **Reloading by hand** in a headset: the reload button drops the magazine, the left hand
+  takes a new one at the waist and puts it in, and an empty gun wants its slide pulled.
+  Every gun has its own way. `VRManualReload 0` leaves it to the button. (M-P8-03)
 - **Bots in multiplayer**, the first of them: up to 15 in a game you host. They
   walk about, look for weapons, shoot whom they see, reload, die and come back,
   and count on the score list. Host > Bots sets them up, and Escape > Bots during

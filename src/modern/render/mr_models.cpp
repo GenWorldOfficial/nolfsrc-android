@@ -794,6 +794,15 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
 {
     const VRGun& g = g_VRGun;
     float h[3][4];
+    for (int i = 0; i < g.nMoves && i < 3; i++)
+        if ((uint32_t)g.Move[i].nNode < nNodes)         // M-P8-03
+        {
+            LTMatrix T;
+            memset(&T, 0, sizeof(T));
+            memcpy(&T, g.Move[i].M, sizeof(g.Move[i].M));
+            T.m[3][3] = 1.0f;
+            mr_MoveNodes(model, (uint32_t)g.Move[i].nNode, T, 0);
+        }
     if (g.bEmpty)
         mr_OnlyHands(model, nNodes);
     if (g.fLeft > 0.0f && g.nLeft[0] >= 0 && mr_LeftHand(nNodes, h))

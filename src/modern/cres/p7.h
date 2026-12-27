@@ -41,5 +41,7 @@
 #define IDS_P7_HELP_VRTILT              31625
 #define IDS_P7_VRSTEADY                 31626
 #define IDS_P7_HELP_VRSTEADY            31627
+#define IDS_P7_VRRELOAD                 31628
+#define IDS_P7_HELP_VRRELOAD            31629
 
 #endif // __P7_STRINGS_H__

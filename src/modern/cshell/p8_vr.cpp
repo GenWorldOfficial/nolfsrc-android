@@ -28,6 +28,7 @@
 #include "stdafx.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p8_drop.h"
+#include "cshell/p8_reload.h"
 
 #ifdef NOLF_NATIVE
 
@@ -151,6 +152,7 @@ namespace
 	bool		s_bGrip;			// both hands on it
 	bool		s_bNear;			// the other could be
 	bool		s_bHers;			// where the model has it
+	bool		s_bLeftWas;			// its grip was squeezed already
 	LTVector	s_vGripDir;			// from hand to hand then, in the weapon's axes
 	char		s_szModel[64];
 	bool		s_bRest;			// what follows is known: how it is held at rest
@@ -415,6 +417,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		s_fIdle = s_fKick = 0.0f;
 		s_Gun.fLeft = 1.0f;
 		bAnew = true;
+		P8Reload_New(pModel);
 
 		const char* pName = strrchr(pModel, '\\');
 		pName = pName ? pName + 1 : pModel;
@@ -561,7 +564,9 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 
 		if (h.h[0].fGrip < 0.3f || vHands.Mag() > (bLong ? 1.4f : 0.3f))
 			s_bGrip = false;
-		else if (!s_bGrip && s_bNear && h.h[0].fGrip > 0.55f)
+		else if (P8Reload_Busy())				// (it reloads)
+			s_bGrip = s_bNear = false;
+		else if (!s_bGrip && s_bNear && !s_bLeftWas && h.h[0].fGrip > 0.55f)
 		{
 			s_bGrip = true;
 			s_vGripDir.Init(vHands.Dot(vR), vHands.Dot(vU), vHands.Dot(vF));
@@ -586,6 +591,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		s_bGrip = false;
 	if (s_bGrip != bWasGrip)
 		s_vSteadyWas = vF;
+	s_bLeftWas = bLeft && h.h[0].fGrip > (s_bLeftWas ? 0.3f : 0.55f);
 
 	Steady(vF, vU, fTime, s_bGrip);
 	vR = Across(vU, vF);
@@ -594,6 +600,49 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_vF = FromBody(vF);
 	float fCm = Var(s_vtScale, 59.0f) * 0.01f;
 	s_vAt += s_vR * (Var(s_vtX, 0.0f) * fCm) + s_vU * (Var(s_vtY, 0.0f) * fCm) + s_vF * (Var(s_vtZ, 0.0f) * fCm);
+
+	// M-P8-03: what the hands do to it, as it is held
+	P8Hands r;
+	P8Move  aMoves[3];
+	r.pWeapon = pWeapon;
+	r.bGun = s_pGun && !s_bEmpty;
+	r.bLeft = bLeft;
+	r.fUnit = s_fScale / Var(s_vtScale, 59.0f);
+	if (bLeft)
+	{
+		LTVector vFrom = vHands - (vR * Var(s_vtX, 0.0f) + vU * Var(s_vtY, 0.0f) + vF * Var(s_vtZ, 0.0f)) * 0.01f;
+		LTVector vThumb = Column(h.h[0].Grip, 2), vFingers = Column(h.h[0].Grip, 1) * -1.0f;
+		r.vLeft = LTVector(vFrom.Dot(vR), vFrom.Dot(vU), vFrom.Dot(vF)) * (1.0f / r.fUnit);
+		r.aLeft[0].Init(vThumb.Dot(vR), vThumb.Dot(vU), vThumb.Dot(vF));
+		r.aLeft[1].Init(vFingers.Dot(vR), vFingers.Dot(vU), vFingers.Dot(vF));
+		r.aLeft[2] = Across(r.aLeft[0], r.aLeft[1]);
+	}
+	float dx = h.h[0].Pos[0] - s_aHead[0], dz = h.h[0].Pos[2] - s_aHead[2];
+	r.vUp.Init(vR.y, vU.y, vF.y);
+	r.fDown = s_aHead[1] - h.h[0].Pos[1];
+	r.fAway = (float)sqrt(dx * dx + dz * dz);
+	r.fGrip = h.h[0].fGrip;
+	r.fTime = fTime;
+	s_Gun.nMoves = P8Reload_Update(r, aMoves, 3);
+	for (int m = 0; m < s_Gun.nMoves; m++)
+	{
+		// (from the space the game has it in, held, moved, and back)
+		LTVector a[4];
+		for (int k = 0; k < 4; k++)
+		{
+			LTVector v = Held(LTVector(k == 0 ? 1.0f : 0.0f, k == 1 ? 1.0f : 0.0f, k == 2 ? 1.0f : 0.0f));
+			v = LTVector(aMoves[m].aRow[0].Dot(v), aMoves[m].aRow[1].Dot(v), aMoves[m].aRow[2].Dot(v)) + aMoves[m].vTo - s_vHeld;
+			a[k] = s_aHeld[0] * v.x + s_aHeld[1] * v.y + s_aHeld[2] * v.z;
+		}
+		s_Gun.Move[m].nNode = aMoves[m].nNode;
+		for (int k = 0; k < 4; k++)
+		{
+			LTVector v = k < 3 ? a[k] - a[3] : a[3];
+			s_Gun.Move[m].M[k] = v.x;
+			s_Gun.Move[m].M[4 + k] = v.y;
+			s_Gun.Move[m].M[8 + k] = v.z;
+		}
+	}
 
 	// a shot kicks: that is to be seen, the aim is the hand's
 	s_fKick *= (float)exp(-16.0f * fTime);
@@ -669,6 +718,7 @@ void P8VR_Reset()
 {
 	P8Drop_End();
 	s_bEmpty = s_bGrip = s_bSteady = false;
+	s_szModel[0] = '\0';
 	s_fLastHeld = -10.0f;
 }
 
@@ -755,6 +805,7 @@ void P8VR_Init()
 	s_vtZ.Init(g_pLTClient, "VRGunForward", LTNULL, 0.0f);
 	s_vtDot.Init(g_pLTClient, "VRAimDot", LTNULL, 0.0f);
 	s_vtTwoHands.Init(g_pLTClient, "VRTwoHands", LTNULL, 1.0f);
+	P8Reload_Init();
 	s_vtSteady.Init(g_pLTClient, "VRSteady", LTNULL, 1.0f);
 	s_vtRecoil.Init(g_pLTClient, "VRRecoil", LTNULL, 1.0f);
 	s_vtDrop.Init(g_pLTClient, "VRDropGun", LTNULL, 1.0f);

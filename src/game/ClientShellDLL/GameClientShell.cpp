@@ -72,6 +72,7 @@
 #include "cshell/p6_bots.h"
 #include "cres/p6.h"
 #include "cshell/p8_vr.h"
+#include "cshell/p8_reload.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
 #include "cshell/p5_shots.h"
@@ -4398,6 +4399,8 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_RELOAD :
 		{
 #ifdef NOLF_NATIVE
+			if (P8Reload_Can() && P8Reload_Button(false))	// M-P8-03
+				break;
 			// M-P5-27: nothing to reload, and it is a kick
 			WeaponState eWas = m_weaponModel.GetState();
 			int nWas = m_weaponModel.GetAmmoInClip();

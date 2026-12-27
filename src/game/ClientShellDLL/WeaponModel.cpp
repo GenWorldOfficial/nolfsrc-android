@@ -14,6 +14,7 @@
 #ifdef NOLF_NATIVE
 #include "cshell/p5_third.h"	// M-P5-34
 #ifdef NOLF_NATIVE
+#include "cshell/p8_reload.h"
 #include "cshell/p8_vr.h"	// M-P8-02
 #endif
 #include "cshell/p6_tactical.h"	// M-P6-18
@@ -618,6 +619,18 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 #ifdef NOLF_NATIVE
 	if (P8VR_Empty())		// M-P8-06: she let go of it
 		bFire = LTFALSE;
+
+	// M-P8-03: it is not loaded, or not ready
+	static bool s_bClicked;
+	if (!bFire)
+		s_bClicked = false;
+	else if (P8Reload_Blocks())
+	{
+		if (!s_bClicked && GetState() == W_IDLE)
+			P8Reload_Click();
+		s_bClicked = true;
+		bFire = LTFALSE;
+	}
 #endif
 
 	if (bFire && m_bCanSetLastFire)
@@ -1991,12 +2004,29 @@ void CWeaponModel::DecrementAmmo()
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef NOLF_NATIVE
+void CWeaponModel::P8SetClip(int n)		// M-P8-03
+{
+	CPlayerStats* pStats = g_pGameClientShell->GetPlayerStats();
+	m_nAmmoInClip = n;
+	if (pStats)
+		g_pInterfaceMgr->UpdateWeaponStats(m_nWeaponId, m_nAmmoId, pStats->GetAmmoCount(m_nAmmoId));
+}
+
+#endif
 void CWeaponModel::ReloadClip(LTBOOL bPlayReload, int nNewAmmo, LTBOOL bForce)
 {
 	CPlayerStats* pStats = g_pGameClientShell->GetPlayerStats();
 	if (!pStats) return;
 #ifdef NOLF_NATIVE
 	if (bPlayReload && !bForce && P8VR_Empty()) return;		// M-P8-06
+	if (bPlayReload && P8Reload_Can())						// M-P8-03: the player's own hands do it
+	{
+		g_pInterfaceMgr->UpdateWeaponStats(m_nWeaponId, m_nAmmoId, nNewAmmo >= 0 ? nNewAmmo : pStats->GetAmmoCount(m_nAmmoId));
+		if (bForce)
+			P8Reload_Button(true);
+		return;
+	}
 #endif
 
 

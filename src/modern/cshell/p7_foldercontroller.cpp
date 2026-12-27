@@ -41,6 +41,7 @@ CFolderController::CFolderController()
 	m_nGyroSpeed = 150;
 	m_nRumble = 100;
 	m_bGripToggle = LTFALSE;
+	m_bHandReload = LTTRUE;
 	m_nGunTilt = 0;
 	m_nSteady = 100;
 	m_bInvertLook = LTFALSE;
@@ -82,6 +83,10 @@ LTBOOL CFolderController::Build()
 	if (P8VR_On())
 	{
 		pToggle = AddToggle(IDS_P7_VRGRIP, IDS_P7_HELP_VRGRIP, kGap, &m_bGripToggle);
+		pToggle->SetOnString(IDS_YES);
+		pToggle->SetOffString(IDS_NO);
+
+		pToggle = AddToggle(IDS_P7_VRRELOAD, IDS_P7_HELP_VRRELOAD, kGap, &m_bHandReload);
 		pToggle->SetOnString(IDS_YES);
 		pToggle->SetOffString(IDS_NO);
 
@@ -167,6 +172,7 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		m_nGyroSpeed = Percent("GyroSpeed", 1.5f);
 		m_nRumble = Percent("Rumble", 1.0f);
 		m_bGripToggle = (GetConsoleInt("VRGripToggle", 0) != 0);
+		m_bHandReload = (GetConsoleInt("VRManualReload", 1) != 0);
 		m_nGunTilt = (int)floor(GetConsoleFloat("VRGunPitch", 0.0f) + 0.5f);
 		m_nSteady = Percent("VRSteady", 1.0f);
 		m_nLookDeadZone = Percent("PadLookDeadZone", 0.15f);
@@ -188,6 +194,7 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		if (P8VR_On())
 		{
 			WriteConsoleInt("VRGripToggle", m_bGripToggle ? 1 : 0);
+			WriteConsoleInt("VRManualReload", m_bHandReload ? 1 : 0);
 			WriteConsoleFloat("VRGunPitch", (LTFLOAT)m_nGunTilt);
 			WriteConsoleFloat("VRSteady", (LTFLOAT)m_nSteady / 100.0f);
 		}

@@ -267,7 +267,21 @@ void mr_DrawSprite(LTObject* pObj)
     bool bClose = (pObj->m_Flags & FLAG_REALLYCLOSE) != 0;
     if (bClose)
         mr_BeginReallyClose(pObj);
+#ifdef NOLF_NATIVE
+    // M-P8-02: a light on the weapon is large in the hand, and what it is not
+    // seen on it would cut out of the weapon, which is drawn after it
+    bool bHand = bClose && mr_InHand(pObj);
+    if (bHand)
+    {
+        rd_PushAttrib(RD_ATTR_DEPTH);
+        rd_DepthMask(false);
+    }
     mr_DrawSpriteWith(pObj, &g_Frame.m_Cam);
+    if (bHand)
+        rd_PopAttrib();
+#else
+    mr_DrawSpriteWith(pObj, &g_Frame.m_Cam);
+#endif
     if (bClose)
         mr_EndReallyClose();
 }

@@ -85,6 +85,9 @@ class CWeaponModel
 		int GetWeaponId()	const { return m_nWeaponId; }
 		int GetAmmoId()		const { return m_nAmmoId; }
 		int GetAmmoInClip() const { return m_nAmmoInClip; }
+#ifdef NOLF_NATIVE
+		void P8SetClip(int n);		// M-P8-03
+#endif
 
 		LTBOOL CanCurrentWeaponUseAmmo(uint8 nAmmoId);
 

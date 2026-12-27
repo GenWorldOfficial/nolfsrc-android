@@ -73,11 +73,23 @@ graphics card of the last ten years or so have.
 
 ### VR (Windows, early test)
 
-The first two of five steps: the game around you in 3D, and the gun in your right hand at its
+The first three of five steps: the game around you in 3D, and the gun in your right hand at its
 real size. Its handle lies where the controller's handle is, so aim with its sights, as with a
 real one. The right grip holds it: let go and it falls to the floor, squeeze again and it is back
 in your hand (ammunition and all). Squeeze the left grip at the front of a long gun, or under a
-pistol, to steady it with both hands. Reloading by hand comes next.
+pistol, to steady it with both hands.
+
+**You reload by hand:**
+
+1. Press **Y**: the magazine drops out. (The revolver, the grenade launcher and the
+   single-shot pistol open instead. The crossbow and the spear gun skip this step.)
+2. Put your left hand at your waist and squeeze its grip: there is the new one.
+3. Bring it to the gun, still squeezing. It clicks in.
+4. If the gun was empty, take its slide or bolt with the left grip, pull it back and let go.
+   Or press **Y** again.
+
+A round in the barrel stays there, so a gun you reload in time needs no step 4. Rounds left in
+a magazine you drop are not lost. The lasers need no reloading.
 
 1. Connect the headset to the PC with Virtual Desktop (its OpenXR runtime set to
    VDXR) or SteamVR.
@@ -88,7 +100,8 @@ pistol, to steady it with both hands. Reloading by hand comes next.
 | Move, turn | left stick, right stick |
 | Fire, zoom | right trigger, left trigger |
 | Jump, duck | A, B |
-| Use, reload or kick | X, Y |
+| Use, reload | X, Y |
+| Kick | Y, with a full gun |
 | Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
 | Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
 | Hold the gun with both hands | left grip, with the left hand at the front of the gun (you feel a tick there) |
@@ -99,10 +112,11 @@ pistol, to steady it with both hands. Reloading by hand comes next.
 
 Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
 its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
-and the gun in the hand were played on a Quest 3; how the gun is held since then has been
-tested with a simulated headset only so far.
+and holding the gun were played on a Quest 3; reloading by hand has been tested with a
+simulated headset only so far.
 
 **Options > Controls > Controller** has **Grip toggles** (squeeze once to drop, once to take),
+**Reload by hand** (No: Y does it all),
 **Gun tilt**, if the barrel sits too high or low in your hand, and **Steady aim**. If you like
 the red dot, `VRAimDot 1` brings it back.
 
@@ -316,7 +330,7 @@ Any of it can be turned off or tuned:
 | **Steam Deck** | **Not yet: to be tested soon.** |
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
-| VR | The first two steps played on a Quest 3. Holding, dropping and steadying the gun with the grips: only with a simulated headset so far. |
+| VR | Seeing, aiming, holding the gun and switching weapons played on a Quest 3. Reloading by hand: only with a simulated headset so far. |
 
 **Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured
 on the Thor yet.

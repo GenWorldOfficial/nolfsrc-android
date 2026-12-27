@@ -66,6 +66,7 @@ the modern build.
 | `VRDropGun`, `VRGripToggle` | 1, 0 | In a headset: 0 and the weapon stays in the hand without the grip. 1 and each squeeze drops it or takes it; 0: it is held while the grip is (Controller options: Grip toggles). |
 | `VRGunRight`, `VRGunUp`, `VRGunForward` | 0, 0, 0 | In a headset: centimetres the weapon is moved in the hand. |
 | `VRAimDot` | 0 | In a headset: how large a dot is shown where the weapon points; 0 for none. The crosshair's switch turns it off too. |
+| `VRManualReload` | 1 | In a headset: 0 and the reload button does it all, with the animation (Controller options: Reload by hand). |
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
 | `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |

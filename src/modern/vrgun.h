@@ -25,6 +25,10 @@ struct VRGun {
     float fPalm;                // from the wrist to the palm's middle, model units
     unsigned int hHead[8];      // what stays before the eyes: masks
     int   bEmpty;               // the weapon is let go of: only the hands are there
+    // Joints that the player's hands moved, with what hangs on them: rows, in
+    // the model's space
+    int   nMoves;
+    struct { int nNode; float M[12]; } Move[3];
     int   bDot;                 // a dot in the world: where it points
     float Dot[3], fDot;         // its place, and half its width
 };
