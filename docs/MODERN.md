@@ -122,7 +122,7 @@ typed as `+Name value`; see `VARIABLES.md`.
 | `VRGunRight`, `VRGunUp`, `VRGunForward` | float | 0 | centimetres it is moved in the hand | M-P8-02 |
 | `VRAimDot`, `VRMuzzleFlash`, `VRCuff` | float | 0, 0.35, 0.12 | a dot where it points; muzzle flashes; how much of the forearms is seen | M-P8-02 |
 | `VRTwoHands` | int | 1 | the left grip can take hold of the weapon | M-P8-02 |
-| `VRScale`, `VRSnapTurn`, `VRTurnSpeed` | float | 59, 45, 140 | in a headset: units of the game a metre; degrees a push of the right stick turns (0: smoothly); degrees a second, smoothly | M-P8-01 |
+| `VRScale`, `VRSnapTurn`, `VRTurnSpeed` | float | 59, 0, 120 | in a headset: units of the game a metre; degrees a push of the right stick turns (0: smoothly); degrees a second, smoothly | M-P8-01 |
 | `Ragdolls`, `RagdollForce` | int, float | 1, 1 | 0: bodies play their death animation, as in retail; how hard they are pushed | M-P5-22 |
 | `RagdollMuscles`, `RagdollWeight` | float | 1, 1 | how long the dying keep some strength (0: they drop at once; at most 3 times as long); how heavy and stiff bodies are | M-P5-23 |
 | `RagdollLegs` | float | 1 | how much a falling body holds its legs (0: not at all, nor the limits of its hips and knees; at most 3) | M-P5-25 |

@@ -117,13 +117,15 @@ a magazine you drop are not lost. The lasers need no reloading.
 | Objectives | left thumb on the thumb rest, and press the right stick |
 | Menu | the menu button |
 | In menus | point and pull the trigger; B goes back |
+| Skip an intro movie | A |
 
 Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
 its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
 and holding the gun were played on a Quest 3; reloading by hand, punches and taking hold of
 bodies have been tested with a simulated headset only so far.
 
-**Options > Controls > Controller** has **Grip toggles** (squeeze once to drop, once to take),
+**Options > Controls > Controller** has **Smooth turning** (No: 45 degrees at each push) and
+**Turning speed**, **Grip toggles** (squeeze once to drop, once to take),
 **Reload by hand** (No: B does it all),
 **Gun tilt**, if the barrel sits too high or low in your hand, and **Steady aim**. If you like
 the red dot, `VRAimDot 1` brings it back.

@@ -4146,6 +4146,11 @@ void CInterfaceMgr::OnLButtonDown(int x, int y)
 		m_MessageBox.OnLButtonDown(x,y);
 		return;
 	}
+#ifdef NOLF_NATIVE
+	// (a headset's trigger is the mouse in menus: it does not skip a film)
+	if (P8VR_On() && (m_eGameState == GS_MOVIE || m_eGameState == GS_SPLASHSCREEN))
+		return;
+#endif
 	switch (m_eGameState)
 	{
 	case GS_FOLDER:

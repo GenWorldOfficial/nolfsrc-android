@@ -72,7 +72,7 @@ the modern build.
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
 | `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |
-| `VRSnapTurn`, `VRTurnSpeed` | 45, 140 | In a headset: how many degrees a push of the right stick turns, or 0 to turn smoothly, at so many degrees a second. |
+| `VRSnapTurn`, `VRTurnSpeed` | 0, 120 | In a headset: how many degrees a push of the right stick turns, or 0 to turn smoothly, at so many degrees a second (Controller options: Smooth turning, Turning speed). |
 | `Ragdolls`, `RagdollForce` | 1, 1 | Bodies fall as they are pushed (0: the original death animations), and how hard. |
 | `RagdollMuscles`, `RagdollWeight` | 1, 1 | How long the dying stagger and hold their wounds (0: they drop at once), and how heavy bodies are. |
 | `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |

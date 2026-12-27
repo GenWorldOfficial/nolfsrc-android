@@ -8,7 +8,7 @@
 //           camera does with it.
 //
 //           She looks where the player's head does.  Her body is turned by
-//           the right stick, in steps or smoothly, and the head's turning
+//           the right stick, smoothly or in steps, and the head's turning
 //           comes on top; she walks the way the head faces, as she does the
 //           way the mouse looks.  Stepping about in the room moves the
 //           camera, as far as it stays inside her; past that she steps too,
@@ -27,6 +27,7 @@
 
 #include "stdafx.h"
 #include "cshell/p8_vr.h"
+#include "cshell/p5_bullettime.h"
 #include "cshell/p5_kick.h"
 #include "cshell/p8_drop.h"
 #include "cshell/p8_fist.h"
@@ -850,8 +851,8 @@ void P8VR_Init()
 	s_vtFlash.Init(g_pLTClient, "VRMuzzleFlash", LTNULL, 0.35f);
 	s_vtCuff.Init(g_pLTClient, "VRCuff", LTNULL, 0.12f);
 	s_vtScale.Init(g_pLTClient, "VRScale", LTNULL, 59.0f);
-	s_vtSnap.Init(g_pLTClient, "VRSnapTurn", LTNULL, 45.0f);
-	s_vtTurnSpeed.Init(g_pLTClient, "VRTurnSpeed", LTNULL, 140.0f);
+	s_vtSnap.Init(g_pLTClient, "VRSnapTurn", LTNULL, 0.0f);
+	s_vtTurnSpeed.Init(g_pLTClient, "VRTurnSpeed", LTNULL, 120.0f);
 }
 
 bool P8VR_On()		{ return plat_VROn() != 0; }
@@ -940,8 +941,9 @@ bool P8VR_Look(LTFLOAT* pYaw, LTFLOAT* pPitch, float* pOffsets)
 		s_fBody = *pYaw - p[3];
 	s_bBody = true;
 
-	float fSnap = Var(s_vtSnap, 45.0f), fStick = p[5];
-	if (fabs(p[6]) > fabs(fStick))
+	// smoothly, or in steps; not while the stick is pushed up or down
+	float fSnap = Var(s_vtSnap, 0.0f), fStick = p[5];
+	if (fabs(p[6]) > (fSnap > 0.0f ? fabs(fStick) : fabs(fStick) + 0.45f))
 		fStick = 0.0f;					// (pushed up or down)
 	if (fSnap > 0.0f)
 	{
@@ -954,7 +956,12 @@ bool P8VR_Look(LTFLOAT* pYaw, LTFLOAT* pPitch, float* pOffsets)
 			s_bTurned = false;
 	}
 	else if (fabs(fStick) > 0.15f)
-		s_fBody += fStick * DEG2RAD(Var(s_vtTurnSpeed, 140.0f)) * g_pGameClientShell->GetFrameTime();
+	{
+		// from nothing at the edge of the dead zone on, and by the player's own
+		// time, in bullet time too
+		float f = (float)(fabs(fStick) - 0.15f) / 0.85f, fSpeed = Var(s_vtTurnSpeed, 120.0f);
+		s_fBody += DEG2RAD(fSpeed) * (fStick > 0.0f ? f : -f) * P5Bullet_RealTime(g_pGameClientShell->GetFrameTime());
+	}
 
 	while (s_fBody > MATH_PI)
 		s_fBody -= MATH_CIRCLE;

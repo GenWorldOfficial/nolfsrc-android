@@ -21,6 +21,8 @@ Since the first public release:
 - **Punches, and bodies to take hold of** in a headset: a fist or a gun that is swung at
   somebody hits him as hard as it was swung, and a free hand's grip takes hold of a body, to
   drag, lift and throw it. `VRPunch`, `VRPunchSpeed`, `VRGrab`. (M-P8-04)
+- **Smooth turning** in a headset, 120 degrees a second; steps of 45 degrees and the speed are
+  in Options > Controls > Controller. With a controller only A skips the intro movies. (M-P8-01)
 - **Reloading by hand** in a headset: the reload button drops the magazine, the left hand
   takes a new one at the waist and puts it in, and an empty gun wants its slide pulled.
   Every gun has its own way. B reloads, Y kicks, and pressing the right stick crouches. `VRManualReload 0` leaves it to the button. (M-P8-03)

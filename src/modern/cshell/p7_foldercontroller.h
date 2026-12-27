@@ -27,6 +27,8 @@ protected:
 	int		m_nRumble;
 	LTBOOL	m_bGripToggle;		// M-P8-06
 	LTBOOL	m_bHandReload;		// M-P8-03
+	LTBOOL	m_bSmoothTurn;		// M-P8-01
+	int		m_nTurnSpeed;
 	int		m_nGunTilt;
 	int		m_nSteady;			// Rumble, in percent
 	LTBOOL	m_bInvertLook;		// PadInvertY

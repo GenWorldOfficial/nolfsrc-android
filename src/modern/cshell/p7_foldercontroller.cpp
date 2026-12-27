@@ -42,6 +42,8 @@ CFolderController::CFolderController()
 	m_nRumble = 100;
 	m_bGripToggle = LTFALSE;
 	m_bHandReload = LTTRUE;
+	m_bSmoothTurn = LTTRUE;
+	m_nTurnSpeed = 120;
 	m_nGunTilt = 0;
 	m_nSteady = 100;
 	m_bInvertLook = LTFALSE;
@@ -64,14 +66,32 @@ LTBOOL CFolderController::Build()
 	kGap = P3_MenuLen(kGap);
 	kWidth = P3_MenuLen(kWidth);
 
-	CSliderCtrl *pSlider = AddSlider(IDS_P7_LOOK_SPEED, IDS_P7_HELP_LOOK_SPEED, kGap, kWidth, &m_nLookSpeed);
+	CSliderCtrl *pSlider;
+	CToggleCtrl *pToggle;
+#ifdef NOLF_NATIVE
+	if (P8VR_On())			// M-P8-01: the head looks, the stick turns
+	{
+		pToggle = AddToggle(IDS_P7_VRSMOOTH, IDS_P7_HELP_VRSMOOTH, kGap, &m_bSmoothTurn);
+		pToggle->SetOnString(IDS_YES);
+		pToggle->SetOffString(IDS_NO);
+
+		pSlider = AddSlider(IDS_P7_VRTURN, IDS_P7_HELP_VRTURN, kGap, kWidth, &m_nTurnSpeed);
+		pSlider->SetSliderRange(30, 300);
+		pSlider->SetSliderIncrement(10);
+		pSlider->SetNumericDisplay(LTTRUE);
+	}
+	else
+#endif
+	{
+	pSlider = AddSlider(IDS_P7_LOOK_SPEED, IDS_P7_HELP_LOOK_SPEED, kGap, kWidth, &m_nLookSpeed);
 	pSlider->SetSliderRange(25, 300);
 	pSlider->SetSliderIncrement(25);
 	pSlider->SetNumericDisplay(LTTRUE);
 
-	CToggleCtrl *pToggle = AddToggle(IDS_P7_INVERT_LOOK, IDS_P7_HELP_INVERT_LOOK, kGap, &m_bInvertLook);
+	pToggle = AddToggle(IDS_P7_INVERT_LOOK, IDS_P7_HELP_INVERT_LOOK, kGap, &m_bInvertLook);
 	pToggle->SetOnString(IDS_YES);
 	pToggle->SetOffString(IDS_NO);
+	}
 
 #ifdef NOLF_NATIVE
 	// M-P5-40
@@ -120,10 +140,16 @@ LTBOOL CFolderController::Build()
 	pSlider->SetNumericDisplay(LTTRUE);
 #endif
 
+#ifdef NOLF_NATIVE
+	if (!P8VR_On())
+#endif
+	{
 	pSlider = AddSlider(IDS_P7_LOOK_DEADZONE, IDS_P7_HELP_LOOK_DEADZONE, kGap, kWidth, &m_nLookDeadZone);
 	pSlider->SetSliderRange(0, 50);
 	pSlider->SetSliderIncrement(5);
 	pSlider->SetNumericDisplay(LTTRUE);
+
+	}
 
 	pSlider = AddSlider(IDS_P7_MOVE_DEADZONE, IDS_P7_HELP_MOVE_DEADZONE, kGap, kWidth, &m_nMoveDeadZone);
 	pSlider->SetSliderRange(0, 50);
@@ -173,6 +199,8 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		m_nRumble = Percent("Rumble", 1.0f);
 		m_bGripToggle = (GetConsoleInt("VRGripToggle", 0) != 0);
 		m_bHandReload = (GetConsoleInt("VRManualReload", 1) != 0);
+		m_bSmoothTurn = (GetConsoleFloat("VRSnapTurn", 0.0f) <= 0.0f);
+		m_nTurnSpeed = (int)floor(GetConsoleFloat("VRTurnSpeed", 120.0f) + 0.5f);
 		m_nGunTilt = (int)floor(GetConsoleFloat("VRGunPitch", 0.0f) + 0.5f);
 		m_nSteady = Percent("VRSteady", 1.0f);
 		m_nLookDeadZone = Percent("PadLookDeadZone", 0.15f);
@@ -195,6 +223,12 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		{
 			WriteConsoleInt("VRGripToggle", m_bGripToggle ? 1 : 0);
 			WriteConsoleInt("VRManualReload", m_bHandReload ? 1 : 0);
+			// (the size of the steps is kept, if it was set)
+			if (m_bSmoothTurn)
+				WriteConsoleFloat("VRSnapTurn", 0.0f);
+			else if (GetConsoleFloat("VRSnapTurn", 0.0f) <= 0.0f)
+				WriteConsoleFloat("VRSnapTurn", 45.0f);
+			WriteConsoleFloat("VRTurnSpeed", (LTFLOAT)m_nTurnSpeed);
 			WriteConsoleFloat("VRGunPitch", (LTFLOAT)m_nGunTilt);
 			WriteConsoleFloat("VRSteady", (LTFLOAT)m_nSteady / 100.0f);
 		}
