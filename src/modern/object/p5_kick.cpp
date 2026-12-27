@@ -145,10 +145,101 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 	}
 }
 
+// M-P8-04: what a fist or a swung weapon met in the headset's room.  The
+// client says where and how hard; whether there is somebody is looked up here.
+void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
+{
+	LTVector vPos;
+	HOBJECT  hObj = LTNULL, hBest = LTNULL;
+	LTFLOAT  fHow = vHow.Mag(), fBest = 30.0f;		// from the box he stands in
+
+	if (!pPlayer || !(fHow > 0.001f && fHow < 1.01f) || pPlayer->IsDead())
+		return;
+	g_pLTServer->GetObjectPos(pPlayer->m_hObject, &vPos);
+	if (!((vAt - vPos).Mag() < 140.0f))
+		return;
+	LTVector vDir = vHow * (1.0f / fHow), vFlat(vDir.x, 0.0f, vDir.z);
+	if (vFlat.Mag() < 0.1f)
+		vFlat = vAt - vPos, vFlat.y = 0.0f;
+	if (vFlat.Mag() < 0.01f)
+		return;
+	vFlat.Norm();
+
+	bool bGun = (nFlags & 1) != 0, bHead = (nFlags & 2) != 0;
+	while ((hObj = g_pLTServer->GetNextObject(hObj)) != LTNULL)
+	{
+		if (g_pLTServer->GetObjectType(hObj) != OT_MODEL || !IsKindOf(hObj, "CAI"))
+			continue;
+
+		LTVector v, vDims;
+		g_pLTServer->GetObjectPos(hObj, &v);
+		g_pLTServer->GetObjectDims(hObj, &vDims);
+		v -= vAt;
+		if (fabs(v.y) > vDims.y + 20.0f)
+			continue;
+		v.y = 0.0f;
+		LTFLOAT f = v.Mag() - vDims.x;
+		if (f < fBest)
+		{
+			fBest = f;
+			hBest = hObj;
+		}
+	}
+
+	if (hBest)
+	{
+		// most have 25 hit points: a good punch takes four, one to the head
+		// more; who does not know she is there has his guard down
+		CAI*    pAI = (CAI*)g_pLTServer->HandleToObject(hBest);
+		LTFLOAT fDamage = (bGun ? 2.5f : 1.2f) + (bGun ? 5.5f : 3.6f) * fHow;
+		if (bHead)
+			fDamage *= 1.6f;
+		if (IsKindOf(hBest, "CAIHuman"))
+		{
+			if (!((CAIHuman*)pAI)->IsAlert())
+				fDamage *= bHead && fHow > 0.45f ? 8.0f : 2.5f;
+			if (((CAIHuman*)pAI)->Blow(pPlayer, vFlat, fDamage, 0.25f + 0.45f * fHow, fHow > 0.3f, fHow > 0.55f))
+				Thud(vAt, LTFALSE);
+		}
+		else if (GetAlignement(pPlayer->GetCharacterClass(), pAI->GetCharacterClass()) == HATE)
+		{
+			DamageStruct damage;
+			damage.eType = DT_UNSPECIFIED;
+			damage.fDamage = fDamage;
+			damage.hDamager = pPlayer->m_hObject;
+			damage.vDir = vFlat;
+			damage.DoDamage(pPlayer, hBest);
+			Thud(vAt, LTFALSE);
+		}
+		return;
+	}
+
+	// a window, a crate
+	IntersectInfo info;
+	if (IsBlocked(pPlayer->m_hObject, vAt - vDir * 16.0f, vAt + vDir * 14.0f, &info))
+	{
+		Thud(info.m_Point, LTTRUE);
+		if (info.m_hObject && !IsMainWorld(info.m_hObject))
+		{
+			DamageStruct damage;
+			damage.eType = DT_MELEE;
+			damage.fDamage = 25.0f;
+			damage.hDamager = pPlayer->m_hObject;
+			damage.vDir = vDir;
+			damage.DoDamage(pPlayer, info.m_hObject);
+		}
+	}
+}
+
 // ----------------------------------------------------------------------- //
 //	The one who is kicked
 
 LTBOOL CAIHuman::Kick(CPlayerObj* pPlayer, const LTVector& vDir)
+{
+	return Blow(pPlayer, vDir, c_fP5KickDamage, 1.0f, LTTRUE, LTTRUE);
+}
+
+LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage, LTFLOAT fPush, LTBOOL bStumbles, LTBOOL bFalls)
 {
 	CAIHumanState::AIHumanStateType eState;
 
@@ -162,7 +253,7 @@ LTBOOL CAIHuman::Kick(CPlayerObj* pPlayer, const LTVector& vDir)
 
 	DamageStruct damage;
 	damage.eType = DT_UNSPECIFIED;
-	damage.fDamage = c_fP5KickDamage;
+	damage.fDamage = fDamage;
 	damage.hDamager = pPlayer->m_hObject;
 	damage.vDir = vDir;
 	m_bKicking = LTTRUE;
@@ -190,10 +281,18 @@ LTBOOL CAIHuman::Kick(CPlayerObj* pPlayer, const LTVector& vDir)
 		return LTTRUE;
 
 	Target(pPlayer->m_hObject);
+	m_vKick = vDir * (bStaggered ? c_fP5KickSpeed * 0.7f : c_fP5KickSpeed) * fPush;
+	bFalls = bFalls && bStaggered;
+	// (one who stumbles already goes on with that)
+	if (!bFalls && (!bStumbles || eState == CAIHumanState::eStateStunned))
+	{
+		m_afHurt[0] = m_afHurt[1];
+		m_afHurt[1] = g_pLTServer->GetTime();
+		return LTTRUE;
+	}
 	m_afHurt[0] = m_afHurt[1] = -100.0f;
-	m_vKick = vDir * (bStaggered ? c_fP5KickSpeed * 0.7f : c_fP5KickSpeed);
 
-	if (bStaggered)
+	if (bFalls)
 	{
 		SetState(CAIHumanState::eStateUnconscious);
 		if (m_pHumanState)

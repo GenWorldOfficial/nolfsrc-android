@@ -168,6 +168,9 @@ class CNodeController
 		// Message handlers
         LTBOOL   HandleNodeControlMessage(uint8 byMsgId, HMESSAGEREAD hMessage);
 		void	HandleNodeControlRecoilMessage(HMESSAGEREAD hMessage);
+#ifdef NOLF_NATIVE
+		void	P8Recoil(ModelNode eModelNode, LTVector vRecoilDir);		// M-P8-04
+#endif
 		void	HandleNodeControlLipSyncMessage(HMESSAGEREAD hMessage);
 		void	HandleNodeControlScriptMessage(HMESSAGEREAD hMessage);
 		void	HandleNodeControlHeadFollowObjMessage(HMESSAGEREAD hMessage);

@@ -915,14 +915,28 @@ void CNodeController::HandleNodeControlRecoilMessage(HMESSAGEREAD hMessage)
 	if ( m_cRecoils >= MAX_RECOILS )
 		return;
 
+#ifndef NOLF_NATIVE
 	m_fRecoilTimers[m_cRecoils++] = 0.50f;
 
+#endif
 
 	ModelNode eModelNode;
     eModelNode = (ModelNode)g_pLTClient->ReadFromMessageByte(hMessage);
 
     LTVector vRecoilDir;
     g_pLTClient->ReadFromMessageCompVector(hMessage, &vRecoilDir);
+#ifdef NOLF_NATIVE
+	P8Recoil(eModelNode, vRecoilDir);
+}
+
+// M-P8-04: the rest of it, for a fist on this side too
+void CNodeController::P8Recoil(ModelNode eModelNode, LTVector vRecoilDir)
+{
+	if ( m_cRecoils >= MAX_RECOILS || eModelNode < 0 || eModelNode >= m_cNodes )
+		return;
+
+	m_fRecoilTimers[m_cRecoils++] = 0.50f;
+#endif
 
 	// Get the magnitude of the recoil vector
 

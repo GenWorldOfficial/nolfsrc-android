@@ -29,6 +29,7 @@
 #include "cshell/p8_vr.h"
 #include "cshell/p5_kick.h"
 #include "cshell/p8_drop.h"
+#include "cshell/p8_fist.h"
 #include "cshell/p8_reload.h"
 
 #ifdef NOLF_NATIVE
@@ -176,6 +177,8 @@ namespace
 	bool		s_bSteady;
 	float		s_aWas[3];			// the hand, and how it moves: units a second
 	LTVector	s_vHandVel, s_vHandTurn;
+	float		s_aLeftWas[3];		// the other hand
+	LTVector	s_vLeftVel;
 
 	// Whether the hands do what the hands do
 	bool HandsOn()
@@ -356,6 +359,8 @@ namespace
 		}
 
 		bool bPressed = s_bSqueezed && !bWas, bToggle = Var(s_vtToggle, 0.0f) != 0.0f;
+		if (s_bEmpty && (P8Fist_Holds(1) || (bPressed && P8Fist_Take(1, s_vAt))))
+			return;				// M-P8-04: a body, not the weapon
 		if (bPressed && s_bEmpty)
 		{
 			P8Drop_End();
@@ -434,6 +439,9 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		s_vHandVel.Init();
 		s_vHandTurn.Init();
 		memcpy(s_aWas, h.h[1].Pos, sizeof(s_aWas));
+		memcpy(s_aLeftWas, h.h[0].Pos, sizeof(s_aLeftWas));
+		s_vLeftVel.Init();
+		P8Fist_Reset();
 	}
 	s_Gun.hObj = (unsigned int)(size_t)hObj;
 	s_Gun.nLeft[0] = Node(hObj, c_LArm);
@@ -520,8 +528,12 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		LTVector t = Across(s_vSteadyWas, vF) * (1.0f / fTime);
 		s_vHandVel += (FromBody(v) - s_vHandVel) * f;
 		s_vHandTurn += (FromBody(t) - s_vHandTurn) * f;
+		LTVector w((h.h[0].Pos[0] - s_aLeftWas[0]) * fPer, (h.h[0].Pos[1] - s_aLeftWas[1]) * fPer, (h.h[0].Pos[2] - s_aLeftWas[2]) * fPer);
+		if (h.h[0].bKnown)
+			s_vLeftVel += (FromBody(w) - s_vLeftVel) * f;
 	}
 	memcpy(s_aWas, h.h[1].Pos, sizeof(s_aWas));
+	memcpy(s_aLeftWas, h.h[0].Pos, sizeof(s_aLeftWas));
 
 	Grip(pWeapon, h.h[1].fGrip, bAnew);
 
@@ -566,7 +578,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 
 		if (h.h[0].fGrip < 0.3f || vHands.Mag() > (bLong ? 1.4f : 0.3f))
 			s_bGrip = false;
-		else if (P8Reload_Busy())				// (it reloads)
+		else if (P8Reload_Busy() || P8Fist_Holds(0))	// (it reloads, or has a body)
 			s_bGrip = s_bNear = false;
 		else if (!s_bGrip && s_bNear && !s_bLeftWas && h.h[0].fGrip > 0.55f)
 		{
@@ -646,6 +658,27 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		}
 	}
 
+	// M-P8-04: fists, and what the hands take hold of
+	P8Fist aFists[2];
+	aFists[0].bKnown = bLeft;
+	aFists[0].bStrikes = aFists[0].bTakes = !s_bGrip && !P8Reload_Busy();
+	aFists[0].bTakes = aFists[0].bTakes && !s_bNear;
+	aFists[0].bGun = false;
+	aFists[0].vAt = vLeft;
+	aFists[0].vVel = s_vLeftVel;
+	aFists[0].fGrip = h.h[0].fGrip;
+	aFists[1].bKnown = true;
+	aFists[1].bStrikes = true;
+	aFists[1].bTakes = bMelee;			// (one that let go of its weapon: Grip)
+	aFists[1].bGun = s_pGun && !s_bEmpty;
+	aFists[1].vAt = s_vAt;
+	aFists[1].vVel = s_vHandVel;
+	aFists[1].vTurn = s_vHandTurn;
+	aFists[1].vFront = s_vAt + (s_vR * vBarrel.x + s_vU * vBarrel.y + s_vF * vBarrel.z) * s_fScale;
+	aFists[1].vBack = s_vAt + (s_vF * -0.45f - s_vU * 0.25f) * s_fScale;
+	aFists[1].fGrip = h.h[1].fGrip;
+	P8Fist_Update(aFists, Var(s_vtScale, 59.0f), fTime);
+
 	// a shot kicks: that is to be seen, the aim is the hand's
 	s_fKick *= (float)exp(-16.0f * fTime);
 	s_vR1 = s_vR;
@@ -721,6 +754,7 @@ void P8VR_Reset()
 	P8Drop_End();
 	s_bEmpty = s_bGrip = s_bSteady = false;
 	s_szModel[0] = '\0';
+	P8Fist_Reset();
 	s_fLastHeld = -10.0f;
 }
 
@@ -808,6 +842,7 @@ void P8VR_Init()
 	s_vtDot.Init(g_pLTClient, "VRAimDot", LTNULL, 0.0f);
 	s_vtTwoHands.Init(g_pLTClient, "VRTwoHands", LTNULL, 1.0f);
 	P8Reload_Init();
+	P8Fist_Init();
 	s_vtSteady.Init(g_pLTClient, "VRSteady", LTNULL, 1.0f);
 	s_vtRecoil.Init(g_pLTClient, "VRRecoil", LTNULL, 1.0f);
 	s_vtDrop.Init(g_pLTClient, "VRDropGun", LTNULL, 1.0f);

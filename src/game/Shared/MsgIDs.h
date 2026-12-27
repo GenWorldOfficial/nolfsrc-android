@@ -196,6 +196,9 @@
 #define CP_KICK						21
 // M-P6-18: how a player holds himself (p6_mode.h): a byte, and his lean in hundredths
 #define CP_BODY						22
+// M-P8-04: a fist, or a weapon swung, in a headset: where, which way (its length
+// how hard, 0 to 1: vectors), a byte: 1 a weapon, 2 at the head; single player
+#define CP_PUNCH					23
 // ..and everybody, to everybody: how many; each: object, that byte, lean, pitch
 #define MID_P6_BODIES				246
 #endif

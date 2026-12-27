@@ -67,6 +67,8 @@ the modern build.
 | `VRGunRight`, `VRGunUp`, `VRGunForward` | 0, 0, 0 | In a headset: centimetres the weapon is moved in the hand. |
 | `VRAimDot` | 0 | In a headset: how large a dot is shown where the weapon points; 0 for none. The crosshair's switch turns it off too. |
 | `VRManualReload` | 1 | In a headset: 0 and the reload button does it all, with the animation (Controller options: Reload by hand). |
+| `VRPunch`, `VRPunchSpeed` | 1, 1.6 | In a headset: how hard fists hit (0: not at all), and from how many metres a second on a swing is a punch. |
+| `VRGrab` | 1 | In a headset: 0 and hands take no hold of bodies. |
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
 | `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |

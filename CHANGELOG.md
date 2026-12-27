@@ -18,6 +18,9 @@ Since the first public release:
   it, and what the hands touch is felt in the controllers. Weapons are chosen with the left
   thumb on its rest and the right stick. `VRGunSize`, `VRGunPitch` and others adjust it.
   (M-P8-02, M-P8-06)
+- **Punches, and bodies to take hold of** in a headset: a fist or a gun that is swung at
+  somebody hits him as hard as it was swung, and a free hand's grip takes hold of a body, to
+  drag, lift and throw it. `VRPunch`, `VRPunchSpeed`, `VRGrab`. (M-P8-04)
 - **Reloading by hand** in a headset: the reload button drops the magazine, the left hand
   takes a new one at the waist and puts it in, and an empty gun wants its slide pulled.
   Every gun has its own way. B reloads, Y kicks, and pressing the right stick crouches. `VRManualReload 0` leaves it to the button. (M-P8-03)

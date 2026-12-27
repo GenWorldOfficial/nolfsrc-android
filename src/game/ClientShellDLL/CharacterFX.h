@@ -97,6 +97,9 @@ class CCharacterFX : public CSpecialFX
 
 		ModelId			GetModelId() const { return m_cs.eModelId; }
 		ModelSkeleton	GetModelSkeleton() const { return m_cs.eModelSkeleton; }
+#ifdef NOLF_NATIVE
+		void			P8Recoil(ModelNode e, const LTVector& v) { m_NodeController.P8Recoil(e, v); }	// M-P8-04
+#endif
 		ModelType		GetModelType() const { return m_cs.eModelType; }
 		ModelStyle		GetModelStyle() const { return m_cs.eModelStyle; }
 

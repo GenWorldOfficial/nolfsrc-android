@@ -24,6 +24,9 @@
 //           The renderer cuts the model (render/mr_gibs.h) by what it is told
 //           through src/modern/gibs.h.
 //
+//           M-P8-04: in a headset hands take hold of it and throw it
+//           (p8_fist.cpp).
+//
 //           The native port only (NOLF_NATIVE), and single player.
 //
 // ----------------------------------------------------------------------- //
@@ -221,6 +224,11 @@ public:
 	void Boot(const LTVector& vFrom, const LTVector& vDir);
 	void Kick(float fTime);
 	bool Awake() const { return !m_bDone; }
+	float Reach(const LTVector& vFrom, const LTVector& vTo, int* pPart, float* pAlong) const;
+	void Punch(const LTVector& vAt, const LTVector& vDir, float fHow);
+	void Held();
+	void Thrown(const LTVector& vVel, float fHow);
+	LTVector Point(int nPart, float t) const { return m_aPos[s_aParts[nPart].a] * (1.0f - t) + m_aPos[s_aParts[nPart].b] * t; }
 	void Update(float fTime);
 	void Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);
 	CP5Ragdoll* m_pNext;
@@ -244,6 +252,8 @@ private:
 	void Rigid(int a, int b) { float f = Dist(a, b); Add(a, b, f, f); }
 	void Step(float fTime);
 	void Solve();
+	void Hang();
+	bool IsHeld() const;
 	void Knee(int nHip, int nKnee, int nFoot, const LTVector& vRight);
 	void Collide(int i, const LTVector& vWas);
 	void Rub(int i, const LTVector& vWas, const LTVector& vNormal, float fDepth);
@@ -610,6 +620,96 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;
 }
 
+// M-P8-04: what the hands have hold of
+namespace
+{
+	struct Grab
+	{
+		CP5Ragdoll* pDoll;
+		int         nPart;
+		float       fAlong;			// between that part's two points
+		LTVector    vTo, vAt;		// where the hand is; where it is held to in this step
+		float       fSlips, fSeen;
+	};
+	Grab	s_aGrabs[2];
+}
+
+bool CP5Ragdoll::IsHeld() const { return s_aGrabs[0].pDoll == this || s_aGrabs[1].pDoll == this; }
+
+// How far the nearest part is from a line, less its thickness
+float CP5Ragdoll::Reach(const LTVector& vFrom, const LTVector& vTo, int* pPart, float* pAlong) const
+{
+	float fBest = 10000.0f;
+
+	for (int i = 0; i < c_nParts; i++)
+	{
+		if (!Whole(s_aParts[i].a) || !Whole(s_aParts[i].b) || s_aParts[i].nNode == N_HEAD && m_aOff[C_HEAD].bOff)
+			continue;
+		// (along the line in a few places: it is short)
+		for (int k = 0; k <= 4; k++)
+		{
+			LTVector p = vFrom + (vTo - vFrom) * (k * 0.25f), a = m_aPos[s_aParts[i].a], u = m_aPos[s_aParts[i].b] - a;
+			float    uu = Dot(u, u), t = uu > 0.001f ? Dot(p - a, u) / uu : 0.0f;
+			t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+			float    f = Len(p - a - u * t) - s_aParts[i].fRadius;
+			if (f < fBest)
+			{
+				fBest = f;
+				*pPart = i;
+				*pAlong = t;
+			}
+		}
+	}
+	return fBest;
+}
+
+void CP5Ragdoll::Punch(const LTVector& vAt, const LTVector& vDir, float fHow)
+{
+	LTVector vPush = vDir * (90.0f + 170.0f * fHow);
+
+	for (int i = 0; i < NUM_P; i++)
+	{
+		float f = Len(m_aPos[i] - vAt) / 18.0f;
+		f = (float)exp(-f * f);
+		m_aVel[i] = m_aVel[i] + vPush * (i < c_nTrunk && f < 0.3f ? 0.3f : f);
+	}
+	if (m_fStand > 0.0f)
+	{
+		m_vWay = Unit(LTVector(vDir.x, 0, vDir.z), m_vWay);
+		m_fStand -= 0.3f + 0.7f * fHow;
+	}
+	Wake(0.25f);
+}
+
+// He is in her hands: what strength was left goes
+void CP5Ragdoll::Held()
+{
+	m_fStand = m_fHold = 0.0f;
+	Wake(0.2f);
+}
+
+void CP5Ragdoll::Thrown(const LTVector& vVel, float fHow)
+{
+	for (int i = 0; i < NUM_P; i++)
+		m_aVel[i] = m_aVel[i] + (vVel - m_aVel[i]) * fHow;
+	Wake(0.4f);
+}
+
+// The part that is held stays in the hand; the rest hangs on it
+void CP5Ragdoll::Hang()
+{
+	for (int i = 0; i < 2; i++)
+	{
+		const Grab& g = s_aGrabs[i];
+		if (g.pDoll != this)
+			continue;
+		float    a = 1.0f - g.fAlong, b = g.fAlong, k = 1.0f / (a * a + b * b);
+		LTVector v = (g.vAt - Point(g.nPart, g.fAlong)) * k;
+		m_aPos[s_aParts[g.nPart].a] = m_aPos[s_aParts[g.nPart].a] + v * a;
+		m_aPos[s_aParts[g.nPart].b] = m_aPos[s_aParts[g.nPart].b] + v * b;
+	}
+}
+
 void CP5Ragdoll::Update(float fTime)
 {
 	LTVector vObject;
@@ -619,7 +719,10 @@ void CP5Ragdoll::Update(float fTime)
 	Bleed(fTime);
 	m_fSince += fTime;
 	MoveOff(fTime > 0.1f ? 0.1f : fTime);
-	Kick(fTime);
+	if (IsHeld())
+		Held();
+	else
+		Kick(fTime);
 	if (m_bDone)
 	{
 		// (the server's body comes to where it lies first)
@@ -699,6 +802,27 @@ void CP5Ragdoll::Step(float fTime)
 {
 	LTVector aWas[NUM_P];
 	int      i;
+
+	// M-P8-04: an arm goes where the hand does, a whole man after it, and with
+	// two hands sooner than with one
+	if (IsHeld())
+	{
+		int nHands = (s_aGrabs[0].pDoll == this) + (s_aGrabs[1].pDoll == this), nAir = 0;
+		for (i = 0; i < NUM_P; i++)
+			nAir += !m_aGround[i];
+		float fLifts = ((float)nAir / NUM_P - 0.4f) / 0.5f;
+		fLifts = fLifts < 0.0f ? 0.0f : fLifts > 1.0f ? 1.0f : fLifts;
+		float fMost = (900.0f + (nHands * 190.0f - 900.0f) * fLifts) * fTime;
+		for (i = 0; i < 2; i++)
+		{
+			Grab& g = s_aGrabs[i];
+			if (g.pDoll != this)
+				continue;
+			LTVector vIs = Point(g.nPart, g.fAlong), v = g.vTo - vIs;
+			float    f = Len(v);
+			g.vAt = f > fMost ? vIs + v * (fMost / f) : g.vTo;
+		}
+	}
 
 	Muscles(fTime);
 	HoldLegs(fTime);
@@ -794,6 +918,7 @@ void CP5Ragdoll::Solve()
 	if (Whole(P_FOOTR))
 		Knee(P_HIPR, P_KNEER, P_FOOTR, vRight);
 	LimitLegs();
+	Hang();
 }
 
 // ----------------------------------------------------------------------- //
@@ -2218,6 +2343,10 @@ void P5Ragdoll_Update(CP5Ragdoll* pDoll)
 		s_vFeet = vPos;
 		s_fSeen = fNow;
 	}
+	// (a hand that is not there any more holds nothing)
+	for (int i = 0; i < 2; i++)
+		if (s_aGrabs[i].pDoll == pDoll && (fNow < s_aGrabs[i].fSeen || fNow - s_aGrabs[i].fSeen > 0.3f))
+			s_aGrabs[i].pDoll = LTNULL;
 	pDoll->Update(fTime);
 }
 
@@ -2253,8 +2382,96 @@ bool P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir)
 	return pBest != LTNULL;
 }
 
+bool P5Ragdoll_Punch(const LTVector& vFrom, const LTVector& vTo, const LTVector& vDir, float fHow)
+{
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+	{
+		int   nPart = 0;
+		float fAlong = 0.0f;
+		if (pDoll->Reach(vFrom, vTo, &nPart, &fAlong) < 4.0f)
+		{
+			pDoll->Punch(pDoll->Point(nPart, fAlong), vDir, fHow);
+			return true;
+		}
+	}
+	return false;
+}
+
+static CP5Ragdoll* Nearest(const LTVector& vAt, int* pPart, float* pAlong)
+{
+	CP5Ragdoll* pBest = LTNULL;
+	float       fBest = 9.0f;			// 15 cm from his skin
+
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+	{
+		int   nPart = 0;
+		float fAlong = 0.0f, f = pDoll->Reach(vAt, vAt, &nPart, &fAlong);
+		if (f < fBest)
+		{
+			fBest = f;
+			pBest = pDoll;
+			*pPart = nPart;
+			*pAlong = fAlong;
+		}
+	}
+	return pBest;
+}
+
+bool P5Ragdoll_Near(const LTVector& vAt)
+{
+	int   nPart;
+	float fAlong;
+	return Nearest(vAt, &nPart, &fAlong) != LTNULL;
+}
+
+bool P5Ragdoll_Grab(int nHand, const LTVector& vAt)
+{
+	Grab& g = s_aGrabs[nHand & 1];
+
+	g.pDoll = Nearest(vAt, &g.nPart, &g.fAlong);
+	if (!g.pDoll)
+		return false;
+	g.vTo = vAt;
+	g.vAt = g.pDoll->Point(g.nPart, g.fAlong);
+	g.fSlips = 0.0f;
+	g.fSeen = g_pLTClient->GetTime();
+	g.pDoll->Held();
+	return true;
+}
+
+bool P5Ragdoll_Pull(int nHand, const LTVector& vTo)
+{
+	Grab& g = s_aGrabs[nHand & 1];
+
+	if (!g.pDoll)
+		return false;
+	g.vTo = vTo;
+	g.fSeen = g_pLTClient->GetTime();
+	// what hangs too far behind, or behind a wall, slips out of the hand
+	g.fSlips = Len(vTo - g.pDoll->Point(g.nPart, g.fAlong)) > 42.0f ? g.fSlips + g_pGameClientShell->GetFrameTime() : 0.0f;
+	if (g.fSlips > 0.25f)
+		g.pDoll = LTNULL;
+	return g.pDoll != LTNULL;
+}
+
+void P5Ragdoll_Let(int nHand, const LTVector& vVel)
+{
+	Grab& g = s_aGrabs[nHand & 1];
+	CP5Ragdoll* pDoll = g.pDoll;
+
+	g.pDoll = LTNULL;
+	float f = Len(vVel);
+	if (!pDoll || f < 60.0f)
+		return;
+	// thrown: no farther than arms can
+	pDoll->Thrown(vVel * (f > 380.0f ? 380.0f / f : 1.0f), s_aGrabs[!(nHand & 1)].pDoll == pDoll ? 0.6f : 0.4f);
+}
+
 void P5Ragdoll_End(CP5Ragdoll* pDoll)
 {
+	for (int i = 0; i < 2; i++)
+		if (s_aGrabs[i].pDoll == pDoll)
+			s_aGrabs[i].pDoll = LTNULL;
 	if (pDoll)
 	{
 		CP5Ragdoll** ppDoll = &s_pFirst;

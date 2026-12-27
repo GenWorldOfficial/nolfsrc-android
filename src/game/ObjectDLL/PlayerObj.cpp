@@ -4946,6 +4946,18 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 		}
 		break;
 
+		case CP_PUNCH :		// M-P8-04
+		{
+			LTVector vAt, vHow;
+			g_pLTServer->ReadFromMessageVector(hRead, &vAt);
+			g_pLTServer->ReadFromMessageVector(hRead, &vHow);
+			uint8 nFlags = g_pLTServer->ReadFromMessageByte(hRead);
+
+			if (g_pGameServerShell->GetGameType() == SINGLE)
+				P8Punch_Do(this, vAt, vHow, nFlags);
+		}
+		break;
+
 		case CP_BODY :		// M-P6-18
 		{
 			uint8 nFlags = g_pLTServer->ReadFromMessageByte(hRead);

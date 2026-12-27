@@ -109,6 +109,7 @@ class CAIHuman : public CAI
 		// M-P5-27 (object/p5_kick.cpp)
 
 		LTBOOL Kick(CPlayerObj* pPlayer, const LTVector& vDir);
+		LTBOOL Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage, LTFLOAT fPush, LTBOOL bStumbles, LTBOOL bFalls);	// M-P8-04
 		LTBOOL WasStaggered();
 		LTBOOL IsKickedDown();
 		void PlayKicked(const char* pAni, LTFLOAT fPace, LTFLOAT fTime, LTBOOL bStay);

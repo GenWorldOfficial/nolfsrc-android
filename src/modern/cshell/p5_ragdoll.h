@@ -15,6 +15,13 @@ void        P5Ragdoll_Blast(const LTVector& vAt, float fRadius);	// an explosion
 void        P5Ragdoll_Update(CP5Ragdoll* pDoll);			// once a frame
 void        P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);	// the player's bullet
 bool        P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir);		// M-P5-27: her foot; whether it met a body
+// M-P8-04: hands (0 the left, 1 the right).  A fist that meets a body, which it
+// moves; a hand takes hold of one near it, pulls it where it goes, and lets go
+bool        P5Ragdoll_Punch(const LTVector& vFrom, const LTVector& vTo, const LTVector& vDir, float fHow);
+bool        P5Ragdoll_Near(const LTVector& vAt);
+bool        P5Ragdoll_Grab(int nHand, const LTVector& vAt);
+bool        P5Ragdoll_Pull(int nHand, const LTVector& vTo);		// each frame; false: it has slipped away
+void        P5Ragdoll_Let(int nHand, const LTVector& vVel);
 void        P5Ragdoll_End(CP5Ragdoll* pDoll);				// the body goes
 
 #endif
