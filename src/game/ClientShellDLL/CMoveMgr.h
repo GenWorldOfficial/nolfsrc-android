@@ -99,6 +99,9 @@ class CMoveMgr
 	SurfaceType	GetStandingOnSurface() const { return m_eStandingOnSurface; }
 
     LTBOOL      CanDoFootstep();
+#ifdef NOLF_NATIVE
+    LTBOOL      P5HasGround();      // M-P5-34: ..or stand on what makes no sound
+#endif
     LTBOOL      IsHeadInLiquid()    const { return IsLiquid(m_eCurContainerCode); }
     LTBOOL      IsFreeMovement()    const { return ::IsFreeMovement(m_eCurContainerCode); }
 	LTBOOL      IsBodyInLiquid()    const { return m_bBodyInLiquid; }

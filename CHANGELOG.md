@@ -30,6 +30,9 @@ Since the first public release:
   scopes; next and previous weapon change a scope's step meanwhile. Options > Controls >
   Controller has the old way, a step for each press (`ZoomHold` 0). (M-P5-40)
 - **The kick** is 10% stronger. (M-P5-27)
+- **Bodies that fell from balconies** could freeze in the fall and slide along the ground. They
+  land, lie still, and can be shot and moved like the others. (M-P5-26)
+- **Walking on glass** in third person: her legs stopped as if she were falling. (M-P5-34)
 - **Rounds** in a tactical game no longer begin for somebody who is still coming
   in, which could end the game with a crash.
 - A shot in the moment a multiplayer level loads could end the game with a crash. Fixed.

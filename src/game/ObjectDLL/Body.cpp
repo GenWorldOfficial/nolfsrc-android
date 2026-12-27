@@ -32,6 +32,7 @@
 // M-P5-22: native/plat/nolfplat_system.cpp
 extern "C" int plat_RagdollNote(const float* pPos, const float* pPush, const char* pNode);
 extern "C" int plat_RagdollWhere(int nDoll, float* pPos);
+extern "C" void plat_RagdollHere(int nDoll, const float* pPos);
 #endif
 
 // Externs
@@ -984,9 +985,12 @@ LTBOOL Body::UpdateRagdoll()
 	LTVector vDoll, vPos, vDims;
 	int      nState = m_nRagdoll ? plat_RagdollWhere(m_nRagdoll, &vDoll.x) : 0;
 
-	if (!nState) return LTFALSE;
-
 	g_pLTServer->GetObjectPos(m_hObject, &vPos);
+	if (!nState)
+	{
+		if (m_nRagdoll) plat_RagdollHere(m_nRagdoll, &vPos.x);
+		return LTFALSE;
+	}
 	g_pLTServer->GetObjectDims(m_hObject, &vDims);
 
 	if (m_bSettled)

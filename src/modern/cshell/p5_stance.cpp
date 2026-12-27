@@ -219,7 +219,7 @@ namespace
 
 		if (Var(s_vtDive, 1.0f) == 0.0f || !Running(&s_vWay, &s_fFast, false))
 			return false;
-		bool bGround = pMove->CanDoFootstep() != LTFALSE;
+		bool bGround = pMove->P5HasGround() != LTFALSE;
 		Be(P5ST_DIVE);
 		s_fHead = (float)atan2(s_vWay.x, s_vWay.z);
 		s_bLanded = false;
@@ -233,7 +233,7 @@ namespace
 
 	bool Slide()
 	{
-		if (Var(s_vtSlide, 1.0f) == 0.0f || !Mover()->CanDoFootstep() || !Running(&s_vWay, &s_fFast, true))
+		if (Var(s_vtSlide, 1.0f) == 0.0f || !Mover()->P5HasGround() || !Running(&s_vWay, &s_fFast, true))
 			return false;
 		Be(P5ST_SLIDE);
 		s_fHead = (float)atan2(-s_vWay.x, -s_vWay.z);		// (feet first)
@@ -270,10 +270,10 @@ namespace
 			default:
 				if (bTwice)
 				{
-					if (Mover()->CanDoFootstep())
+					if (Mover()->P5HasGround())
 						Lie();
 				}
-				else if (!Mover()->CanDoFootstep())
+				else if (!Mover()->P5HasGround())
 					Dive();
 				else
 					Slide();
@@ -348,7 +348,7 @@ bool P5Stance_Command(int nCommand, bool bOn)
 		}
 		else if (s_eIs == P5ST_SLIDE)
 			s_bThenProne = true;
-		else if (s_eIs == P5ST_NONE && !Dive() && Mover()->CanDoFootstep())
+		else if (s_eIs == P5ST_NONE && !Dive() && Mover()->P5HasGround())
 			Lie();
 		return true;
 	}

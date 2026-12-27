@@ -52,6 +52,8 @@ CBodyFX::CBodyFX()
 	m_pRagdoll = LTNULL;		// M-P5-22
 	m_bRagdollAsked = false;
 	m_fRagdollWait = 0.5f;
+	m_vRagdollAt.Init();
+	m_nRagdollAni = -1;
 #endif
 }
 
@@ -173,7 +175,8 @@ LTBOOL CBodyFX::Update()
 		// M-P5-26: it plays its death out, or did before the game was saved;
 		// then it can be moved like the others
 		m_fRagdollWait = 0.5f;
-		m_pRagdoll = P5Ragdoll_Rest(m_hServerObject, m_bs.eBodyState);
+		if (P5LiesStill())
+			m_pRagdoll = P5Ragdoll_Rest(m_hServerObject, m_bs.eBodyState);
 	}
 	if (m_pRagdoll)
 	{
@@ -188,6 +191,37 @@ LTBOOL CBodyFX::Update()
 
     return LTTRUE;
 }
+
+#ifdef NOLF_NATIVE
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CBodyFX::P5LiesStill
+//
+//	PURPOSE:	M-P5-26: has it come to rest?  One that tips over a railing
+//				has an animation end before the one it falls in begins.
+//
+// ----------------------------------------------------------------------- //
+
+bool CBodyFX::P5LiesStill()
+{
+	LTAnimTracker* pTracker = LTNULL;
+	HMODELANIM     hAni = INVALID_MODEL_ANIM;
+	uint32         nTime = 0, nLength = 0;
+	LTVector       vPos;
+
+	g_pLTClient->GetObjectPos(m_hServerObject, &vPos);
+	bool bDone = g_pModelLT->GetMainTracker(m_hServerObject, pTracker) == LT_OK && pTracker &&
+		g_pModelLT->GetLooping(pTracker) != LT_YES && g_pModelLT->GetCurAnim(pTracker, hAni) == LT_OK &&
+		g_pModelLT->GetCurAnimTime(pTracker, nTime) == LT_OK && g_pModelLT->GetCurAnimLength(pTracker, nLength) == LT_OK &&
+		nTime + 40 >= nLength;
+	LTVector vMoved = vPos - m_vRagdollAt;
+	bool bStill = bDone && m_nRagdollAni == (int)hAni && vMoved.MagSqr() < 4.0f;
+
+	m_nRagdollAni = bDone ? (int)hAni : -1;
+	m_vRagdollAt = vPos;
+	return bStill;
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //

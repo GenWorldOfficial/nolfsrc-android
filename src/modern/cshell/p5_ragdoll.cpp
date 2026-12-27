@@ -497,7 +497,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 		m_aShin[0] = Dist(P_KNEEL, P_FOOTL);	m_aShin[1] = Dist(P_KNEER, P_FOOTR);
 		m_fFall = 10.0f;
 		m_fAge = 1.0f;
-		m_fStill = 10.0f;
+		m_fStill = 0.0f;		// (the server's body comes to it first; it is not to go after that)
 		m_bDone = m_bPool = true;
 		Tell(1);
 		return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;

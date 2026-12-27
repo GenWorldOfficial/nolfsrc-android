@@ -74,6 +74,9 @@ class CBodyFX : public CSpecialFX
 		class CP5Ragdoll*	m_pRagdoll;
 		bool				m_bRagdollAsked;
 		LTFLOAT				m_fRagdollWait;		// M-P5-26: until asked again
+		bool				P5LiesStill();		// M-P5-26: it was here in this pose the last time, too
+		LTVector			m_vRagdollAt;		// ..which was
+		int					m_nRagdollAni;
 #endif
 };
 
