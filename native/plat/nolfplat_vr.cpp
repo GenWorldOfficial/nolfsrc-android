@@ -57,7 +57,8 @@ typedef XrResult (XRAPI_PTR *VRGetRequirements)(XrInstance, XrSystemId, VRRequir
     X(AcquireSwapchainImage) X(WaitSwapchainImage) X(ReleaseSwapchainImage) X(CreateReferenceSpace) X(DestroySpace) \
     X(LocateSpace) X(LocateViews) X(WaitFrame) X(BeginFrame) X(EndFrame) X(StringToPath) X(CreateActionSet) \
     X(CreateAction) X(SuggestInteractionProfileBindings) X(AttachSessionActionSets) X(SyncActions) \
-    X(GetActionStateFloat) X(GetActionStateBoolean) X(GetActionStateVector2f) X(CreateActionSpace)
+    X(GetActionStateFloat) X(GetActionStateBoolean) X(GetActionStateVector2f) X(CreateActionSpace) \
+    X(ApplyHapticFeedback)
 #define X(n) static PFN_xr##n n##_;
 VR_FUNCTIONS(X)
 #undef X
@@ -89,8 +90,9 @@ static int         s_nLocked;           // the flat picture goes with the head
 struct Hand { XrSpace Aim, Grip; XrPosef AimPose, GripPose; bool bAim, bGrip; };
 static Hand        s_Hands[2];
 static XrActionSet s_Set;
-static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim, s_Hold;
+static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim, s_Hold, s_Rest, s_Buzz;
 static VRGun       s_Gun;               // M-P8-02: this frame's
+static bool        s_bHasRest;          // the left thumb's rest is felt; without one the left grip and the stick do it
 static int         s_nHolds;            // the left grip is for the weapon in the other hand
 static XrPath      s_Side[2];
 
@@ -276,6 +278,8 @@ static void MakeActions()
         s_Menu = MakeAction("menu", "Menu", XR_ACTION_TYPE_BOOLEAN_INPUT);
         s_Aim = MakeAction("aim", "Where it points", XR_ACTION_TYPE_POSE_INPUT);
         s_Hold = MakeAction("hold", "Where it is held", XR_ACTION_TYPE_POSE_INPUT);
+        s_Rest = MakeAction("thumb_rest", "Thumb rest", XR_ACTION_TYPE_BOOLEAN_INPUT);
+        s_Buzz = MakeAction("buzz", "What is felt", XR_ACTION_TYPE_VIBRATION_OUTPUT);
 
         struct Bind { XrAction a; const char* p; };
         auto Suggest = [](const char* pProfile, const std::vector<Bind>& v) {
@@ -286,8 +290,14 @@ static void MakeActions()
             s.interactionProfile = Path(pProfile);
             s.countSuggestedBindings = (uint32_t)b.size();
             s.suggestedBindings = b.data();
-            Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile);
+            // (the last is what a runtime may not know: it would refuse them all)
+            if (!Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile) && b.back().action == s_Rest)
+            {
+                s.countSuggestedBindings--;
+                Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile);
+            }
         };
+#define HAPTIC { s_Buzz, "/user/hand/left/output/haptic" }, { s_Buzz, "/user/hand/right/output/haptic" }
 #define L "/user/hand/left/input/"
 #define R "/user/hand/right/input/"
         Suggest("/interaction_profiles/oculus/touch_controller", {
@@ -295,16 +305,19 @@ static void MakeActions()
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "x/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "y/click" }, { s_Upper, R "b/click" }, { s_Menu, L "menu/click" },
-            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC,
+            { s_Rest, L "thumbrest/touch" } });
         Suggest("/interaction_profiles/valve/index_controller", {
             { s_Trigger, L "trigger/value" }, { s_Trigger, R "trigger/value" }, { s_Squeeze, L "squeeze/value" },
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "a/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "b/click" }, { s_Upper, R "b/click" }, { s_Menu, L "trackpad/force" },
-            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC,
+            { s_Rest, L "trackpad/touch" } });
         Suggest("/interaction_profiles/khr/simple_controller", {
             { s_Trigger, L "select/click" }, { s_Trigger, R "select/click" }, { s_Menu, L "menu/click" },
-            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC });
+#undef HAPTIC
 #undef L
 #undef R
     }
@@ -351,7 +364,7 @@ static bool Stick(int nSide, float* x, float* y)
     return true;
 }
 
-static struct { bool bThere, bLower[2], bUpper[2], bClick[2], bMenu; float fTrigger[2], fGrip[2], x[2], y[2]; } s_In;
+static struct { bool bThere, bRest, bLower[2], bUpper[2], bClick[2], bMenu; float fTrigger[2], fGrip[2], x[2], y[2]; } s_In;
 
 static bool Locate(XrSpace s, XrPosef* p)
 {
@@ -390,7 +403,16 @@ static void ReadHands()
         h.bGrip = Locate(h.Grip, &h.GripPose);
     }
     s_In.bMenu = Down(s_Menu, 0);
+    s_In.bRest = Down(s_Rest, 0);
+    if (s_In.bRest && !s_bHasRest)
+    {
+        s_bHasRest = true;
+        plat_Log("nolf: VR: the thumb rest is there");
+    }
 }
+
+static bool s_bChoose;                      // the right stick is for the weapons
+static int  s_nChosen;                      // the one before (-1), the next (1), until it is let go
 
 // The pad's buttons, for what the player has them bound to (XInput's bits).
 // The first list is what the hands do in play, the second what menus want.
@@ -409,20 +431,25 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
     n |= s_In.bMenu ? START : 0;
     if (bInPlay)
     {
-        static bool s_bGrip[2];             // (pressed at more than let go)
-        for (int i = 0; i < 2; i++)
-            s_bGrip[i] = s_In.fGrip[i] > (s_bGrip[i] ? 0.4f : 0.7f);
-        static bool s_bHeld;                // (the grip went to the weapon, until it is let go)
-        s_bHeld = s_bGrip[0] && (s_bHeld || s_nHolds);
-        n |= s_bGrip[0] && !s_bHeld ? LB : 0;   // the weapon before
-        n |= s_bGrip[1] ? RB : 0;           // the next
+        // The left thumb on its rest: the right stick chooses the weapon, one at
+        // each push, and does not turn her until it was let go. The grips hold
+        // what is in the hands (p8_vr.cpp); with controllers that have no such
+        // rest, or do not say so, the left one does this while it holds nothing
+        bool bChoose = s_In.bRest || (!s_bHasRest && s_In.fGrip[0] > 0.6f && !s_nHolds);
+        float x = s_In.x[1];
+        if (fabsf(x) < 0.3f)
+            s_nChosen = 0;
+        else if (bChoose && !s_nChosen && fabsf(x) > 0.6f && fabsf(x) > fabsf(s_In.y[1]))
+            s_nChosen = x > 0 ? 1 : -1;
+        s_bChoose = bChoose || s_nChosen;
+        n |= s_nChosen < 0 ? LB : s_nChosen > 0 ? RB : 0;   // the weapon before, the next
         n |= s_In.bClick[0] ? RIGHT : 0;    // bullet time
         n |= s_In.bClick[1] ? BACK : 0;     // objectives
         if (fabsf(s_In.x[1]) < 0.4f)
             n |= s_In.y[1] > 0.85f ? UP : s_In.y[1] < -0.85f ? DOWN : 0;    // other ammunition, holster
         p->lt = s_In.fTrigger[0];
         p->rt = s_In.fTrigger[1];
-        p->rx = s_In.x[1];
+        p->rx = s_bChoose ? 0 : s_In.x[1];
         p->ry = s_In.y[1];
     }
     p->lx = s_In.x[0];
@@ -873,7 +900,7 @@ extern "C" int plat_VRHead(float* p, int* pRecentred)
     p[2] = -s_Head.position.z;
     Rotation(s_Head.orientation, m);
     YawPitch(m, &p[3], &p[4]);
-    p[5] = s_In.x[1];
+    p[5] = s_bChoose ? 0 : s_In.x[1];
     p[6] = s_In.y[1];
     *pRecentred = s_nRecentred;
     return 1;
@@ -925,6 +952,27 @@ extern "C" void plat_VRGun(const void* p, int bLeftGrip)
     if (bLeftGrip >= 0)
         s_nHolds = bLeftGrip;
 }
+// What a hand feels: 0 the left, 1 the right; 0..1000
+extern "C" void plat_VRBuzz(int nHand, int nHow, int nMs)
+{
+    if (!vr_Running() || !s_Buzz || nHow <= 0 || nMs <= 0 || s_eState != XR_SESSION_STATE_FOCUSED)
+        return;
+    XrHapticActionInfo ai = { XR_TYPE_HAPTIC_ACTION_INFO, NULL, s_Buzz, s_Side[nHand & 1] };
+    XrHapticVibration v = { XR_TYPE_HAPTIC_VIBRATION };
+    v.duration = (XrDuration)nMs * 1000000;
+    v.frequency = XR_FREQUENCY_UNSPECIFIED;
+    v.amplitude = std::min(nHow, 1000) / 1000.0f;
+    ApplyHapticFeedback_(s_Session, &ai, (const XrHapticBaseHeader*)&v);
+}
+// The pads' motors: the hand with the weapon feels it, both what is strong,
+// or while both hold it
+void vr_Rumble(int nHeavy, int nLight, int nMs)
+{
+    int n = std::max(nHeavy, nLight * 2 / 3);
+    plat_VRBuzz(1, n, nMs);
+    if (s_nHolds || nMs >= 150)
+        plat_VRBuzz(0, n * 2 / 3, nMs);
+}
 bool vr_Gun(void* p)
 {
     if (!s_bScene || !s_Gun.bOn)
@@ -960,6 +1008,8 @@ extern "C" void plat_VRFade(float) {}
 extern "C" void plat_VRLock(int) {}
 extern "C" int plat_VRHands(void*) { return 0; }
 extern "C" void plat_VRGun(const void*, int) {}
+extern "C" void plat_VRBuzz(int, int, int) {}
+void vr_Rumble(int, int, int) {}
 bool vr_Gun(void*) { return false; }
 
 #endif

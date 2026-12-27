@@ -7113,6 +7113,7 @@ void CGameClientShell::FirstUpdate()
 	P5Blood_Reset();	// M-P5-24
 	P5Shots_Reset();	// M-P5-38
 	P5Debris_Reset();	// M-P5-39
+	P8VR_Reset();		// M-P8-06
 #endif
 #endif
 }

@@ -718,7 +718,8 @@ static bool mr_LeftHand(uint32_t nNodes, float m[3][4])
     for (int k = 0; k < 3; k++)
     {
         m[k][0] = F[k]; m[k][1] = S[k]; m[k][2] = N[k];
-        m[k][3] = a[1][k] + F[k] * g.fPalm;
+        // (what the hand is around: out of the palm, and below the middle finger)
+        m[k][3] = a[1][k] + F[k] * g.fPalm + (S[k] * 0.3f + N[k] * 0.35f) * g.fPalm;
     }
     return true;
 }
@@ -749,10 +750,52 @@ static void mr_Cuff(int iArm, int iWrist, uint32_t nNodes)
     mat_Mul(&A, C, A);
 }
 
+// Of a weapon that was let go of only the hands are left: every joint that is
+// not an arm's is drawn together to a point.
+static bool mr_HasNode(ModelNode* pNode, uint32_t iNode, int nDepth)
+{
+    if (!pNode || nDepth > 64)
+        return false;
+    if (pNode->m_iNode == (int32_t)iNode)
+        return true;
+    for (uint32_t c = 0; c < pNode->m_nChildren; c++)
+        if (mr_HasNode(pNode->m_pChildren[c], iNode, nDepth + 1))
+            return true;
+    return false;
+}
+static void mr_MarkNodes(ModelNode* pNode, uint8_t* pMarks, uint32_t nNodes, int nDepth)
+{
+    if (!pNode || nDepth > 64 || (uint32_t)pNode->m_iNode >= nNodes)
+        return;
+    pMarks[pNode->m_iNode] = 1;
+    for (uint32_t c = 0; c < pNode->m_nChildren; c++)
+        mr_MarkNodes(pNode->m_pChildren[c], pMarks, nNodes, nDepth + 1);
+}
+static void mr_OnlyHands(const ModelView& model, uint32_t nNodes)
+{
+    uint8_t Marks[256];
+    ModelNode* pRoot = nNodes && nNodes <= 256 ? model.Nodes()[0] : NULL;
+    if (!pRoot)
+        return;
+    memset(Marks, 0, sizeof(Marks));
+    const int Wrists[2] = { g_VRGun.nLeft[1], g_VRGun.nRight[1] };
+    for (int i = 0; i < 2; i++)
+        for (uint32_t c = 0; Wrists[i] >= 0 && c < pRoot->m_nChildren; c++)
+            if (mr_HasNode(pRoot->m_pChildren[c], (uint32_t)Wrists[i], 0))
+                mr_MarkNodes(pRoot->m_pChildren[c], Marks, nNodes, 0);
+    for (uint32_t n = 0; n < nNodes; n++)
+        if (!Marks[n])
+            for (int r = 0; r < 3; r++)
+                for (int c = 0; c < 3; c++)
+                    g_pNodeXforms[n].m[r][c] = 0.0f;
+}
+
 static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
 {
     const VRGun& g = g_VRGun;
     float h[3][4];
+    if (g.bEmpty)
+        mr_OnlyHands(model, nNodes);
     if (g.fLeft > 0.0f && g.nLeft[0] >= 0 && mr_LeftHand(nNodes, h))
     {
         // the place asked for, in the model's space
@@ -832,6 +875,8 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     if (bReallyClose && mr_InHand(pInst))
     {
         uint32_t h = (uint32_t)(uintptr_t)pInst;
+        if (g_VRGun.bEmpty && h != g_VRGun.hObj)
+            return;
         if (h != g_VRGun.hObj && h != g_VRGun.hOn[0] && h != g_VRGun.hOn[1] && h != g_VRGun.hOn[2])
             for (int r = 0; r < 3; r++)
                 for (int c = 0; c < 3; c++)

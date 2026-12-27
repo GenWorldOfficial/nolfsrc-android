@@ -34,6 +34,7 @@ float vr_Fade();                        // how dark the scene is to be
 // The controllers as a pad; false: none
 struct VRPad { unsigned nButtons; float lt, rt, lx, ly, rx, ry; };
 bool vr_ReadPad(VRPad* p, bool bInPlay);
+void vr_Rumble(int nHeavy, int nLight, int nMs);    // 0..1000, as the pads' motors
 void vr_Menu();                         // a menu shows: the hand points at it
 
 #endif

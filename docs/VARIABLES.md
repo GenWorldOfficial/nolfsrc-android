@@ -61,9 +61,11 @@ the modern build.
 | `ReloadKicks`, `KickTime` | 1, 0.8 | Whether Reload kicks when the weapon is full (0: no), and the least seconds between two kicks. |
 | `VRScale` | 59 | In a headset: how many of the game's units a metre is. More makes the world look smaller. |
 | `VRGunSize` | 1 | In a headset: how large the weapon and the hands are, times life. |
-| `VRGunPitch`, `VRGunYaw` | 0, 0 | In a headset: degrees the weapon points higher, and farther right, than the controller. |
+| `VRGunPitch`, `VRGunYaw` | 0, 0 | In a headset: degrees the weapon points higher, and farther right, than a real one would in that hand (Controller options: Gun tilt). |
+| `VRSteady`, `VRRecoil` | 1, 1 | In a headset: how much of the hand's trembling is taken out of the aim (0: none; Controller options: Steady aim), and how much a shot kicks. The kick is only seen. |
+| `VRDropGun`, `VRGripToggle` | 1, 0 | In a headset: 0 and the weapon stays in the hand without the grip. 1 and each squeeze drops it or takes it; 0: it is held while the grip is (Controller options: Grip toggles). |
 | `VRGunRight`, `VRGunUp`, `VRGunForward` | 0, 0, 0 | In a headset: centimetres the weapon is moved in the hand. |
-| `VRAimDot` | 1 | In a headset: how large the dot is where the weapon points; 0 for none. The crosshair's switch turns it off too. |
+| `VRAimDot` | 0 | In a headset: how large a dot is shown where the weapon points; 0 for none. The crosshair's switch turns it off too. |
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
 | `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |

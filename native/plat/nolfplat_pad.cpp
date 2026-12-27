@@ -249,6 +249,11 @@ extern "C" void plat_Rumble(int nHeavy, int nLight, int nMs)
 #ifdef __ANDROID__
     plat_AppRumble(nHeavy, nLight, nMs);
 #else
+    if (vr_Running())
+    {
+        vr_Rumble(nHeavy, nLight, nMs);
+        return;
+    }
     // not one that lies on the desk while the keyboard plays
     if (!s_nPadTime || nNow - s_nPadTime > 30000)
         return;

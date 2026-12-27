@@ -615,6 +615,11 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 	}
 
 
+#ifdef NOLF_NATIVE
+	if (P8VR_Empty())		// M-P8-06: she let go of it
+		bFire = LTFALSE;
+#endif
+
 	if (bFire && m_bCanSetLastFire)
 	{
 		m_eLastFireType	= eFireType;
@@ -703,7 +708,7 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 			vNewPos -= vR * m_fBobWidth + vU * m_fBobHeight;
 		g_pLTClient->SetObjectPos(m_hObject, &vNewPos, LTTRUE);
 		P8VR_Mounted(m_hSilencerModel, m_hLaserModel, m_hScopeModel);
-		bHand = P8VR_Hold(m_hObject, m_pWeapon->szPVModel, eState == W_IDLE,
+		bHand = P8VR_Hold(m_hObject, m_pWeapon, eState == W_IDLE, IsMeleeWeapon() != 0,
 			IsReloadAni(g_pLTClient->GetModelAnimation(m_hObject)) != 0, m_vCamPos, m_rCamRot,
 			m_vFlashOffset, m_vFlashPos);
 	}
@@ -737,6 +742,9 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 		// Send message to server telling player to fire...
 
 		SendFireMsg();
+#ifdef NOLF_NATIVE
+		P8VR_Fired();		// M-P8-06
+#endif
 	}
 	else
 	{
@@ -858,7 +866,9 @@ void CWeaponModel::UpdateMods()
 				// Update the laser beam...
 
 #ifdef NOLF_NATIVE
-				if (P8VR_Hands())	// M-P8-02
+				if (P8VR_Empty())	// M-P8-06
+					m_LaserBeam.TurnOff();
+				else if (P8VR_Hands())	// M-P8-02
 				{
 					LTVector vAt = P8VR_ToWorld(vPos);
 					rRot = m_rCamRot;
@@ -1985,6 +1995,9 @@ void CWeaponModel::ReloadClip(LTBOOL bPlayReload, int nNewAmmo, LTBOOL bForce)
 {
 	CPlayerStats* pStats = g_pGameClientShell->GetPlayerStats();
 	if (!pStats) return;
+#ifdef NOLF_NATIVE
+	if (bPlayReload && !bForce && P8VR_Empty()) return;		// M-P8-06
+#endif
 
 
 	// Handle gadget reload...

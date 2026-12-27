@@ -12,6 +12,7 @@
 #include "InterfaceMgr.h"
 #include "cshell/p3_ui.h"
 #include "cshell/p7_pad.h"
+#include "cshell/p8_vr.h"
 #include "cshell/p7_foldercontroller.h"
 
 namespace
@@ -39,6 +40,9 @@ CFolderController::CFolderController()
 	m_bGyro = LTTRUE;
 	m_nGyroSpeed = 150;
 	m_nRumble = 100;
+	m_bGripToggle = LTFALSE;
+	m_nGunTilt = 0;
+	m_nSteady = 100;
 	m_bInvertLook = LTFALSE;
 	m_nLookDeadZone = 15;
 	m_nMoveDeadZone = 20;
@@ -74,6 +78,25 @@ LTBOOL CFolderController::Build()
 	pToggle->SetOnString(IDS_YES);
 	pToggle->SetOffString(IDS_NO);
 
+	// M-P8-06: a headset's controllers instead of a handheld's gyroscope
+	if (P8VR_On())
+	{
+		pToggle = AddToggle(IDS_P7_VRGRIP, IDS_P7_HELP_VRGRIP, kGap, &m_bGripToggle);
+		pToggle->SetOnString(IDS_YES);
+		pToggle->SetOffString(IDS_NO);
+
+		pSlider = AddSlider(IDS_P7_VRTILT, IDS_P7_HELP_VRTILT, kGap, kWidth, &m_nGunTilt);
+		pSlider->SetSliderRange(-30, 30);
+		pSlider->SetSliderIncrement(2);
+		pSlider->SetNumericDisplay(LTTRUE);
+
+		pSlider = AddSlider(IDS_P7_VRSTEADY, IDS_P7_HELP_VRSTEADY, kGap, kWidth, &m_nSteady);
+		pSlider->SetSliderRange(0, 300);
+		pSlider->SetSliderIncrement(25);
+		pSlider->SetNumericDisplay(LTTRUE);
+	}
+	else
+	{
 	// M-P7-12
 	pToggle = AddToggle(IDS_P7_GYRO, IDS_P7_HELP_GYRO, kGap, &m_bGyro);
 	pToggle->SetOnString(IDS_ON);
@@ -83,6 +106,7 @@ LTBOOL CFolderController::Build()
 	pSlider->SetSliderRange(25, 400);
 	pSlider->SetSliderIncrement(25);
 	pSlider->SetNumericDisplay(LTTRUE);
+	}
 
 	// M-P7-16
 	pSlider = AddSlider(IDS_P7_RUMBLE, IDS_P7_HELP_RUMBLE, kGap, kWidth, &m_nRumble);
@@ -142,6 +166,9 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		m_bGyro = (GetConsoleInt("GyroAim", 1) != 0);
 		m_nGyroSpeed = Percent("GyroSpeed", 1.5f);
 		m_nRumble = Percent("Rumble", 1.0f);
+		m_bGripToggle = (GetConsoleInt("VRGripToggle", 0) != 0);
+		m_nGunTilt = (int)floor(GetConsoleFloat("VRGunPitch", 0.0f) + 0.5f);
+		m_nSteady = Percent("VRSteady", 1.0f);
 		m_nLookDeadZone = Percent("PadLookDeadZone", 0.15f);
 		m_nMoveDeadZone = Percent("PadMoveDeadZone", 0.2f);
 
@@ -158,6 +185,12 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		WriteConsoleInt("GyroAim", m_bGyro ? 1 : 0);
 		WriteConsoleFloat("GyroSpeed", (LTFLOAT)m_nGyroSpeed / 100.0f);
 		WriteConsoleFloat("Rumble", (LTFLOAT)m_nRumble / 100.0f);
+		if (P8VR_On())
+		{
+			WriteConsoleInt("VRGripToggle", m_bGripToggle ? 1 : 0);
+			WriteConsoleFloat("VRGunPitch", (LTFLOAT)m_nGunTilt);
+			WriteConsoleFloat("VRSteady", (LTFLOAT)m_nSteady / 100.0f);
+		}
 #endif
 		WriteConsoleFloat("PadLookDeadZone", (LTFLOAT)m_nLookDeadZone / 100.0f);
 		WriteConsoleFloat("PadMoveDeadZone", (LTFLOAT)m_nMoveDeadZone / 100.0f);

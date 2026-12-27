@@ -24,6 +24,7 @@ struct VRGun {
     float fCuff;                // how much of the forearms is seen, 0 to 1
     float fPalm;                // from the wrist to the palm's middle, model units
     unsigned int hHead[8];      // what stays before the eyes: masks
+    int   bEmpty;               // the weapon is let go of: only the hands are there
     int   bDot;                 // a dot in the world: where it points
     float Dot[3], fDot;         // its place, and half its width
 };

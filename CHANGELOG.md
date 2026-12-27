@@ -13,9 +13,11 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 Since the first public release:
 
 - **The gun in your hand** in a headset (Windows, `nolf -vr`): in the right one, at its
-  real size. Shots go where it points, and a dot shows where. The left hand is free, or
-  holds and steers a gun that takes two (left grip). `VRGunSize`, `VRGunPitch` and others
-  adjust it. (M-P8-02)
+  real size, its handle where the controller's is. Shots go where its sights point. The
+  right grip holds it; let go and it falls, squeeze and it is back. The left grip steadies
+  it, and what the hands touch is felt in the controllers. Weapons are chosen with the left
+  thumb on its rest and the right stick. `VRGunSize`, `VRGunPitch` and others adjust it.
+  (M-P8-02, M-P8-06)
 - **Bots in multiplayer**, the first of them: up to 15 in a game you host. They
   walk about, look for weapons, shoot whom they see, reload, die and come back,
   and count on the score list. Host > Bots sets them up, and Escape > Bots during

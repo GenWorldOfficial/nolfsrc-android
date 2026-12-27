@@ -74,9 +74,10 @@ graphics card of the last ten years or so have.
 ### VR (Windows, early test)
 
 The first two of five steps: the game around you in 3D, and the gun in your right hand at its
-real size. Shots go where it points, and a red dot shows where that is. Your left hand is free;
-put it where a rifle or submachine gun is held and squeeze the grip to hold it with both hands.
-Reloading by hand comes next.
+real size. Its handle lies where the controller's handle is, so aim with its sights, as with a
+real one. The right grip holds it: let go and it falls to the floor, squeeze again and it is back
+in your hand (ammunition and all). Squeeze the left grip at the front of a long gun, or under a
+pistol, to steady it with both hands. Reloading by hand comes next.
 
 1. Connect the headset to the PC with Virtual Desktop (its OpenXR runtime set to
    VDXR) or SteamVR.
@@ -88,8 +89,9 @@ Reloading by hand comes next.
 | Fire, zoom | right trigger, left trigger |
 | Jump, duck | A, B |
 | Use, reload or kick | X, Y |
-| Next, previous weapon | right grip, left grip |
-| Hold the gun with both hands | left grip, with the left hand at the front of the gun |
+| Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
+| Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
+| Hold the gun with both hands | left grip, with the left hand at the front of the gun (you feel a tick there) |
 | Other ammunition, holster | right stick up, down |
 | Bullet time, objectives | press the left stick, the right stick |
 | Menu | the menu button |
@@ -97,8 +99,12 @@ Reloading by hand comes next.
 
 Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
 its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
-was played on a Quest 3; the gun in the hand has been tested with a simulated headset only
-so far.
+and the gun in the hand were played on a Quest 3; how the gun is held since then has been
+tested with a simulated headset only so far.
+
+**Options > Controls > Controller** has **Grip toggles** (squeeze once to drop, once to take),
+**Gun tilt**, if the barrel sits too high or low in your hand, and **Steady aim**. If you like
+the red dot, `VRAimDot 1` brings it back.
 
 ### Steam Deck and Linux
 
@@ -310,7 +316,7 @@ Any of it can be turned off or tuned:
 | **Steam Deck** | **Not yet: to be tested soon.** |
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
-| VR | The first step played on a Quest 3. The gun in the hand: only with a simulated headset so far. |
+| VR | The first two steps played on a Quest 3. Holding, dropping and steadying the gun with the grips: only with a simulated headset so far. |
 
 **Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured
 on the Thor yet.

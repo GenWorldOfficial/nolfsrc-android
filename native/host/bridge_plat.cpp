@@ -201,6 +201,7 @@ extern "C" void  plat_VRFade(float f);
 extern "C" void  plat_VRLock(int b);
 extern "C" int   plat_VRHands(void* p);
 extern "C" void  plat_VRGun(const void* p, int bLeftGrip);
+extern "C" void  plat_VRBuzz(int nHand, int nHow, int nMs);
 extern "C" void  plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch);
 #include "../plat/nolfplat_music.h"
 #include "../plat/nolfplat_bink.h"
@@ -221,7 +222,7 @@ void* plat_Bink(const char* pProc)
 uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGetState>::Call); }
 
 static const Import s_List[] = {
-    IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_VRHands), IMPORT(plat_VRGun), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_Rumble), IMPORT(plat_KeysLook),
+    IMPORT(plat_VROn), IMPORT(plat_VRHead), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRLock), IMPORT(plat_VRHands), IMPORT(plat_VRGun), IMPORT(plat_VRBuzz), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_Rumble), IMPORT(plat_KeysLook),
     IMPORT(plat_SetTimeScale), IMPORT(plat_TimeScale), IMPORT(plat_GameClock),
     IMPORT(plat_ShotSet), IMPORT(plat_ShotGet), IMPORT(plat_ShotRulesSet), IMPORT(plat_ShotRulesGet),
     IMPORT(plat_BotEngineSet), IMPORT(plat_BotEngine),

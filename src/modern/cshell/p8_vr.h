@@ -6,6 +6,8 @@
 
 #ifdef NOLF_NATIVE
 
+struct WEAPON;
+
 void P8VR_Init();							// console variables (P5_OnEngineInitialized)
 bool P8VR_On();								// the program was started for a headset, and has one
 bool P8VR_View();							// the player's view is the headset's now
@@ -21,11 +23,15 @@ void P8VR_BeginScene(HLOCALOBJ hCamera);	// before RenderCamera
 // shots start and go, P8VR_ToWorld a place in the weapon's space.
 bool P8VR_Hands();
 void P8VR_Mounted(HOBJECT hSilencer, HOBJECT hLaser, HOBJECT hScope);
-bool P8VR_Hold(HOBJECT hObj, const char* pModel, bool bIdle, bool bReload, LTVector& vCam, LTRotation& rCam,
+bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bReload, LTVector& vCam, LTRotation& rCam,
 			   LTVector& vFlashOffset, LTVector& vFlash);
 bool P8VR_Aim(LTVector& vFrom, LTRotation& rRot);
 LTVector P8VR_ToWorld(const LTVector& v);
 bool P8VR_AimAngles(LTVector& vPitchYaw);
+void P8VR_Fired();							// it kicks
+// M-P8-06: she let go of it; nothing can be done with it until she has it again
+bool P8VR_Empty();
+void P8VR_Reset();							// another world
 
 // A fade over the whole view, 0 to 1; false: draw it flat
 bool P8VR_Fade(LTFLOAT fDark);

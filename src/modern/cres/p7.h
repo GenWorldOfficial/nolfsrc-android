@@ -34,4 +34,12 @@
 #define IDS_P7_ZOOMHOLD                 31620
 #define IDS_P7_HELP_ZOOMHOLD            31621
 
+// M-P8-06: in a headset
+#define IDS_P7_VRGRIP                   31622
+#define IDS_P7_HELP_VRGRIP              31623
+#define IDS_P7_VRTILT                   31624
+#define IDS_P7_HELP_VRTILT              31625
+#define IDS_P7_VRSTEADY                 31626
+#define IDS_P7_HELP_VRSTEADY            31627
+
 #endif // __P7_STRINGS_H__

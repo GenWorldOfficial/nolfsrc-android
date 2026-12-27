@@ -23,6 +23,7 @@
 #include "VarTrack.h"
 
 extern "C" void plat_Rumble(int nHeavy, int nLight, int nMs);	// native/plat/nolfplat_pad.cpp: 0..1000
+extern "C" void plat_VRBuzz(int nHand, int nHow, int nMs);		// native/plat/nolfplat_vr.cpp
 
 namespace
 {
@@ -92,6 +93,14 @@ void P7Rumble_Hurt(float fShare, bool bArmor)
 	float f = Clamp(fShare * 2.0f, 0.0f, 1.0f);
 	float fScale = bArmor ? 0.8f : 1.0f;		// (never less than a pistol's shot)
 	Rumble((0.6f + 0.4f * f) * fScale, 0.4f + 0.4f * f, 180 + (int)(240 * f));
+}
+
+void P7Rumble_Hand(int nHand, float f, int nMs)
+{
+	float fScale = Clamp(s_vtRumble.IsInitted() ? s_vtRumble.GetFloat() : 1.0f, 0.0f, 1.0f);
+
+	if (fScale > 0.0f)
+		plat_VRBuzz(nHand, (int)(1000 * fScale * Clamp(f, 0.0f, 1.0f)), nMs);
 }
 
 void P7Rumble_Jump()

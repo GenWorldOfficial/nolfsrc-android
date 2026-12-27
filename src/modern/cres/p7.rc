@@ -27,4 +27,10 @@ BEGIN
     IDS_P7_HELP_RUMBLE              "How strongly shots, hits, kicks, reloads and jumps are felt. 0 turns it off."
     IDS_P7_ZOOMHOLD                 "Hold to zoom"
     IDS_P7_HELP_ZOOMHOLD            "Zoom for as long as the button is held. No: each press is a step."
+    IDS_P7_VRGRIP                   "Grip toggles"
+    IDS_P7_HELP_VRGRIP              "Yes: squeeze the right grip once to drop the gun, again to take it. No: the gun is held for as long as you squeeze."
+    IDS_P7_VRTILT                   "Gun tilt"
+    IDS_P7_HELP_VRTILT              "Tilts the gun in your hand up (more) or down (less), in degrees."
+    IDS_P7_VRSTEADY                 "Steady aim"
+    IDS_P7_HELP_VRSTEADY            "How much of the hand's trembling is taken out of the aim. 0 is none."
 END

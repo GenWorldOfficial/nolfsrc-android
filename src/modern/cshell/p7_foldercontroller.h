@@ -24,7 +24,10 @@ protected:
 	LTBOOL	m_bGyro;
 	LTBOOL	m_bZoomHold;
 	int		m_nGyroSpeed;
-	int		m_nRumble;			// Rumble, in percent
+	int		m_nRumble;
+	LTBOOL	m_bGripToggle;		// M-P8-06
+	int		m_nGunTilt;
+	int		m_nSteady;			// Rumble, in percent
 	LTBOOL	m_bInvertLook;		// PadInvertY
 	int		m_nLookDeadZone;	// PadLookDeadZone, in percent
 	int		m_nMoveDeadZone;	// PadMoveDeadZone, in percent
