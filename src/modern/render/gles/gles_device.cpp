@@ -64,6 +64,7 @@ SDL_Window* plat_SDLWindow();           // native/plat
 void plat_Log(const char* pFormat, ...);
 #include "../../../../native/plat/nolfplat_pad.h"
 #include "../../../../native/plat/nolfplat_vr.h"
+#include "../../../../native/plat/nolfplat_watch.h"
 static SDL_GLContext s_SDLContext;
 #endif
 #include <math.h>
@@ -1139,6 +1140,7 @@ static void gu_ForgetGL(void)           // someone else has used the context
         n = 0xffffffffu;
 }
 
+static GLuint s_nPanelRaw, s_nPanelTex, s_nPanelFBO, s_nPanelGive, s_nPanelColor, s_nPanelProgram, s_nPanelVAO;
 static void gu_StopVR(void)
 {
     vr_Stop();
@@ -1155,6 +1157,14 @@ static void gu_StopVR(void)
         rd_DeleteTexture(s_nScopeTex);
     if (s_nScopeRaw)
         rd_DeleteTexture(s_nScopeRaw);
+    GLuint ptex[2] = { s_nPanelRaw, s_nPanelTex }, pfbo[2] = { s_nPanelFBO, s_nPanelGive };
+    glDeleteTextures(2, ptex);
+    glDeleteFramebuffers(2, pfbo);
+    glDeleteRenderbuffers(1, &s_nPanelColor);
+    glDeleteVertexArrays(1, &s_nPanelVAO);
+    if (s_nPanelProgram)
+        glDeleteProgram(s_nPanelProgram);
+    s_nPanelRaw = s_nPanelTex = s_nPanelFBO = s_nPanelGive = s_nPanelColor = s_nPanelProgram = s_nPanelVAO = 0;
     s_nScopeFBO = s_nScopeOut = s_nScopeRawFBO = s_nScopeColor = s_nScopeDepth = s_nScopeTex = s_nScopeRaw = 0;
     s_nScope = 0;
     s_bScope = false;
@@ -1288,10 +1298,114 @@ static void gu_FinishEye(void)
     }
 }
 
+// M-P8-10: the panel over the watch, with where it is pointed at, as a texture;
+// and the same for the headset itself where there is no scene.
+static void gu_PanelPicture(void)
+{
+#ifndef __ANDROID__
+    s_A.bValid = false;                 // (what is set here is not what the next draw has set)
+    static std::vector<unsigned char> s_Pixels((size_t)WATCH_W * WATCH_H * 4);
+    glActiveTexture(GL_TEXTURE0);
+    if (!s_nPanelTex)
+    {
+        GLuint t[2];
+        glGenTextures(2, t);
+        s_nPanelRaw = t[0];
+        s_nPanelTex = t[1];
+        for (int i = 0; i < 2; i++)
+        {
+            glBindTexture(GL_TEXTURE_2D, t[i]);
+            glTexStorage2D(GL_TEXTURE_2D, i ? 5 : 1, GL_RGBA8, WATCH_W, WATCH_H);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, i ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, i ? GL_LINEAR : GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        if (g_RDCaps.bAniso)
+            glTexParameterf(GL_TEXTURE_2D, 0x84FE, g_RDCaps.fMaxAniso < 8 ? g_RDCaps.fMaxAniso : 8);
+        glBindTexture(GL_TEXTURE_2D, s_nPanelRaw);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WATCH_W, WATCH_H, GL_RGBA, GL_UNSIGNED_BYTE, s_Pixels.data());
+        glGenFramebuffers(1, &s_nPanelFBO);
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nPanelFBO);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s_nPanelTex, 0);
+        glGenFramebuffers(1, &s_nPanelGive);
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nPanelGive);
+        glGenRenderbuffers(1, &s_nPanelColor);
+        glBindRenderbuffer(GL_RENDERBUFFER, s_nPanelColor);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, WATCH_W, WATCH_H);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, s_nPanelColor);
+        GLuint vs = gu_Compile(GL_VERTEX_SHADER, "#version 300 es\nout vec2 t;\n"
+                               "void main() { t = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);\n"
+                               "gl_Position = vec4(t * 2.0 - 1.0, 0.0, 1.0); }\n");
+        GLuint fs = gu_Compile(GL_FRAGMENT_SHADER, "#version 300 es\nprecision highp float; in vec2 t; uniform sampler2D s; uniform vec4 at;\n"
+                               "out vec4 c; void main() { vec2 p = vec2(t.x, 1.0 - t.y); c = texture(s, p); float d = distance(p * vec2(1240.0, 1080.0), at.xy);\n"
+                               "float r = at.w > 0.5 ? 9.0 : 13.0, g = clamp(r + 7.0 - d, 0.0, 1.0) * 0.55 * at.z, w = clamp(r - d, 0.0, 1.0) * at.z;\n"
+                               "c = c * (1.0 - g) + vec4(0.0, 0.05, 0.1, 1.0) * g; c = c * (1.0 - w) + vec4(1.0, 1.0, 1.0, 1.0) * w; }\n");
+        s_nPanelProgram = glCreateProgram();
+        glAttachShader(s_nPanelProgram, vs);
+        glAttachShader(s_nPanelProgram, fs);
+        glLinkProgram(s_nPanelProgram);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        glGenVertexArrays(1, &s_nPanelVAO);
+    }
+    float x, y;
+    bool  bDown, bAt = vr_PanelCursor(&x, &y, &bDown);
+    glBindTexture(GL_TEXTURE_2D, s_nPanelRaw);
+    static float s_xWas, s_yWas;
+    static int   s_nWas = -1;
+    bool bNew = watch_Pixels(s_Pixels.data());
+    if (bNew)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WATCH_W, WATCH_H, GL_RGBA, GL_UNSIGNED_BYTE, s_Pixels.data());
+    int nIs = bAt ? bDown ? 2 : 1 : 0;
+    if (!bNew && nIs == s_nWas && (!bAt || (fabsf(x - s_xWas) < 0.5f && fabsf(y - s_yWas) < 0.5f)))
+        return;                         // as it was
+    s_xWas = x, s_yWas = y, s_nWas = nIs;
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nPanelFBO);
+    glViewport(0, 0, WATCH_W, WATCH_H);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glUseProgram(s_nPanelProgram);
+    glUniform1i(glGetUniformLocation(s_nPanelProgram, "s"), 0);
+    glUniform4f(glGetUniformLocation(s_nPanelProgram, "at"), x, y, bAt ? 1.0f : 0.0f, bDown ? 1.0f : 0.0f);
+    glBindVertexArray(s_nPanelVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindTexture(GL_TEXTURE_2D, s_nPanelTex);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+#endif
+}
+static bool s_bPanel;
+static float s_Panel[9];
+uint32_t rd_VRPanel(float* p)
+{
+    memcpy(p, s_Panel, sizeof(s_Panel));
+    return s_bPanel ? s_nPanelTex : 0;
+}
+void rd_VRVitals(float* pHealth, float* pArmor)
+{
+    *pHealth = *pArmor = 0;
+#ifndef __ANDROID__
+    watch_Vitals(pHealth, pArmor);
+#endif
+}
+
 int rd_VREyes(float* p, int* pW, int* pH)
 {
     if (s_eglContext == EGL_NO_CONTEXT || !vr_Running() || !s_nEyeFBO || !vr_TakeScene(p))
         return 0;
+    s_bPanel = vr_Panel(s_Panel);
+    if (s_bPanel)
+    {
+        gu_Flush();
+        gu_PanelPicture();
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
+        gu_ForgetGL();
+    }
     *pW = s_nEyeW;
     *pH = s_nEyeH;
     return 2;
@@ -1450,6 +1564,8 @@ void rd_VRTarget(int) {}
 int  rd_VRGun(void*) { return 0; }
 void rd_VRScope(int, bool) {}
 uint32_t rd_VRScopeTexture(void) { return 0; }
+uint32_t rd_VRPanel(float*) { return 0; }
+void rd_VRVitals(float* a, float* b) { *a = *b = 0; }
 #endif
 
 bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindowed, int nSwapInterval,
@@ -1683,6 +1799,19 @@ void rd_Present(void)
             gu_Give(nTex, nPicture, nPicture == s_nFrontFBO ? s_nFrontColor : s_nDrawColor, s_nWidth, s_nHeight);
             glFlush();
             vr_Release(2);
+        }
+        if (vr_PanelFlat())
+        {
+            gu_PanelPicture();
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nPanelFBO);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_nPanelGive);
+            glBlitFramebuffer(0, 0, WATCH_W, WATCH_H, 0, 0, WATCH_W, WATCH_H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            if (GLuint nTex = vr_Acquire(3))
+            {
+                gu_Give(nTex, s_nPanelGive, s_nPanelColor, WATCH_W, WATCH_H);
+                glFlush();
+                vr_Release(3);
+            }
         }
         vr_EndFrame();
         gu_ForgetGL();
@@ -2326,8 +2455,7 @@ static void gu_Flush(void)
     for (const GUDraw& D : s_List)
         if (!D.eMode)
         {
-            gu_ApplyClearState(D.S);
-            s_A.bValid = true;
+            gu_ApplyClearState(D.S);    // (not all a draw needs: bValid is the draw's to set)
             glClearColor(D.S.ClearColor[0], D.S.ClearColor[1], D.S.ClearColor[2], D.S.ClearColor[3]);
             glClear(D.nClear);
         }

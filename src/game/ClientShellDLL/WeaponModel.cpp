@@ -617,7 +617,7 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 
 
 #ifdef NOLF_NATIVE
-	if (P8VR_Empty())		// M-P8-06: she let go of it
+	if (P8VR_Empty() || P8VR_LeftHas())		// M-P8-06: she let go of it, or the left hand has it alone
 		bFire = LTFALSE;
 
 	// M-P8-03: it is not loaded, or not ready

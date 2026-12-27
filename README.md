@@ -92,6 +92,17 @@ there with an empty hand and squeeze the grip to draw; let go of a gun there to 
 first the shoulder has the gun of key 0 (or the nearest rifle you carry) and the hip your first
 pistol. After that each keeps the gun you last put there. Anywhere else a gun you let go of falls.
 
+**Your left hand can hold a long gun alone.** With both hands on a rifle, a submachine gun, a sniper
+rifle, the grenade launcher, the crossbow or the spear gun, open your right hand: the gun stays in
+your left and goes where it goes. Your right hand is free to pull the magazine out, fetch a new one
+at your waist, push it in and work the bolt. Squeeze the right grip at the handle to take it back.
+It does not fire until you do, and it falls when both hands are off. (Pistols stay in the right hand.)
+
+**The menu is on your watch.** Press **Y** and it opens over the watch on your left hand: weapons,
+ammunition, objectives, messages, a keyboard, quick save and load. Touch it with the finger of your
+right hand, or point at it and pull the trigger; the right stick scrolls. The game slows down
+meanwhile. Y or the ✕ closes it. The watch itself shows your health and armor.
+
 **You reload by hand:**
 
 1. Press **B**: the magazine slides out and falls. If your left hand is squeezing the pistol, or
@@ -132,7 +143,8 @@ a magazine you drop are not lost. The lasers need no reloading.
 | Pull an enemy down | squeeze the grip of a free hand on his wrist or gun, or on his leg if he has not noticed you, and pull |
 | Take hold of a body, and throw it | squeeze the grip of a free hand on it, and let go in a swing |
 | Bullet time | press the left stick |
-| Objectives | hold Y |
+| Menu on the watch: weapons, objectives, keyboard, quick save | Y |
+| Let go of a long gun with the right hand | open it while the left one holds the front |
 | Menu | the menu button |
 | In menus | point and pull the trigger; B goes back |
 | Skip an intro movie | A |
@@ -140,7 +152,8 @@ a magazine you drop are not lost. The lasers need no reloading.
 Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
 its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
 and holding the gun were played on a Quest 3; reloading by hand, punches, taking hold of
-bodies and enemies, and the guns you wear have been tested with a simulated headset only so far.
+bodies and enemies, and the guns you wear were too; holding a long gun with the left hand alone and
+the menu on the watch have been tested with a simulated headset only so far.
 
 **Options > Controls > Controller** has **Smooth turning** (No: 45 degrees at each push) and
 **Turning speed**, **Grip toggles** (squeeze once to drop, once to take),
@@ -395,7 +408,8 @@ The scripts are `native/android/build.sh`, `native/linux/build.sh` and
   section IV.
 - The engine is the reconstruction by [nolffan/nolfsrc](https://github.com/nolffan/nolfsrc),
   which this is a fork of. Thank you to everyone who worked on it.
-- SDL 2 (zlib licence), FFmpeg's Bink, VP9 and Vorbis decoders (LGPL 2.1 or later), minimp3 (CC0) and zlib
+- SDL 2 (zlib licence), FFmpeg's Bink, VP9 and Vorbis decoders (LGPL 2.1 or later), minimp3 (CC0), zlib,
+  stb_truetype (MIT or public domain) and the Roboto typeface (SIL Open Font License 1.1)
   belong to their authors.
 - All other names and trademarks belong to their owners, and are used only to say what this
   works with.

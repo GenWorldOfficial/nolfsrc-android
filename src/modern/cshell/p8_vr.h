@@ -31,6 +31,7 @@ bool P8VR_AimAngles(LTVector& vPitchYaw);
 bool P8VR_Scope();							// M-P8-08: it has one that is looked through as it is
 void P8VR_Fired();							// it kicks
 // M-P8-06: she let go of it; nothing can be done with it until she has it again
+bool P8VR_LeftHas();							// the left hand holds it, the right one is off it
 bool P8VR_Empty();
 void P8VR_Reset();							// another world
 

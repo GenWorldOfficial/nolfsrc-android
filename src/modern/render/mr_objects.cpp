@@ -206,6 +206,9 @@ void mr_FlushObjects(void)
         mr_DrawTranslucentRange(0, nFar);
     }
 
+#ifdef NOLF_NATIVE
+    mr_DrawPanel();                     // M-P8-10: before the hands, over all else
+#endif
     // Really-close objects (the player's weapon, the menus' 3D parts), in
     // camera space, in the scene's own depth buffer as d3d.ren draws them
     // (it never clears depth for them): solid ones first.

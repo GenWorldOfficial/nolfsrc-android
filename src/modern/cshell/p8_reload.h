@@ -14,7 +14,8 @@ struct P8Hands
 {
 	WEAPON*  pWeapon;
 	bool     bGun;				// it is in the right hand
-	bool     bLeft;				// the left is known
+	int      nHand;				// the one that works: the left (0), or the right while the left holds the weapon
+	bool     bLeft;				// it is known (what follows says "left", and means that one)
 	LTVector vLeft;				// where, held
 	LTVector aLeft[3];			// its axes, held: along the thumb's side of the handle, along the fingers, across
 	LTVector vUp;				// the room's up, held
@@ -43,6 +44,7 @@ bool P8Reload_Bolt();							// it wants its bolt worked after each shot
 bool P8Reload_Open();							// its barrel is not where it was
 void P8Reload_Shown(P8Pose* pPose, P8Loader* pLoader);
 bool P8Reload_Again();							// the left hand is free again, and still squeezed: once
+float P8Reload_Near(const LTVector& vHand);		// how far what a hand could take of it is, metres
 bool P8Reload_Busy();							// the left hand has something, or something to do
 bool P8Reload_Can();							// this weapon, in this hand
 bool P8Reload_Blocks();							// it does not fire as it is

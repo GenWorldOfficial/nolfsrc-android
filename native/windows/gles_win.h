@@ -15,7 +15,7 @@
     X(glGetFloatv) X(glGetIntegerv) X(glGetProgramInfoLog) X(glGetProgramiv) X(glGetShaderInfoLog) X(glGetShaderiv) \
     X(glGetString) X(glGetStringi) X(glGetUniformLocation) X(glInvalidateFramebuffer) X(glLinkProgram) X(glPixelStorei) \
     X(glReadPixels) X(glRenderbufferStorage) X(glRenderbufferStorageMultisample) X(glScissor) X(glShaderSource) \
-    X(glTexImage2D) X(glTexParameteri) X(glTexSubImage2D) X(glUniform1f) X(glUniform1i) X(glUniform2f) X(glUniform2fv) \
+    X(glTexImage2D) X(glTexParameteri) X(glTexParameterf) X(glUniform4f) X(glGenerateMipmap) X(glTexStorage2D) X(glTexSubImage2D) X(glUniform1f) X(glUniform1i) X(glUniform2f) X(glUniform2fv) \
     X(glUniform3fv) X(glUniform4fv) X(glUniformMatrix4fv) X(glUseProgram) X(glVertexAttribPointer) X(glViewport)
 #define X(name) static decltype(&::name) p_##name;
 NOLF_GL_LIST(X)
@@ -94,7 +94,11 @@ static const char* gles_Load(void* (*pGet)(const char*))
 #define glScissor p_glScissor
 #define glShaderSource p_glShaderSource
 #define glTexImage2D p_glTexImage2D
+#define glTexParameterf p_glTexParameterf
+#define glTexStorage2D p_glTexStorage2D
 #define glTexParameteri p_glTexParameteri
+#define glUniform4f p_glUniform4f
+#define glGenerateMipmap p_glGenerateMipmap
 #define glTexSubImage2D p_glTexSubImage2D
 #define glUniform1f p_glUniform1f
 #define glUniform1i p_glUniform1i

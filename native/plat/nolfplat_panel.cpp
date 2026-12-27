@@ -19,6 +19,10 @@
 #include <string.h>
 #ifdef __ANDROID__
 #include <jni.h>
+#else
+#include "nolfplat_vr.h"
+#include "nolfplat_watch.h"
+bool plat_InPlay();                     // nolfplat_pad.cpp
 #endif
 
 static std::mutex s_Lock;
@@ -143,14 +147,30 @@ static void Write(const char* pFile, const char* pMode, const std::string& s)
     }
 }
 
+// M-P8-10: in a headset it is on the left hand (nolfplat_watch.cpp)
+void plat_PanelTouched(const char* pWhat)
+{
+    std::lock_guard<std::mutex> lock(s_Lock);
+    if (s_Touched.size() < 16)
+        s_Touched.push_back(pWhat);
+}
+
 static void Show(const char* pState)
 {
+    if (vr_Wanted())
+        watch_State(pState);
+    if (!Folder())
+        return;
     Write("state.new", "w", pState);
     rename((std::string(Folder()) + "/state.new").c_str(), (std::string(Folder()) + "/state").c_str());
 }
 
 static void ShowPicture(const char* pName, int nWidth, int nHeight, const unsigned int* pPixels)
 {
+    if (vr_Wanted())
+        watch_Picture(pName, nWidth, nHeight, pPixels);
+    if (!Folder())
+        return;
     char sz[300];
     snprintf(sz, sizeof(sz), "%s\t%d\t%d\n", pName, nWidth, nHeight);
     Write("pictures", "a", std::string(sz) + std::string((const char*)pPixels, (size_t)nWidth * nHeight * 4) + "\n");
@@ -161,13 +181,17 @@ static void ShowPicture(const char* pName, int nWidth, int nHeight, const unsign
 // The game goes a little slower behind it (p5_bullettime.cpp).
 extern "C" int plat_PanelOver()
 {
+#ifndef __ANDROID__
+    if (vr_Running())
+        return watch_IsOpen() && plat_InPlay();
+#endif
     return s_bOver;
 }
 
 extern "C" int plat_PanelOn()
 {
 #ifndef __ANDROID__
-    if (Folder() && !s_nScreen)
+    if ((Folder() || vr_Running()) && !s_nScreen)
         s_nScreen = 1;
     if (Folder())
         if (FILE* f = fopen((std::string(Folder()) + "/touch").c_str(), "r"))

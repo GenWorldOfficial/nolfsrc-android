@@ -1518,6 +1518,124 @@ static void mr_DrawLoader(void)
     rd_PopAttrib();
 }
 
+// M-P8-10: the panel over the left hand's watch, before all but the hands.
+float g_LeftWrist[12];
+bool  g_bLeftWrist;
+void mr_DrawPanel(void)
+{
+    float p[9];
+    uint32_t nTex = g_Frame.m_bEye && g_Frame.m_fScope <= 0.0f ? rd_VRPanel(p) : 0;
+    if (!nTex)
+        return;
+    rd_PushAttrib(RD_ATTR_ALL);
+    rd_Disable(RD_FOG);
+    rd_Enable(RD_ALPHA_TEST);
+    rd_AlphaGreater(0.02f);
+    rd_Enable(RD_BLEND);
+    rd_BlendFunc(RD_ONE, RD_ONE_MINUS_SRC_ALPHA);
+    rd_DepthFunc(RD_ALWAYS);
+    rd_DepthMask(true);
+    rd_ActiveTexture(0);
+    rd_Enable(RD_TEXTURE_2D);
+    rd_BindTexture(nTex);
+    rd_TexEnv(RD_ENV_MODULATE);
+    rd_MatrixMode(RD_MODELVIEW);
+    rd_PushMatrix();
+    rd_LoadIdentity();
+    rd_Begin(RD_TRIANGLES);
+    rd_Color4ub(255, 255, 255, 255);
+    static const float s_aAt[6][2] = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, -1 }, { 1, 1 }, { -1, 1 } };
+    for (int i = 0; i < 6; i++)
+    {
+        float q[3];
+        for (int k = 0; k < 3; k++)
+            q[k] = p[k] + p[3 + k] * s_aAt[i][0] + p[6 + k] * s_aAt[i][1];
+        LTVector c;
+        mr_LensPoint(q, &c);
+        rd_TexCoord2f(s_aAt[i][0] * 0.5f + 0.5f, s_aAt[i][1] * 0.5f + 0.5f);
+        rd_Vertex3fv(&c.x);
+    }
+    rd_End();
+    rd_PopMatrix();
+    rd_PopAttrib();
+}
+
+// The watch itself: a band around the wrist, and on its back a face with two
+// arcs of lights: how well she is, and what is left of the armor.
+static void mr_WatchPoint(float fAlong, float fSide, float fOut, float fLight, const float* pColor)
+{
+    const float* w = g_LeftWrist;
+    float s = g_VRGun.fScale, p[3];
+    for (int i = 0; i < 3; i++)
+        p[i] = w[i] + (w[3 + i] * fAlong + w[6 + i] * fSide - w[9 + i] * fOut) * s;
+    rd_Color4ub((uint8_t)(pColor[0] * fLight), (uint8_t)(pColor[1] * fLight), (uint8_t)(pColor[2] * fLight), 255);
+    LTVector c;
+    mr_LensPoint(p, &c);
+    rd_Vertex3fv(&c.x);
+}
+static void mr_DrawWatch(void)
+{
+    if (!g_Frame.m_bHand || !g_bLeftWrist)
+        return;
+    float fHealth, fArmor;
+    rd_VRVitals(&fHealth, &fArmor);
+    rd_PushAttrib(RD_ATTR_ALL);
+    rd_Disable(RD_FOG);
+    rd_Disable(RD_ALPHA_TEST);
+    rd_Disable(RD_BLEND);
+    rd_ActiveTexture(0);
+    rd_Disable(RD_TEXTURE_2D);
+    rd_MatrixMode(RD_MODELVIEW);
+    rd_PushMatrix();
+    rd_LoadIdentity();
+    rd_Begin(RD_TRIANGLES);
+    static const float s_Steel[3] = { 105, 110, 120 }, s_Dark[3] = { 34, 36, 42 }, s_Glass[3] = { 8, 16, 34 };
+    static const int s_aEnd[6] = { 0, 1, 1, 0, 1, 0 }, s_aSide[6] = { 0, 0, 1, 0, 1, 1 };
+    const float fAt = 0.035f, fWideS = 0.150f, fWideN = 0.125f;       // where along the arm; how thick that is
+    // (which way up is, for a little light)
+    float uS = g_LeftWrist[7], uN = -g_LeftWrist[10];
+    enum { SIDES = 32 };
+    for (int k = 0; k < SIDES; k++)
+        for (int v = 0; v < 6; v++)
+        {
+            float a = (k + s_aSide[v]) * 6.2831853f / SIDES, x = sinf(a), y = cosf(a);
+            mr_WatchPoint(fAt + (s_aEnd[v] ? 0.045f : -0.045f), x * fWideS, y * fWideN, 0.8f + 0.5f * (x * uS + y * uN), s_Dark);
+        }
+    // the case: from its back up over the rim to the glass
+    static const float s_aRing[][3] = { { 0.00f, 0.125f, 0.7f }, { 0.045f, 0.125f, 1.0f }, { 0.055f, 0.115f, 1.5f }, { 0.050f, 0.100f, 0.8f } };
+    for (int i = 0; i < 3; i++)
+        for (int k = 0; k < SIDES; k++)
+            for (int v = 0; v < 6; v++)
+            {
+                const float* e = s_aRing[i + s_aEnd[v]];
+                float a = (k + s_aSide[v]) * 6.2831853f / SIDES, x = sinf(a), y = cosf(a);
+                mr_WatchPoint(fAt + x * e[1], y * e[1], fWideN - 0.015f + e[0], e[2] * (0.8f + 0.3f * (y * uS + uN)), s_Steel);
+            }
+    for (int k = 0; k < SIDES; k++)
+        for (int v = 0; v < 3; v++)
+        {
+            float a = (k + (v == 2)) * 6.2831853f / SIDES, r = v ? 0.100f : 0.0f;
+            mr_WatchPoint(fAt + sinf(a) * r, cosf(a) * r, fWideN + 0.034f, v ? 1.0f : 2.0f, s_Glass);
+        }
+    // the arcs: health on the left, armor on the right, from the bottom up
+    enum { LIGHTS = 9 };
+    for (int nSide = 0; nSide < 2; nSide++)
+        for (int k = 0; k < LIGHTS; k++)
+        {
+            float f = nSide ? fArmor : fHealth, h = (k + 0.5f) / LIGHTS;
+            bool  bLit = f > 0.0f && f * LIGHTS > k + 0.02f;
+            float Full[3] = { nSide ? 50.0f : 255.0f, nSide ? 130.0f + 90 * h : 60.0f + 150 * h, nSide ? 255.0f : 30.0f };
+            for (int v = 0; v < 6; v++)
+            {
+                float a = 3.0f - ((k + (s_aSide[v] ? 0.85f : 0.15f)) / LIGHTS) * 2.86f, r = s_aEnd[v] ? 0.092f : 0.066f;
+                mr_WatchPoint(fAt + sinf(a) * r * (nSide ? 1.0f : -1.0f), cosf(a) * r, fWideN + 0.037f, bLit ? 1.0f : 0.13f, Full);
+            }
+        }
+    rd_End();
+    rd_PopMatrix();
+    rd_PopAttrib();
+}
+
 static void mr_DrawLens(void)
 {
     if (!g_Frame.m_bHand || !g_VRGun.bScope || g_VRGun.bEmpty)
@@ -1798,6 +1916,7 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
     mr_FlushObjects();
 #ifdef NOLF_NATIVE
     mr_DrawLoader();
+    mr_DrawWatch();
     mr_DrawLens();
     mr_DrawHandDot();
 #endif

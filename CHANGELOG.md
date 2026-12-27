@@ -26,12 +26,17 @@ Since the first public release:
 - **Walking on glass** in third person: her legs stopped as if she were falling. (M-P5-34)
 - **Guns you wear** in a headset: a rifle over the right shoulder, a pistol at the right hip. The
   right grip draws them and puts them away. Pulling the right stick down crouches, pressing it
-  kicks, and Y shows the objectives. `VRHolsters`, `VRHolsterReach`. (M-P8-07)
+  kicks. `VRHolsters`, `VRHolsterReach`. (M-P8-07)
 - **Smoother reloading** in a headset. A magazine slides out of the weapon and into it; it comes
   down in the left hand if that is on the pistol or the magazine, and one that is dropped lands on
   the ground. The revolver takes a speed loader and is flicked shut to the right. A bolt-action
   rifle wants its bolt worked by hand after each shot (`VRManualBolt`). The left hand holds every
   pistol, and is seen to. (M-P8-02, M-P8-03)
+- **The left hand holds a long gun alone** in a headset: open the right one and the gun stays, to
+  be reloaded with it. `VRLeftHolds`. (M-P8-09)
+- **A menu on the watch** in a headset: Y opens what a handheld has on its second screen over the
+  left wrist, keyboard and all, to touch or point at. The watch shows health and armor. Y no
+  longer shows the objectives; they are a page there. `VRWatch`, `VRWatchSize`. (M-P8-10)
 - **Scopes you look through** in a headset: a scope shows what is in front of it, larger, on its
   own glass, and its cross is where the shot goes. The left trigger zooms it in, and the view
   around it stays as it is. `VRScope`, `VRScopeSize`, `VRScopeZoom`. (M-P8-08)

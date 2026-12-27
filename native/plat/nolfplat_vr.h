@@ -35,6 +35,11 @@ float vr_Fade();                        // how dark the scene is to be
 struct VRPad { unsigned nButtons; float lt, rt, lx, ly, rx, ry; };
 bool vr_ReadPad(VRPad* p, bool bInPlay);
 void vr_Rumble(int nHeavy, int nLight, int nMs);    // 0..1000, as the pads' motors
+// M-P8-10: the panel over the watch. In a scene: its middle, and from there to
+// its right edge and its upper one, in the world; or as a picture of its own (3)
+bool vr_Panel(float* p);
+bool vr_PanelFlat();
+bool vr_PanelCursor(float* pX, float* pY, bool* pDown);     // pixels from the upper left
 void vr_Menu();                         // a menu shows: the hand points at it
 
 #endif

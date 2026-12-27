@@ -27,6 +27,7 @@
 #endif
 #include <SDL.h>
 #include <algorithm>
+#include "nolfplat_watch.h"
 #include <math.h>
 #include <string>
 #include <vector>
@@ -73,7 +74,7 @@ static XrSpace     s_Local, s_View;
 static XrTime      s_nTime;
 static PFN_xrGetInstanceProcAddr s_pGet;
 
-enum { CHAINS = 3 };
+enum { CHAINS = 4 };                    // the eyes, the flat picture, the panel
 static struct { XrSwapchain h; int w, h_; std::vector<uint32_t> Images; bool bDrawn; } s_Chain[CHAINS];
 static int64_t     s_nFormat;
 
@@ -419,17 +420,17 @@ static int  s_nChosen;                      // the one before (-1), the next (1)
 // The first list is what the hands do in play, the second what menus want.
 bool vr_ReadPad(VRPad* p, bool bInPlay)
 {
-    enum { UP = 1, DOWN = 2, RIGHT = 8, START = 0x10, BACK = 0x20, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000,
+    enum { UP = 1, DOWN = 2, RIGHT = 8, START = 0x10, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000,
            Y = 0x8000 };
     memset(p, 0, sizeof(*p));
     if (!vr_Running() || !s_In.bThere)
         return false;
     unsigned n = 0;
-    // B, Y, the right stick pressed and pulled down, as menus know them and as play does: one
+    // B, the right stick pressed and pulled down, as menus know them and as play does: one
     // that is held from the one into the other does nothing there until let go
-    static bool s_bStale[4], s_bWasClick, s_bWasInPlay;
-    bool bHeld[4] = { s_In.bUpper[1], s_In.y[1] < -0.85f, s_In.bClick[1], s_In.bUpper[0] };
-    for (int i = 0; i < 4; i++)
+    static bool s_bStale[3], s_bWasClick, s_bWasInPlay;
+    bool bHeld[3] = { s_In.bUpper[1], s_In.y[1] < -0.85f, s_In.bClick[1] };
+    for (int i = 0; i < 3; i++)
     {
         s_bStale[i] = bHeld[i] && (s_bStale[i] || bInPlay != s_bWasInPlay);
         bHeld[i] = bHeld[i] && !s_bStale[i];
@@ -437,11 +438,10 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
     s_bWasInPlay = bInPlay;
     n |= s_In.bLower[1] ? A : 0;            // jump
     n |= s_In.bLower[0] ? X : 0;            // use
-    n |= s_In.bMenu ? START : 0;
+    n |= s_In.bMenu ? START : 0;            // (Y is the panel's: Panel())
     if (!bInPlay)
     {
         n |= bHeld[0] ? B : 0;             // back
-        n |= bHeld[3] ? Y : 0;
         s_bKick = s_bWasClick = false;
     }
     if (bInPlay)
@@ -462,7 +462,6 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
         n |= bHeld[0] ? Y : 0;             // reload
         s_bKick |= bHeld[2] && !s_bWasClick;
         s_bWasClick = bHeld[2];
-        n |= bHeld[3] ? BACK : 0;          // objectives
         // up: other ammunition; down: duck, and up again (what is pulled down
         // far enough is let go of a little later, so that a thumb does it once)
         static bool s_bDown;
@@ -570,7 +569,7 @@ bool vr_Start(int nWidth, int nHeight)
     float fScale = getenv("NOLF_VR_SCALE") ? (float)atof(getenv("NOLF_VR_SCALE")) : 1;
     if (fScale > 0.2f && fScale < 3)
         w = (int)(w * fScale) & ~1, h = (int)(h * fScale) & ~1;
-    if (!MakeChain(0, w, h) || !MakeChain(1, w, h) || !MakeChain(2, nWidth, nHeight))
+    if (!MakeChain(0, w, h) || !MakeChain(1, w, h) || !MakeChain(2, nWidth, nHeight) || !MakeChain(3, WATCH_W, WATCH_H))
     {
         vr_Stop();
         return false;
@@ -694,6 +693,187 @@ static void PlaceScreen(bool bAnew)
     s_Screen.z = -s_Head.position.z + cosf(fYaw) * SCREEN_FAR;
 }
 
+// ---- the panel over the watch on the left hand (M-P8-10) ----------------------------------------------------
+//
+// Y opens and closes it. It stands over the wrist and looks at the player. A
+// finger of the right hand is put on it as on a screen; or that hand points,
+// and pulls the trigger, which does not shoot then. The stick scrolls.
+
+static struct
+{
+    float fSize = 0.34f;                    // how wide, metres
+    bool  bAllowed = true;
+    float fGrown;                           // 0: closed, 1: open
+    bool  bSet;
+    float C[3], R[3], U[3], N[3];           // its middle; right, up, towards the player (the room, z forward)
+    bool  bAt, bDown, bPoke, bReady;        // pointed at; touched; by the finger itself, which came from before it
+    float x, y;
+    Uint32 nLast;
+} s_Panel;
+
+extern "C" void plat_VRWatch(int bOn, float fSize)
+{
+    s_Panel.bAllowed = bOn != 0;
+    s_Panel.fSize = std::min(std::max(fSize, 0.15f), 0.8f);
+}
+
+extern "C" void plat_VRBuzz(int nHand, int nHow, int nMs);
+static float Dot3(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+static void Panel()
+{
+    static bool s_bWasY;
+    bool bY = s_In.bUpper[0];
+    if (bY && !s_bWasY && s_Panel.bAllowed)
+    {
+        watch_Open(!watch_IsOpen());
+        plat_VRBuzz(0, 500, 30);
+    }
+    s_bWasY = bY;
+    s_In.bUpper[0] = false;                 // (it is for nothing else)
+    watch_Update();
+
+    Uint32 nNow = SDL_GetTicks();
+    float fTime = std::min((nNow - s_Panel.nLast) / 1000.0f, 0.1f);
+    s_Panel.nLast = nNow;
+    float fTo = watch_IsOpen() ? 1.0f : 0.0f;
+    s_Panel.fGrown += std::min(std::max(fTo - s_Panel.fGrown, -fTime * 7), fTime * 6);
+    if (s_Panel.fGrown <= 0 || !s_bHead)
+    {
+        if (s_Panel.bDown)
+            watch_Touch(-1, s_Panel.x, s_Panel.y);
+        s_Panel.bSet = s_Panel.bAt = s_Panel.bDown = s_Panel.bPoke = false;
+        return;
+    }
+    const float fW = s_Panel.fSize, fH = fW * WATCH_H / WATCH_W;
+    const float Head[3] = { s_Head.position.x, s_Head.position.y, -s_Head.position.z };
+    if (s_Hands[0].bGrip || !s_Panel.bSet)
+    {
+        float W[3] = { Head[0] - 0.1f, Head[1] - 0.35f, Head[2] + 0.4f };
+        if (s_Hands[0].bGrip)
+        {
+            const XrVector3f& p = s_Hands[0].GripPose.position;
+            W[0] = p.x, W[1] = p.y, W[2] = -p.z;
+        }
+        W[1] += 0.06f + fH / 2;
+        float d[3] = { W[0] - s_Panel.C[0], W[1] - s_Panel.C[1], W[2] - s_Panel.C[2] }, f = 1 - expf(-16 * fTime);
+        if (!s_Panel.bSet || Dot3(d, d) > 0.25f)
+            f = 1;                          // (a hand shakes: what is read must not)
+        for (int i = 0; i < 3; i++)
+            s_Panel.C[i] += d[i] * f;
+        s_Panel.bSet = true;
+    }
+    float *N = s_Panel.N, *R = s_Panel.R, *U = s_Panel.U;
+    for (int i = 0; i < 3; i++)
+        N[i] = Head[i] - s_Panel.C[i];
+    float n = sqrtf(Dot3(N, N));
+    if (n < 0.05f)
+        return;
+    for (int i = 0; i < 3; i++)
+        N[i] /= n;
+    float h = sqrtf(N[0] * N[0] + N[2] * N[2]);
+    if (h > 0.05f)
+        R[0] = -N[2] / h, R[1] = 0, R[2] = N[0] / h;
+    U[0] = -N[1] * R[2], U[1] = h, U[2] = N[1] * R[0];     // (left-handed: the room as the game has it)
+
+    // the right hand
+    bool bWas = s_Panel.bAt;
+    s_Panel.bAt = false;
+    const Hand& hand = s_Hands[1];
+    if (hand.bAim && hand.bGrip && s_Panel.fGrown > 0.9f)
+    {
+        float m[9];
+        Rotation(hand.AimPose.orientation, m);
+        const float F[3] = { m[2], m[5], m[8] };
+        const float P[3] = { hand.GripPose.position.x, hand.GripPose.position.y, -hand.GripPose.position.z };
+        const float A[3] = { hand.AimPose.position.x, hand.AimPose.position.y, -hand.AimPose.position.z };
+        float T[3], d[3], u, v;
+        for (int i = 0; i < 3; i++)
+            T[i] = P[i] + F[i] * 0.10f, d[i] = T[i] - s_Panel.C[i];         // the finger's end
+        float fOff = Dot3(d, N);
+        u = Dot3(d, R) / fW + 0.5f, v = 0.5f - Dot3(d, U) / fH;
+        bool bIn = u > -0.02f && u < 1.02f && v > -0.02f && v < 1.02f, bTouch = false;
+        if (bIn && fOff < 0.07f && fOff > -0.09f && (s_Panel.bReady || fOff > 0.012f))
+        {
+            s_Panel.bAt = s_Panel.bReady = true;
+            bTouch = fOff < (s_Panel.bDown && s_Panel.bPoke ? 0.012f : 0.002f);
+            s_Panel.bPoke = true;
+        }
+        else
+        {
+            s_Panel.bReady = false;
+            float a[3] = { A[0] - s_Panel.C[0], A[1] - s_Panel.C[1], A[2] - s_Panel.C[2] }, fTowards = -Dot3(F, N), t = fTowards > 0.1f ? Dot3(a, N) / fTowards : -1;
+            if (t > 0 && t < 2)
+            {
+                for (int i = 0; i < 3; i++)
+                    a[i] += F[i] * t;
+                u = Dot3(a, R) / fW + 0.5f, v = 0.5f - Dot3(a, U) / fH;
+                s_Panel.bAt = u > 0 && u < 1 && v > 0 && v < 1;
+                bTouch = s_Panel.bAt && s_In.fTrigger[1] > (s_Panel.bDown ? 0.3f : 0.55f);
+                // (a trigger that was pulled already as the hand came along shoots on)
+                static bool s_bOwn;
+                if (s_Panel.bAt && !bWas)
+                    s_bOwn = s_In.fTrigger[1] < 0.3f;
+                else if (s_In.fTrigger[1] < 0.3f)
+                    s_bOwn = true;
+                bTouch = bTouch && s_bOwn;
+                if (!s_bOwn)
+                    s_Panel.bAt = false;
+            }
+            s_Panel.bPoke = false;
+        }
+        if (s_Panel.bAt)
+        {
+            float x = u * WATCH_W, y = v * WATCH_H, k = bWas && !s_Panel.bPoke ? 0.45f : 1;
+            s_Panel.x += (x - s_Panel.x) * k, s_Panel.y += (y - s_Panel.y) * k;
+            if (!s_Panel.bPoke)
+                s_In.fTrigger[1] = 0;
+            if (fabsf(s_In.y[1]) > 0.25f)
+                watch_Scroll(-s_In.y[1] * 1400 * fTime);
+            s_In.y[1] = 0;
+        }
+        if (bTouch != s_Panel.bDown)
+            watch_Touch(bTouch ? 1 : -1, s_Panel.x, s_Panel.y);
+        else if (bTouch)
+            watch_Touch(0, s_Panel.x, s_Panel.y);
+        s_Panel.bDown = bTouch;
+    }
+    else if (s_Panel.bDown)
+    {
+        watch_Touch(-1, s_Panel.x, s_Panel.y);
+        s_Panel.bDown = false;
+    }
+}
+
+bool vr_PanelCursor(float* pX, float* pY, bool* pDown)
+{
+    *pX = s_Panel.x, *pY = s_Panel.y, *pDown = s_Panel.bDown;
+    return s_Panel.bAt;
+}
+bool vr_PanelFlat() { return vr_Running() && s_bFrame && !s_bScene && s_Panel.bSet && s_Panel.fGrown > 0; }
+bool vr_Panel(float* p)
+{
+    if (!s_bScene || !s_Panel.bSet || s_Panel.fGrown <= 0)
+        return false;
+    // from the wrist it grows
+    float g = s_Panel.fGrown * (2 - s_Panel.fGrown), fH = s_Panel.fSize * WATCH_H / WATCH_W, c = cosf(s_Ask.fYaw), s = sinf(s_Ask.fYaw);
+    float v[3][3];
+    for (int i = 0; i < 3; i++)
+    {
+        v[0][i] = s_Panel.C[i] - s_Panel.U[i] * fH / 2 * (1 - g) - s_Ask.From[i];
+        v[1][i] = s_Panel.R[i] * s_Panel.fSize / 2 * g;
+        v[2][i] = s_Panel.U[i] * fH / 2 * g;
+    }
+    for (int k = 0; k < 3; k++)
+    {
+        float x = v[k][0] * s_Ask.fScale, y = v[k][1] * s_Ask.fScale, z = v[k][2] * s_Ask.fScale;
+        p[k * 3] = x * c + z * s + (k ? 0 : s_Ask.At[0]);
+        p[k * 3 + 1] = y + (k ? 0 : s_Ask.At[1]);
+        p[k * 3 + 2] = -x * s + z * c + (k ? 0 : s_Ask.At[2]);
+    }
+    return true;
+}
+
 // The right hand (or the left, if its trigger was used) points at a menu.
 static void Point()
 {
@@ -704,7 +884,7 @@ static void Point()
         if (s_In.fTrigger[i] > 0.6f && !s_bDown)
             s_nHand = i;
     const Hand& h = s_Hands[s_nHand];
-    if (!s_In.bThere || !h.bAim || !s_Screen.bSet)
+    if (!s_In.bThere || !h.bAim || !s_Screen.bSet || (s_Panel.bAt && !s_bDown))     // (the panel is before it)
         return;
     float m[9];
     Rotation(h.AimPose.orientation, m);
@@ -773,6 +953,7 @@ void vr_BeginFrame()
         s_Head = loc.pose;
     }
     ReadHands();
+    Panel();
 }
 
 unsigned vr_Acquire(int i)
@@ -850,7 +1031,8 @@ void vr_EndFrame()
     XrCompositionLayerProjectionView pv[2];
     XrCompositionLayerProjection proj = { XR_TYPE_COMPOSITION_LAYER_PROJECTION };
     XrCompositionLayerQuad quad = { XR_TYPE_COMPOSITION_LAYER_QUAD };
-    const XrCompositionLayerBaseHeader* Layers[2];
+    XrCompositionLayerQuad panel = { XR_TYPE_COMPOSITION_LAYER_QUAD };
+    const XrCompositionLayerBaseHeader* Layers[3];
     XrFrameEndInfo ei = { XR_TYPE_FRAME_END_INFO };
     if (bScene)
     {
@@ -867,7 +1049,8 @@ void vr_EndFrame()
         proj.views = pv;
         Layers[ei.layerCount++] = (const XrCompositionLayerBaseHeader*)&proj;
     }
-    if (s_Chain[2].bDrawn)
+    // (the panel has all that this shows in play, and would be behind it)
+    if (s_Chain[2].bDrawn && !(bScene && s_Panel.bSet && s_Panel.fGrown > 0.3f))
     {
         quad.subImage.swapchain = s_Chain[2].h;
         quad.subImage.imageRect.extent = { s_Chain[2].w, s_Chain[2].h_ };
@@ -892,6 +1075,22 @@ void vr_EndFrame()
         }
         quad.size = { fWide, fWide * fAspect };
         Layers[ei.layerCount++] = (const XrCompositionLayerBaseHeader*)&quad;
+    }
+    if (!bScene && s_Panel.bSet && s_Panel.fGrown > 0 && s_Chain[3].bDrawn)
+    {
+        float g = s_Panel.fGrown * (2 - s_Panel.fGrown), fH = s_Panel.fSize * WATCH_H / WATCH_W;
+        panel.subImage.swapchain = s_Chain[3].h;
+        panel.subImage.imageRect.extent = { WATCH_W, WATCH_H };
+        panel.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+        panel.space = s_Local;
+        panel.pose.position = { s_Panel.C[0] - s_Panel.U[0] * fH / 2 * (1 - g), s_Panel.C[1] - s_Panel.U[1] * fH / 2 * (1 - g),
+                                -(s_Panel.C[2] - s_Panel.U[2] * fH / 2 * (1 - g)) };
+        // turned about the room's up, then tilted: its normal goes to the head
+        float fYaw = atan2f(s_Panel.N[0], -s_Panel.N[2]), fTilt = -asinf(std::min(1.0f, std::max(-1.0f, s_Panel.N[1])));
+        float cy = cosf(fYaw / 2), sy = sinf(fYaw / 2), cx = cosf(fTilt / 2), sx = sinf(fTilt / 2);
+        panel.pose.orientation = { cy * sx, sy * cx, -sy * sx, cy * cx };
+        panel.size = { s_Panel.fSize * g, fH * g };
+        Layers[ei.layerCount++] = (const XrCompositionLayerBaseHeader*)&panel;
     }
     ei.displayTime = s_nTime;
     ei.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
@@ -1032,6 +1231,10 @@ bool vr_TakeScene(float*) { return false; }
 float vr_Fade() { return 0; }
 bool vr_ReadPad(VRPad*, bool) { return false; }
 void vr_Menu() {}
+bool vr_Panel(float*) { return false; }
+bool vr_PanelFlat() { return false; }
+bool vr_PanelCursor(float*, float*, bool*) { return false; }
+extern "C" void plat_VRWatch(int, float) {}
 extern "C" int plat_VROn() { return 0; }
 extern "C" int plat_VRHead(float*, int*) { return 0; }
 extern "C" int plat_VRKick() { return 0; }

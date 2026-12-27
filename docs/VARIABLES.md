@@ -77,6 +77,8 @@ the modern build.
 | `VRScopeSize` | 1.5 | In a headset: how large a scope's glass is, 1 being as the weapon has it (to 2.5). |
 | `VRScopeZoom`, `VRScopeZoomMost` | 2.5, 0 | In a headset: how much a scope enlarges before the left trigger is pulled, and with it pulled all the way (0: as good as that scope is, 5, 8 or 12). |
 | `VRScopeParallax` | 0.35 | In a headset: how exactly the eye must be behind a scope: 1 as with a real one, 0 not at all. |
+| `VRLeftHolds` | 1 | In a headset: 0 and a long weapon falls when the right hand lets go, also if the left one is on it. |
+| `VRWatch`, `VRWatchSize` | 1, 34 | In a headset: 0 and there is no watch and no menu over it; and how wide that menu is, in centimetres. |
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
 | `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |

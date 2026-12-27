@@ -688,16 +688,16 @@ static bool vec_Unit(float* v)
 
 // Columns along the fingers, from the pointing to the little one, out of the
 // palm; and the palm's middle.
-static bool mr_LeftHand(uint32_t nNodes, float m[3][4])
+static bool mr_HandAt(const int* pNodes, float fSide, uint32_t nNodes, float m[3][4])
 {
     const VRGun& g = g_VRGun;
     float a[5][3];
     for (int i = 1; i < 5; i++)
     {
-        if (g.nLeft[i] < 0 || (uint32_t)g.nLeft[i] >= nNodes)
+        if (pNodes[i] < 0 || (uint32_t)pNodes[i] >= nNodes)
             return false;
         for (int k = 0; k < 3; k++)
-            a[i][k] = g_pNodeXforms[g.nLeft[i]].m[k][3];
+            a[i][k] = g_pNodeXforms[pNodes[i]].m[k][3];
     }
     float F[3], S[3], N[3];
     for (int k = 0; k < 3; k++)
@@ -719,7 +719,7 @@ static bool mr_LeftHand(uint32_t nNodes, float m[3][4])
     {
         m[k][0] = F[k]; m[k][1] = S[k]; m[k][2] = N[k];
         // (what the hand is around: out of the palm, and below the middle finger)
-        m[k][3] = a[1][k] + F[k] * g.fPalm + (S[k] * 0.3f + N[k] * 0.35f) * g.fPalm;
+        m[k][3] = a[1][k] + F[k] * g.fPalm + (S[k] * 0.3f + N[k] * fSide * 0.35f) * g.fPalm;
     }
     return true;
 }
@@ -790,10 +790,54 @@ static void mr_OnlyHands(const ModelView& model, uint32_t nNodes)
                     g_pNodeXforms[n].m[r][c] = 0.0f;
 }
 
-static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
+// One hand, with all that hangs on it, to where it is: pTo, a share of the way.
+static void mr_PutHand(const ModelView& model, uint32_t nNodes, const int* pNodes, float fSide, const float* pTo, float fShare)
 {
     const VRGun& g = g_VRGun;
     float h[3][4];
+    if (fShare <= 0.0f || pNodes[0] < 0 || !mr_HandAt(pNodes, fSide, nNodes, h))
+        return;
+    // the place asked for, in the model's space
+    LTMatrix Inv;
+    mr_InverseAffine(&Inv, g_Frame.m_HandWorld);
+    float t[3][4];
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 4; c++)
+            t[r][c] = Inv.m[r][0] * pTo[c] + Inv.m[r][1] * pTo[4 + c] + Inv.m[r][2] * pTo[8 + c] +
+                      (c == 3 ? Inv.m[r][3] : 0.0f);
+    // on its way between the weapon and there: its axes mixed and squared again
+    float F[3], S[3], N[3], P[3], f = fShare;
+    for (int k = 0; k < 3; k++)
+    {
+        F[k] = h[k][0] * (1.0f - f) + t[k][0] * g.fScale * f;
+        S[k] = h[k][1] * (1.0f - f) + t[k][1] * g.fScale * f;
+        P[k] = h[k][3] * (1.0f - f) + t[k][3] * f;
+    }
+    if (!vec_Unit(F))
+        return;
+    float d = F[0] * S[0] + F[1] * S[1] + F[2] * S[2];
+    for (int k = 0; k < 3; k++)
+        S[k] -= F[k] * d;
+    if (!vec_Unit(S))
+        return;
+    N[0] = F[1] * S[2] - F[2] * S[1];
+    N[1] = F[2] * S[0] - F[0] * S[2];
+    N[2] = F[0] * S[1] - F[1] * S[0];
+    LTMatrix T;
+    memset(&T, 0, sizeof(T));
+    T.m[3][3] = 1.0f;
+    for (int r = 0; r < 3; r++)
+    {
+        for (int c = 0; c < 3; c++)
+            T.m[r][c] = F[r] * h[c][0] + S[r] * h[c][1] + N[r] * h[c][2];
+        T.m[r][3] = P[r] - (T.m[r][0] * h[0][3] + T.m[r][1] * h[1][3] + T.m[r][2] * h[2][3]);
+    }
+    mr_MoveNodes(model, (uint32_t)pNodes[0], T, 0);
+}
+
+static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
+{
+    const VRGun& g = g_VRGun;
     for (int i = 0; i < g.nMoves && i < 3; i++)
         if ((uint32_t)g.Move[i].nNode < nNodes)         // M-P8-03
         {
@@ -805,44 +849,20 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
         }
     if (g.bEmpty)
         mr_OnlyHands(model, nNodes);
-    if (g.fLeft > 0.0f && g.nLeft[0] >= 0 && mr_LeftHand(nNodes, h))
+    mr_PutHand(model, nNodes, g.nLeft, 1.0f, g.Left, g.fLeft);
+    mr_PutHand(model, nNodes, g.nRight, -1.0f, g.Right, g.fRight);
+    float h[3][4];
+    g_bLeftWrist = g.nLeft[0] >= 0 && mr_HandAt(g.nLeft, 1.0f, nNodes, h);
+    if (g_bLeftWrist)
     {
-        // the place asked for, in the model's space
-        LTMatrix Inv;
-        mr_InverseAffine(&Inv, g_Frame.m_HandWorld);
-        float t[3][4];
-        for (int r = 0; r < 3; r++)
-            for (int c = 0; c < 4; c++)
-                t[r][c] = Inv.m[r][0] * g.Left[c] + Inv.m[r][1] * g.Left[4 + c] + Inv.m[r][2] * g.Left[8 + c] +
-                          (c == 3 ? Inv.m[r][3] : 0.0f);
-        // on its way between the weapon and there: its axes mixed and squared again
-        float F[3], S[3], N[3], P[3], f = g.fLeft;
-        for (int k = 0; k < 3; k++)
-        {
-            F[k] = h[k][0] * (1.0f - f) + t[k][0] * g.fScale * f;
-            S[k] = h[k][1] * (1.0f - f) + t[k][1] * g.fScale * f;
-            P[k] = h[k][3] * (1.0f - f) + t[k][3] * f;
-        }
-        if (!vec_Unit(F))
-            return;
-        float d = F[0] * S[0] + F[1] * S[1] + F[2] * S[2];
-        for (int k = 0; k < 3; k++)
-            S[k] -= F[k] * d;
-        if (!vec_Unit(S))
-            return;
-        N[0] = F[1] * S[2] - F[2] * S[1];
-        N[1] = F[2] * S[0] - F[0] * S[2];
-        N[2] = F[0] * S[1] - F[1] * S[0];
-        LTMatrix T;
-        memset(&T, 0, sizeof(T));
-        T.m[3][3] = 1.0f;
+        const LTMatrix& W = g_Frame.m_HandWorld;
+        const LTMatrix& J = g_pNodeXforms[g.nLeft[1]];
         for (int r = 0; r < 3; r++)
         {
-            for (int c = 0; c < 3; c++)
-                T.m[r][c] = F[r] * h[c][0] + S[r] * h[c][1] + N[r] * h[c][2];
-            T.m[r][3] = P[r] - (T.m[r][0] * h[0][3] + T.m[r][1] * h[1][3] + T.m[r][2] * h[2][3]);
+            g_LeftWrist[r] = W.m[r][0] * J.m[0][3] + W.m[r][1] * J.m[1][3] + W.m[r][2] * J.m[2][3] + W.m[r][3];
+            for (int k = 0; k < 3; k++)
+                g_LeftWrist[3 + k * 3 + r] = (W.m[r][0] * h[0][k] + W.m[r][1] * h[1][k] + W.m[r][2] * h[2][k]) / g.fScale;
         }
-        mr_MoveNodes(model, (uint32_t)g.nLeft[0], T, 0);
     }
     if (g.fCuff < 1.0f)
     {

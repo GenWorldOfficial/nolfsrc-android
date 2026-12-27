@@ -13,6 +13,7 @@
 #include "nolfplat.h"
 #include "nolfplat_pad.h"
 #include "nolfplat_vr.h"
+#include "nolfplat_watch.h"
 
 #include <SDL.h>
 #include <deque>
@@ -206,7 +207,10 @@ extern "C" void plat_Typing(int bTyping)
     else
         SDL_StopTextInput();
 #else
-    (void)bTyping;
+    static bool s_bTyping;              // M-P8-10: in a headset, on the watch's
+    if (s_bTyping != (bTyping != 0) && vr_Running())
+        watch_Typing(bTyping != 0);
+    s_bTyping = bTyping != 0;
 #endif
 }
 
@@ -816,6 +820,9 @@ SHORT GetAsyncKeyState(int vk)
         int sc = vk >= 0 && vk < 256 ? s_Cache[vk] : -1;
         const Uint8* keys = SDL_GetKeyboardState(NULL);
         bDown = sc >= 0 && keys[sc];
+#ifndef __ANDROID__
+        bDown = bDown || watch_KeyDown(sc);
+#endif
         break;
     }
     }

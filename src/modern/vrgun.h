@@ -15,12 +15,15 @@ struct VRGun {
     float fScale;               // units of the world to one of the model's
     float fFlash;               // how large effects on it are, times
     // The model's joints, or -1: the left arm, wrist, and the first joints of
-    // the middle, pointing and little finger; the right forearm and wrist
-    int   nLeft[5], nRight[2];
+    // the middle, pointing and little finger; and of the right one
+    int   nLeft[5], nRight[5];
     // The left hand's place: columns along the fingers, from the pointing to
     // the little finger, out of the palm; and the middle of the palm
     float Left[12];
     float fLeft;                // 1: there; 0: where the weapon's animation has it
+    // The right one's, when it has let go of what the left one holds
+    float Right[12];
+    float fRight;               // 1: there; 0: on the weapon
     float fCuff;                // how much of the forearms is seen, 0 to 1
     float fPalm;                // from the wrist to the palm's middle, model units
     unsigned int hHead[8];      // what stays before the eyes: masks

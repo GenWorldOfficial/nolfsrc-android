@@ -353,22 +353,22 @@ namespace
 		s_bLoader = s_p->nStays == 2 && !s_bOld;
 		s_fClose = 0.3f;
 		PlayIts(s_p->eKind == LAID ? 0 : 1);
-		P7Rumble_Hand(0, 0.8f, 50);
-		P7Rumble_Hand(1, 0.5f, 50);
+		P7Rumble_Hand(s_h.nHand, 0.8f, 50);
+		P7Rumble_Hand(1 - s_h.nHand, 0.5f, 50);
 	}
 
 	void Home()							// the slide goes forward
 	{
 		s_bPull = s_bPulls = s_bPulled = s_bSpent = false;
 		PlayIts(2);
-		P7Rumble_Hand(1, 0.7f, 50);
+		P7Rumble_Hand(1 - s_h.nHand, 0.7f, 50);
 	}
 
 	void Shut()							// what opened
 	{
 		s_bOpen = false;
 		PlayIts(2);
-		P7Rumble_Hand(1, 0.8f, 55);
+		P7Rumble_Hand(1 - s_h.nHand, 0.8f, 55);
 	}
 
 	void Add(P8Move* pMoves, int& n, int nMost, int nNode, const Place& p)
@@ -411,7 +411,7 @@ namespace
 					s_bPulls = true;
 					s_vPulls = h.vLeft - vAt;
 					s_fPullFrom = h.vLeft.z + s_fSlide + (s_fSlide > 0.0f ? fFirst : 0.0f);
-					P7Rumble_Hand(0, 0.5f, 30);
+					P7Rumble_Hand(s_h.nHand, 0.5f, 30);
 				}
 			}
 			if (s_bPulls)
@@ -434,8 +434,8 @@ namespace
 				{
 					s_bPulled = true;
 					PlayIts(1);
-					P7Rumble_Hand(0, 0.7f, 40);
-					P7Rumble_Hand(1, 0.3f, 30);
+					P7Rumble_Hand(s_h.nHand, 0.7f, 40);
+					P7Rumble_Hand(1 - s_h.nHand, 0.3f, 30);
 				}
 				Has(vAt + s_vPulls);
 				if (s_bPulled && s_fSlide <= 0.0f && s_fLift < 0.35f)
@@ -507,6 +507,21 @@ void P8Reload_Shot()
 	s_fShot = g_pLTClient->GetTime();
 }
 
+float P8Reload_Near(const LTVector& vHand)
+{
+	float f = 1000.0f;
+	if (!s_p || !s_bGun || s_vtOn.GetFloat(1.0f) == 0.0f)		// (this frame's hand is not placed yet)
+		return f;
+	if (s_p->eKind == MAGAZINE && !s_bOut)
+		f = (vHand - Vec(s_p->vLoad)).Mag();
+	if (s_p->eKind == MAGAZINE && s_bPull)
+	{
+		float g = (vHand - Vec(s_p->vSlide) + LTVector(0.0f, 0.0f, s_fSlide)).Mag();
+		f = g < f ? g : f;
+	}
+	return f * s_h.fUnit;
+}
+
 bool P8Reload_Open() { return s_p && s_p->eKind == OPENS && s_fOpen > 0.02f; }
 
 void P8Reload_Shown(P8Pose* pPose, P8Loader* pLoader)
@@ -540,7 +555,37 @@ void P8Reload_Click()
 {
 	if (s_pWeapon && s_pWeapon->szDryFireSound[0])
 		g_pClientSoundMgr->PlaySoundLocal(s_pWeapon->szDryFireSound, SOUNDPRIORITY_PLAYER_HIGH);
-	P7Rumble_Hand(1, 0.25f, 20);
+	P7Rumble_Hand(1 - s_h.nHand, 0.25f, 20);
+}
+
+namespace
+{
+	void Out(bool bAll, bool bTakes)	// what is in it, into the hand or by itself
+	{
+		CWeaponModel* pModel = Weapon();
+		int nClip = pModel->GetAmmoInClip();
+		// what is in the barrel stays there
+		s_nOld = nClip;
+		s_bOld = false;
+		pModel->P8SetClip(s_p->eKind == MAGAZINE && !bAll && nClip > 0 && !s_bSpent ? 1 : 0);
+		s_bOut = true;
+		s_bPull = s_bPulls = s_bLoader = false;
+		s_bOpen = s_p->eKind == OPENS;
+		s_eRail = SLIPS;
+		s_fRail = s_fSlips = 0.0f;
+		s_fRailed = 1.0f;
+		if (bTakes)
+		{
+			// the left hand is there: it has it
+			s_eRail = TAKEN;
+			s_bInHand = s_bOld = true;
+			s_fFrom = (Vec(s_p->vLoad) - s_h.vLeft).Dot(Vec(s_p->vIn));
+			s_fFrom = s_fFrom > 0.0f ? 0.0f : s_fFrom;
+			P7Rumble_Hand(s_h.nHand, 0.6f, 40);
+		}
+		PlayIts(0);
+		P7Rumble_Hand(1 - s_h.nHand, 0.5f, 35);
+	}
 }
 
 bool P8Reload_Button(bool bAll)
@@ -583,27 +628,7 @@ bool P8Reload_Button(bool bAll)
 	if (!bAll && !bTakes && (nClip >= s_pWeapon->nShotsPerClip || nClip >= All()))
 		return false;
 
-	// what is in the barrel stays there
-	s_nOld = nClip;
-	s_bOld = false;
-	pModel->P8SetClip(s_p->eKind == MAGAZINE && !bAll && nClip > 0 && !s_bSpent ? 1 : 0);
-	s_bOut = true;
-	s_bPull = s_bPulls = s_bLoader = false;
-	s_bOpen = s_p->eKind == OPENS;
-	s_eRail = SLIPS;
-	s_fRail = s_fSlips = 0.0f;
-	s_fRailed = 1.0f;
-	if (bTakes)
-	{
-		// the left hand is there: it has it
-		s_eRail = TAKEN;
-		s_bInHand = s_bOld = true;
-		s_fFrom = (vLoad - s_h.vLeft).Dot(Vec(s_p->vIn));
-		s_fFrom = s_fFrom > 0.0f ? 0.0f : s_fFrom;
-		P7Rumble_Hand(0, 0.6f, 40);
-	}
-	PlayIts(0);
-	P7Rumble_Hand(1, 0.5f, 35);
+	Out(bAll, bTakes);
 	return true;
 }
 
@@ -615,6 +640,10 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 	s_Pose.bOn = s_Loader.bOn = false;
 	s_pWeapon = h.pWeapon;
 	s_bGun = h.bGun;
+	static int s_nHand;
+	if (h.nHand != s_nHand)			// (the other one now: what it holds already it did not just take)
+		s_bSqueezed = h.fGrip > 0.3f;
+	s_nHand = h.nHand;
 	bool bWas = s_bSqueezed;
 	s_bSqueezed = h.bLeft && h.fGrip > (s_bSqueezed ? 0.3f : 0.55f);
 	bool bPressed = s_bSqueezed && !bWas;
@@ -635,6 +664,18 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 	// (a bolt or a spear is gone when it is shot)
 	if (s_p->eKind == LAID)
 		s_bOut = nClip <= 0;
+
+	// The right hand, while the left holds the weapon, just takes the magazine out
+	if (h.nHand == 1 && bPressed && h.bLeft && h.bGun && s_p->eKind == MAGAZINE && !s_bOut && s_eRail == NONE && s_fIn <= 0.0f)
+	{
+		float fTo = (h.vLeft - Vec(s_p->vLoad)).Mag() * h.fUnit;
+		if (fTo < 0.11f && fTo <= P8Reload_Near(h.vLeft) + 0.001f)
+		{
+			Out(false, true);
+			nClip = pModel->GetAmmoInClip();
+			bPressed = false;
+		}
+	}
 
 	// it opens and shuts.  A revolver by a flick; the others over what was put in
 	if (s_p->eKind == OPENS && s_bOpen)
@@ -663,7 +704,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 			s_bOld = s_bLoader = s_Mag.bOn = false;
 			s_eRail = NONE;
 			s_fRailed = 0.0f;
-			P7Rumble_Hand(0, 0.6f, 40);
+			P7Rumble_Hand(s_h.nHand, 0.6f, 40);
 		}
 	}
 
@@ -705,7 +746,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 			if (fOut >= fL || fAside > 0.22f || !bCan)
 			{
 				s_eRail = NONE;
-				P7Rumble_Hand(0, 0.35f, 25);
+				P7Rumble_Hand(s_h.nHand, 0.35f, 25);
 			}
 			// pushed back up again
 			else if (fOut > fL * 0.75f && -ToWorld(vIn).Dot(h.vLeftVel) < -6.0f)
@@ -733,8 +774,8 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 			// (its end finds the well)
 			s_eRail = TAKEN;
 			s_fFrom = 1.0f;
-			P7Rumble_Hand(0, 0.3f, 25);
-			P7Rumble_Hand(1, 0.2f, 20);
+			P7Rumble_Hand(s_h.nHand, 0.3f, 25);
+			P7Rumble_Hand(1 - s_h.nHand, 0.2f, 20);
 		}
 		if (s_bInHand && !s_bSqueezed)
 		{
@@ -869,7 +910,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 					s_bPulls = true;
 					s_bPulled = false;
 					s_fPullFrom = h.vLeft.z + s_fSlide;
-					P7Rumble_Hand(0, 0.5f, 30);
+					P7Rumble_Hand(s_h.nHand, 0.5f, 30);
 				}
 			}
 			if (s_bPulls)
@@ -879,7 +920,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 				if (!s_bPulled && s_fSlide > s_p->fBack * 0.75f)
 				{
 					s_bPulled = true;
-					P7Rumble_Hand(0, 0.5f, 30);
+					P7Rumble_Hand(s_h.nHand, 0.5f, 30);
 				}
 				Has(Vec(s_p->vSlide) - LTVector(0.0f, 0.0f, s_fSlide) + s_vPulls);
 				if (!s_bSqueezed || (s_bPulled && s_fSlide < s_p->fBack * 0.3f))
@@ -906,7 +947,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 	}
 
 	if (s_bAt && !bWasAt)
-		P7Rumble_Hand(0, 0.25f, 20);
+		P7Rumble_Hand(s_h.nHand, 0.25f, 20);
 	return n;
 }
 

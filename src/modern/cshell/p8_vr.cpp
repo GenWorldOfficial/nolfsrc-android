@@ -61,6 +61,7 @@ extern "C" void plat_VRScene(const float* p);
 extern "C" void plat_VRFade(float f);
 extern "C" void plat_VRLock(int b);
 extern "C" int  plat_VRHands(void* p);
+extern "C" void plat_VRWatch(int bOn, float fSize);
 extern "C" void plat_VRGun(const void* p, int bLeftGrip);
 
 namespace
@@ -146,7 +147,7 @@ namespace
 	// revolver (on the others she shoots with one)
 	const LTVector c_vOnGun(0.097f, -0.017f, -0.123f), c_vOnGunThumb(-0.838f, 0.141f, 0.528f), c_vOnGunFingers(0.428f, -0.428f, 0.795f);
 
-	VarTrack	s_vtSize, s_vtPitch, s_vtYaw, s_vtX, s_vtY, s_vtZ, s_vtDot, s_vtTwoHands, s_vtCuff, s_vtFlash;
+	VarTrack	s_vtSize, s_vtPitch, s_vtYaw, s_vtX, s_vtY, s_vtZ, s_vtDot, s_vtTwoHands, s_vtLeftHolds, s_vtWatch, s_vtWatchSize, s_vtCuff, s_vtFlash;
 	VarTrack	s_vtSteady, s_vtRecoil, s_vtDrop, s_vtToggle;
 	VarTrack	s_vtScope, s_vtScopeBase, s_vtScopeMost, s_vtScopeSize, s_vtScopeReal;
 
@@ -181,6 +182,15 @@ namespace
 	bool		s_bEmpty;			// it was let go of
 	float		s_fLastHeld;
 
+	// M-P8-09: the left hand holds a long weapon by itself.  How it lies in that
+	// hand is kept while both have it: the handle, forward and up in its axes
+	bool		s_bLeftHas;
+	LTVector	s_vLiesAt, s_vLiesF, s_vLiesU;
+	bool		s_bLies;			// known
+	float		s_fTakes;			// 1 to 0: the right hand has it back, and it goes there
+	float		s_aGunAt[3];		// the handle, in the room
+	VRHands		s_hNow;
+
 	// M-P8-07: the weapons on her body
 	float		s_fHeadYaw, s_fTorso;	// how head and trunk are turned, in the room
 	int			s_nPlace, s_nWasPlace;	// at which of them the hand is
@@ -196,7 +206,7 @@ namespace
 	bool		s_bZoomSound;
 
 	// How it pointed, in the room, without the hand's trembling
-	LTVector	s_vSteadyF, s_vSteadyU, s_vSteadyWas;
+	LTVector	s_vSteadyF, s_vSteadyU, s_vSteadyR, s_vSteadyWas;
 	bool		s_bSteady;
 	float		s_aWas[3];			// the hand, and how it moves: units a second
 	LTVector	s_vHandVel, s_vHandTurn;
@@ -205,7 +215,7 @@ namespace
 	// How the left hand is drawn when it is not just where it is: on a pistol,
 	// or on what it slides in and out.  From one to the other it moves
 	enum Drawn { AS_IS, ON_GUN, ON_RAILS };
-	int			s_nDrawn;
+	int			s_nDrawn, s_nDrawnHand;
 	float		s_fDrawn;			// 1 to 0: on its way
 	P8Pose		s_Drawn, s_DrawnWas;
 	float		s_aLeftWas[3];		// the other hand
@@ -272,6 +282,8 @@ namespace
 	const char* const c_RArm[]   = { "forearmR", "armR", "forearmR_1", "forearm_1", 0 };
 	const char* const c_RWrist[] = { "wristR", "wristR_1", 0 };
 	const char* const c_RMid[]   = { "middleR1", "middleR1_1", "middle5", 0 };
+	const char* const c_RPoint[] = { "pointerR1", "pointerR11", "pointer5", 0 };
+	const char* const c_RPinky[] = { "pinkyR1", "pinky5", 0 };
 	int			s_nRMid;
 
 	// From the wrist through the first knuckle to the middle of the palm
@@ -394,22 +406,72 @@ namespace
 		f = f > fMost ? fMost : f < -fMost ? -fMost : f;
 		s_fTorso += f * (1.0f - (float)exp(-0.8f * fTime));
 	}
+	// A hand as it is held, for the renderer: columns along the fingers, from
+	// the pointing to the little one, and its middle, in the world
+	void Columns(const P8Pose& p, float* pOut)
+	{
+		const LTVector &x = s_vR1, &y = s_vU1, &z = s_vF1;
+		LTVector vFing = x * p.vFingers.x + y * p.vFingers.y + z * p.vFingers.z;
+		LTVector vDown = x * -p.vThumb.x - y * p.vThumb.y - z * p.vThumb.z;
+		LTVector vPalm = s_vAt + (x * p.vAt.x + y * p.vAt.y + z * p.vAt.z) * s_fScale;
+		const LTVector* aCol[4] = { &vFing, &vDown, LTNULL, &vPalm };
+		for (int c = 0; c < 4; c++)
+			if (aCol[c])
+			{
+				pOut[c] = aCol[c]->x;
+				pOut[4 + c] = aCol[c]->y;
+				pOut[8 + c] = aCol[c]->z;
+			}
+	}
 	bool Places(WEAPON* pWeapon, bool bPressed, bool bLets);
+
+	void LetGo(WEAPON* pWeapon, const LTVector& vHand)
+	{
+		LTVector vVel;
+		s_bEmpty = true;
+		g_pLTClient->Physics()->GetVelocity(g_pGameClientShell->GetMoveMgr()->GetObject(), &vVel);
+		P8Drop_Start(pWeapon, s_vAt, s_vR, s_vU, s_vF, vHand * 1.2f + vVel, s_vHandTurn, s_fReach);
+		Buzz(1, 0.25f, 25);
+	}
 
 	// The grip holds it, and lets go of it
 	void Grip(WEAPON* pWeapon, float fGrip, bool bAnew)
 	{
 		bool bWas = s_bSqueezed;
-		s_bSqueezed = fGrip > (s_bSqueezed && !bAnew ? 0.25f : 0.6f);
-		if (bAnew)
+		s_bSqueezed = fGrip > (s_bSqueezed && (!bAnew || s_bLeftHas) ? 0.25f : 0.6f);
+		// (a hitch, as when the game is saved, takes nothing out of the left hand)
+		if (bAnew && !(s_bLeftHas && s_hNow.h[0].bKnown && s_hNow.h[0].fGrip > 0.3f))
 		{
 			// drawn, or there again after a menu: it is in the hand, held or not
 			P8Drop_End();
-			s_bEmpty = false;
+			s_bEmpty = s_bLeftHas = s_bLies = false;
+			s_fTakes = 0.0f;
 			s_bDrawn = !s_bSqueezed;
 			return;
 		}
 		bool bPressed = s_bSqueezed && !bWas, bToggle = Var(s_vtToggle, 0.0f) != 0.0f;
+		if (s_bLeftHas)
+		{
+			if (s_hNow.h[0].bKnown && s_hNow.h[0].fGrip < 0.3f)
+			{
+				s_bLeftHas = s_bGrip = false;
+				LetGo(pWeapon, s_vLeftVel);
+			}
+			else if (bPressed)
+			{
+				// its handle again, if nothing else there is nearer
+				const float* p = s_hNow.h[1].Pos;
+				LTVector d(p[0] - s_aGunAt[0], p[1] - s_aGunAt[1], p[2] - s_aGunAt[2]);
+				LTVector v(d.Dot(s_vSteadyR), d.Dot(s_vSteadyU), d.Dot(s_vSteadyF));
+				if (d.Mag() < 0.14f && d.Mag() <= P8Reload_Near(v * (Var(s_vtScale, 59.0f) / s_fScale)))
+				{
+					s_bLeftHas = s_bDrawn = false;
+					s_fTakes = 1.0f;
+					Buzz(1, 0.6f, 40);
+				}
+			}
+			return;
+		}
 		if (!s_bSqueezed)
 			s_bFromPlace = false;
 		if (Places(pWeapon, bPressed, s_pGun && !s_bEmpty && (bToggle ? bPressed : bWas && !s_bSqueezed)))
@@ -436,12 +498,16 @@ namespace
 			s_bDrawn = false;
 		if (!s_bEmpty && (bToggle ? bPressed : !s_bSqueezed && !s_bDrawn))
 		{
-			s_bEmpty = true;
+			if (s_bGrip && s_bLies && s_hNow.h[0].bKnown && Var(s_vtLeftHolds, 1.0f) != 0.0f)
+			{
+				s_bLeftHas = true;			// the other one has it
+				s_fTakes = 0.0f;
+				Buzz(1, 0.25f, 25);
+				Buzz(0, 0.4f, 30);
+				return;
+			}
 			s_bGrip = false;
-			LTVector vVel;
-			g_pLTClient->Physics()->GetVelocity(g_pGameClientShell->GetMoveMgr()->GetObject(), &vVel);
-			P8Drop_Start(pWeapon, s_vAt, s_vR, s_vU, s_vF, s_vHandVel * 1.2f + vVel, s_vHandTurn, s_fReach);
-			Buzz(1, 0.25f, 25);
+			LetGo(pWeapon, s_vHandVel);
 		}
 	}
 }
@@ -533,6 +599,7 @@ void P8VR_Mounted(HOBJECT hSilencer, HOBJECT hLaser, HOBJECT hScope)
 
 bool P8VR_Hands() { return s_bHeld && HandsOn(); }
 
+bool P8VR_LeftHas() { return s_bLeftHas && P8VR_Hands(); }
 bool P8VR_Empty() { return s_bEmpty && P8VR_Hands(); }
 
 LTVector P8VR_ToWorld(const LTVector& v)
@@ -549,6 +616,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	if (!hObj || !pWeapon || !HandsOn() || !plat_VRHands(&h) || !h.h[1].bKnown)
 		return false;
 
+	s_hNow = h;
 	s_fTrigger = h.h[0].bKnown ? h.h[0].fTrigger : 0.0f;
 	const char* pModel = pWeapon->szPVModel;
 	LTVector vObj;
@@ -560,7 +628,8 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	if (_stricmp(s_szModel, pModel) != 0)
 	{
 		strncpy(s_szModel, pModel, sizeof(s_szModel) - 1);
-		s_bRest = s_bGrip = false;
+		s_bRest = s_bGrip = s_bLeftHas = s_bLies = false;
+		s_Gun.fRight = 0.0f;
 		s_fIdle = s_fKick = 0.0f;
 		s_Gun.fLeft = 1.0f;
 		bAnew = true;
@@ -591,7 +660,9 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_Gun.nLeft[4] = Node(hObj, c_LPinky);
 	s_Gun.nRight[0] = Node(hObj, c_RArm);
 	s_Gun.nRight[1] = Node(hObj, c_RWrist);
-	s_nRMid = Node(hObj, c_RMid);
+	s_nRMid = s_Gun.nRight[2] = Node(hObj, c_RMid);
+	s_Gun.nRight[3] = Node(hObj, c_RPoint);
+	s_Gun.nRight[4] = Node(hObj, c_RPinky);
 
 	// How it is held: a weapon by its handle, whatever the animation does with
 	// it.  Of the rest how the hand is at rest is learnt once; a gadget stays
@@ -693,8 +764,32 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_aRawWas[2] = vF;
 
 	Torso(fTime);
-	s_nPlace = P8Holster_At(ToTorso(LTVector(h.h[1].Pos[0] - s_aHead[0], h.h[1].Pos[1] - s_aHead[1], h.h[1].Pos[2] - s_aHead[2])), s_fEyes);
+	s_nPlace = s_bLeftHas ? P8H_NONE : P8Holster_At(ToTorso(LTVector(h.h[1].Pos[0] - s_aHead[0], h.h[1].Pos[1] - s_aHead[1], h.h[1].Pos[2] - s_aHead[2])), s_fEyes);
 	Grip(pWeapon, h.h[1].fGrip, bAnew);
+
+	// Where the weapon is: in the right hand, or as it lies in the left one
+	LTVector vRight(0.0f, 0.0f, 0.0f);
+	RoomPos(h.h[1].Pos, vRight);
+	if (!s_bLeftHas)
+		memcpy(s_aGunAt, h.h[1].Pos, sizeof(s_aGunAt));
+	if ((s_bLeftHas || s_fTakes > 0.0f) && h.h[0].bKnown)
+	{
+		LTVector a[3] = { Column(h.h[0].Grip, 0), Column(h.h[0].Grip, 1), Column(h.h[0].Grip, 2) };
+		LTVector vHas = a[0] * s_vLiesAt.x + a[1] * s_vLiesAt.y + a[2] * s_vLiesAt.z;
+		LTVector vHasF = a[0] * s_vLiesF.x + a[1] * s_vLiesF.y + a[2] * s_vLiesF.z;
+		LTVector vHasU = a[0] * s_vLiesU.x + a[1] * s_vLiesU.y + a[2] * s_vLiesU.z;
+		float f = s_bLeftHas ? 1.0f : s_fTakes * s_fTakes * (3.0f - 2.0f * s_fTakes);
+		for (int i = 0; i < 3; i++)
+			s_aGunAt[i] += (h.h[0].Pos[i] + (i == 0 ? vHas.x : i == 1 ? vHas.y : vHas.z) - s_aGunAt[i]) * f;
+		vF += (vHasF - vF) * f;
+		vF.Norm();
+		vU += (vHasU - vU) * f;
+		vU -= vF * vU.Dot(vF);
+		vU.Norm();
+		vR = Across(vU, vF);
+		s_fTakes = s_fTakes > fTime * 6.0f ? s_fTakes - fTime * 6.0f : 0.0f;
+	}
+	RoomPos(s_aGunAt, s_vAt);
 
 	// The other hand: anywhere along the fore-end of a long weapon, or where
 	// she holds it herself; or under the first on a pistol
@@ -710,7 +805,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	if (bLeft)
 	{
 		RoomPos(h.h[0].Pos, vLeft);
-		vHands.Init(h.h[0].Pos[0] - h.h[1].Pos[0], h.h[0].Pos[1] - h.h[1].Pos[1], h.h[0].Pos[2] - h.h[1].Pos[2]);
+		vHands.Init(h.h[0].Pos[0] - s_aGunAt[0], h.h[0].Pos[1] - s_aGunAt[1], h.h[0].Pos[2] - s_aGunAt[2]);
 	}
 	if (bLeft && s_pGun && !s_bEmpty && s_bRest && Var(s_vtTwoHands, 1.0f) != 0.0f)
 	{
@@ -735,7 +830,9 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		else
 			s_bHers = false;
 
-		if (h.h[0].fGrip < 0.3f || vHands.Mag() > (bLong ? 1.4f : 0.3f))
+		if (s_bLeftHas)
+			s_bGrip = s_bNear = true;
+		else if (h.h[0].fGrip < 0.3f || vHands.Mag() > (bLong ? 1.4f : 0.3f))
 			s_bGrip = false;
 		else if (P8Reload_Busy() || P8Fist_Holds(0))	// (it reloads, or has a body)
 			s_bGrip = s_bNear = false;
@@ -746,7 +843,13 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 			s_vGripDir.Norm();
 		}
 		// (hands that lie together do not say where to)
-		if (s_bGrip && bLong && vHands.Mag() > 0.06f)
+		if (s_fTakes > 0.0f)
+		{
+			// (the right hand has only just taken it back: from now on as they are now)
+			s_vGripDir.Init(vHands.Dot(vR), vHands.Dot(vU), vHands.Dot(vF));
+			s_vGripDir.Norm();
+		}
+		else if (s_bGrip && bLong && !s_bLeftHas && vHands.Mag() > 0.06f)
 		{
 			LTVector a[3] = { vR, vU, vF };
 			LTVector vWas = vR * s_vGripDir.x + vU * s_vGripDir.y + vF * s_vGripDir.z, vIs = vHands;
@@ -761,13 +864,26 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 			Buzz(0, 0.2f, 15);
 	}
 	else
-		s_bGrip = false;
+		s_bGrip = s_bLeftHas;
 	if (s_bGrip != bWasGrip)
 		s_vSteadyWas = vF;
 	s_bLeftWas = bLeft && h.h[0].fGrip > (s_bLeftWas ? 0.3f : 0.55f);
 
 	Steady(vF, vU, fTime, s_bGrip);
 	vR = Across(vU, vF);
+	s_vSteadyR = vR;
+	// (how it lies in the left hand, should the right one let go)
+	if (!s_bLeftHas && s_fTakes <= 0.0f)
+	{
+		s_bLies = s_bGrip && bLong && bLeft;
+		if (s_bLies)
+		{
+			LTVector a[3] = { Column(h.h[0].Grip, 0), Column(h.h[0].Grip, 1), Column(h.h[0].Grip, 2) }, d = vHands * -1.0f;
+			s_vLiesAt.Init(d.Dot(a[0]), d.Dot(a[1]), d.Dot(a[2]));
+			s_vLiesF.Init(vF.Dot(a[0]), vF.Dot(a[1]), vF.Dot(a[2]));
+			s_vLiesU.Init(vU.Dot(a[0]), vU.Dot(a[1]), vU.Dot(a[2]));
+		}
+	}
 	s_vR = FromBody(vR);
 	s_vU = FromBody(vU);
 	s_vF = FromBody(vF);
@@ -781,30 +897,40 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	g_pLTClient->Physics()->GetVelocity(g_pGameClientShell->GetMoveMgr()->GetObject(), &vBody);
 	r.pWeapon = pWeapon;
 	r.bGun = s_pGun && !s_bEmpty;
-	r.bLeft = bLeft;
+	const int nWorks = s_bLeftHas ? 1 : 0;		// which hand is free to do something to it
+	r.nHand = nWorks;
+	r.bLeft = h.h[nWorks].bKnown != 0;
 	r.fUnit = s_fScale / Var(s_vtScale, 59.0f);
-	if (bLeft)
+	// (a hand's place and axes, held)
+	P8Pose aHand[2];
+	for (int i = 0; i < 2; i++)
 	{
-		LTVector vFrom = vHands - (vR * Var(s_vtX, 0.0f) + vU * Var(s_vtY, 0.0f) + vF * Var(s_vtZ, 0.0f)) * 0.01f;
-		LTVector vThumb = Column(h.h[0].Grip, 2), vFingers = Column(h.h[0].Grip, 1) * -1.0f;
-		r.vLeft = LTVector(vFrom.Dot(vR), vFrom.Dot(vU), vFrom.Dot(vF)) * (1.0f / r.fUnit);
-		r.aLeft[0].Init(vThumb.Dot(vR), vThumb.Dot(vU), vThumb.Dot(vF));
-		r.aLeft[1].Init(vFingers.Dot(vR), vFingers.Dot(vU), vFingers.Dot(vF));
-		r.aLeft[2] = Across(r.aLeft[0], r.aLeft[1]);
+		LTVector vFrom(h.h[i].Pos[0] - s_aGunAt[0], h.h[i].Pos[1] - s_aGunAt[1], h.h[i].Pos[2] - s_aGunAt[2]);
+		vFrom -= (vR * Var(s_vtX, 0.0f) + vU * Var(s_vtY, 0.0f) + vF * Var(s_vtZ, 0.0f)) * 0.01f;
+		LTVector vThumb = Column(h.h[i].Grip, 2), vFingers = Column(h.h[i].Grip, 1) * -1.0f;
+		aHand[i].bOn = h.h[i].bKnown != 0;
+		aHand[i].vAt = LTVector(vFrom.Dot(vR), vFrom.Dot(vU), vFrom.Dot(vF)) * (1.0f / r.fUnit);
+		aHand[i].vThumb.Init(vThumb.Dot(vR), vThumb.Dot(vU), vThumb.Dot(vF));
+		aHand[i].vFingers.Init(vFingers.Dot(vR), vFingers.Dot(vU), vFingers.Dot(vF));
 	}
-	float dx = h.h[0].Pos[0] - s_aHead[0], dz = h.h[0].Pos[2] - s_aHead[2];
+	r.vLeft = aHand[nWorks].vAt;
+	r.aLeft[0] = aHand[nWorks].vThumb;
+	r.aLeft[1] = aHand[nWorks].vFingers;
+	r.aLeft[2] = Across(r.aLeft[0], r.aLeft[1]);
+	const float* pWorks = h.h[nWorks].Pos;
+	float dx = pWorks[0] - s_aHead[0], dz = pWorks[2] - s_aHead[2];
 	r.vUp.Init(vR.y, vU.y, vF.y);
-	r.fDown = s_aHead[1] - h.h[0].Pos[1];
+	r.fDown = s_aHead[1] - pWorks[1];
 	r.fAway = (float)sqrt(dx * dx + dz * dz);
-	r.fGrip = h.h[0].fGrip;
+	r.fGrip = h.h[nWorks].fGrip;
 	r.fTime = fTime;
-	r.bBoth = s_bGrip || (bWasGrip && !bLong);
+	r.bBoth = !s_bLeftHas && (s_bGrip || (bWasGrip && !bLong));
 	r.vGun = s_vAt;
 	r.aGun[0] = s_vR;
 	r.aGun[1] = s_vU;
 	r.aGun[2] = s_vF;
 	r.fWorld = s_fScale;
-	r.vLeftVel = s_vLeftVel + vBody;
+	r.vLeftVel = (nWorks ? s_vHandVel : s_vLeftVel) + vBody;
 	r.fFlick = fFlick;
 	s_Gun.nMoves = P8Reload_Update(r, aMoves, 3);
 	for (int m = 0; m < s_Gun.nMoves; m++)
@@ -837,10 +963,10 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	aFists[0].vVel = s_vLeftVel;
 	aFists[0].fGrip = h.h[0].fGrip;
 	aFists[1].bKnown = true;
-	aFists[1].bStrikes = true;
+	aFists[1].bStrikes = !s_bLeftHas || !P8Reload_Busy();
 	aFists[1].bTakes = bMelee && !s_bFromPlace && s_nWant < 0;	// (one that let go of its weapon: Grip)
-	aFists[1].bGun = s_pGun && !s_bEmpty;
-	aFists[1].vAt = s_vAt;
+	aFists[1].bGun = s_pGun && !s_bEmpty && !s_bLeftHas;
+	aFists[1].vAt = vRight;
 	aFists[1].vVel = s_vHandVel;
 	aFists[1].vTurn = s_vHandTurn;
 	aFists[1].vFront = s_vAt + (s_vR * vBarrel.x + s_vU * vBarrel.y + s_vF * vBarrel.z) * s_fScale;
@@ -876,8 +1002,10 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	P8Pose   aPose;
 	P8Loader aLoader;
 	P8Reload_Shown(&aPose, &aLoader);
+	const int nWas = s_nDrawnHand;
+	s_nDrawnHand = nWorks;
 	int nDrawn = aPose.bOn ? ON_RAILS : AS_IS;
-	if (nDrawn == AS_IS && s_bGrip && !bLong && !s_bHers)
+	if (nDrawn == AS_IS && s_bGrip && !bLong && !s_bHers && !nWorks)
 	{
 		nDrawn = ON_GUN;
 		aPose.vAt = c_vOnGun;
@@ -889,6 +1017,11 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		aPose.vAt = r.vLeft;
 		aPose.vThumb = r.aLeft[0];
 		aPose.vFingers = r.aLeft[1];
+	}
+	if (nWas != nWorks)
+	{
+		s_nDrawn = nDrawn;
+		s_fDrawn = 0.0f;
 	}
 	if (nDrawn != s_nDrawn)
 	{
@@ -905,22 +1038,13 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		aPose.vFingers += (s_DrawnWas.vFingers - aPose.vFingers) * f;
 	}
 	s_Drawn = aPose;
-	if (nDrawn != AS_IS || s_fDrawn > 0.0f)
-	{
-		const LTVector &x = s_vR1, &y = s_vU1, &z = s_vF1;
-		LTVector vFing = x * aPose.vFingers.x + y * aPose.vFingers.y + z * aPose.vFingers.z;
-		LTVector vDown = x * -aPose.vThumb.x - y * aPose.vThumb.y - z * aPose.vThumb.z;
-		LTVector vPalm = s_vAt + (x * aPose.vAt.x + y * aPose.vAt.y + z * aPose.vAt.z) * s_fScale;
-		const LTVector* aCol[4] = { &vFing, &vDown, LTNULL, &vPalm };
-		for (int c = 0; c < 4; c++)
-			if (aCol[c])
-			{
-				aLeft[c] = aCol[c]->x;
-				aLeft[4 + c] = aCol[c]->y;
-				aLeft[8 + c] = aCol[c]->z;
-			}
-	}
+	if (!nWorks && (nDrawn != AS_IS || s_fDrawn > 0.0f))
+		Columns(aPose, aLeft);
 	memcpy(s_Gun.Left, aLeft, sizeof(aLeft));
+	if (h.h[1].bKnown)
+		Columns(nWorks ? aPose : aHand[1], s_Gun.Right);
+	float fOff = s_bLeftHas ? 1.0f : 0.0f;
+	s_Gun.fRight += fOff > s_Gun.fRight ? (float)__min(fStep, fOff - s_Gun.fRight) : -(float)__min(fStep, s_Gun.fRight - fOff);
 	s_Gun.bLoader = aLoader.bOn;
 	if (aLoader.bOn)
 	{
@@ -985,7 +1109,7 @@ void P8VR_Reset()
 		P8Holster_Hide(i);
 	s_nWant = -1;
 	s_bFromPlace = false;
-	s_bEmpty = s_bGrip = s_bSteady = false;
+	s_bEmpty = s_bGrip = s_bLeftHas = s_bLies = s_bSteady = false;
 	s_szModel[0] = '\0';
 	P8Fist_Reset();
 	s_fLastHeld = -10.0f;
@@ -1258,6 +1382,9 @@ void P8VR_Init()
 	s_vtZ.Init(g_pLTClient, "VRGunForward", LTNULL, 0.0f);
 	s_vtDot.Init(g_pLTClient, "VRAimDot", LTNULL, 0.0f);
 	s_vtTwoHands.Init(g_pLTClient, "VRTwoHands", LTNULL, 1.0f);
+	s_vtLeftHolds.Init(g_pLTClient, "VRLeftHolds", LTNULL, 1.0f);
+	s_vtWatch.Init(g_pLTClient, "VRWatch", LTNULL, 1.0f);
+	s_vtWatchSize.Init(g_pLTClient, "VRWatchSize", LTNULL, 34.0f);
 	P8Reload_Init();
 	P8Fist_Init();
 	P8Holster_Init();
@@ -1410,6 +1537,7 @@ void P8VR_BeginScene(HLOCALOBJ hCamera)
 	// a scope's picture, which the head aims, goes with the head
 	plat_VRLock(bZoomed && OwnEyes());
 
+	plat_VRWatch(Var(s_vtWatch, 1.0f) != 0.0f, Var(s_vtWatchSize, 34.0f) * 0.01f);		// M-P8-10
 	s_bView = P8VR_On() && s_bHead && s_bBody && !bZoomed && OwnEyes();
 	SendGun();			// M-P8-02
 	if (!s_bView)

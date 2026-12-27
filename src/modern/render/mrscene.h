@@ -139,6 +139,9 @@ float mr_HandSize(void);
 #ifdef NOLF_NATIVE
 #include "../vrgun.h"
 extern VRGun g_VRGun;
+extern float g_LeftWrist[12];           // M-P8-10: in the world: its joint, along the fingers, to the little one, out of the palm
+extern bool  g_bLeftWrist;
+void mr_DrawPanel(void);
 #endif
 void mr_SetBaseTexture(MRTexture* pTex);
 void mr_ForgetBindings(void);
