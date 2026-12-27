@@ -21,6 +21,12 @@ Since the first public release:
 - **Punches, and bodies to take hold of** in a headset: a fist or a gun that is swung at
   somebody hits him as hard as it was swung, and a free hand's grip takes hold of a body, to
   drag, lift and throw it. `VRPunch`, `VRPunchSpeed`, `VRGrab`. (M-P8-04)
+- **Bodies that fell from balconies** could freeze in the fall and slide along the ground. They
+  land, lie still, and can be shot and moved like the others. (M-P5-26)
+- **Walking on glass** in third person: her legs stopped as if she were falling. (M-P5-34)
+- **Guns you wear** in a headset: a rifle over the right shoulder, a pistol at the right hip. The
+  right grip draws them and puts them away. Pulling the right stick down crouches, pressing it
+  kicks, and Y shows the objectives. `VRHolsters`, `VRHolsterReach`. (M-P8-07)
 - **Taking hold of the living** in a headset: the grip of a free hand takes an enemy by the wrist
   or by his gun, and a sharp pull brings him down. One who does not know you are there falls when
   you pull his leg away. He cannot shoot while you hold him, and tears himself loose after a few
@@ -29,7 +35,7 @@ Since the first public release:
   in Options > Controls > Controller. With a controller only A skips the intro movies. (M-P8-01)
 - **Reloading by hand** in a headset: the reload button drops the magazine, the left hand
   takes a new one at the waist and puts it in, and an empty gun wants its slide pulled.
-  Every gun has its own way. B reloads, Y kicks, and pressing the right stick crouches. `VRManualReload 0` leaves it to the button. (M-P8-03)
+  Every gun has its own way. B reloads. `VRManualReload 0` leaves it to the button. (M-P8-03)
 - **Bots in multiplayer**, the first of them: up to 15 in a game you host. They
   walk about, look for weapons, shoot whom they see, reload, die and come back,
   and count on the score list. Host > Bots sets them up, and Escape > Bots during

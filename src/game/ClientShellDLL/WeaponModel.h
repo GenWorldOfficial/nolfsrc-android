@@ -50,6 +50,9 @@ class CWeaponModel
 		void	SetupModel();
 
 		void	ToggleHolster(LTBOOL bPlayDeselect=LTTRUE);
+#ifdef NOLF_NATIVE
+		int		P8Melee() { return MeleeWeapon(); }		// M-P8-07
+#endif
 		void	SetHolster(uint8 nWeaponId);
 		uint8	GetHolster() { return m_nHolsterWeaponId; }
 

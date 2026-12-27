@@ -87,6 +87,11 @@ be taken by whatever you get hold of, dragged, lifted (better with two hands) an
 cannot shoot while you hold him, but after about three seconds he tears himself loose. If he has not
 noticed you, sneak up behind him, crouch, and pull his leg away.
 
+**You wear your guns:** a rifle over your right shoulder and a pistol at your right hip. Reach
+there with an empty hand and squeeze the grip to draw; let go of a gun there to put it away. At
+first the shoulder has the gun of key 0 (or the nearest rifle you carry) and the hip your first
+pistol. After that each keeps the gun you last put there. Anywhere else a gun you let go of falls.
+
 **You reload by hand:**
 
 1. Press **B**: the magazine drops out. (The revolver, the grenade launcher and the
@@ -109,25 +114,26 @@ a magazine you drop are not lost. The lasers need no reloading.
 | Fire, zoom | right trigger, left trigger |
 | Jump, use | A, X |
 | Reload | B |
-| Kick | Y |
-| Crouch, and up again | press the right stick; twice quickly to lie down |
+| Kick | press the right stick |
+| Crouch, and up again | pull the right stick down; twice quickly to lie down |
 | Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
 | Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
 | Hold the gun with both hands | left grip, with the left hand at the front of the gun (you feel a tick there) |
-| Other ammunition, holster | right stick up, down |
+| Draw a gun, put it away | squeeze the right grip over your right shoulder or at your right hip; let go there |
+| Other ammunition | right stick up |
 | Punch | swing a fist at him; with a gun in it, hit him with that |
 | Pull an enemy down | squeeze the grip of a free hand on his wrist or gun, or on his leg if he has not noticed you, and pull |
 | Take hold of a body, and throw it | squeeze the grip of a free hand on it, and let go in a swing |
 | Bullet time | press the left stick |
-| Objectives | left thumb on the thumb rest, and press the right stick |
+| Objectives | hold Y |
 | Menu | the menu button |
 | In menus | point and pull the trigger; B goes back |
 | Skip an intro movie | A |
 
 Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
 its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
-and holding the gun were played on a Quest 3; reloading by hand, punches and taking hold of
-bodies and enemies have been tested with a simulated headset only so far.
+and holding the gun were played on a Quest 3; reloading by hand, punches, taking hold of
+bodies and enemies, and the guns you wear have been tested with a simulated headset only so far.
 
 **Options > Controls > Controller** has **Smooth turning** (No: 45 degrees at each push) and
 **Turning speed**, **Grip toggles** (squeeze once to drop, once to take),

@@ -163,6 +163,15 @@ extern "C" int plat_RagdollTake(const float* pPos, float* pPush, char* pNode, in
     return pBest->nDoll;
 }
 
+// One that no client has taken yet: he has fallen from where he died.
+extern "C" void plat_RagdollHere(int nDoll, const float* pPos)
+{
+    std::lock_guard<std::mutex> lock(s_DollLock);
+    RagdollNote& d = s_aDolls[(unsigned)nDoll % 1024];
+    if (nDoll && d.nDoll == nDoll && !d.nState)
+        memcpy(d.aPos, pPos, sizeof(d.aPos));
+}
+
 extern "C" void plat_RagdollMoved(int nDoll, const float* pPos, int bDone)
 {
     std::lock_guard<std::mutex> lock(s_DollLock);

@@ -30,6 +30,7 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#include "cshell/p8_vr.h"
 #include "cshell/p5_stance.h"
 
 #ifdef NOLF_NATIVE
@@ -57,6 +58,7 @@ namespace
 	const float c_fSlides   = 0.85f;		// seconds
 	const float c_fSkids    = 0.35f;		// ..on her belly after a dive
 	const DWORD c_dwTwice   = 320;			// milliseconds between two presses that are one
+	const DWORD c_dwTwicePulled = 520;		// ..and in a headset, where it is a stick
 	const float c_fAtARun   = 190.0f;		// units a second
 
 	VarTrack s_vtOn, s_vtSlide, s_vtDive, s_vtCrawl;
@@ -219,7 +221,7 @@ namespace
 
 		if (Var(s_vtDive, 1.0f) == 0.0f || !Running(&s_vWay, &s_fFast, false))
 			return false;
-		bool bGround = pMove->CanDoFootstep() != LTFALSE;
+		bool bGround = pMove->P5HasGround() != LTFALSE;
 		Be(P5ST_DIVE);
 		s_fHead = (float)atan2(s_vWay.x, s_vWay.z);
 		s_bLanded = false;
@@ -233,7 +235,7 @@ namespace
 
 	bool Slide()
 	{
-		if (Var(s_vtSlide, 1.0f) == 0.0f || !Mover()->CanDoFootstep() || !Running(&s_vWay, &s_fFast, true))
+		if (Var(s_vtSlide, 1.0f) == 0.0f || !Mover()->P5HasGround() || !Running(&s_vWay, &s_fFast, true))
 			return false;
 		Be(P5ST_SLIDE);
 		s_fHead = (float)atan2(-s_vWay.x, -s_vWay.z);		// (feet first)
@@ -247,7 +249,7 @@ namespace
 	void Press()			// Duck, however it is set to work
 	{
 		DWORD dwNow = GetTickCount();
-		bool  bTwice = s_bPressed && dwNow - s_dwPressed < c_dwTwice;
+		bool  bTwice = s_bPressed && dwNow - s_dwPressed < (P8VR_On() ? c_dwTwicePulled : c_dwTwice);
 
 		s_dwPressed = dwNow;
 		s_bPressed = !bTwice;
@@ -270,10 +272,10 @@ namespace
 			default:
 				if (bTwice)
 				{
-					if (Mover()->CanDoFootstep())
+					if (Mover()->P5HasGround())
 						Lie();
 				}
-				else if (!Mover()->CanDoFootstep())
+				else if (!Mover()->P5HasGround())
 					Dive();
 				else
 					Slide();
@@ -348,7 +350,7 @@ bool P5Stance_Command(int nCommand, bool bOn)
 		}
 		else if (s_eIs == P5ST_SLIDE)
 			s_bThenProne = true;
-		else if (s_eIs == P5ST_NONE && !Dive() && Mover()->CanDoFootstep())
+		else if (s_eIs == P5ST_NONE && !Dive() && Mover()->P5HasGround())
 			Lie();
 		return true;
 	}

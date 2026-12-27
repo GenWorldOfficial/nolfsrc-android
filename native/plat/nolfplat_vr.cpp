@@ -412,7 +412,7 @@ static void ReadHands()
 }
 
 static bool s_bChoose;                      // the right stick is for the weapons
-static bool s_bKick;                        // Y was pressed (plat_VRKick)
+static bool s_bKick;                        // the right stick was (plat_VRKick)
 static int  s_nChosen;                      // the one before (-1), the next (1), until it is let go
 
 // The pad's buttons, for what the player has them bound to (XInput's bits).
@@ -425,14 +425,14 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
     if (!vr_Running() || !s_In.bThere)
         return false;
     unsigned n = 0;
-    // B, Y and the right stick pressed, as menus know them and as play does: one
+    // B, Y, the right stick pressed and pulled down, as menus know them and as play does: one
     // that is held from the one into the other does nothing there until let go
-    static bool s_bStale[3], s_bWasKick, s_bWasClick, s_bWasInPlay, s_bLists;
-    bool bThree[3] = { s_In.bUpper[1], s_In.bUpper[0], s_In.bClick[1] };
-    for (int i = 0; i < 3; i++)
+    static bool s_bStale[4], s_bWasClick, s_bWasInPlay;
+    bool bHeld[4] = { s_In.bUpper[1], s_In.y[1] < -0.85f, s_In.bClick[1], s_In.bUpper[0] };
+    for (int i = 0; i < 4; i++)
     {
-        s_bStale[i] = bThree[i] && (s_bStale[i] || bInPlay != s_bWasInPlay);
-        bThree[i] = bThree[i] && !s_bStale[i];
+        s_bStale[i] = bHeld[i] && (s_bStale[i] || bInPlay != s_bWasInPlay);
+        bHeld[i] = bHeld[i] && !s_bStale[i];
     }
     s_bWasInPlay = bInPlay;
     n |= s_In.bLower[1] ? A : 0;            // jump
@@ -440,9 +440,9 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
     n |= s_In.bMenu ? START : 0;
     if (!bInPlay)
     {
-        n |= bThree[0] ? B : 0;             // back
-        n |= bThree[1] ? Y : 0;
-        s_bKick = s_bWasKick = s_bWasClick = false;
+        n |= bHeld[0] ? B : 0;             // back
+        n |= bHeld[3] ? Y : 0;
+        s_bKick = s_bWasClick = false;
     }
     if (bInPlay)
     {
@@ -459,15 +459,17 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
         s_bChoose = bChoose || s_nChosen;
         n |= s_nChosen < 0 ? LB : s_nChosen > 0 ? RB : 0;   // the weapon before, the next
         n |= s_In.bClick[0] ? RIGHT : 0;    // bullet time
-        n |= bThree[0] ? Y : 0;             // reload
-        s_bKick |= bThree[1] && !s_bWasKick;
-        s_bWasKick = bThree[1];
-        if (bThree[2] && !s_bWasClick)
-            s_bLists = bChoose;             // with the thumb on its rest: objectives; else duck
-        s_bWasClick = bThree[2];
-        n |= !bThree[2] ? 0 : s_bLists ? BACK : B;
+        n |= bHeld[0] ? Y : 0;             // reload
+        s_bKick |= bHeld[2] && !s_bWasClick;
+        s_bWasClick = bHeld[2];
+        n |= bHeld[3] ? BACK : 0;          // objectives
+        // up: other ammunition; down: duck, and up again (what is pulled down
+        // far enough is let go of a little later, so that a thumb does it once)
+        static bool s_bDown;
+        s_bDown = bHeld[1] && fabsf(s_In.x[1]) < 0.5f || s_bDown && s_In.y[1] < -0.5f && !s_bStale[1];
+        n |= s_bDown ? B : 0;
         if (fabsf(s_In.x[1]) < 0.4f)
-            n |= s_In.y[1] > 0.85f ? UP : s_In.y[1] < -0.85f ? DOWN : 0;    // other ammunition, holster
+            n |= s_In.y[1] > 0.85f ? UP : 0;
         p->lt = s_In.fTrigger[0];
         p->rt = s_In.fTrigger[1];
         p->rx = s_bChoose ? 0 : s_In.x[1];

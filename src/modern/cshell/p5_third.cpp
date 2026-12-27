@@ -1266,7 +1266,7 @@ void P5Third_Pose(float fTime)
 	in.fYaw    = g_pGameClientShell->GetYaw();
 	in.fPitch  = g_pGameClientShell->GetPitch();
 	in.bLegs   = !pMove->IsFreeMovement() && !pMove->IsBodyInLiquid() && !pMove->IsBodyOnLadder() && !pMove->IsZipCordOn();
-	in.bGround = pMove->CanDoFootstep() != LTFALSE;
+	in.bGround = pMove->P5HasGround() != LTFALSE;
 	in.fLean   = P5Lean_Amount();
 	in.fProne  = P5Stance_Share(P5ST_PRONE);
 	in.fSlide  = P5Stance_Share(P5ST_SLIDE);

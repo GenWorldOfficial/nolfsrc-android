@@ -98,6 +98,10 @@ class CBodyStateLedge : DEFINE_FACTORY_CLASS(CBodyStateLedge), public CBodyState
 
 	protected :
 
+#ifdef NOLF_NATIVE
+		LTBOOL		LandsOn();		// M-P5-22: is there ground under it?
+		LTFLOAT		m_fHangs;		// ..or for how long does it not fall any more? (not saved)
+#endif
 		State		m_eState;
         LTFLOAT      m_fTimer;
         LTVector     m_vVelocity;

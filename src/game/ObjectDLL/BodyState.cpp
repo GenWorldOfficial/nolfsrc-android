@@ -338,6 +338,9 @@ void CBodyStateLedge::Constructor()
     m_vVelocity = LTVector(0,0,0);
 	m_iVolume = -1;
 	m_eState = eLeaning;
+#ifdef NOLF_NATIVE
+	m_fHangs = 0.0f;
+#endif
 }
 
 void CBodyStateLedge::Destructor()
@@ -464,6 +467,18 @@ void CBodyStateLedge::Update()
 	else if ( m_eState == eFalling )
 	{
 		// Just fall... HandleTouch will kick us into the landing state
+#ifdef NOLF_NATIVE
+		// (or not falling any longer does, wherever that is)
+		LTVector vVel;
+		g_pLTServer->GetVelocity(m_pBody->m_hObject, &vVel);
+		m_fHangs = vVel.y > -30.0f ? m_fHangs + g_pLTServer->GetFrameTime() : 0.0f;
+		if ( LandsOn() || m_fHangs > 0.4f )
+		{
+			g_pLTServer->SetModelAnimation(m_pBody->m_hObject, m_hAniStop);
+			g_pLTServer->SetModelLooping(m_pBody->m_hObject, LTFALSE);
+			m_eState = eLanding;
+		}
+#endif
 	}
 	else if ( m_eState == eLeaning )
 	{
@@ -519,7 +534,11 @@ void CBodyStateLedge::HandleTouch(HOBJECT hObject)
 {
 	CBodyState::HandleTouch(hObject);
 
-	if ( m_eState == eFalling )
+	if ( m_eState == eFalling
+#ifdef NOLF_NATIVE
+		&& LandsOn()		// (not a wall or a railing that he goes by)
+#endif
+		)
 	{
         g_pLTServer->SetModelAnimation(m_pBody->m_hObject, m_hAniStop);
         g_pLTServer->SetModelLooping(m_pBody->m_hObject, LTFALSE);
@@ -527,6 +546,22 @@ void CBodyStateLedge::HandleTouch(HOBJECT hObject)
 		m_eState = eLanding;
 	}
 }
+
+#ifdef NOLF_NATIVE
+LTBOOL CBodyStateLedge::LandsOn()
+{
+	IntersectQuery query;
+	IntersectInfo  info;
+	LTVector       vDims;
+
+	g_pLTServer->GetObjectPos(m_pBody->m_hObject, &query.m_From);
+	g_pLTServer->GetObjectDims(m_pBody->m_hObject, &vDims);
+	query.m_To = query.m_From - LTVector(0.0f, vDims.y + 20.0f, 0.0f);
+	query.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
+	query.m_FilterFn = GroundFilterFn;
+	return g_pLTServer->IntersectSegment(&query, &info);
+}
+#endif
 
 void CBodyStateLedge::Save(HMESSAGEWRITE hWrite)
 {

@@ -70,6 +70,8 @@ the modern build.
 | `VRPunch`, `VRPunchSpeed` | 1, 1.6 | In a headset: how hard fists hit (0: not at all), and from how many metres a second on a swing is a punch. |
 | `VRGrab` | 1 | In a headset: 0 and hands take no hold of bodies. |
 | `VRGrabLive`, `VRPull` | 1, 1 | In a headset: 0 and hands take hold of bodies only, not of enemies who live; and how far and how fast one must be pulled to fall (0.5: half as much). |
+| `VRHolsters`, `VRHolsterReach` | 1, 1 | In a headset: 0 and no weapons hang over the shoulder and at the hip; and how near a hand must come to them (2: twice as far). |
+| `VRHipDown`, `VRHipRight` | 0, 0 | In a headset: how many centimetres lower, and farther to the right, the weapon at the hip hangs. |
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
 | `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |

@@ -850,7 +850,11 @@ void CMoveMgr::UpdateOnGround()
 
     LTBOOL bFreeMovement = (IsFreeMovement() || m_bBodyOnLadder || g_pGameClientShell->IsSpectatorMode());
 
+#ifdef NOLF_NATIVE
+	if (!bFreeMovement && !m_bJumped && !P5HasGround() && !m_bFalling)
+#else
 	if (!bFreeMovement && !m_bJumped && !CanDoFootstep() && !m_bFalling)
+#endif
 	{
         m_bFalling = LTTRUE;
 
@@ -862,6 +866,30 @@ void CMoveMgr::UpdateOnGround()
         g_pLTClient->EndMessage(hMessage);
 	}
 }
+
+// ----------------------------------------------------------------------- //
+//
+//	ROUTINE:	CMoveMgr::P5HasGround
+//
+//	PURPOSE:	M-P5-34: is there something under her feet?  Glass that can
+//				be walked on has an invisible sheet over it, which makes no
+//				footsteps: she is not falling there for all that.
+//
+// ----------------------------------------------------------------------- //
+
+#ifdef NOLF_NATIVE
+LTBOOL CMoveMgr::P5HasGround()
+{
+	SurfaceType eSurface = m_eStandingOnSurface;
+
+	if (eSurface != ST_INVISIBLE && eSurface != ST_SKY)
+		return CanDoFootstep();
+	m_eStandingOnSurface = ST_UNKNOWN;
+	LTBOOL bHas = CanDoFootstep();
+	m_eStandingOnSurface = eSurface;
+	return bHas;
+}
+#endif
 
 // ----------------------------------------------------------------------- //
 //
