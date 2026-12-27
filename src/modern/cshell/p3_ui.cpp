@@ -11,6 +11,17 @@
 #include "cshell/p3_ui.h"
 #include "cshell/p8_vr.h"
 
+#ifdef NOLF_NATIVE
+extern "C" int plat_BigScreen();		// native/plat/nolfplat_window.cpp
+
+// M-P3-25: on a monitor the 640x480 page's letters are much larger than they
+// need to be; on a handheld and in a headset they are not
+static LTFLOAT SizeByScreen()
+{
+	return (plat_BigScreen() && !P8VR_On()) ? 0.75f : 1.0f;
+}
+#endif
+
 VarTrack g_vtP3UIScale;
 VarTrack g_vtP3ShowFramerate;
 VarTrack g_vtP3NoFunMenus;
@@ -24,9 +35,9 @@ void P3_InitVars()
 	if (g_vtP3UIScale.IsInitted()) return;
 
 #ifdef NOLF_NATIVE
-	// full size: these screens are small (a handheld's) or far (a television's)
-	g_vtP3UIScale.Init(g_pLTClient, "UIScale", LTNULL, 1.0f);
-	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, 1.0f);
+	// full size where the screen is small (a handheld's)
+	g_vtP3UIScale.Init(g_pLTClient, "UIScale", LTNULL, SizeByScreen());
+	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, SizeByScreen());
 #else
 	g_vtP3UIScale.Init(g_pLTClient, "UIScale", LTNULL, 0.5f);
 	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, 0.0f);
@@ -296,10 +307,18 @@ int P3_MainFolder(int nFolderID)
 
 float P3_TextScale()
 {
-	float fScale = g_vtP3TextScale.GetFloat(0.0f);
+	// M-P3-25: as it was when the game started: the menus are made once
+	static float s_fScale = g_vtP3TextScale.GetFloat(0.0f);
+	float fScale = s_fScale;
 	if (fScale > 4.0f) fScale = 4.0f;
 	fScale *= g_pInterfaceResMgr->GetYRatio();
 	return (fScale < 1.0f) ? 1.0f : fScale;
+}
+
+float P3_TextSize()
+{
+	float f = P3_MenuScale();
+	return f > 0.0f ? P3_TextScale() / f : 1.0f;
 }
 
 int P3_TextLen(int n)

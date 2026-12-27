@@ -56,9 +56,9 @@
  ScaleName9			= "RoundyMovingMod4"
  
 +[FolderInterface]
-+PageRect			= (70,138,585,385)
++PageRect			= (70,146,585,385)
 +FontSize			= 0
-+ColumnWidth			= 250
++ColumnWidth			= 300
 +SliderWidth			= 150
 +ScaleName0			= "WeaponBackgroundSpr1"
 +ScaleName1			= "GreenTextBoxMod1"
@@ -80,20 +80,20 @@
  
 +[FolderController]
 +ItemSpace			= 0
-+ColumnWidth			= 250
-+SliderWidth			= 160
-+UpArrowPos			= (120,110)
-+DownArrowPos		= (120,320)
-+PageRect			= (70,135,220,320)
++ColumnWidth			= 300
++SliderWidth			= 150
++UpArrowPos			= (40,100)
++DownArrowPos		= (40,370)
++PageRect			= (70,146,585,385)
 +FontSize			= 0
 +ScaleName0			= "WeaponBackgroundSpr1"
-+ScaleName1			= "GreenSelectTextBoxMod7"
-+ScaleName2			= "GreenSelectTextBoxMod8"
++ScaleName1			= "GreenTextBoxMod1"
++ScaleName2			= "GreenTextBoxMod2"
 +ScaleName3			= "HorzBarTMod1"
 +ScaleName4			= "HorzBarBMod1"
 +ScaleName5			= "HelpTextBoxSpr1"
 +ScaleName6			= "HelpTextBoxSpr2"
-+ScaleName7			= "RoundSelectionSpr9"
++ScaleName7			= "RoundSelectionSpr6"
 +ScaleName8			= "RoundyMovingMod3"
 +ScaleName9			= "RoundyMovingMod4"
 +
@@ -168,11 +168,11 @@
 +************************************************************/
 +
 +[FolderJukebox]
-+PageRect			= (60,104,300,360)
++PageRect			= (60,146,300,360)
 +FontSize			= 1
-+PieceRect			= (330,78,610,360)
-+NowPlayingPos		= (60,380)
-+NowPlayingWidth		= 540
++PieceRect			= (330,114,610,372)
++NowPlayingPos		= (270,386)
++NowPlayingWidth		= 340
 +TextIndent			= 4
 +ArrowWidth			= 24
 +ScaleName0			= "WeaponBackgroundSpr1"
@@ -180,8 +180,8 @@
 +ScaleName2			= "HorzBarBMod1"
 +ScaleName3			= "HelpTextBoxSpr1"
 +ScaleName4			= "HelpTextBoxSpr2"
-+ScaleName5			= "InterfaceFlowerMod2"
-+
++ScaleName5			= "GreenTextBoxMod1"
++ScaleName6			= "GreenTextBoxMod2"
 +
  [LoadScreenSingle]
  ScaleName0			= "LoadingSpr1"

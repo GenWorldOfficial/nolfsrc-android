@@ -8,7 +8,8 @@ that is an original one (GameButeMgr.cpp adds them to what it reads).
 import os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 DATA = os.path.join(ROOT, 'src', 'modern', 'data')
-SECTIONS = ['FolderInterface', 'FolderController', 'FolderBots', 'FolderBot', 'FolderJukebox']
+SECTIONS = ['FolderInterface', 'FolderController', 'FolderBots', 'FolderBot', 'FolderJukebox',
+            'FolderGameFit', 'FolderHostFit', 'FolderMultiFit']
 
 def quoted(lines):
     return '\n'.join('\t"%s\\r\\n"' % l.rstrip().replace('\\', '\\\\').replace('"', '\\"') for l in lines)
@@ -25,6 +26,16 @@ for line in open(os.path.join(DATA, 'ATTRIBUTES', 'LAYOUT.txt.patch'), encoding=
         now = m.group(1)
         sections[now] = []
     if now and line:
+        sections[now].append(line)
+
+# those that only the native program has
+for line in open(os.path.join(DATA, 'native_layout.txt')):
+    line = line.rstrip()
+    m = re.match(r'\[(\w+)\]', line)
+    if m:
+        now = m.group(1)
+        sections[now] = []
+    if now and line and not line.startswith(';'):
         sections[now].append(line)
 
 juke = open(os.path.join(DATA, 'files', 'ATTRIBUTES', 'Jukebox.txt'), encoding='latin-1').read()

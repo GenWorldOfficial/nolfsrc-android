@@ -26,5 +26,8 @@
 // M-P3-24
 #define IDS_P3_SHOW_HUD					31219
 #define IDS_P3_HELP_SHOW_HUD			31220
+// M-P3-25
+#define IDS_P3_TEXT_SCALE				31221
+#define IDS_P3_HELP_TEXT_SCALE			31222
 
 #endif // P3_STRINGS_H

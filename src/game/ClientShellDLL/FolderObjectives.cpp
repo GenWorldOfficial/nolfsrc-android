@@ -59,7 +59,7 @@ LTBOOL CFolderObjectives::Build()
     m_pMissionCtrl=AddTextItem(IDS_SPACER,LTNULL,0,LTTRUE, GetMediumFont());
 #ifdef NOLFSRC_MODERN
 	// M-P3-23
-	m_pMissionCtrl->SetFixedWidth(P3_TextLen(480));
+	m_pMissionCtrl->SetFixedWidth(P3_MenuLen(480));
 #else
 	m_pMissionCtrl->SetFixedWidth(480);
 #endif
@@ -235,7 +235,7 @@ void CFolderObjectives::BuildObjectivesList()
             pCtrl->Enable(LTFALSE);
 #ifdef NOLFSRC_MODERN
 	// M-P3-23
-			pCtrl->SetFixedWidth(P3_TextLen(440));
+			pCtrl->SetFixedWidth(P3_MenuLen(440));
 #else
 			pCtrl->SetFixedWidth(440);
 #endif
@@ -250,14 +250,14 @@ void CFolderObjectives::BuildObjectivesList()
 
 #ifdef NOLFSRC_MODERN
 	// M-P3-23
-			pGroup->Create(P3_TextLen(480),height);
+			pGroup->Create(P3_MenuLen(480),height);
 #else
 			pGroup->Create(480,height);
 #endif
 
 #ifdef NOLFSRC_MODERN
 	// M-P3-23
-            LTIntPt offset(P3_TextLen(40), (height - strHeight) / 2 );
+            LTIntPt offset(P3_MenuLen(40), (height - strHeight) / 2 );
 #else
             LTIntPt offset(40, (height - strHeight) / 2 );
 #endif

@@ -64,6 +64,8 @@ int         P3_MenuCentreY(int cy, int h);
 // UITextScale times the screen's height ratio, never below 1; what the
 // interface's fonts are drawn at (the HUD's numbers: P3_HUDScale's).
 float       P3_TextScale();
+// ..of it alone, without the screen: 1 as large as on a 640x480 screen
+float       P3_TextSize();
 // The size of something that holds text (a width it is wrapped in, a gap
 // beside it) in pixels, from its size in the retail game.
 int         P3_TextLen(int n);

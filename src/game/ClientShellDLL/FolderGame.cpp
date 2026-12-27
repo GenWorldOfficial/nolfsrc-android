@@ -12,7 +12,6 @@
 #ifdef NOLFSRC_MODERN
 // M-P5-12, M-P5-19: quick switch and crouch toggle strings
 #include "cres/p5.h"
-#include "cres/p3.h"
 #include "cshell/p3_ui.h"
 #endif
 
@@ -50,7 +49,6 @@ CFolderGame::CFolderGame()
 	// M-P5-20
 	m_bLeanToggle = LTTRUE;
 	m_nBlood = 100;
-	m_bHUD = LTTRUE;
 #endif
 
 }
@@ -126,18 +124,13 @@ LTBOOL CFolderGame::Build()
 	m_pDifficultyCtrl->AddString(IDS_NEW_HARD);
 	m_pDifficultyCtrl->AddString(IDS_NEW_INSANE);
 
-#ifdef NOLFSRC_MODERN
-	// M-P3-24: all of it off
-	pToggle = AddToggle(IDS_P3_SHOW_HUD, IDS_P3_HELP_SHOW_HUD, kGap, &m_bHUD );
-	pToggle->SetOnString(IDS_ON);
-	pToggle->SetOffString(IDS_OFF);
-#endif
+#ifndef NOLFSRC_MODERN	// M-P3-25: with the HUD's size, in Interface options
 	pCycle = AddCycleItem(IDS_HUDLAYOUT,IDS_HELP_HUDLAYOUT,kGap-25,25,&m_nLayout);
 	for (int hl = 0; hl < g_pLayoutMgr->GetNumHUDLayouts(); hl++)
 	{
 		pCycle->AddString(g_pLayoutMgr->GetLayoutName(hl));
 	}
-
+#endif
 
 	CSliderCtrl *pSlider=AddSlider(IDS_HEADBOB, IDS_HELP_HEADBOB, kGap, kWidth, &m_nHeadBob);
 	pSlider->SetSliderRange(0, 10);
@@ -208,7 +201,6 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		m_bCrouchToggle = ( GetConsoleInt("CrouchToggle",0) > 0 );
 		// M-P5-20
 		m_bLeanToggle = ( GetConsoleInt("LeanToggle",1) > 0 );
-		m_bHUD = P3_ShowHUD();
 		m_nBlood = (int)(100.0f * GetConsoleFloat("BloodAmount",1.0f) + 0.5f);
 #endif
 
@@ -220,7 +212,9 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 
 		pSettings->SetBoolVar("Gore",m_bGore);
 		g_vtSubtitles.WriteFloat((LTFLOAT)m_nSubtitles);
+#ifndef NOLFSRC_MODERN
 		g_vtHUDLayout.WriteFloat((LTFLOAT)m_nLayout);
+#endif
 		WriteConsoleInt("Difficulty",m_nDifficulty);
 		g_pGameClientShell->SetDifficulty((GameDifficulty)m_nDifficulty);
 		WriteConsoleInt("FadeBodies",(int)m_bFadeBodies);
@@ -238,8 +232,6 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		WriteConsoleInt("CrouchToggle",(int)m_bCrouchToggle);
 		// M-P5-20
 		WriteConsoleInt("LeanToggle",(int)m_bLeanToggle);
-		// M-P3-24
-		WriteConsoleInt((char*)P3_HUDVar(),(int)m_bHUD);
 #ifdef NOLF_NATIVE
 		WriteConsoleFloat("BloodAmount",(LTFLOAT)m_nBlood / 100.0f);
 #endif

@@ -34,11 +34,14 @@ Since the first public release:
   pistol, and is seen to. (M-P8-02, M-P8-03)
 - **The left hand holds a long gun alone** in a headset: open the right one and the gun stays, to
   be reloaded with it. `VRLeftHolds`. (M-P8-09)
+- **Smaller text on monitors**, which 4K made very large, and a **Text size** in **Options >
+  Interface**. Every menu page's text is on its panel and in line. The HUD's switch and style are in
+  **Interface** too now. `UITextScale`, `UIScale`. (M-P3-25)
 - **A Quest 3 app**, for the headset by itself (`NOLF-Quest-VR.apk`). Not yet tried on a real one.
   (M-P8-13)
 - **Pick things up with the left hand** in a headset: point it at them, roughly, and press X.
   Intelligence, weapons, ammunition; doors and switches too. `VRTakeReach`, `VRTakeDot`. (M-P8-12)
-- **The HUD can be turned off** altogether, and is in a headset. **Options > Game**, or the menu on the
+- **The HUD can be turned off** altogether, and is in a headset. **Options > Interface**, or the menu on the
   watch. `ShowHUD`, `VRShowHUD`. (M-P3-24)
 - **Point-blank shots hit** in a headset: a gun held to somebody shot through him. And no gun has
   a spread of its own there: shots go where the barrel points. `VRSpread`. (M-P8-11)

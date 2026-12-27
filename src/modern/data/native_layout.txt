@@ -1,0 +1,49 @@
+; The native program's own pages in LAYOUT.txt's words (native/tools/gamedata.py),
+; for pages that have more on them than the original's panels hold (M-P3-25).
+; LayoutMgr.cpp's table names them in place of the original's sections.
+
+[FolderGameFit]
+PageRect			= (70,125,585,385)
+FontSize			= 0
+ColumnWidth			= 308
+SliderWidth			= 150
+ScaleName0			= "WeaponBackgroundSpr1"
+ScaleName1			= "GreenTextBoxMod1"
+ScaleName2			= "GreenTextBoxMod2"
+ScaleName3			= "HorzBarTMod1"
+ScaleName4			= "HorzBarBMod1"
+ScaleName5			= "HelpTextBoxSpr1"
+ScaleName6			= "HelpTextBoxSpr2"
+ScaleName7			= "RoundSelectionSpr6"
+ScaleName8			= "RoundyMovingMod3"
+ScaleName9			= "RoundyMovingMod4"
+
+[FolderHostFit]
+PageRect			= (70,122,585,385)
+LaunchPos			= (468,427)
+FontSize			= 0
+ColumnWidth			= 270
+ScaleName0			= "WeaponBackgroundSpr1"
+ScaleName1			= "HorzBarTMod1"
+ScaleName2			= "HorzBarBMod1"
+ScaleName3			= "HelpTextBoxSpr1"
+ScaleName4			= "HelpTextBoxSpr2"
+ScaleName5			= "HostRoundSelectionSpr"
+ScaleName6			= "GreenTextBoxMod1"
+ScaleName7			= "GreenTextBoxMod2"
+ScaleName8			= "RoundyMovingMod3"
+ScaleName9			= "RoundyMovingMod4"
+ScaleName10			= "GreenSelectTextBoxMod1"
+ScaleName11			= "GreenSelectTextBoxMod2"
+
+[FolderMultiFit]
+PageRect			= (56,148,585,385)
+FontSize			= 1
+ScaleName0			= "WeaponBackgroundSpr1"
+ScaleName1			= "GreenTextBoxMod1"
+ScaleName2			= "GreenTextBoxMod2"
+ScaleName3			= "HorzBarTMod1"
+ScaleName4			= "HorzBarBMod1"
+ScaleName5			= "HelpTextBoxSpr1"
+ScaleName6			= "HelpTextBoxSpr2"
+ScaleName7			= "InterfaceFlowerMod1"

@@ -25,6 +25,10 @@
 #include "cshell/p1_modern.h"
 #include "cshell/p7_pad.h"
 
+#ifdef NOLF_NATIVE
+extern "C" int plat_BigScreen();
+#endif
+
 namespace
 {
 	VarTrack	s_vtFramerateLimit;
@@ -138,6 +142,18 @@ void P1Config_AfterInit()
 		WriteConsoleInt("LeanControls", 4);
 		g_pLTClient->WriteConfigFile("autoexec.cfg");
 	}
+
+#ifdef NOLF_NATIVE
+	// M-P3-25: once, on a monitor: the HUD's size as earlier versions wrote it
+	// was their default, and too large there
+	if (!P8VR_On() && plat_BigScreen() && GetConsoleInt("MonitorSizes", 0) < 1)
+	{
+		if (GetConsoleFloat("UIScale", 1.0f) > 0.99f)
+			WriteConsoleFloat("UIScale", 0.75f);
+		WriteConsoleInt("MonitorSizes", 1);
+		g_pLTClient->WriteConfigFile("autoexec.cfg");
+	}
+#endif
 
 	// M-P1-12: one-time changes for configs older than this build.
 	float fSeen = s_vtModPatchNum.IsInitted() ? s_vtModPatchNum.GetFloat() : 0.0f;

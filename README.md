@@ -136,7 +136,7 @@ hand points at nothing, X uses what you look at, as before. `VRTakeDot 1` marks 
 with a small dot.
 
 **There is no HUD.** Your watch shows health and armor, and the menu on it the ammunition. If you want
-the HUD back, press **HUD is off** at the bottom of that menu, or see **Options > Game**.
+the HUD back, press **HUD is off** at the bottom of that menu, or see **Options > Interface**.
 
 **You reload by hand:**
 

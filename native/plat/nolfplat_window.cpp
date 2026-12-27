@@ -1343,3 +1343,18 @@ BOOL BitBlt(HDC, int, int, int, int, HDC, int, int, DWORD) { return TRUE; }
 BOOL Rectangle(HDC, int, int, int, int) { return TRUE; }
 int  GetDeviceCaps(HDC, int nIndex) { return nIndex == LOGPIXELSX || nIndex == LOGPIXELSY ? 96 : 0; }
 BOOL GdiFlush(void) { return TRUE; }
+
+// Whether this is a monitor or a television, whose picture can be finer than
+// large: not a handheld (Android's, the Steam Deck) and nothing as coarse as one.
+extern "C" int plat_BigScreen()
+{
+#ifdef __ANDROID__
+    return 0;
+#else
+    SDL_DisplayMode m;
+    const char* pDeck = getenv("SteamDeck");
+    if (pDeck && *pDeck == '1')
+        return 0;
+    return SDL_GetDesktopDisplayMode(0, &m) == 0 && std::min(m.w, m.h) > 800;
+#endif
+}

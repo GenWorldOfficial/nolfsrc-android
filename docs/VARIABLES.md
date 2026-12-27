@@ -44,8 +44,8 @@ the modern build.
 |---|---|---|
 | `FramerateLimit` | 240 | The most frames a second in single player; 0 is no limit. Multiplayer is always held at 60, and loading is never limited. Interface options: "Frame rate limit" (60, 120, 144, 240, unlimited). |
 | `ShowFramerate` | 0 | 1 draws a frame-rate counter at the bottom left. Interface options. |
-| `UIScale` | 0.5 | HUD size, times the screen's height ratio (never smaller than retail, at most 4). Interface options: "HUD size". |
-| `UITextScale` | 0 (native port: 1.0) | Text size, times the screen's height ratio (never smaller than retail, at most 4). 0: the retail letters, pixel for pixel. |
+| `UIScale` | 0.5 (native port: 0.75, on a handheld and in a headset 1) | HUD size, times the screen's height ratio (never smaller than retail, at most 4). Interface options: "HUD size". |
+| `UITextScale` | 0 (native port: 0.75, on a handheld and in a headset 1) | Text size, times the screen's height ratio (never smaller than retail, at most 4). Read when the game starts. Interface options: "Text size". 0: the retail letters, pixel for pixel. |
 | `RestrictCinematicsTo4x3` | 0 | 1 puts black bars beside cinematics on screens wider than 4:3. Interface options. |
 | `UseGotyMenu` | 1 | Main-menu art: 1 Game of the Year, 0 the original release's. Interface options. |
 | `NoFunMenus` | 0 | 1 always shows the plain main menu. Otherwise it has a winter Cate from 15 to 31 December and a casual Cate on Fridays. |
@@ -218,12 +218,12 @@ the modern build.
 | `Gore` | 1 | Blood and gore. Game options. |
 | `FadeBodies` | 0 | Bodies fade away. Game options. |
 | `HeadBob`, `WeaponSway` | 1, 1 | Head bob and weapon sway, 0-1. Game options. |
-| `HUDLayout` | 0 | HUD layout. Game options. |
+| `HUDLayout` | 0 | HUD layout. Interface options. |
 | `PickupMessageDuration` | 5 | Seconds a pickup message stays. Game options. |
 | `ObjectiveMessages` | 1 | Show a message when the objectives change. Game options. |
 | `MaxNumMessages` | 5 | Message lines kept on screen. |
 | `CrosshairStyle`, `CrosshairColorR/G/B`, `CrosshairAlpha`, `CrosshairDynamic` | | The crosshair. Crosshair options. |
-| `ShowHUD`, `VRShowHUD` | 1, 0 | The HUD: health, ammunition, crosshair, messages, timers; the second is for a headset. Subtitles, menus and what a scope or a mask covers stay. Game options, and the menu on the watch. |
+| `ShowHUD`, `VRShowHUD` | 1, 0 | The HUD: health, ammunition, crosshair, messages, timers; the second is for a headset. Subtitles, menus and what a scope or a mask covers stay. Interface options, and the menu on the watch. |
 | `DrawInterface` | 1 | 0 hides the whole HUD (for screenshots). |
 | `SkipTitle` | 0 | 1 goes straight to the main menu. |
 | `Tracers`, `ShellCasings`, `MuzzleLight`, `EnableWeatherFX` | 1 | Effects on or off. Effects options. |

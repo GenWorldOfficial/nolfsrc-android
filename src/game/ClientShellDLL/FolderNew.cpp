@@ -94,7 +94,7 @@ void CFolderNew::BuildMissionList()
 		int nameId = pMission->nNameId;
 #ifdef NOLFSRC_MODERN
 	// M-P3-23
-		int nListWidth = P3_TextLen(m_ListRect.right - m_ListRect.left);
+		int nListWidth = P3_MenuLen(m_ListRect.right - m_ListRect.left);
 #else
 		int nListWidth = m_ListRect.right - m_ListRect.left;
 #endif
