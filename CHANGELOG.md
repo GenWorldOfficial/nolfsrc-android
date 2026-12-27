@@ -26,6 +26,10 @@ Since the first public release:
   and look for who is left when a round gets long. Some follow you
   (`NetBotsFollow`, 1).
   `NetBotMoves 0` turns the moves off, `NetBotHearing 0` their ears. (M-P6-19)
+- **Hold to zoom**: zoomed for as long as the button is held, in third person and through
+  scopes; next and previous weapon change a scope's step meanwhile. Options > Controls >
+  Controller has the old way, a step for each press (`ZoomHold` 0). (M-P5-40)
+- **The kick** is 10% stronger. (M-P5-27)
 - **Rounds** in a tactical game no longer begin for somebody who is still coming
   in, which could end the game with a crash.
 - A shot in the moment a multiplayer level loads could end the game with a crash. Fixed.

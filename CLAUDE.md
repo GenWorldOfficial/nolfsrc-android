@@ -4,14 +4,16 @@
 Linux from its own source. A fan project of GenWorldOfficial's (Terence), who plays every
 build himself on an AYN Thor, an AYN Odin 3 and a Windows 11 PC.
 
-**This branch, `bots`, is for one thing: multiplayer bots. The plan, what was found out for
-it, and what comes next are in [`docs/BOTS.md`](docs/BOTS.md). Read it before you start.**
+**Multiplayer bots are in the releases since 1.0.32. How they work, what was found out for
+them, and what is open are in [`docs/BOTS.md`](docs/BOTS.md). Read it before you change them.**
 
 ## Rules
 
+- **Release tags start with `native-`,** like `native-1.0.32`, never with `v`: a `v` tag starts the
+  original project's build, which adds its own files to the release.
 - **Never push to `master`,** nor merge into it. It is locked on purpose.
-- **Work on `bots`.** `android-port` is what gets released: nothing goes there from here
-  until Terence says so.
+- **Work on a branch of its own** (`bots` for bots). `android-port` is what gets released: nothing
+  goes there until Terence says so.
 - **His own game folders are read-only.** Read them, copy them, never change them. Test in
   copies (`dev/` does).
 - **No game files in the repository or in anything given out:** no `.REZ`, levels, models,

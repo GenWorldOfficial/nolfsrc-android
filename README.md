@@ -12,6 +12,7 @@ On top of the original game it adds:
 - **Debris:** bullets knock chips, dust, splinters, glass and sparks off what they hit.
 - **Online play** between Android, Windows and Linux, with a **tactical** third person
   playlist. [More](#multiplayer)
+- **Bots:** up to 15 of them in any multiplayer game you host. [More](#bots)
 - **Controller, touch, gyro, keyboard and mouse,** and you can change the bindings.
   [The defaults](#controls)
 - Ragdolls, blood, rumble, and a second screen for the AYN Thor.
@@ -192,6 +193,21 @@ and the damage by where a shot hits are in **Game options**.
 
 Deathmatch and H.A.R.M. vs. UNITY as the original has them, in first person, are there too.
 
+### Bots
+
+Up to 15 bots join any game you host, so you can play alone or fill up a match with friends.
+
+- **Set them up:** Multiplayer > Host > Bots, or Escape > Bots during a game you host. How many,
+  how good (Easy, Normal, Hard, Acrobat), how often they do each move, and each one's name,
+  figure, team and weapon.
+- **They fight as players do:** in tactical games they lie down, slide, dive, lean and kick. They
+  hear shots and running steps, but not who walks or crouches.
+- **They play for their team:** some go for the briefcase, some guard, some follow you. In Team
+  Elimination they go in threes and call the others.
+
+They are new and still experimental. On five maps (Cloud City, Zipper, 06Storm, Castle and Protect
+the King) they fight and guard, but do not go for the briefcase.
+
 ## Controls
 
 These are the defaults.
@@ -271,7 +287,7 @@ bring along keeps the keys you had.
 
 - **[Movement](#movement):** prone, slide, dives, leaning, the kick, third person, bullet time.
 - **[Gunfights](#gunfights):** bullets that fly and can be dodged, and debris.
-- **[Multiplayer](#multiplayer)** between all the versions, and tactical games.
+- **[Multiplayer](#multiplayer)** between all the versions, tactical games, and [bots](#bots).
 - **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Blood:** mist, spray and pools. It follows the game's own Gore setting.
@@ -293,9 +309,10 @@ Any of it can be turned off or tuned:
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
 | VR | **Not yet in a headset**: only with a simulated one. |
 
-**New in 1.0.25 to 1.0.32:** bullets that fly, debris, hold to zoom, and the first bots (Host > Bots; see
-[`docs/VARIABLES.md`](docs/VARIABLES.md)). 15 bots run at a steady 60 frames a second on the Odin 3; the rest
-is tested on Linux only so far.
+**Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured
+on the Thor yet.
+
+Bullets that fly, debris, bots and hold to zoom are the newest parts, so they have had the least testing.
 
 Other Android devices have not been tried. If you do, tell us how it went.
 

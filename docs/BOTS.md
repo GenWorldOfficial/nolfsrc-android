@@ -1,8 +1,8 @@
 # Multiplayer bots
 
 Matches for one who plays alone: up to 15 bots and the player, on the machine that hosts.
-They move as players do, dives and all, and a menu sets them up. **Experimental: on the
-`bots` branch, in no release until it is ready.**
+They move as players do, dives and all, and a menu sets them up. **Experimental, and in
+the releases since 1.0.32.**
 
 **State: all five steps done (1.0.30); of step 2 what they cost on the Thor is open.** Keep this line, the steps' ticks and "Found out" current.
 
