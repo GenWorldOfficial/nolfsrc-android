@@ -12,6 +12,10 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The gun in your hand** in a headset (Windows, `nolf -vr`): in the right one, at its
+  real size. Shots go where it points, and a dot shows where. The left hand is free, or
+  holds and steers a gun that takes two (left grip). `VRGunSize`, `VRGunPitch` and others
+  adjust it. (M-P8-02)
 - **Bots in multiplayer**, the first of them: up to 15 in a game you host. They
   walk about, look for weapons, shoot whom they see, reload, die and come back,
   and count on the score list. Host > Bots sets them up, and Escape > Bots during

@@ -16,6 +16,7 @@
 #include "nolfplat.h"
 #include "nolfplat_pad.h"
 #include "nolfplat_vr.h"
+#include "../../src/modern/vrgun.h"
 
 #if !defined(__ANDROID__) && (defined(__LP64__) || defined(_WIN64))
 
@@ -85,10 +86,12 @@ static struct { bool bAsked; float At[3], From[3], fYaw, fScale; } s_Ask;
 static float       s_fFade, s_fNextFade;    // (it is told after the scene is drawn: the next has it)
 static int         s_nLocked;           // the flat picture goes with the head
 
-struct Hand { XrSpace Aim; XrPosef AimPose; bool bAim; };
+struct Hand { XrSpace Aim, Grip; XrPosef AimPose, GripPose; bool bAim, bGrip; };
 static Hand        s_Hands[2];
 static XrActionSet s_Set;
-static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim;
+static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim, s_Hold;
+static VRGun       s_Gun;               // M-P8-02: this frame's
+static int         s_nHolds;            // the left grip is for the weapon in the other hand
 static XrPath      s_Side[2];
 
 void vr_Want(bool b) { s_bWanted = b; }
@@ -272,6 +275,7 @@ static void MakeActions()
         s_Upper = MakeAction("upper", "Upper button", XR_ACTION_TYPE_BOOLEAN_INPUT);
         s_Menu = MakeAction("menu", "Menu", XR_ACTION_TYPE_BOOLEAN_INPUT);
         s_Aim = MakeAction("aim", "Where it points", XR_ACTION_TYPE_POSE_INPUT);
+        s_Hold = MakeAction("hold", "Where it is held", XR_ACTION_TYPE_POSE_INPUT);
 
         struct Bind { XrAction a; const char* p; };
         auto Suggest = [](const char* pProfile, const std::vector<Bind>& v) {
@@ -291,16 +295,16 @@ static void MakeActions()
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "x/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "y/click" }, { s_Upper, R "b/click" }, { s_Menu, L "menu/click" },
-            { s_Aim, L "aim/pose" }, { s_Aim, R "aim/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" } });
         Suggest("/interaction_profiles/valve/index_controller", {
             { s_Trigger, L "trigger/value" }, { s_Trigger, R "trigger/value" }, { s_Squeeze, L "squeeze/value" },
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "a/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "b/click" }, { s_Upper, R "b/click" }, { s_Menu, L "trackpad/force" },
-            { s_Aim, L "aim/pose" }, { s_Aim, R "aim/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" } });
         Suggest("/interaction_profiles/khr/simple_controller", {
             { s_Trigger, L "select/click" }, { s_Trigger, R "select/click" }, { s_Menu, L "menu/click" },
-            { s_Aim, L "aim/pose" }, { s_Aim, R "aim/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" } });
 #undef L
 #undef R
     }
@@ -311,11 +315,15 @@ static void MakeActions()
     for (int i = 0; i < 2; i++)
     {
         XrActionSpaceCreateInfo si = { XR_TYPE_ACTION_SPACE_CREATE_INFO };
-        si.action = s_Aim;
+        for (int nPose = 0; nPose < 2; nPose++)
+        {
+        si.action = nPose ? s_Hold : s_Aim;
         si.subactionPath = s_Side[i];
         si.poseInActionSpace.orientation.w = 1;
-        s_Hands[i].Aim = XR_NULL_HANDLE;
-        Ok(CreateActionSpace_(s_Session, &si, &s_Hands[i].Aim), "xrCreateActionSpace");
+        XrSpace& h = nPose ? s_Hands[i].Grip : s_Hands[i].Aim;
+        h = XR_NULL_HANDLE;
+        Ok(CreateActionSpace_(s_Session, &si, &h), "xrCreateActionSpace");
+        }
     }
 }
 
@@ -345,9 +353,22 @@ static bool Stick(int nSide, float* x, float* y)
 
 static struct { bool bThere, bLower[2], bUpper[2], bClick[2], bMenu; float fTrigger[2], fGrip[2], x[2], y[2]; } s_In;
 
+static bool Locate(XrSpace s, XrPosef* p)
+{
+    XrSpaceLocation loc = { XR_TYPE_SPACE_LOCATION };
+    if (!s || !XR_SUCCEEDED(LocateSpace_(s, s_Local, s_nTime, &loc)) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT))
+        return false;
+    *p = loc.pose;
+    return true;
+}
+
 static void ReadHands()
 {
     memset(&s_In, 0, sizeof(s_In));
+    for (Hand& h : s_Hands)
+        h.bAim = h.bGrip = false;
     if (!s_Set || s_eState != XR_SESSION_STATE_FOCUSED)
         return;
     XrActiveActionSet a = { s_Set, XR_NULL_PATH };
@@ -364,13 +385,9 @@ static void ReadHands()
         s_In.bLower[i] = Down(s_Lower, i);
         s_In.bUpper[i] = Down(s_Upper, i);
         s_In.bClick[i] = Down(s_Click, i);
-        XrSpaceLocation loc = { XR_TYPE_SPACE_LOCATION };
         Hand& h = s_Hands[i];
-        h.bAim = h.Aim && XR_SUCCEEDED(LocateSpace_(h.Aim, s_Local, s_nTime, &loc)) &&
-                 (loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) &&
-                 (loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT);
-        if (h.bAim)
-            h.AimPose = loc.pose;
+        h.bAim = Locate(h.Aim, &h.AimPose);
+        h.bGrip = Locate(h.Grip, &h.GripPose);
     }
     s_In.bMenu = Down(s_Menu, 0);
 }
@@ -395,7 +412,9 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
         static bool s_bGrip[2];             // (pressed at more than let go)
         for (int i = 0; i < 2; i++)
             s_bGrip[i] = s_In.fGrip[i] > (s_bGrip[i] ? 0.4f : 0.7f);
-        n |= s_bGrip[0] ? LB : 0;           // the weapon before
+        static bool s_bHeld;                // (the grip went to the weapon, until it is let go)
+        s_bHeld = s_bGrip[0] && (s_bHeld || s_nHolds);
+        n |= s_bGrip[0] && !s_bHeld ? LB : 0;   // the weapon before
         n |= s_bGrip[1] ? RB : 0;           // the next
         n |= s_In.bClick[0] ? RIGHT : 0;    // bullet time
         n |= s_In.bClick[1] ? BACK : 0;     // objectives
@@ -527,6 +546,8 @@ void vr_Stop()
     {
         if (h.Aim)
             DestroySpace_(h.Aim);
+        if (h.Grip)
+            DestroySpace_(h.Grip);
         h = Hand();
     }
     if (s_Local)
@@ -672,6 +693,7 @@ void vr_BeginFrame()
     Events();
     s_bScene = false;
     s_Ask.bAsked = false;
+    s_Gun.bOn = 0;
     if (!s_bRunning)
     {
         memset(&s_In, 0, sizeof(s_In));
@@ -871,6 +893,46 @@ extern "C" void plat_VRScene(const float* p)
 extern "C" void plat_VRFade(float f) { s_fNextFade = f; }
 extern "C" void plat_VRLock(int b) { s_nLocked = b; }
 
+// M-P8-02: the hands, in the head's room (vrgun.h). 0: not in a headset
+extern "C" int plat_VRHands(void* pOut)
+{
+    VRHands* p = (VRHands*)pOut;
+    memset(p, 0, sizeof(*p));
+    if (!vr_Running())
+        return 0;
+    for (int i = 0; i < 2; i++)
+    {
+        const Hand& h = s_Hands[i];
+        auto& o = p->h[i];
+        o.bKnown = h.bAim && h.bGrip;
+        if (!o.bKnown)
+            continue;
+        o.Pos[0] = h.GripPose.position.x;
+        o.Pos[1] = h.GripPose.position.y;
+        o.Pos[2] = -h.GripPose.position.z;
+        Rotation(h.AimPose.orientation, o.Aim);
+        Rotation(h.GripPose.orientation, o.Grip);
+        o.fTrigger = s_In.fTrigger[i];
+        o.fGrip = s_In.fGrip[i];
+    }
+    return 1;
+}
+// The weapon as it is held (VRGun), for the scene that comes; and whether the
+// left grip is for it, not a button
+extern "C" void plat_VRGun(const void* p, int bLeftGrip)
+{
+    s_Gun = *(const VRGun*)p;
+    if (bLeftGrip >= 0)
+        s_nHolds = bLeftGrip;
+}
+bool vr_Gun(void* p)
+{
+    if (!s_bScene || !s_Gun.bOn)
+        return false;
+    *(VRGun*)p = s_Gun;
+    return true;
+}
+
 // From the pads' side: a menu shows
 void vr_Menu() { Point(); }
 
@@ -896,5 +958,8 @@ extern "C" int plat_VRHead(float*, int*) { return 0; }
 extern "C" void plat_VRScene(const float*) {}
 extern "C" void plat_VRFade(float) {}
 extern "C" void plat_VRLock(int) {}
+extern "C" int plat_VRHands(void*) { return 0; }
+extern "C" void plat_VRGun(const void*, int) {}
+bool vr_Gun(void*) { return false; }
 
 #endif

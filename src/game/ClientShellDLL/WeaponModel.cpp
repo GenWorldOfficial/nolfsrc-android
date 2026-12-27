@@ -13,6 +13,9 @@
 #include "stdafx.h"
 #ifdef NOLF_NATIVE
 #include "cshell/p5_third.h"	// M-P5-34
+#ifdef NOLF_NATIVE
+#include "cshell/p8_vr.h"	// M-P8-02
+#endif
 #include "cshell/p6_tactical.h"	// M-P6-18
 #endif
 #include "WeaponModel.h"
@@ -691,6 +694,21 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 	vTemp += vCamU * m_vFlashOffset.y;
 	vTemp += vCamF * m_vFlashOffset.z;
 
+#ifdef NOLF_NATIVE
+	// M-P8-02: in a headset it is in the player's hand
+	bool bHand = false;
+	if (P8VR_On())
+	{
+		if (P8VR_View())
+			vNewPos -= vR * m_fBobWidth + vU * m_fBobHeight;
+		g_pLTClient->SetObjectPos(m_hObject, &vNewPos, LTTRUE);
+		P8VR_Mounted(m_hSilencerModel, m_hLaserModel, m_hScopeModel);
+		bHand = P8VR_Hold(m_hObject, m_pWeapon->szPVModel, eState == W_IDLE,
+			IsReloadAni(g_pLTClient->GetModelAnimation(m_hObject)) != 0, m_vCamPos, m_rCamRot,
+			m_vFlashOffset, m_vFlashPos);
+	}
+#endif
+
 	if (FiredWeapon(eState))
 	{
         LTFLOAT xRand = GetRandom(-vRecoil.x, vRecoil.x);
@@ -726,6 +744,9 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 	}
 
 
+#ifdef NOLF_NATIVE
+	if (!bHand)		// M-P8-02
+#endif
 	m_vFlashPos = m_vCamPos + vTemp;
 
 
@@ -836,6 +857,15 @@ void CWeaponModel::UpdateMods()
 
 				// Update the laser beam...
 
+#ifdef NOLF_NATIVE
+				if (P8VR_Hands())	// M-P8-02
+				{
+					LTVector vAt = P8VR_ToWorld(vPos);
+					rRot = m_rCamRot;
+					m_LaserBeam.Update(vAt, &rRot, LTTRUE);
+				}
+				else
+#endif
                 m_LaserBeam.Update(vPos, &rRot, LTFALSE);
 			}
 		}
@@ -2761,6 +2791,14 @@ LTBOOL CWeaponModel::GetFireInfo(LTVector & vU, LTVector & vR, LTVector & vF,
 	// up correctly with the crosshairs...
 
     LTRotation rRot;
+#ifdef NOLF_NATIVE
+	// M-P8-02
+	if (P8VR_Aim(vFirePos, rRot))
+	{
+		g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
+		return LTTRUE;
+	}
+#endif
 	if (g_pGameClientShell->IsFirstPerson() &&
 		!g_pGameClientShell->IsUsingExternalCamera())
 	{
@@ -3987,6 +4025,10 @@ LTVector CWeaponModel::GetShellEjectPos(LTVector & vOriginalPos)
         if (g_pModelLT->GetSocketTransform(m_hObject, m_hBreachSocket, transform, LTTRUE) == LT_OK)
 		{
 			g_pTransLT->GetPos(transform, vPos);
+#ifdef NOLF_NATIVE
+			if (P8VR_Hands())		// M-P8-02
+				vPos = P8VR_ToWorld(vPos);
+#endif
 		}
 	}
 
@@ -4470,6 +4512,9 @@ void CWeaponModel::UpdateMovementPerturb()
 
     LTVector vPlayerRot;
 	g_pGameClientShell->GetPlayerPitchYawRoll(vPlayerRot);
+#ifdef NOLF_NATIVE
+	P8VR_AimAngles(vPlayerRot);		// M-P8-02: turning the head does no harm
+#endif
     LTFLOAT fPitchDiff = (LTFLOAT)fabs(vPlayerRot.x - m_fLastPitch);
     LTFLOAT fYawDiff = (LTFLOAT)fabs(vPlayerRot.y - m_fLastYaw);
 	m_fLastPitch = vPlayerRot.x;

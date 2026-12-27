@@ -61,6 +61,8 @@ int  rd_VREyes(float* p, int* pWidth, int* pHeight);
 // Draws go into that eye's picture; -1: back to the screen, emptied for what
 // lies flat over the view.
 void rd_VRTarget(int nEye);
+// M-P8-02: the weapon in the player's hand (a VRGun, vrgun.h); 0: there is none.
+int  rd_VRGun(void* pGun);
 #endif
 // What the device is ("AMD Radeon ... (4.6 Mesa 24.0)"), for the console,
 // and its details for the "info" render command.

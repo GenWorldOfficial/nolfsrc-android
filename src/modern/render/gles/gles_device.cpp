@@ -1279,6 +1279,8 @@ int rd_VREyes(float* p, int* pW, int* pH)
     return 2;
 }
 
+int rd_VRGun(void* p) { return vr_Gun(p); }
+
 void rd_VRTarget(int nEye)
 {
     if (s_nEye < 0)
@@ -1314,6 +1316,7 @@ void rd_VRTarget(int nEye)
 #else
 int  rd_VREyes(float*, int*, int*) { return 0; }
 void rd_VRTarget(int) {}
+int  rd_VRGun(void*) { return 0; }
 #endif
 
 bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindowed, int nSwapInterval,

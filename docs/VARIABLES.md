@@ -60,6 +60,13 @@ the modern build.
 | `PanelTimeSpeed` | 0.7 | Android, one screen: how fast the game goes on while the panel is open over it, in single player. 1: no slower. |
 | `ReloadKicks`, `KickTime` | 1, 0.8 | Whether Reload kicks when the weapon is full (0: no), and the least seconds between two kicks. |
 | `VRScale` | 59 | In a headset: how many of the game's units a metre is. More makes the world look smaller. |
+| `VRGunSize` | 1 | In a headset: how large the weapon and the hands are, times life. |
+| `VRGunPitch`, `VRGunYaw` | 0, 0 | In a headset: degrees the weapon points higher, and farther right, than the controller. |
+| `VRGunRight`, `VRGunUp`, `VRGunForward` | 0, 0, 0 | In a headset: centimetres the weapon is moved in the hand. |
+| `VRAimDot` | 1 | In a headset: how large the dot is where the weapon points; 0 for none. The crosshair's switch turns it off too. |
+| `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
+| `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
+| `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |
 | `VRSnapTurn`, `VRTurnSpeed` | 45, 140 | In a headset: how many degrees a push of the right stick turns, or 0 to turn smoothly, at so many degrees a second. |
 | `Ragdolls`, `RagdollForce` | 1, 1 | Bodies fall as they are pushed (0: the original death animations), and how hard. |
 | `RagdollMuscles`, `RagdollWeight` | 1, 1 | How long the dying stagger and hold their wounds (0: they drop at once), and how heavy bodies are. |

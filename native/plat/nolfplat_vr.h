@@ -28,6 +28,7 @@ void vr_Release(int nChain);
 // 12 floats of the head and 16 of each eye: place, rows of the rotation
 // (columns right, up, forward), and an eye's tangents left, right, up, down.
 bool  vr_TakeScene(float* p);
+bool  vr_Gun(void* p);                  // the weapon in the hand (src/modern/vrgun.h), or false
 float vr_Fade();                        // how dark the scene is to be
 
 // The controllers as a pad; false: none

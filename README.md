@@ -73,9 +73,10 @@ graphics card of the last ten years or so have.
 
 ### VR (Windows, early test)
 
-The first of five steps: the game around you in 3D, with your head to look and the
-controllers used as a gamepad. The gun still follows your head. Holding it in your
-hands, and reloading by hand, come next.
+The first two of five steps: the game around you in 3D, and the gun in your right hand at its
+real size. Shots go where it points, and a red dot shows where that is. Your left hand is free;
+put it where a rifle or submachine gun is held and squeeze the grip to hold it with both hands.
+Reloading by hand comes next.
 
 1. Connect the headset to the PC with Virtual Desktop (its OpenXR runtime set to
    VDXR) or SteamVR.
@@ -88,14 +89,16 @@ hands, and reloading by hand, come next.
 | Jump, duck | A, B |
 | Use, reload or kick | X, Y |
 | Next, previous weapon | right grip, left grip |
+| Hold the gun with both hands | left grip, with the left hand at the front of the gun |
 | Other ammunition, holster | right stick up, down |
 | Bullet time, objectives | press the left stick, the right stick |
 | Menu | the menu button |
 | In menus | point and pull the trigger; B goes back |
 
 Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
-its own settings (`autoexec-vr.cfg`); the normal game's are not touched. It has been
-tested with a simulated headset only so far.
+its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
+was played on a Quest 3; the gun in the hand has been tested with a simulated headset only
+so far.
 
 ### Steam Deck and Linux
 
@@ -307,7 +310,7 @@ Any of it can be turned off or tuned:
 | **Steam Deck** | **Not yet: to be tested soon.** |
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
-| VR | **Not yet in a headset**: only with a simulated one. |
+| VR | The first step played on a Quest 3. The gun in the hand: only with a simulated headset so far. |
 
 **Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured
 on the Thor yet.

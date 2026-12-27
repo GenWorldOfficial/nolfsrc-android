@@ -168,6 +168,13 @@ static void mr_DrawSpriteWith(LTObject* pObj, const MRCamera* pCam)
     if (pObj->m_Flags & FLAG_ROTATEABLESPRITE)
     {
         // In the object's orientation and scale: corners (+-W, +-H, 0).
+#ifdef NOLF_NATIVE
+        if (mr_InHand(pObj))
+        {
+            W *= g_VRGun.fFlash;
+            H *= g_VRGun.fFlash;
+        }
+#endif
         float R[3][3];
         mr_RotationMatrix(pObj->m_Rotation, R);
         LTMatrix M;
@@ -184,7 +191,7 @@ static void mr_DrawSpriteWith(LTObject* pObj, const MRCamera* pCam)
         M.m[3][3] = 1.0f;
         rd_PushMatrix();
         if (pObj->m_Flags & FLAG_REALLYCLOSE)
-            rd_LoadIdentity();
+            mr_LoadClose(pObj);
         mr_MultMatrix(M);
         rd_Begin(RD_QUADS);
         rd_TexCoord2f(u0, v0); rd_Vertex3f(-W, H, 0);
@@ -200,7 +207,15 @@ static void mr_DrawSpriteWith(LTObject* pObj, const MRCamera* pCam)
         // in camera space already.
         LTVector c;
         if (pObj->m_Flags & FLAG_REALLYCLOSE)
+        {
             c = pObj->m_Pos;
+            if (mr_InHand(pObj))
+            {
+                mr_HandPoint(&c);
+                W *= mr_HandSize();
+                H *= mr_HandSize();
+            }
+        }
         else
         {
             LTVector d = { pObj->m_Pos.x - pCam->m_Pos.x, pObj->m_Pos.y - pCam->m_Pos.y,

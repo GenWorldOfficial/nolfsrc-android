@@ -417,6 +417,16 @@ class CInterfaceMgr
 
         uint8       m_nOverlayCount;
 		HOBJECT		m_hOverlays[NUM_OVERLAY_MASKS];
+#ifdef NOLF_NATIVE
+	public :
+		// M-P8-02: the masks before her eyes
+		void		P8VR_Overlays(unsigned int* p, int n)
+		{
+			for (int i = 0; i < n; i++)
+				p[i] = i < NUM_OVERLAY_MASKS ? (unsigned int)(size_t)m_hOverlays[i] : 0;
+		}
+	private :
+#endif
         LTFLOAT     m_fOverlayScaleMult[NUM_OVERLAY_MASKS];
 
 		CTimer		m_NextWeaponKeyDownTimer;

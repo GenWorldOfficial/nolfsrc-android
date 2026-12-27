@@ -1325,6 +1325,125 @@ static void mr_ScreenPasses(SceneDesc* pScene)
     rd_PopAttrib();
 }
 
+// ---- the weapon in the player's hand (M-P8-02) -------------------------------------------
+//
+// In a headset the space before the camera, where the weapon is with all that
+// is on it, is moved as a whole to where the player's hand is, and made its
+// real size (VRGun, from cshell/p8_vr.cpp).
+
+#ifdef NOLF_NATIVE
+VRGun g_VRGun;
+
+bool mr_InHand(LTObject* pObj)
+{
+    if (!g_Frame.m_bHand || !(pObj->m_Flags & FLAG_REALLYCLOSE))
+        return false;
+    uint32_t h = (uint32_t)(uintptr_t)pObj;
+    for (int i = 0; i < 8; i++)
+        if (g_VRGun.hHead[i] && g_VRGun.hHead[i] == h)
+            return false;
+    return true;
+}
+
+static void mr_SetupHand(void)
+{
+    LTMatrix& W = g_Frame.m_HandWorld;
+    LTMatrix& E = g_Frame.m_HandEye;
+    const MRCamera& cam = g_Frame.m_Cam;
+    g_Frame.m_bHand = g_Frame.m_bEye && rd_VRGun(&g_VRGun);
+    if (!g_Frame.m_bHand)
+        return;
+    memset(&W, 0, sizeof(W));
+    memset(&E, 0, sizeof(E));
+    W.m[3][3] = E.m[3][3] = 1.0f;
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 4; c++)
+            W.m[r][c] = g_VRGun.Hand[r * 4 + c];
+    float d[3] = { cam.m_Pos.x, cam.m_Pos.y, cam.m_Pos.z };
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 4; c++)
+            for (int k = 0; k < 3; k++)
+                E.m[r][c] += cam.m_R[k][r] * (W.m[k][c] - (c == 3 ? d[k] : 0.0f));
+}
+
+// Where it points: a soft dot, as large at any distance.
+static void mr_DrawHandDot(void)
+{
+    if (!g_Frame.m_bHand || !g_VRGun.bDot)
+        return;
+    const MRCamera& cam = g_Frame.m_Cam;
+    float d[3] = { g_VRGun.Dot[0] - cam.m_Pos.x, g_VRGun.Dot[1] - cam.m_Pos.y, g_VRGun.Dot[2] - cam.m_Pos.z }, c[3];
+    for (int i = 0; i < 3; i++)
+        c[i] = cam.m_R[0][i] * d[0] + cam.m_R[1][i] * d[1] + cam.m_R[2][i] * d[2];
+    if (c[2] < cam.m_fNear)
+        return;
+    float k = 1.0f - 2.0f / c[2];       // (a little before what it lies on)
+    if (k < 0.5f)
+        k = 0.5f;
+    rd_PushAttrib(RD_ATTR_ALL);
+    rd_Disable(RD_TEXTURE_2D);
+    rd_Disable(RD_FOG);
+    rd_Disable(RD_ALPHA_TEST);
+    rd_Enable(RD_BLEND);
+    rd_BlendFunc(RD_SRC_ALPHA, RD_ONE_MINUS_SRC_ALPHA);
+    rd_DepthMask(false);
+    rd_MatrixMode(RD_MODELVIEW);
+    rd_PushMatrix();
+    rd_LoadIdentity();
+    rd_Begin(RD_TRIANGLES);
+    enum { SIDES = 20 };
+    // a dark rim, so that it is seen on white too
+    for (int nRing = 0; nRing < 2; nRing++)
+    {
+        float r = g_VRGun.fDot * (nRing ? 1.0f : 1.7f);
+        for (int i = 0; i < SIDES; i++)
+        {
+            float a = i * 6.2831853f / SIDES, b = (i + 1) * 6.2831853f / SIDES;
+            uint8_t v = nRing ? 255 : 0, vo = nRing ? 255 : 0;
+            rd_Color4ub(v, nRing ? 70 : 0, nRing ? 50 : 0, nRing ? 255 : 170);
+            rd_Vertex3f(c[0] * k, c[1] * k, c[2] * k);
+            rd_Color4ub(vo, nRing ? 70 : 0, nRing ? 50 : 0, nRing ? 200 : 0);
+            rd_Vertex3f((c[0] + cosf(a) * r) * k, (c[1] + sinf(a) * r) * k, c[2] * k);
+            rd_Vertex3f((c[0] + cosf(b) * r) * k, (c[1] + sinf(b) * r) * k, c[2] * k);
+        }
+    }
+    rd_End();
+    rd_PopMatrix();
+    rd_PopAttrib();
+}
+#else
+bool mr_InHand(LTObject*) { return false; }
+#endif
+
+void mr_LoadClose(LTObject* pObj)
+{
+    rd_LoadIdentity();
+#ifdef NOLF_NATIVE
+    if (mr_InHand(pObj))
+        mr_MultMatrix(g_Frame.m_HandEye);
+#endif
+}
+
+void mr_HandPoint(LTVector* p)
+{
+#ifdef NOLF_NATIVE
+    const LTMatrix& E = g_Frame.m_HandEye;
+    LTVector v = *p;
+    p->x = E.m[0][0] * v.x + E.m[0][1] * v.y + E.m[0][2] * v.z + E.m[0][3];
+    p->y = E.m[1][0] * v.x + E.m[1][1] * v.y + E.m[1][2] * v.z + E.m[1][3];
+    p->z = E.m[2][0] * v.x + E.m[2][1] * v.y + E.m[2][2] * v.z + E.m[2][3];
+#endif
+}
+
+float mr_HandSize(void)
+{
+#ifdef NOLF_NATIVE
+    return g_VRGun.fScale * g_VRGun.fFlash;
+#else
+    return 1.0f;
+#endif
+}
+
 // ---- RenderScene ---------------------------------------------------------------------
 
 static void mr_EyeCamera(const float* p, MRCamera* pCam)
@@ -1373,6 +1492,9 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
     g_Frame.m_Head = g_Frame.m_Cam;
     if (pEye)
         mr_EyeCamera(pHead, &g_Frame.m_Head);
+#ifdef NOLF_NATIVE
+    mr_SetupHand();
+#endif
     mr_SetupFrustum(&g_Frame.m_Cam);
     if (pContext)
     {
@@ -1452,6 +1574,9 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
         mr_FlushPolys(g_White, 255, NULL);
     }
     mr_FlushObjects();
+#ifdef NOLF_NATIVE
+    mr_DrawHandDot();
+#endif
 
     rd_MatrixMode(RD_MODELVIEW);
     rd_PopMatrix();

@@ -15,6 +15,18 @@ void P8VR_Camera(LTVector& vPos);
 bool P8VR_Look(LTFLOAT* pYaw, LTFLOAT* pPitch, float* pOffsets);
 void P8VR_BeginScene(HLOCALOBJ hCamera);	// before RenderCamera
 
+// M-P8-02: the weapon in the right hand.  P8VR_Hold puts it there, once it is
+// placed for this frame, and says where the camera would be that sees it as
+// the game thinks of it; false: it is before the eyes.  Then P8VR_Aim is where
+// shots start and go, P8VR_ToWorld a place in the weapon's space.
+bool P8VR_Hands();
+void P8VR_Mounted(HOBJECT hSilencer, HOBJECT hLaser, HOBJECT hScope);
+bool P8VR_Hold(HOBJECT hObj, const char* pModel, bool bIdle, bool bReload, LTVector& vCam, LTRotation& rCam,
+			   LTVector& vFlashOffset, LTVector& vFlash);
+bool P8VR_Aim(LTVector& vFrom, LTRotation& rRot);
+LTVector P8VR_ToWorld(const LTVector& v);
+bool P8VR_AimAngles(LTVector& vPitchYaw);
+
 // A fade over the whole view, 0 to 1; false: draw it flat
 bool P8VR_Fade(LTFLOAT fDark);
 

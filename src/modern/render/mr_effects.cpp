@@ -79,7 +79,7 @@ struct MREffectState {
         rd_MatrixMode(RD_MODELVIEW);
         rd_PushMatrix();
         if (m_bClose)
-            rd_LoadIdentity();
+            mr_LoadClose(pObj);
     }
     ~MREffectState()
     {
@@ -124,7 +124,14 @@ void mr_DrawParticleSystem(LTObject* pObj)
     float fAspect = (fW / fH) * (cam.m_fTanY / cam.m_fTanX);   // a square on screen
     float fR = pObj->m_ColorR / 255.0f, fG = pObj->m_ColorG / 255.0f, fB = pObj->m_ColorB / 255.0f;
     float fA = pObj->m_ColorA;
-    bool bClose = state.m_bClose;
+    bool bClose = state.m_bClose, bHand = mr_InHand(pObj);
+    float fHand = bHand ? mr_HandSize() : 1.0f;
+#ifdef NOLF_NATIVE
+    if (bHand)
+        for (int r = 0; r < 3; r++)
+            for (int k = 0; k < 3; k++)
+                M.m[r][k] *= g_VRGun.fFlash;
+#endif
 
     rd_LoadIdentity();
     rd_Begin(RD_QUADS);
@@ -137,7 +144,11 @@ void mr_DrawParticleSystem(LTObject* pObj)
                        M.m[2][0] * lp.x + M.m[2][1] * lp.y + M.m[2][2] * lp.z + M.m[2][3] };
         LTVector c;
         if (bClose)
+        {
             c = w;
+            if (bHand)
+                mr_HandPoint(&c);
+        }
         else
         {
             LTVector d = { w.x - cam.m_Pos.x, w.y - cam.m_Pos.y, w.z - cam.m_Pos.z };
@@ -147,7 +158,7 @@ void mr_DrawParticleSystem(LTObject* pObj)
         }
         if (c.z <= (bClose ? 0.01f : cam.m_fNear))
             continue;
-        float fSize = rd<float>(q, 0x1c) * 2.0f;
+        float fSize = rd<float>(q, 0x1c) * 2.0f * fHand;
         float hx = fSize, hy = fSize * fAspect;
         LTVector col = rd<LTVector>(q, 0x0c);
         float a = rd<float>(q, 0x18) * fA;

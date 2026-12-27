@@ -303,7 +303,8 @@ The same native game runs on PCs, with its installers in `packaging/`:
   Played on a Windows PC.
 - **VR** (`nolf -vr`, Windows): `native/plat/nolfplat_vr.cpp` loads the OpenXR
   runtime itself and has the session, the pictures and the controllers;
-  `src/modern/cshell/p8_vr.cpp` is the player's camera. `NOLF_VR_SCALE=0.8` draws the
+  `src/modern/cshell/p8_vr.cpp` is the player's camera, and what puts the weapon in the
+  hand: the space that the game draws it in is moved there as a whole (`src/modern/vrgun.h`). `NOLF_VR_SCALE=0.8` draws the
   eyes smaller. The Linux program has the code, but no way yet to give a runtime its
   window's OpenGL.
 

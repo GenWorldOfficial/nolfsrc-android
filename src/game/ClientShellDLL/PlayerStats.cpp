@@ -13,6 +13,9 @@
 #include "stdafx.h"
 #ifdef NOLF_NATIVE
 #include "cshell/p5_third.h"	// M-P5-34
+#ifdef NOLF_NATIVE
+#include "cshell/p8_vr.h"	// M-P8-02
+#endif
 #endif
 #include "PlayerStats.h"
 #include "WeaponMgr.h"
@@ -1454,6 +1457,10 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 
 	// Draw the crosshair
 	LTBOOL bDrawCrosshair = m_bCrosshairEnabled && m_nCrosshairLevel;
+#ifdef NOLF_NATIVE
+	if (P8VR_View())				// M-P8-02: it is a dot in the world
+		bDrawCrosshair = LTFALSE;
+#endif
 
 	if (bDrawCrosshair && (eCurrMask != OVM_SCOPE || eSunMode == SUN_CAMERA))
 	{
