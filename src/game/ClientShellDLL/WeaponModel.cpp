@@ -848,6 +848,9 @@ void CWeaponModel::UpdateMods()
             if (g_pModelLT->GetSocketTransform(m_hObject, m_hSilencerSocket, transform, LTTRUE) == LT_OK)
 			{
 				g_pTransLT->Get(transform, vPos, rRot);
+#ifdef NOLF_NATIVE
+				P8VR_Silencer(vPos, rRot);	// M-P8-02
+#endif
                 g_pLTClient->SetObjectPos(m_hSilencerModel, &vPos, LTTRUE);
                 g_pLTClient->SetObjectRotation(m_hSilencerModel, &rRot);
 			}
@@ -2780,6 +2783,14 @@ void CWeaponModel::SendFireMsg()
 		//g_nRandomWeaponSeed = GetRandom(2, 255);
 
 		g_pWeaponMgr->CalculateWeaponPath(wp);
+#ifdef NOLF_NATIVE
+		// M-P8-11: as the server has it (P5Shots_Aim)
+		if (m_pWeapon->nVectorsPerRound < 2 && P8VR_Hands())
+		{
+			wp.vPath = vF + (wp.vPath - vF) * P8VR_Spread();
+			wp.vPath.Norm();
+		}
+#endif
 
         // g_pLTClient->CPrint("Client Fire Path (%d): %.2f, %.2f, %.2f",
 		// g_nRandomWeaponSeed, wp.vPath.x, wp.vPath.y, wp.vPath.z);
@@ -2934,7 +2945,7 @@ void CWeaponModel::ClientFire(LTVector & vPath, LTVector & vFirePos)
 #ifdef NOLF_NATIVE
 	// M-P5-23: bodies feel it
 	if (m_pAmmo->eType == VECTOR && !(m_pAmmo->eInstDamageType == DT_BULLET && P5Shots_Fly()))	// (M-P5-38: or when it is there)
-		P5Ragdoll_Shot(vFirePos, vPath, (float)m_pWeapon->nRange, (float)m_pAmmo->nInstDamage);
+		P5Ragdoll_Shot(vFirePos, vPath, (float)m_pWeapon->nRange, (float)m_pAmmo->nInstDamage, P5Shots_Light(m_nWeaponId));
 #endif
 
 	// Only process the rest of these if this is a multiplayer game...

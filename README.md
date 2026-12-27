@@ -95,7 +95,8 @@ pistol. After that each keeps the gun you last put there. Anywhere else a gun yo
 **Your left hand can hold a long gun alone.** With both hands on a rifle, a submachine gun, a sniper
 rifle, the grenade launcher, the crossbow or the spear gun, open your right hand: the gun stays in
 your left and goes where it goes. Your right hand is free to pull the magazine out, fetch a new one
-at your waist, push it in and work the bolt. Squeeze the right grip at the handle to take it back.
+at your waist, push it in and work the bolt. Squeeze the right grip at the handle to take it back:
+the gun stays exactly where it is.
 It does not fire until you do, and it falls when both hands are off. (Pistols stay in the right hand.)
 
 **The menu is on your watch.** Press **Y** and it opens over the watch on your left hand: weapons,

@@ -79,6 +79,7 @@ the modern build.
 | `VRScopeParallax` | 0.35 | In a headset: how exactly the eye must be behind a scope: 1 as with a real one, 0 not at all. |
 | `VRLeftHolds` | 1 | In a headset: 0 and a long weapon falls when the right hand lets go, also if the left one is on it. |
 | `VRWatch`, `VRWatchSize` | 1, 34 | In a headset: 0 and there is no watch and no menu over it; and how wide that menu is, in centimetres. |
+| `VRSpread` | 0 | In a headset: how much of a weapon's own spread there is, 0 to 1. At 0 shots go exactly where the barrel points. |
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
 | `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |
@@ -88,6 +89,7 @@ the modern build.
 | `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |
 | `RagdollSpine` | 1 | How firmly a body's hips, stomach and chest hold together (0: loose, as before 1.0.15; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
+| `PistolGore` | 0 | 1: pistols tear bodies up as other guns do. 0: small holes, and nothing comes off. |
 | `GoreChunks` | 1 | How many bits bullets tear out (0: none; at most 3). |
 | `ProjectileBullets` | 1 | Bullets fly (0: they are there at once, as in the original); single player. |
 | `BulletSpeed` | 12000 | How fast the player's go, units a second (a person is about 100 units tall). |
@@ -96,6 +98,7 @@ the modern build.
 | `BulletTimeBullets` | 0.4 | How fast bullets go in bullet time, times: besides the game's own slower pace. |
 | `EnemyBulletLead` | 0.8 | How well enemies aim ahead of who runs (0: at where she is, 1: at where she will be). |
 | `EnemyBulletSize` | 5 | How much wider than her body a standing player is to bullets, units. |
+| `BulletSize` | 0.6 | How large bullets are, and how thick their streaks and wakes (0.2 to 3). |
 | `BulletTrails` | 1 | How bright streaks and wakes are (0: none; at most 2). |
 | `DebrisAmount` | 1 | How much bullets break off walls and things (0: the original's; at most 3). |
 | `DebrisTime` | 10 | How many seconds pieces lie there. |

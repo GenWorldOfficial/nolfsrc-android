@@ -1007,7 +1007,7 @@ void CWeaponFX::CreateSurfaceSpecificFX()
 #ifdef NOLF_NATIVE
 			// M-P5-24: and mist, and drops
 			if (!IsLiquid(m_eCode) && !P5Shots_InBody(m_vPos))
-				P5Blood_Hit(m_vPos, m_vDir, false, (float)m_pAmmo->nInstDamage);
+				P5Blood_Hit(m_vPos, m_vDir, false, (float)m_pAmmo->nInstDamage, false, P5Shots_Light(m_nWeaponId));
 #endif
 		}
 	}

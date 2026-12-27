@@ -147,7 +147,7 @@ namespace
 	// revolver (on the others she shoots with one)
 	const LTVector c_vOnGun(0.097f, -0.017f, -0.123f), c_vOnGunThumb(-0.838f, 0.141f, 0.528f), c_vOnGunFingers(0.428f, -0.428f, 0.795f);
 
-	VarTrack	s_vtSize, s_vtPitch, s_vtYaw, s_vtX, s_vtY, s_vtZ, s_vtDot, s_vtTwoHands, s_vtLeftHolds, s_vtWatch, s_vtWatchSize, s_vtCuff, s_vtFlash;
+	VarTrack	s_vtSize, s_vtPitch, s_vtYaw, s_vtX, s_vtY, s_vtZ, s_vtDot, s_vtTwoHands, s_vtSpread, s_vtLeftHolds, s_vtWatch, s_vtWatchSize, s_vtCuff, s_vtFlash;
 	VarTrack	s_vtSteady, s_vtRecoil, s_vtDrop, s_vtToggle;
 	VarTrack	s_vtScope, s_vtScopeBase, s_vtScopeMost, s_vtScopeSize, s_vtScopeReal;
 
@@ -187,7 +187,11 @@ namespace
 	bool		s_bLeftHas;
 	LTVector	s_vLiesAt, s_vLiesF, s_vLiesU;
 	bool		s_bLies;			// known
-	float		s_fTakes;			// 1 to 0: the right hand has it back, and it goes there
+	// The right hand takes it back where it is: how it lies there, from that hand,
+	// is kept for as long as the left one stays, and only then goes away
+	float		s_fTakes;			// 1; to 0 when the left hand is off
+	bool		s_bTakes;			// just now
+	LTVector	s_vTakeAt, s_vTakeF, s_vTakeU;
 	float		s_aGunAt[3];		// the handle, in the room
 	VRHands		s_hNow;
 
@@ -429,6 +433,7 @@ namespace
 	{
 		LTVector vVel;
 		s_bEmpty = true;
+		s_fTakes = 0.0f;
 		g_pLTClient->Physics()->GetVelocity(g_pGameClientShell->GetMoveMgr()->GetObject(), &vVel);
 		P8Drop_Start(pWeapon, s_vAt, s_vR, s_vU, s_vF, vHand * 1.2f + vVel, s_vHandTurn, s_fReach);
 		Buzz(1, 0.25f, 25);
@@ -444,7 +449,7 @@ namespace
 		{
 			// drawn, or there again after a menu: it is in the hand, held or not
 			P8Drop_End();
-			s_bEmpty = s_bLeftHas = s_bLies = false;
+			s_bEmpty = s_bLeftHas = s_bLies = s_bTakes = false;
 			s_fTakes = 0.0f;
 			s_bDrawn = !s_bSqueezed;
 			return;
@@ -467,6 +472,7 @@ namespace
 				{
 					s_bLeftHas = s_bDrawn = false;
 					s_fTakes = 1.0f;
+					s_bTakes = true;
 					Buzz(1, 0.6f, 40);
 				}
 			}
@@ -597,8 +603,26 @@ void P8VR_Mounted(HOBJECT hSilencer, HOBJECT hLaser, HOBJECT hScope)
 	s_Gun.hOn[2] = (unsigned int)(size_t)hScope;
 }
 
+// M-P8-02: the P38's sits crooked on it (2.7 degrees up, 1 to the side), which
+// nobody sees who looks along it from behind.  Straight, and in the barrel's line
+void P8VR_Silencer(LTVector& vPos, LTRotation& rRot)
+{
+	if (!P8VR_Hands() || !s_pGun || strcmp(s_pGun->pModel, "Walther_pv") != 0)
+		return;
+	LTVector v = LTVector(0.009f, 0.474f, 1.28f) - s_vHeld;
+	LTVector vU(s_aHeld[1]), vF(s_aHeld[2]);
+	vPos = s_aHeld[0] * v.x + s_aHeld[1] * v.y + s_aHeld[2] * v.z;
+	g_pLTClient->AlignRotation(&rRot, &vF, &vU);
+}
+
 bool P8VR_Hands() { return s_bHeld && HandsOn(); }
 
+// M-P8-11: none in the hand, which aims by itself
+float P8VR_Spread()
+{
+	float f = P8VR_Hands() ? Var(s_vtSpread, 0.0f) : 1.0f;
+	return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+}
 bool P8VR_LeftHas() { return s_bLeftHas && P8VR_Hands(); }
 bool P8VR_Empty() { return s_bEmpty && P8VR_Hands(); }
 
@@ -628,7 +652,8 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	if (_stricmp(s_szModel, pModel) != 0)
 	{
 		strncpy(s_szModel, pModel, sizeof(s_szModel) - 1);
-		s_bRest = s_bGrip = s_bLeftHas = s_bLies = false;
+		s_bRest = s_bGrip = s_bLeftHas = s_bLies = s_bTakes = false;
+		s_fTakes = 0.0f;
 		s_Gun.fRight = 0.0f;
 		s_fIdle = s_fKick = 0.0f;
 		s_Gun.fLeft = 1.0f;
@@ -772,22 +797,46 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	RoomPos(h.h[1].Pos, vRight);
 	if (!s_bLeftHas)
 		memcpy(s_aGunAt, h.h[1].Pos, sizeof(s_aGunAt));
-	if ((s_bLeftHas || s_fTakes > 0.0f) && h.h[0].bKnown)
+	if (s_bTakes && !h.h[0].bKnown)
+		s_fTakes = 0.0f;
+	if ((s_bLeftHas || s_bTakes) && h.h[0].bKnown)
 	{
 		LTVector a[3] = { Column(h.h[0].Grip, 0), Column(h.h[0].Grip, 1), Column(h.h[0].Grip, 2) };
 		LTVector vHas = a[0] * s_vLiesAt.x + a[1] * s_vLiesAt.y + a[2] * s_vLiesAt.z;
 		LTVector vHasF = a[0] * s_vLiesF.x + a[1] * s_vLiesF.y + a[2] * s_vLiesF.z;
 		LTVector vHasU = a[0] * s_vLiesU.x + a[1] * s_vLiesU.y + a[2] * s_vLiesU.z;
-		float f = s_bLeftHas ? 1.0f : s_fTakes * s_fTakes * (3.0f - 2.0f * s_fTakes);
 		for (int i = 0; i < 3; i++)
-			s_aGunAt[i] += (h.h[0].Pos[i] + (i == 0 ? vHas.x : i == 1 ? vHas.y : vHas.z) - s_aGunAt[i]) * f;
-		vF += (vHasF - vF) * f;
-		vF.Norm();
-		vU += (vHasU - vU) * f;
+			s_aGunAt[i] = h.h[0].Pos[i] + (i == 0 ? vHas.x : i == 1 ? vHas.y : vHas.z);
+		if (s_bTakes)
+		{
+			LTVector d(s_aGunAt[0] - h.h[1].Pos[0], s_aGunAt[1] - h.h[1].Pos[1], s_aGunAt[2] - h.h[1].Pos[2]);
+			s_vTakeAt.Init(d.Dot(vR), d.Dot(vU), d.Dot(vF));
+			s_vTakeF.Init(vHasF.Dot(vR), vHasF.Dot(vU), vHasF.Dot(vF));
+			s_vTakeU.Init(vHasU.Dot(vR), vHasU.Dot(vU), vHasU.Dot(vF));
+		}
+		vF = vHasF;
+		vU = vHasU;
 		vU -= vF * vU.Dot(vF);
 		vU.Norm();
 		vR = Across(vU, vF);
-		s_fTakes = s_fTakes > fTime * 6.0f ? s_fTakes - fTime * 6.0f : 0.0f;
+	}
+	else if (!s_bLeftHas && s_fTakes > 0.0f)
+	{
+		if (!s_bGrip)
+			s_fTakes = s_fTakes > fTime * 4.0f ? s_fTakes - fTime * 4.0f : 0.0f;
+		float f = s_fTakes * s_fTakes * (3.0f - 2.0f * s_fTakes);
+		LTVector d = (vR * s_vTakeAt.x + vU * s_vTakeAt.y + vF * s_vTakeAt.z) * f;
+		LTVector vIsF = vR * s_vTakeF.x + vU * s_vTakeF.y + vF * s_vTakeF.z;
+		LTVector vIsU = vR * s_vTakeU.x + vU * s_vTakeU.y + vF * s_vTakeU.z;
+		s_aGunAt[0] += d.x;
+		s_aGunAt[1] += d.y;
+		s_aGunAt[2] += d.z;
+		vF += (vIsF - vF) * f;
+		vF.Norm();
+		vU += (vIsU - vU) * f;
+		vU -= vF * vU.Dot(vF);
+		vU.Norm();
+		vR = Across(vU, vF);
 	}
 	RoomPos(s_aGunAt, s_vAt);
 
@@ -843,7 +892,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 			s_vGripDir.Norm();
 		}
 		// (hands that lie together do not say where to)
-		if (s_fTakes > 0.0f)
+		if (s_bTakes)
 		{
 			// (the right hand has only just taken it back: from now on as they are now)
 			s_vGripDir.Init(vHands.Dot(vR), vHands.Dot(vU), vHands.Dot(vF));
@@ -873,7 +922,8 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	vR = Across(vU, vF);
 	s_vSteadyR = vR;
 	// (how it lies in the left hand, should the right one let go)
-	if (!s_bLeftHas && s_fTakes <= 0.0f)
+	s_bTakes = false;
+	if (!s_bLeftHas)
 	{
 		s_bLies = s_bGrip && bLong && bLeft;
 		if (s_bLies)
@@ -1297,6 +1347,15 @@ bool P8VR_Scope()
 	return s_Gun.bScope != 0 || (s_bEmpty && ScopeMod());
 }
 
+// (somebody is no wall: a muzzle that is held to him is in him)
+static LTBOOL WallFilterFn(HOBJECT hObj, void* pUserData)
+{
+	uint32 dwUser = 0;
+	if (g_pLTClient->GetObjectUserFlags(hObj, &dwUser) == LT_OK && (dwUser & USRFLG_CHARACTER))
+		return LTFALSE;
+	return ObjListFilterFn(hObj, pUserData);
+}
+
 // Shots leave the muzzle; but not one that was put through a wall
 bool P8VR_Aim(LTVector& vFrom, LTRotation& rRot)
 {
@@ -1309,7 +1368,7 @@ bool P8VR_Aim(LTVector& vFrom, LTRotation& rRot)
 	g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &q.m_From);
 	q.m_To = s_vMuzzle;
 	q.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
-	q.m_FilterFn = ObjListFilterFn;
+	q.m_FilterFn = WallFilterFn;
 	q.m_pUserData = hFilter;
 	vFrom = s_vMuzzle;
 	if (g_pLTClient->IntersectSegment(&q, &i))
@@ -1382,6 +1441,7 @@ void P8VR_Init()
 	s_vtZ.Init(g_pLTClient, "VRGunForward", LTNULL, 0.0f);
 	s_vtDot.Init(g_pLTClient, "VRAimDot", LTNULL, 0.0f);
 	s_vtTwoHands.Init(g_pLTClient, "VRTwoHands", LTNULL, 1.0f);
+	s_vtSpread.Init(g_pLTClient, "VRSpread", LTNULL, 0.0f);
 	s_vtLeftHolds.Init(g_pLTClient, "VRLeftHolds", LTNULL, 1.0f);
 	s_vtWatch.Init(g_pLTClient, "VRWatch", LTNULL, 1.0f);
 	s_vtWatchSize.Init(g_pLTClient, "VRWatchSize", LTNULL, 34.0f);

@@ -427,7 +427,7 @@ float P5Blood_Amount()
 	return GetConsoleInt("BigBlood", 0) ? f * 2.0f : f;
 }
 
-void P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody, float fDamage, bool bHead)
+void P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody, float fDamage, bool bHead, bool bLight)
 {
 	float    fAmount = P5Blood_Amount();
 	LTVector vCam;
@@ -449,7 +449,7 @@ void P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody, float fD
 
 	// the harder it hits the more; and of many at once each brings less
 	float fPower = fDamage / 40.0f;
-	fPower = (fPower < 0.6f ? 0.6f : fPower > 1.8f ? 1.8f : fPower) * (bHead ? 1.7f : 1.0f);
+	fPower = (fPower < 0.6f ? 0.6f : fPower > 1.8f ? 1.8f : fPower) * (bHead ? 1.7f : bLight ? 0.65f : 1.0f);		// (M-P5-32: bLight: a pistol's)
 	float fShare = 1.0f / (1.0f + s_fMuch);
 	s_fMuch += 1.0f;
 	fAmount *= fPower * fShare;
@@ -478,7 +478,7 @@ void P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody, float fD
 
 	float fChunks = s_vtChunks.IsInitted() ? s_vtChunks.GetFloat() : 1.0f;
 	fChunks = fChunks < 0.0f ? 0.0f : fChunks > 3.0f ? 3.0f : fChunks;
-	n = (int)((bHead ? 5.0f : 3.0f) * fAmount * fChunks + Rnd(0.0f, 1.0f));
+	n = (int)((bHead ? 5.0f : bLight ? 0.6f : 3.0f) * fAmount * fChunks + Rnd(0.0f, 1.0f));
 	for (i = 0; i < n && i < 24; i++)
 	{
 		// most go on with the bullet, a few come back

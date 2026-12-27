@@ -34,6 +34,12 @@ Since the first public release:
   pistol, and is seen to. (M-P8-02, M-P8-03)
 - **The left hand holds a long gun alone** in a headset: open the right one and the gun stays, to
   be reloaded with it. `VRLeftHolds`. (M-P8-09)
+- **Point-blank shots hit** in a headset: a gun held to somebody shot through him. And no gun has
+  a spread of its own there: shots go where the barrel points. `VRSpread`. (M-P8-11)
+- **Pistols make small holes** and tear nothing off (`PistolGore 1`: as before). Bullets are smaller
+  and their trails thinner (`BulletSize`). (M-P5-33, M-P5-38)
+- **Squares around blood and sparks** are gone: they cut pieces out of what was drawn after them,
+  such as the hands in a headset. (M-P5-24)
 - **A menu on the watch** in a headset: Y opens what a handheld has on its second screen over the
   left wrist, keyboard and all, to touch or point at. The watch shows health and armor. Y no
   longer shows the objectives; they are a page there. `VRWatch`, `VRWatchSize`. (M-P8-10)

@@ -38,6 +38,7 @@
 #ifdef NOLF_NATIVE
 #include "object/p6_tactical.h"
 #include "object/p5_shots.h"
+#include "shots.h"
 #endif
 
 BEGIN_CLASS(CProjectile)
@@ -1512,6 +1513,10 @@ LTBOOL CProjectile::HandlePotentialHitBoxImpact(IntersectInfo & iInfo,
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef NOLF_NATIVE
+bool g_bP5Pistol = false;		// what does damage just now is a pistol's bullet
+#endif
+
 void CProjectile::ImpactDamageObject(HOBJECT hDamager, HOBJECT hObj)
 {
 	DamageStruct damage;
@@ -1526,7 +1531,14 @@ void CProjectile::ImpactDamageObject(HOBJECT hDamager, HOBJECT hObj)
 		damage.eType	= m_eInstDamageType;
 		damage.fDamage	= m_fInstDamage;
 
+#ifdef NOLF_NATIVE
+		// M-P5-33: (if it kills, it is asked: CDestructible)
+		g_bP5Pistol = m_pWeaponData && P5_IsPistol(m_pWeaponData->szPVModel);
 		damage.DoDamage(this, hObj);
+		g_bP5Pistol = false;
+#else
+		damage.DoDamage(this, hObj);
+#endif
 	}
 
 	// Do Progressive damage...(if the progressive damage is supposed to

@@ -231,7 +231,7 @@ public:
 	bool Has(int nPart) const { return Whole(s_aParts[nPart].a) && Whole(s_aParts[nPart].b); }
 	LTVector Point(int nPart, float t) const { return m_aPos[s_aParts[nPart].a] * (1.0f - t) + m_aPos[s_aParts[nPart].b] * t; }
 	void Update(float fTime);
-	void Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);
+	void Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage, bool bLight);
 	CP5Ragdoll* m_pNext;
 	void End() { plat_GibsSet((unsigned)(uintptr_t)m_hBody, LTNULL); g_pLTClient->ModelNodeControl(m_hBody, LTNULL, LTNULL); plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, 1); }
 
@@ -323,12 +323,12 @@ private:
 		Mat3     aRot[3];			// the nodes then
 		LTVector aAt[3];
 	};
-	void Gib(int nNode, const LTVector& vAt, const LTVector& vDir, float fDamage, bool bKill);
+	void Gib(int nNode, const LTVector& vAt, const LTVector& vDir, float fDamage, bool bKill, bool bLight = false);
 	bool Cut(int nCut, const LTVector& vPush, bool bGone);
 	void Bite(int nNode, const LTVector& vAt, const LTVector& vDir, float fRadius);
 	void MoveOff(float fTime);
 	void PoseOff();
-	void ShotOff(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);
+	void ShotOff(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage, bool bLight);
 	void Gather();					// what is off hangs at the joint, for the rest's sums
 	bool Whole(int nPoint) const { return m_aAnchor[nPoint] < 0; }
 	void ShowGibs();
@@ -517,9 +517,11 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	// M-P5-23: how long he has
 	int   nHit = N_CHEST;
 	float fHard = 0.0f;
+	bool  bLight = false;					// a pistol's
 	if (char* pHard = strchr(szNode, ' '))		// M-P5-33
 	{
 		fHard = (float)atof(pHard);
+		bLight = strstr(pHard, " p") != LTNULL && GetConsoleInt("PistolGore", 0) == 0;
 		*pHard = '\0';
 	}
 	for (i = 0; i < NUM_N; i++)
@@ -580,7 +582,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 		Wound(nHit, vMid - m_vWay * fDeep, m_vWay * -1.0f);
 		Wound(nHit, vMid + m_vWay * fDeep, m_vWay);
 		if (bHead)			// M-P5-32: (the bullet's own blood is there already)
-			P5Blood_Hit(vMid, m_vWay, true, 60.0f, true);
+			P5Blood_Hit(vMid, m_vWay, true, bLight ? 20.0f : 60.0f, !bLight, bLight);
 	}
 	if (!bExplode && s_vtMuscles.GetFloat() > 0.0f)
 	{
@@ -615,7 +617,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 		for (i = c_nParts - 1; i >= 0; i--)
 			if (s_aParts[i].nNode == nHit)
 				vMid = (m_aPos[s_aParts[i].a] + m_aPos[s_aParts[i].b]) * 0.5f;
-		Gib(nHit, vMid, m_vWay, fHard, true);
+		Gib(nHit, vMid, m_vWay, fHard, true, bLight);
 	}
 
 	return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;
@@ -1476,13 +1478,13 @@ void CP5Ragdoll::Stiffen(float fTime)
 
 // The player's bullet: the engine's own idea of where the body is does not
 // know the ragdoll, so what it meets is looked for here.
-void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage)
+void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage, bool bLight)
 {
 	LTVector vAt, vNormal, vPoint;
 	float    fBest = fRange;
 	int      i, nBest = -1;
 
-	ShotOff(vFrom, vDir, fRange, fDamage);
+	ShotOff(vFrom, vDir, fRange, fDamage, bLight);
 	for (i = 0; i < c_nParts; i++)
 	{
 		if (!Whole(s_aParts[i].b) || s_aParts[i].nNode == N_HEAD && m_aOff[C_HEAD].bOff)
@@ -1529,8 +1531,8 @@ void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange,
 
 	Hit(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.7f), vPush, false);
 	Wound(nNode, vAt - vDir * (s_aParts[nBest].fRadius * 0.75f), vDir * -1.0f);
-	P5Blood_Hit(vAt, vDir, true, fDamage, nNode == N_HEAD);
-	Gib(nNode, vFrom + vDir * fBest, vDir, fDamage, false);		// M-P5-33
+	P5Blood_Hit(vAt, vDir, true, fDamage, nNode == N_HEAD && !bLight, bLight);
+	Gib(nNode, vFrom + vDir * fBest, vDir, fDamage, false, bLight);		// M-P5-33
 	bStood = bStood && m_fStand > 0.0f;
 	if (bStood)
 	{
@@ -1834,7 +1836,7 @@ void CP5Ragdoll::Pose()
 // ----------------------------------------------------------------------- //
 
 // What a shot, or an explosion (nNode -1), at vAt along vDir does to him.
-void CP5Ragdoll::Gib(int nNode, const LTVector& vAt, const LTVector& vDir, float fDamage, bool bKill)
+void CP5Ragdoll::Gib(int nNode, const LTVector& vAt, const LTVector& vDir, float fDamage, bool bKill, bool bLight)
 {
 	float fHow = s_vtGibs.IsInitted() ? s_vtGibs.GetFloat() : 1.0f;
 	int   i;
@@ -1858,6 +1860,27 @@ void CP5Ragdoll::Gib(int nNode, const LTVector& vAt, const LTVector& vDir, float
 		for (i = 0; i < 2; i++)
 			Bite(N_CHEST, m_aPos[P_WAIST] + (m_aPos[P_NECK] - m_aPos[P_WAIST]) * GetRandom(0.3f, 0.8f),
 				 Unit(LTVector(GetRandom(-1.0f, 1.0f), GetRandom(-0.3f, 0.3f), GetRandom(-1.0f, 1.0f)), LTVector(1, 0, 0)), GetRandom(3.5f, 5.0f));
+		return;
+	}
+
+	// a pistol's takes nothing off him and bursts nothing: a small hole where it
+	// went in, one hardly wider where it came out
+	if (bLight)
+	{
+		bool     bHead = nNode == N_HEAD || nNode == N_NECK;
+		LTVector vIn = vAt;
+
+		if (bHead && m_aOff[C_HEAD].bOff)
+			return;
+		if (bHead)
+		{
+			LTVector vHead = m_aNodePos[N_HEAD] + (m_aPos[P_HEAD] - m_aPos[P_NECK]) * 0.25f, d = bKill ?
+				LTVector(GetRandom(-1.0f, 1.0f), GetRandom(-1.2f, 1.0f), GetRandom(-1.0f, 1.0f)) : vAt - vHead;
+			vIn = vHead + Unit(d, LTVector(0, 1, 0)) * (Len(d) > 3.0f ? 3.0f : Len(d));
+			nNode = N_HEAD;
+		}
+		Bite(nNode, vIn, vDir, GetRandom(0.75f, 1.0f));
+		Bite(nNode, vIn, vDir * -1.0f, GetRandom(1.0f, 1.35f));
 		return;
 	}
 
@@ -2205,7 +2228,7 @@ void CP5Ragdoll::PoseOff()
 }
 
 // What lies about is hit too.
-void CP5Ragdoll::ShotOff(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage)
+void CP5Ragdoll::ShotOff(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage, bool bLight)
 {
 	for (int c = 0; c < C_HEAD; c++)
 	{
@@ -2222,7 +2245,7 @@ void CP5Ragdoll::ShotOff(const LTVector& vFrom, const LTVector& vDir, float fRan
 			o.fSpin = GetRandom(-9.0f, 9.0f);
 			o.bLies = false;
 			o.fStill = o.fAge = 0.0f;
-			P5Blood_Hit(vMid, vDir, true, fDamage);
+			P5Blood_Hit(vMid, vDir, true, fDamage, false, bLight);
 			break;
 		}
 	}
@@ -2358,10 +2381,10 @@ void P5Ragdoll_Blast(const LTVector& vAt, float fRadius)
 		pDoll->Blast(vAt, fRadius);
 }
 
-void P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage)
+void P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage, bool bLight)
 {
 	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
-		pDoll->Shot(vFrom, vDir, fRange, fDamage);
+		pDoll->Shot(vFrom, vDir, fRange, fDamage, bLight);
 }
 
 // M-P5-27: only the nearest before her

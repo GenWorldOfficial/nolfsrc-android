@@ -10,6 +10,18 @@ enum { SHOT_NONE, SHOT_FLIES, SHOT_OVER, SHOT_IN_BODY };	// (the last: over, and
 
 enum { c_nShots = 96 };
 
+// M-P5-32: a pistol's bullet makes a small hole (by the model it is held as)
+inline bool P5_IsPistol(const char* pPVModel)
+{
+	static const char* const s_aAre[4] = { "Walther_pv.", "luger_pv.", "S&W_pv.", "Contender_pv." };
+	const char* p = pPVModel ? strrchr(pPVModel, '\\') : 0;
+	p = p ? p + 1 : pPVModel;
+	for (int i = 0; p && i < 4; i++)
+		if (_strnicmp(p, s_aAre[i], strlen(s_aAre[i])) == 0)
+			return true;
+	return false;
+}
+
 struct ShotNote
 {
 	int   nId;							// another each time the place is used
@@ -29,6 +41,8 @@ struct ShotRules
 	float fSlow;						// in bullet time, times
 	float fLead;						// how well they aim ahead of who runs, 0..1
 	float fThick;						// more than her body, standing
+	float fSpread;						// how much of the weapon's own spread there is, hers
+	int   bHand;						// they leave the weapon in her hand, not her eyes (M-P8-02)
 	// how the player holds herself (p6_shape.h)
 	float fYaw, fPitch, fLean, fHead;
 	int   nStance;

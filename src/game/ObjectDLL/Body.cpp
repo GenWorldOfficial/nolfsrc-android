@@ -523,6 +523,8 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		{
 			LTFLOAT fHard = pDest->GetDeathDamage();
 			sprintf(szHit, "%.32s %d", pHit, fHard > 1.0f && fHard < 9999.0f ? (int)fHard : 1);
+			if (pDest->m_bP5Pistol)
+				strcat(szHit, " p");
 			pHit = szHit;
 		}
 

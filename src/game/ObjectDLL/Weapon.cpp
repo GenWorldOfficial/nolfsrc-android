@@ -269,6 +269,9 @@ WeaponState CWeapon::Fire(WFireInfo & info)
 				wp.vPath = vOriginalPath;
 				g_pWeaponMgr->CalculateWeaponPath(wp);
 				info.vPath = wp.vPath;
+#ifdef NOLF_NATIVE
+				P5Shots_Aim(info, vOriginalPath, nVectorsPerShot);	// M-P8-11
+#endif
 
 				// Shoot the weapon...
 

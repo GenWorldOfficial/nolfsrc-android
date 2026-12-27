@@ -463,6 +463,8 @@ typedef void (*CanvasDrawFn)(MRCustomDraw* pDraw, LTObject* hObj, void* pUser);
 
 // CanvasDrawMgr::DrawCanvas: the default states (InitStates), the game's
 // function, then everything put back.
+bool mr_CanvasIsSolid(LTObject* pObj);
+
 void mr_DrawCanvas(LTObject* pObj)
 {
     if (!cvi(CV_DrawCanvases))
@@ -476,11 +478,19 @@ void mr_DrawCanvas(LTObject* pObj)
     draw.m_pTex = NULL;
     static const uint32_t def[LTRS_COUNT] = { 0, 1, 1, 5, 6, 1, 3, 2 };
     memcpy(draw.m_States, def, sizeof(def));
+#ifdef NOLF_NATIVE
+    // (nor within one that is seen through, unless it asks for it: sparks and
+    // bits are pictures with empty corners)
+    if (!mr_CanvasIsSolid(pObj))
+        draw.m_States[LTRS_ZWRITE] = 0;
+#endif
     mr_ForgetBindings();
     mr_SetBaseTexture(NULL);
+    // (kept first: what comes after a canvas is not to write depth as it does,
+    // or a sprite's empty corners cut squares out of all that is drawn later)
+    rd_PushAttrib(RD_ATTR_DEPTH);
     for (uint32_t i = 0; i < LTRS_COUNT; i++)
         mr_ApplyCanvasState(&draw, i);
-    rd_PushAttrib(RD_ATTR_DEPTH);
     fn(&draw, pObj, rd<void*>(pObj, 0x1ac));
     rd_PopAttrib();
 }
