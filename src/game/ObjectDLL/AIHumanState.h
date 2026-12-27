@@ -301,7 +301,7 @@ class CAIHumanStateUnconscious : DEFINE_FACTORY_CLASS(CAIHumanStateUnconscious),
 		LTBOOL RejectChangeState() { return m_eState != eStateConscious; }
 #ifdef NOLF_NATIVE
 		// M-P5-27: kicked over; he gets up soon, and fights on
-		void SetKicked(LTBOOL bFront);
+		void SetKicked(LTBOOL bFront, LTFLOAT fDown = -1.0f);	// (how long he lies there)
 		LTBOOL IsKicked() const { return m_bAware >= kKicked; }
 #endif
 		HMODELANIM GetDeathAni(LTBOOL bFront);
@@ -356,6 +356,7 @@ class CAIHumanStateStunned : DEFINE_FACTORY_CLASS(CAIHumanStateStunned), public 
 #ifdef NOLF_NATIVE
 		// M-P5-27: only for so long
 		void SetKicked(LTFLOAT fTime);
+		void SetHeld(LTFLOAT fTime) { m_bKicked = LTTRUE; m_fElapsedTime = 15.0f - fTime; }	// M-P8-07
 #endif
 
 	protected :

@@ -83,6 +83,10 @@ pistol, to steady it with both hands.
 good one makes him stumble, and a hard one while he is still off balance puts him down. Bodies can
 be taken by whatever you get hold of, dragged, lifted (better with two hands) and thrown.
 
+**You can pull them down alive:** take an enemy by the wrist or by his gun and pull sharply. He
+cannot shoot while you hold him, but after about three seconds he tears himself loose. If he has not
+noticed you, sneak up behind him, crouch, and pull his leg away.
+
 **You reload by hand:**
 
 1. Press **B**: the magazine drops out. (The revolver, the grenade launcher and the
@@ -112,6 +116,7 @@ a magazine you drop are not lost. The lasers need no reloading.
 | Hold the gun with both hands | left grip, with the left hand at the front of the gun (you feel a tick there) |
 | Other ammunition, holster | right stick up, down |
 | Punch | swing a fist at him; with a gun in it, hit him with that |
+| Pull an enemy down | squeeze the grip of a free hand on his wrist or gun, or on his leg if he has not noticed you, and pull |
 | Take hold of a body, and throw it | squeeze the grip of a free hand on it, and let go in a swing |
 | Bullet time | press the left stick |
 | Objectives | left thumb on the thumb rest, and press the right stick |
@@ -122,7 +127,7 @@ a magazine you drop are not lost. The lasers need no reloading.
 Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
 its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
 and holding the gun were played on a Quest 3; reloading by hand, punches and taking hold of
-bodies have been tested with a simulated headset only so far.
+bodies and enemies have been tested with a simulated headset only so far.
 
 **Options > Controls > Controller** has **Smooth turning** (No: 45 degrees at each push) and
 **Turning speed**, **Grip toggles** (squeeze once to drop, once to take),
@@ -340,7 +345,7 @@ Any of it can be turned off or tuned:
 | **Steam Deck** | **Not yet: to be tested soon.** |
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
-| VR | Seeing, aiming, holding the gun and switching weapons played on a Quest 3. Reloading by hand, punches, taking hold of bodies: only with a simulated headset so far. |
+| VR | Seeing, aiming, holding the gun and switching weapons played on a Quest 3. Reloading by hand, punches, taking hold of bodies and enemies: only with a simulated headset so far. |
 
 **Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured
 on the Thor yet.

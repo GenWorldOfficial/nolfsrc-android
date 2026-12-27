@@ -228,6 +228,7 @@ public:
 	void Punch(const LTVector& vAt, const LTVector& vDir, float fHow);
 	void Held();
 	void Thrown(const LTVector& vVel, float fHow);
+	bool Has(int nPart) const { return Whole(s_aParts[nPart].a) && Whole(s_aParts[nPart].b); }
 	LTVector Point(int nPart, float t) const { return m_aPos[s_aParts[nPart].a] * (1.0f - t) + m_aPos[s_aParts[nPart].b] * t; }
 	void Update(float fTime);
 	void Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage);
@@ -630,6 +631,7 @@ namespace
 		float       fAlong;			// between that part's two points
 		LTVector    vTo, vAt;		// where the hand is; where it is held to in this step
 		float       fSlips, fSeen;
+		LTVector    vOff;			// he comes to the hand by and by
 	};
 	Grab	s_aGrabs[2];
 }
@@ -2429,10 +2431,39 @@ bool P5Ragdoll_Grab(int nHand, const LTVector& vAt)
 	Grab& g = s_aGrabs[nHand & 1];
 
 	g.pDoll = Nearest(vAt, &g.nPart, &g.fAlong);
+	g.vOff.Init();
 	if (!g.pDoll)
 		return false;
 	g.vTo = vAt;
 	g.vAt = g.pDoll->Point(g.nPart, g.fAlong);
+	g.fSlips = 0.0f;
+	g.fSeen = g_pLTClient->GetTime();
+	g.pDoll->Held();
+	return true;
+}
+
+bool P5Ragdoll_Keep(int nHand, const LTVector& vAt, int nLimb)
+{
+	static const int s_aLimbs[4] = { 6, 8, 10, 12 };	// (in s_aParts: forearms and shins)
+	Grab& g = s_aGrabs[nHand & 1];
+	float fBest = 80.0f;			// (his own pose has the arm elsewhere)
+
+	g.pDoll = LTNULL;
+	g.nPart = s_aLimbs[nLimb & 3];
+	g.fAlong = 0.85f;
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+	{
+		float f = Len(pDoll->Point(g.nPart, g.fAlong) - vAt);
+		if (f < fBest && pDoll->Has(g.nPart))
+		{
+			fBest = f;
+			g.pDoll = pDoll;
+		}
+	}
+	if (!g.pDoll)
+		return false;
+	g.vTo = g.vAt = g.pDoll->Point(g.nPart, g.fAlong);
+	g.vOff = g.vTo - vAt;
 	g.fSlips = 0.0f;
 	g.fSeen = g_pLTClient->GetTime();
 	g.pDoll->Held();
@@ -2445,10 +2476,11 @@ bool P5Ragdoll_Pull(int nHand, const LTVector& vTo)
 
 	if (!g.pDoll)
 		return false;
-	g.vTo = vTo;
+	g.vOff *= (float)exp(-4.0f * g_pGameClientShell->GetFrameTime());
+	g.vTo = vTo + g.vOff;
 	g.fSeen = g_pLTClient->GetTime();
 	// what hangs too far behind, or behind a wall, slips out of the hand
-	g.fSlips = Len(vTo - g.pDoll->Point(g.nPart, g.fAlong)) > 42.0f ? g.fSlips + g_pGameClientShell->GetFrameTime() : 0.0f;
+	g.fSlips = Len(g.vTo - g.pDoll->Point(g.nPart, g.fAlong)) > 42.0f ? g.fSlips + g_pGameClientShell->GetFrameTime() : 0.0f;
 	if (g.fSlips > 0.25f)
 		g.pDoll = LTNULL;
 	return g.pDoll != LTNULL;

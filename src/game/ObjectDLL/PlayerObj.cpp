@@ -45,6 +45,7 @@
 #include "object/p6_botstance.h"
 #include "object/p6_bots.h"
 #include "object/p5_kick.h"
+#include "object/p8_hold.h"
 #endif
 
 extern CGameServerShell* g_pGameServerShell;
@@ -4955,6 +4956,18 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 
 			if (g_pGameServerShell->GetGameType() == SINGLE)
 				P8Punch_Do(this, vAt, vHow, nFlags);
+		}
+		break;
+
+		case CP_GRAB :		// M-P8-07
+		{
+			LTVector vPull;
+			uint8   nWhat = g_pLTServer->ReadFromMessageByte(hRead);
+			HOBJECT hObj = g_pLTServer->ReadFromMessageObject(hRead);
+			g_pLTServer->ReadFromMessageVector(hRead, &vPull);
+
+			if (g_pGameServerShell->GetGameType() == SINGLE)
+				P8Hold_Do(this, nWhat, hObj, vPull);
 		}
 		break;
 

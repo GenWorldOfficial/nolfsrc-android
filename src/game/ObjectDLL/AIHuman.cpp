@@ -217,6 +217,9 @@ CAIHuman::CAIHuman() : CAI(), m_Nudge(this)
 	m_bKicking = LTFALSE;
 	m_fPace = 1.0f;
 	m_fPaceEnds = -100.0f;
+	m_nP8Holds = 0;				// M-P8-07
+	m_bP8Unaware = LTFALSE;
+	m_fP8Wary = m_fP8Knows = -100.0f;
 #endif
 
 	m_pHumanState = LTNULL;
@@ -1046,6 +1049,7 @@ void CAIHuman::UpdateMovement()
 {
 #ifdef NOLF_NATIVE
 	UpdateKick();			// M-P5-27
+	P8Update();				// M-P8-07
 #endif
 	m_Nudge.Update(m_bMove);
 	LTVector vNudge = m_Nudge.GetNudge();

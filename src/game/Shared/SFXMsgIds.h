@@ -104,6 +104,7 @@
 #define CFX_TAUNT_MSG					25
 #ifdef NOLF_NATIVE
 #define CFX_PACE_MSG					26	// M-P5-27: how fast it animates, for how long
+#define CFX_LOOSE_MSG					27	// M-P8-07: he is out of the player's hands
 #endif
 
 // BodyFX messages...

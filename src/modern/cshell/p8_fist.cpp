@@ -13,7 +13,7 @@
 //
 //           The grip of a free hand takes hold of a body near it, where it is
 //           (p5_ragdoll.cpp): it is dragged, lifted with some trouble, and
-//           thrown.
+//           thrown.  Or of somebody who lives: p8_hold.cpp.
 //
 //           VRPunch: how hard, 0 for not at all.  VRPunchSpeed: metres a
 //           second from which on it is a punch.  VRGrab 0: hands stay empty.
@@ -37,6 +37,7 @@
 #include "VarTrack.h"
 #include "cshell/p5_ragdoll.h"
 #include "cshell/p7_rumble.h"
+#include "cshell/p8_hold.h"
 
 #include <math.h>
 
@@ -51,6 +52,8 @@ namespace
 		float fWait;			// until it can hit again
 		bool  bOut;				// it was drawn back, or slowed down, since it last did
 		bool  bSqueezed, bHolds, bNear;
+		bool  bLives;			// ..and he whom it holds
+		float fAfter;			// he died in that hand: until when his body is taken
 	};
 	State	s_aHands[2];
 
@@ -80,6 +83,14 @@ namespace
 	}
 
 	float Var(VarTrack& vt, float f) { return vt.IsInitted() ? vt.GetFloat() : f; }
+
+	void Drop(int nHand, const LTVector& vVel)
+	{
+		if (s_aHands[nHand].bLives)
+			P8Hold_Let(nHand);
+		else
+			P5Ragdoll_Let(nHand, vVel);
+	}
 
 	// Whom a fist meets on its way from vFrom to vTo; and which part, and where
 	CCharacterFX* Meets(const LTVector& vFrom, const LTVector& vTo, int* pPart, LTVector* pAt)
@@ -181,6 +192,7 @@ void P8Fist_Init()
 {
 	s_vtPunch.Init(g_pLTClient, "VRPunch", LTNULL, 1.0f);
 	s_vtSpeed.Init(g_pLTClient, "VRPunchSpeed", LTNULL, 1.6f);
+	P8Hold_Init();
 	s_vtGrab.Init(g_pLTClient, "VRGrab", LTNULL, 1.0f);
 }
 
@@ -189,8 +201,15 @@ bool P8Fist_Holds(int nHand) { return s_aHands[nHand & 1].bHolds; }
 bool P8Fist_Take(int nHand, const LTVector& vAt)
 {
 	State& s = s_aHands[nHand & 1];
-	if (s.bHolds || Var(s_vtGrab, 1.0f) == 0.0f || !P5Ragdoll_Grab(nHand & 1, vAt))
+	if (s.bHolds || Var(s_vtGrab, 1.0f) == 0.0f)
 		return false;
+	s.bLives = false;
+	if (!P5Ragdoll_Grab(nHand & 1, vAt))
+	{
+		if (!P8Hold_Take(nHand & 1, vAt))
+			return false;
+		s.bLives = true;
+	}
 	s.bHolds = s.bSqueezed = true;
 	P7Rumble_Hand(nHand, 0.7f, 45);
 	return true;
@@ -208,7 +227,7 @@ void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
 		if (!h.bKnown)
 		{
 			if (s.bHolds)
-				P5Ragdoll_Let(i, LTVector(0.0f, 0.0f, 0.0f));
+				Drop(i, LTVector(0.0f, 0.0f, 0.0f));
 			s.bHolds = s.bSqueezed = false;
 			continue;
 		}
@@ -220,18 +239,31 @@ void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
 		{
 			if (!s.bSqueezed)
 			{
-				P5Ragdoll_Let(i, h.vVel);
+				Drop(i, h.vVel);
 				s.bHolds = false;
 				s.fWait = 0.3f;
 			}
-			else if (!P5Ragdoll_Pull(i, h.vAt))
+			else if (s.bLives ? !P8Hold_Pull(i, h.vAt, fScale, fTime) : !P5Ragdoll_Pull(i, h.vAt))
 			{
 				s.bHolds = false;
+				s.fWait = 0.3f;
+				s.fAfter = s.bLives && P8Hold_Died(i) ? 1.0f : 0.0f;
 				P7Rumble_Hand(i, 0.3f, 25);
 			}
 			continue;
 		}
-		bool bNear = h.bTakes && !s.bSqueezed && Var(s_vtGrab, 1.0f) != 0.0f && P5Ragdoll_Near(h.vAt);
+		if (s.fAfter > 0.0f)
+		{
+			s.fAfter = s.bSqueezed ? s.fAfter - fTime : 0.0f;
+			if (s.fAfter > 0.0f && P5Ragdoll_Keep(i, h.vAt, P8Hold_Limb(i)))
+			{
+				s.bHolds = true;
+				s.bLives = false;
+				s.fAfter = 0.0f;
+				continue;
+			}
+		}
+		bool bNear = h.bTakes && !s.bSqueezed && Var(s_vtGrab, 1.0f) != 0.0f && (P5Ragdoll_Near(h.vAt) || P8Hold_Near(h.vAt));
 		if (bNear && !s.bNear)
 			P7Rumble_Hand(i, 0.15f, 15);
 		if (s.bNear != bNear && !s.bSqueezed)
@@ -269,7 +301,8 @@ void P8Fist_Reset()
 	for (int i = 0; i < 2; i++)
 	{
 		if (s_aHands[i].bHolds)
-			P5Ragdoll_Let(i, LTVector(0.0f, 0.0f, 0.0f));
+			Drop(i, LTVector(0.0f, 0.0f, 0.0f));
+		s_aHands[i].fAfter = 0.0f;
 		s_aHands[i].bHolds = s_aHands[i].bSqueezed = s_aHands[i].bNear = s_aHands[i].bOut = false;
 		s_aHands[i].fWait = 0.3f;
 	}

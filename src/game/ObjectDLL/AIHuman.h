@@ -110,6 +110,9 @@ class CAIHuman : public CAI
 
 		LTBOOL Kick(CPlayerObj* pPlayer, const LTVector& vDir);
 		LTBOOL Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage, LTFLOAT fPush, LTBOOL bStumbles, LTBOOL bFalls);	// M-P8-04
+		LTBOOL P8Take(CPlayerObj* pPlayer, LTBOOL bLeg);	// M-P8-07 (object/p8_hold.cpp)
+		void P8Let();
+		void P8Pull(CPlayerObj* pPlayer, LTBOOL bLeg, const LTVector& vDir, LTFLOAT fHow);
 		LTBOOL WasStaggered();
 		LTBOOL IsKickedDown();
 		void PlayKicked(const char* pAni, LTFLOAT fPace, LTFLOAT fTime, LTBOOL bStay);
@@ -226,6 +229,12 @@ class CAIHuman : public CAI
 		LTFLOAT		m_fPaceEnds;				// And until when
 		LTFLOAT		m_afHurt[2];				// When we were hit, the last two times
 		LTBOOL		m_bKicking;					// This damage is a kick's
+
+		void		P8Update();					// M-P8-07
+		int			m_nP8Holds;					// How many of her hands have us
+		LTBOOL		m_bP8Unaware;				// We did not know that she was there
+		LTFLOAT		m_fP8Knows;					// Since when we do
+		LTFLOAT		m_fP8Wary;					// Until when we do not let her
 #endif
 
 		// Commands
