@@ -27,6 +27,7 @@
 
 #include "stdafx.h"
 #include "cshell/p8_vr.h"
+#include "cshell/p5_kick.h"
 #include "cshell/p8_drop.h"
 #include "cshell/p8_reload.h"
 
@@ -50,6 +51,7 @@ extern CGameClientShell* g_pGameClientShell;
 
 extern "C" int  plat_VROn();						// native/plat/nolfplat_vr.cpp
 extern "C" int  plat_VRHead(float* p, int* pRecentred);
+extern "C" int  plat_VRKick();
 extern "C" void plat_VRScene(const float* p);
 extern "C" void plat_VRFade(float f);
 extern "C" void plat_VRLock(int b);
@@ -892,6 +894,9 @@ bool P8VR_Look(LTFLOAT* pYaw, LTFLOAT* pPitch, float* pOffsets)
 		s_bBody = false;
 		return false;
 	}
+
+	if (plat_VRKick())
+		P5Kick_Command();
 
 	// what else has turned her since: a loaded game, a key
 	if (s_bBody)

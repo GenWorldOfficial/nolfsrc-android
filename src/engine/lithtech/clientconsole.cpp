@@ -2197,6 +2197,13 @@ LTRESULT CLTClientModern::SetCommandToggle(int nCommand, LTBOOL bToggle)
 	return LT_OK;
 }
 
+// The input is off (a menu): a control that is still down when it is on
+// again was pressed there, not here.
+void ModernHoldCommandToggles()
+{
+	memset(s_aCmdHeld, 1, sizeof(s_aCmdHeld));
+}
+
 // demodtx.cpp's GatherInput, with a frame's live command states.
 void ModernApplyCommandToggles(uint8* pActions)
 {

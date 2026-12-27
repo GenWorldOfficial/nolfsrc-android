@@ -4401,6 +4401,11 @@ void CGameClientShell::OnCommandOn(int command)
 #ifdef NOLF_NATIVE
 			if (P8Reload_Can() && P8Reload_Button(false))	// M-P8-03
 				break;
+			if (P8VR_On())		// (its controllers have a button to kick)
+			{
+				m_weaponModel.ReloadClip();
+				break;
+			}
 			// M-P5-27: nothing to reload, and it is a kick
 			WeaponState eWas = m_weaponModel.GetState();
 			int nWas = m_weaponModel.GetAmmoInClip();

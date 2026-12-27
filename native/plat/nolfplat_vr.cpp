@@ -412,6 +412,7 @@ static void ReadHands()
 }
 
 static bool s_bChoose;                      // the right stick is for the weapons
+static bool s_bKick;                        // Y was pressed (plat_VRKick)
 static int  s_nChosen;                      // the one before (-1), the next (1), until it is let go
 
 // The pad's buttons, for what the player has them bound to (XInput's bits).
@@ -424,11 +425,25 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
     if (!vr_Running() || !s_In.bThere)
         return false;
     unsigned n = 0;
+    // B, Y and the right stick pressed, as menus know them and as play does: one
+    // that is held from the one into the other does nothing there until let go
+    static bool s_bStale[3], s_bWasKick, s_bWasClick, s_bWasInPlay, s_bLists;
+    bool bThree[3] = { s_In.bUpper[1], s_In.bUpper[0], s_In.bClick[1] };
+    for (int i = 0; i < 3; i++)
+    {
+        s_bStale[i] = bThree[i] && (s_bStale[i] || bInPlay != s_bWasInPlay);
+        bThree[i] = bThree[i] && !s_bStale[i];
+    }
+    s_bWasInPlay = bInPlay;
     n |= s_In.bLower[1] ? A : 0;            // jump
-    n |= s_In.bUpper[1] ? B : 0;            // duck
     n |= s_In.bLower[0] ? X : 0;            // use
-    n |= s_In.bUpper[0] ? Y : 0;            // reload, kick
     n |= s_In.bMenu ? START : 0;
+    if (!bInPlay)
+    {
+        n |= bThree[0] ? B : 0;             // back
+        n |= bThree[1] ? Y : 0;
+        s_bKick = s_bWasKick = s_bWasClick = false;
+    }
     if (bInPlay)
     {
         // The left thumb on its rest: the right stick chooses the weapon, one at
@@ -444,7 +459,13 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
         s_bChoose = bChoose || s_nChosen;
         n |= s_nChosen < 0 ? LB : s_nChosen > 0 ? RB : 0;   // the weapon before, the next
         n |= s_In.bClick[0] ? RIGHT : 0;    // bullet time
-        n |= s_In.bClick[1] ? BACK : 0;     // objectives
+        n |= bThree[0] ? Y : 0;             // reload
+        s_bKick |= bThree[1] && !s_bWasKick;
+        s_bWasKick = bThree[1];
+        if (bThree[2] && !s_bWasClick)
+            s_bLists = bChoose;             // with the thumb on its rest: objectives; else duck
+        s_bWasClick = bThree[2];
+        n |= !bThree[2] ? 0 : s_bLists ? BACK : B;
         if (fabsf(s_In.x[1]) < 0.4f)
             n |= s_In.y[1] > 0.85f ? UP : s_In.y[1] < -0.85f ? DOWN : 0;    // other ammunition, holster
         p->lt = s_In.fTrigger[0];
@@ -906,6 +927,14 @@ extern "C" int plat_VRHead(float* p, int* pRecentred)
     return 1;
 }
 
+// Whether she is to kick: once for each time it was pressed
+extern "C" int plat_VRKick()
+{
+    bool b = s_bKick;
+    s_bKick = false;
+    return b;
+}
+
 // The next scene is the player's own view: the camera is at p[0..2] when the
 // head is at p[3..5] of the room, which is turned by p[6]; p[7] units a metre.
 extern "C" void plat_VRScene(const float* p)
@@ -1003,6 +1032,7 @@ bool vr_ReadPad(VRPad*, bool) { return false; }
 void vr_Menu() {}
 extern "C" int plat_VROn() { return 0; }
 extern "C" int plat_VRHead(float*, int*) { return 0; }
+extern "C" int plat_VRKick() { return 0; }
 extern "C" void plat_VRScene(const float*) {}
 extern "C" void plat_VRFade(float) {}
 extern "C" void plat_VRLock(int) {}

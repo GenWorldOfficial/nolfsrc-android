@@ -81,12 +81,12 @@ pistol, to steady it with both hands.
 
 **You reload by hand:**
 
-1. Press **Y**: the magazine drops out. (The revolver, the grenade launcher and the
+1. Press **B**: the magazine drops out. (The revolver, the grenade launcher and the
    single-shot pistol open instead. The crossbow and the spear gun skip this step.)
 2. Put your left hand at your waist and squeeze its grip: there is the new one.
 3. Bring it to the gun, still squeezing. It clicks in.
 4. If the gun was empty, take its slide or bolt with the left grip, pull it back and let go.
-   Or press **Y** again.
+   Or press **B** again.
 
 A round in the barrel stays there, so a gun you reload in time needs no step 4. Rounds left in
 a magazine you drop are not lost. The lasers need no reloading.
@@ -99,14 +99,16 @@ a magazine you drop are not lost. The lasers need no reloading.
 |---|---|
 | Move, turn | left stick, right stick |
 | Fire, zoom | right trigger, left trigger |
-| Jump, duck | A, B |
-| Use, reload | X, Y |
-| Kick | Y, with a full gun |
+| Jump, use | A, X |
+| Reload | B |
+| Kick | Y |
+| Crouch, and up again | press the right stick; twice quickly to lie down |
 | Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
 | Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
 | Hold the gun with both hands | left grip, with the left hand at the front of the gun (you feel a tick there) |
 | Other ammunition, holster | right stick up, down |
-| Bullet time, objectives | press the left stick, the right stick |
+| Bullet time | press the left stick |
+| Objectives | left thumb on the thumb rest, and press the right stick |
 | Menu | the menu button |
 | In menus | point and pull the trigger; B goes back |
 
@@ -116,7 +118,7 @@ and holding the gun were played on a Quest 3; reloading by hand has been tested 
 simulated headset only so far.
 
 **Options > Controls > Controller** has **Grip toggles** (squeeze once to drop, once to take),
-**Reload by hand** (No: Y does it all),
+**Reload by hand** (No: B does it all),
 **Gun tilt**, if the barrel sits too high or low in your hand, and **Steady aim**. If you like
 the red dot, `VRAimDot 1` brings it back.
 
