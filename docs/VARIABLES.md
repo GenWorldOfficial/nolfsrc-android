@@ -79,6 +79,8 @@ the modern build.
 | `VRScopeParallax` | 0.35 | In a headset: how exactly the eye must be behind a scope: 1 as with a real one, 0 not at all. |
 | `VRLeftHolds` | 1 | In a headset: 0 and a long weapon falls when the right hand lets go, also if the left one is on it. |
 | `VRWatch`, `VRWatchSize` | 1, 34 | In a headset: 0 and there is no watch and no menu over it; and how wide that menu is, in centimetres. |
+| `VRTakeReach` | 3 | In a headset: how many metres away the left hand can take what it points at (X). 0: X goes by where you look. |
+| `VRTakeDot` | 0 | In a headset: how large a dot is shown on what the left hand would take; 0 for none. |
 | `VRSpread` | 0 | In a headset: how much of a weapon's own spread there is, 0 to 1. At 0 shots go exactly where the barrel points. |
 | `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
 | `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
@@ -221,6 +223,7 @@ the modern build.
 | `ObjectiveMessages` | 1 | Show a message when the objectives change. Game options. |
 | `MaxNumMessages` | 5 | Message lines kept on screen. |
 | `CrosshairStyle`, `CrosshairColorR/G/B`, `CrosshairAlpha`, `CrosshairDynamic` | | The crosshair. Crosshair options. |
+| `ShowHUD`, `VRShowHUD` | 1, 0 | The HUD: health, ammunition, crosshair, messages, timers; the second is for a headset. Subtitles, menus and what a scope or a mask covers stay. Game options, and the menu on the watch. |
 | `DrawInterface` | 1 | 0 hides the whole HUD (for screenshots). |
 | `SkipTitle` | 0 | 1 goes straight to the main menu. |
 | `Tracers`, `ShellCasings`, `MuzzleLight`, `EnableWeatherFX` | 1 | Effects on or off. Effects options. |

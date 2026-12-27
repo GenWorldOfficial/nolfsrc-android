@@ -210,6 +210,8 @@
 #define CPG_ARM						0
 #define CPG_GUN						1
 #define CPG_LEG						2
+// M-P8-12: the left hand takes what it points at (the object); single player
+#define CP_TAKE						25
 // ..and everybody, to everybody: how many; each: object, that byte, lean, pitch
 #define MID_P6_BODIES				246
 #endif

@@ -38,6 +38,8 @@ struct VRGun {
     float Loader[12];
     int   bDot;                 // a dot in the world: where it points
     float Dot[3], fDot;         // its place, and half its width
+    int   bTake;                // M-P8-12: a dot on what the left hand would take
+    float Take[3], fTake;
     // M-P8-08: a scope that is looked through as a real one.  0: there is none
     // on it; 1: nobody looks through it, its glass is dark; 2: it has a picture
     int   bScope;

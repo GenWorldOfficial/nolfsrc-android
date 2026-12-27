@@ -1455,6 +1455,15 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 
 	m_bDrawingGadgetActivate = LTFALSE;
 
+#ifdef NOLFSRC_MODERN
+	// M-P3-24: what is above is looked through, not a HUD
+	if (!P3_ShowHUD())
+	{
+		P3_DrawFramerate(hScreen);
+		return;
+	}
+#endif
+
 	// Draw the crosshair
 	LTBOOL bDrawCrosshair = m_bCrosshairEnabled && m_nCrosshairLevel;
 #ifdef NOLF_NATIVE

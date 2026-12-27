@@ -185,8 +185,12 @@ static std::string VRArgs()
 {
     SDL_DisplayMode dm;
     int w = 1600, h = 900;
+#ifdef NOLF_QUEST
+    w = 1280, h = 720;
+#else
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && SDL_GetDesktopDisplayMode(0, &dm) == 0 && (dm.w < 1700 || dm.h < 1000))
         w = 1280, h = 720;
+#endif
     char b[200];
     snprintf(b, sizeof(b), " ++windowed 1 ++screenwidth %d ++screenheight %d ++bitdepth 32", w, h);
     return b;
@@ -283,6 +287,9 @@ int main(int argc, char** argv)
 #endif
 
     bool bVR = false;
+#ifdef NOLF_QUEST
+    bVR = true;                         // (there is nothing else there)
+#endif
 #ifndef __ANDROID__
     if (argc > 1 && !strcasecmp(argv[1], "-vr"))
     {
@@ -314,7 +321,9 @@ int main(int argc, char** argv)
                  "(NOLF.REZ, NOLF2.REZ and the rest) into this program's folder, or run the installer again.");
         return 1;
     }
-#ifdef __ANDROID__
+#ifdef NOLF_QUEST
+    const bool bScreen = false;
+#elif defined(__ANDROID__)
     const bool bScreen = true;
 #else
     const bool bScreen = argc < 2 && FirstRun() && !bVR;

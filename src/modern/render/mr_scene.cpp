@@ -1371,12 +1371,10 @@ static void mr_SetupHand(void)
 }
 
 // Where it points: a soft dot, as large at any distance.
-static void mr_DrawHandDot(void)
+static void mr_DrawDot(const float* pAt, float fDot, int nR, int nG, int nB, bool bThrough)
 {
-    if (!g_Frame.m_bHand || !g_VRGun.bDot)
-        return;
     const MRCamera& cam = g_Frame.m_Cam;
-    float d[3] = { g_VRGun.Dot[0] - cam.m_Pos.x, g_VRGun.Dot[1] - cam.m_Pos.y, g_VRGun.Dot[2] - cam.m_Pos.z }, c[3];
+    float d[3] = { pAt[0] - cam.m_Pos.x, pAt[1] - cam.m_Pos.y, pAt[2] - cam.m_Pos.z }, c[3];
     for (int i = 0; i < 3; i++)
         c[i] = cam.m_R[0][i] * d[0] + cam.m_R[1][i] * d[1] + cam.m_R[2][i] * d[2];
     if (c[2] < cam.m_fNear)
@@ -1390,6 +1388,8 @@ static void mr_DrawHandDot(void)
     rd_Disable(RD_ALPHA_TEST);
     rd_Enable(RD_BLEND);
     rd_BlendFunc(RD_SRC_ALPHA, RD_ONE_MINUS_SRC_ALPHA);
+    if (bThrough)
+        rd_DepthFunc(RD_ALWAYS);
     rd_DepthMask(false);
     rd_MatrixMode(RD_MODELVIEW);
     rd_PushMatrix();
@@ -1399,14 +1399,14 @@ static void mr_DrawHandDot(void)
     // a dark rim, so that it is seen on white too
     for (int nRing = 0; nRing < 2; nRing++)
     {
-        float r = g_VRGun.fDot * (nRing ? 1.0f : 1.7f);
+        float r = fDot * (nRing ? 1.0f : 1.7f);
         for (int i = 0; i < SIDES; i++)
         {
             float a = i * 6.2831853f / SIDES, b = (i + 1) * 6.2831853f / SIDES;
-            uint8_t v = nRing ? 255 : 0, vo = nRing ? 255 : 0;
-            rd_Color4ub(v, nRing ? 70 : 0, nRing ? 50 : 0, nRing ? 255 : 170);
+            uint8_t v = nRing ? nR : 0, vg = nRing ? nG : 0, vb = nRing ? nB : 0;
+            rd_Color4ub(v, vg, vb, nRing ? 255 : 170);
             rd_Vertex3f(c[0] * k, c[1] * k, c[2] * k);
-            rd_Color4ub(vo, nRing ? 70 : 0, nRing ? 50 : 0, nRing ? 200 : 0);
+            rd_Color4ub(v, vg, vb, nRing ? 200 : 0);
             rd_Vertex3f((c[0] + cosf(a) * r) * k, (c[1] + sinf(a) * r) * k, c[2] * k);
             rd_Vertex3f((c[0] + cosf(b) * r) * k, (c[1] + sinf(b) * r) * k, c[2] * k);
         }
@@ -1414,6 +1414,14 @@ static void mr_DrawHandDot(void)
     rd_End();
     rd_PopMatrix();
     rd_PopAttrib();
+}
+
+static void mr_DrawHandDot(void)
+{
+    if (g_Frame.m_bHand && g_VRGun.bDot)
+        mr_DrawDot(g_VRGun.Dot, g_VRGun.fDot, 255, 70, 50, false);
+    if (g_Frame.m_bHand && g_VRGun.bTake)            // M-P8-12
+        mr_DrawDot(g_VRGun.Take, g_VRGun.fTake, 255, 200, 60, true);    // (its middle is inside it)
 }
 
 // ---- its scope (M-P8-08) --------------------------------------------------

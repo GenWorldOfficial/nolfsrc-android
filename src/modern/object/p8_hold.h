@@ -9,6 +9,7 @@
 class CPlayerObj;
 
 void P8Hold_Do(CPlayerObj* pPlayer, uint8 nWhat, HOBJECT hObj, LTVector vPull);
+void P8Take_Do(CPlayerObj* pPlayer, HOBJECT hObj);		// M-P8-12
 
 #endif
 

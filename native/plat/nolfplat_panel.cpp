@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
 #include <jni.h>
 #else
 #include "nolfplat_vr.h"
@@ -31,7 +31,7 @@ static std::atomic<int> s_nScreen;      // 0: none; another number for each new 
 static std::string s_State;             // the last one passed on
 static std::atomic<bool> s_bOver;       // it is over the game, on the one screen
 
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
 
 static void Call(const char* pName, const char* pSig, void (*pfn)(JNIEnv*, jobject, jmethodID, const void*), const void* p)
 {
@@ -181,7 +181,7 @@ static void ShowPicture(const char* pName, int nWidth, int nHeight, const unsign
 // The game goes a little slower behind it (p5_bullettime.cpp).
 extern "C" int plat_PanelOver()
 {
-#ifndef __ANDROID__
+#ifndef NOLF_PHONE
     if (vr_Running())
         return watch_IsOpen() && plat_InPlay();
 #endif
@@ -190,7 +190,7 @@ extern "C" int plat_PanelOver()
 
 extern "C" int plat_PanelOn()
 {
-#ifndef __ANDROID__
+#ifndef NOLF_PHONE
     if ((Folder() || vr_Running()) && !s_nScreen)
         s_nScreen = 1;
     if (Folder())

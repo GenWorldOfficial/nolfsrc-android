@@ -40,7 +40,7 @@ static std::vector<SDL_GameController*> s_Pads;    // every one there is: they p
 static bool s_bInPlay;                      // a level, not a menu (the game says)
 static bool s_bTouch;                       // the touch controls show
 static bool s_bPadUsed;                     // a controller was: then a touch does not bring them up
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
 void plat_PanelPlay(bool bOn);              // nolfplat_panel.cpp
 void plat_AppRumble(int nHeavy, int nLight, int nMs);
 #endif
@@ -57,7 +57,7 @@ static struct {
 } s_Seen;
 static std::mutex s_SeenLock;
 
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
 // The sticks and triggers as Android gives them, from NolfActivity: SDL
 // goes by the axes' order, which is wrong where a controller has more of
 // them than it knows what to do with. -1..1 (down positive), 0..1.
@@ -110,7 +110,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeLog(JNIE
 
 static std::mutex s_GyroLock;
 static float s_fGyroRight, s_fGyroDown;
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
 extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeGyro(JNIEnv*, jclass, jfloat fRight, jfloat fDown)
 {
     std::lock_guard<std::mutex> lock(s_GyroLock);
@@ -125,7 +125,7 @@ extern "C" void plat_TakeGyro(float* pRight, float* pDown)
     Uint32 nNow = SDL_GetTicks(), nSince = nNow - s_nLast;
     s_nLast = nNow;
     std::lock_guard<std::mutex> lock(s_GyroLock);
-#ifndef __ANDROID__
+#ifndef NOLF_PHONE
     static const char* s_pFile = getenv("NOLF_GYRO");
     if (s_pFile)
         if (FILE* f = fopen(s_pFile, "r"))
@@ -204,7 +204,7 @@ static bool ReadPad(XPad* p)
     p->ry = Flip(Axis(SDL_CONTROLLER_AXIS_RIGHTY));
     p->bLT = (BYTE)(Axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT) >> 7);
     p->bRT = (BYTE)(Axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT) >> 7);
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     p->wButtons |= (WORD)s_nBack;
     {
         std::lock_guard<std::mutex> lock(s_AxesLock);
@@ -246,7 +246,7 @@ extern "C" void plat_Rumble(int nHeavy, int nLight, int nMs)
         return;
     s_nEnd = nNow + nMs;
     s_nStrong = nStrong;
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     plat_AppRumble(nHeavy, nLight, nMs);
 #else
     if (vr_Running())
@@ -535,7 +535,7 @@ static void WhichCore(char* p, size_t n)
 
 void plat_FrameStats(const PlatFrameStats* p)
 {
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     if (!ReadoutOn())
         return;
 #endif
@@ -737,7 +737,7 @@ extern "C" void plat_SetInPlay(int bInPlay)
         // The mouse held, so that it is motion with no edge of the screen to
         // stop at, whether or not the game asks (DirectInput's way of asking
         // is for a window that has the whole screen); let go in the menus.
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
         plat_HoldMouse(HOLD_PLAY, bInPlay != 0);
         plat_PanelPlay(bInPlay != 0);
 #else
@@ -756,7 +756,7 @@ extern "C" void plat_SetInPlay(int bInPlay)
 extern "C" int plat_KeysLook(int nKeys)
 {
     Uint32 nTime = s_nStickTime;
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     bool bIgnore = nTime != 0;
 #else
     bool bIgnore = nTime && SDL_GetTicks() - nTime < 300;
@@ -778,7 +778,7 @@ extern "C" int plat_KeysLook(int nKeys)
 // that is read wrongly shows in nolf.log. (On a PC with NOLF_LOOKLOG=1.)
 extern "C" void plat_LookLog(int nRX, int nRY, int nMouseX, int nMouseY, int nYaw, int nPitch)
 {
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     static const bool s_bLog = true;
 #else
     static const bool s_bLog = getenv("NOLF_LOOKLOG") != NULL;
@@ -847,7 +847,7 @@ extern "C" DWORD plat_XInputGetState(DWORD nUser, void* pState)
 // stick that looks around, not both.
 bool plat_StickLooks()
 {
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     return s_nStickTime && SDL_GetTicks() - s_nStickTime < 250;
 #else
     return false;
@@ -870,7 +870,7 @@ void plat_InitPad()
     if (const char* p = getenv("NOLF_PADMAP"))
         SDL_GameControllerAddMappingsFromFile(p);
     OpenPads();
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     if (s_Pads.empty())
         s_bTouch = true;
 #endif

@@ -1124,6 +1124,17 @@ static int    s_nEye = -1;                              // the one being drawn
 static bool   s_bEyes;                                  // this frame has them
 static struct { GLuint nFBO; int w, h; } s_Flat;        // the draw target, meanwhile
 
+// On the headset itself an eye is drawn right into the runtime's image: a
+// phone's GPU puts the samples together in its own memory, and nothing is
+// copied. (NOLF_VR_DIRECT=1 for tests elsewhere.)
+typedef void (GL_APIENTRY *GUTexSamples)(GLenum, GLenum, GLenum, GLuint, GLint, GLsizei);
+typedef void (GL_APIENTRY *GURbSamples)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+static GUTexSamples s_pTexSamples;
+static bool   s_bDirect;
+static int    s_nEyeSamples;
+static GLuint s_nSpare;                                 // when the runtime has none to give
+static bool   s_bHasImage;
+
 // M-P8-08: a scope's picture: drawn into samples, put together in a texture
 static GLuint s_nScopeFBO, s_nScopeColor, s_nScopeDepth, s_nScopeOut, s_nScopeTex, s_nScopeRaw, s_nScopeRawFBO;
 static GLuint s_nNightProgram, s_nNightVAO;
@@ -1149,6 +1160,10 @@ static void gu_StopVR(void)
     glDeleteFramebuffers(4, fbos);
     glDeleteRenderbuffers(4, rbs);
     s_nEyeFBO = s_nGiveFBO = s_nMirrorFBO = s_nPlainFBO = s_nEyeColor = s_nEyeDepth = s_nMirrorColor = s_nPlainColor = 0;
+    if (s_nSpare)
+        glDeleteTextures(1, &s_nSpare);
+    s_nSpare = 0;
+    s_bDirect = s_bHasImage = false;
     GLuint sfbos[3] = { s_nScopeFBO, s_nScopeOut, s_nScopeRawFBO };
     GLuint srbs[2] = { s_nScopeColor, s_nScopeDepth };
     glDeleteFramebuffers(3, sfbos);
@@ -1215,6 +1230,58 @@ static void gu_Give(GLuint nTex, GLuint nFBO, GLuint nColor, int w, int h)
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
 }
 
+// (Android has an address for every name it knows, and what is there may do
+// nothing at all and say so to nobody but the log)
+static bool gu_HasCopyImage(const char* pName)
+{
+    const char* p = (const char*)glGetString(GL_VERSION);
+    GLint nMajor = 0, nMinor = 0;
+    glGetIntegerv(GL_MAJOR_VERSION, &nMajor);
+    glGetIntegerv(GL_MINOR_VERSION, &nMinor);
+    if (strstr(pName, "EXT"))
+        return gu_HasExt("GL_EXT_copy_image");
+    if (strstr(pName, "OES"))
+        return gu_HasExt("GL_OES_copy_image");
+    return nMajor * 10 + nMinor >= (p && strstr(p, "OpenGL ES") ? 32 : 43) || gu_HasExt("GL_ARB_copy_image");
+}
+
+static bool gu_StartDirect(int nSamples)
+{
+#ifndef NOLF_QUEST
+    if (!getenv("NOLF_VR_DIRECT"))
+        return false;
+#endif
+    s_pTexSamples = (GUTexSamples)SDL_GL_GetProcAddress("glFramebufferTexture2DMultisampleEXT");
+    GURbSamples pRb = (GURbSamples)SDL_GL_GetProcAddress("glRenderbufferStorageMultisampleEXT");
+    if (!gu_HasExt("GL_EXT_multisampled_render_to_texture") || !gu_HasExt("GL_EXT_sRGB_write_control") || !s_pTexSamples || !pRb)
+    {
+        gu_Log("gles.ren: VR: the eyes cannot be drawn in place");
+        return false;
+    }
+    glDisable(0x8DB9);                  // GL_FRAMEBUFFER_SRGB_EXT: the colours are sRGB already (gu_Give)
+    glGenFramebuffers(1, &s_nEyeFBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
+    glGenRenderbuffers(1, &s_nEyeDepth);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nEyeDepth);
+    pRb(GL_RENDERBUFFER, nSamples, GL_DEPTH24_STENCIL8, s_nEyeW, s_nEyeH);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, s_nEyeDepth);
+    glGenTextures(1, &s_nSpare);
+    glBindTexture(GL_TEXTURE_2D, s_nSpare);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, s_nEyeW, s_nEyeH);
+    s_pTexSamples(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s_nSpare, 0, nSamples);
+    GLenum n = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (n == GL_FRAMEBUFFER_COMPLETE)
+        return true;
+    gu_Log("gles.ren: VR: the eyes cannot be drawn in place (0x%x)", n);
+    glDeleteFramebuffers(1, &s_nEyeFBO);
+    glDeleteRenderbuffers(1, &s_nEyeDepth);
+    glDeleteTextures(1, &s_nSpare);
+    s_nEyeFBO = s_nEyeDepth = s_nSpare = 0;
+    return false;
+}
+
 static void gu_StartVR(void)
 {
     if (!vr_Wanted())
@@ -1227,15 +1294,24 @@ static void gu_StartVR(void)
     vr_EyeSize(&s_nEyeW, &s_nEyeH);
     s_bCopyImage = false;
     for (const char* p : { "glCopyImageSubData", "glCopyImageSubDataEXT", "glCopyImageSubDataOES" })
-        if (!s_bCopyImage && (s_pCopyImage = (GUCopyImage)SDL_GL_GetProcAddress(p)) != NULL)
+        if (!s_bCopyImage && gu_HasCopyImage(p) && (s_pCopyImage = (GUCopyImage)SDL_GL_GetProcAddress(p)) != NULL)
             s_bCopyImage = true;
     GLint nMax = 1;
     glGetIntegerv(GL_MAX_SAMPLES, &nMax);
     int nSamples = s_nSamples > 4 ? s_nSamples : 4;
     if (nSamples > nMax)
         nSamples = nMax;
-    glGenFramebuffers(1, &s_nEyeFBO);
     glGenFramebuffers(1, &s_nGiveFBO);
+    s_nEyeSamples = nSamples;
+    s_bDirect = gu_StartDirect(nSamples);
+    if (s_bDirect)
+    {
+        plat_Log("nolf: VR: %d samples, in place", nSamples);
+        vr_BeginFrame();
+        gu_ForgetGL();
+        return;
+    }
+    glGenFramebuffers(1, &s_nEyeFBO);
     glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
     glGenRenderbuffers(1, &s_nEyeColor);
     glBindRenderbuffer(GL_RENDERBUFFER, s_nEyeColor);
@@ -1278,6 +1354,18 @@ static void gu_FinishEye(void)
         glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
         gu_DrawDark(vr_Fade());
     }
+    if (s_bDirect)
+    {
+        static const GLenum s_Depth[] = { GL_DEPTH_STENCIL_ATTACHMENT };
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, s_Depth);
+        glFlush();
+        if (s_bHasImage)
+            vr_Release(s_nEye);
+        s_bHasImage = false;
+        gu_ForgetGL();
+        return;
+    }
     if (GLuint nTex = vr_Acquire(s_nEye))
     {
         glDisable(GL_SCISSOR_TEST);
@@ -1302,7 +1390,7 @@ static void gu_FinishEye(void)
 // and the same for the headset itself where there is no scene.
 static void gu_PanelPicture(void)
 {
-#ifndef __ANDROID__
+#ifndef NOLF_PHONE
     s_A.bValid = false;                 // (what is set here is not what the next draw has set)
     static std::vector<unsigned char> s_Pixels((size_t)WATCH_W * WATCH_H * 4);
     glActiveTexture(GL_TEXTURE0);
@@ -1389,7 +1477,7 @@ uint32_t rd_VRPanel(float* p)
 void rd_VRVitals(float* pHealth, float* pArmor)
 {
     *pHealth = *pArmor = 0;
-#ifndef __ANDROID__
+#ifndef NOLF_PHONE
     watch_Vitals(pHealth, pArmor);
 #endif
 }
@@ -1539,6 +1627,13 @@ void rd_VRTarget(int nEye)
     if (nEye >= 0)
     {
         s_nDrawFBO = s_nEyeFBO;
+        if (s_bDirect)
+        {
+            GLuint nTex = vr_Acquire(nEye);
+            s_bHasImage = nTex != 0;
+            glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
+            s_pTexSamples(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, nTex ? nTex : s_nSpare, 0, s_nEyeSamples);
+        }
         s_nWidth = s_nEyeW;
         s_nHeight = s_nEyeH;
     }
@@ -1817,6 +1912,7 @@ void rd_Present(void)
         gu_ForgetGL();
     }
 #endif
+#ifndef NOLF_QUEST                      // (nobody sees the window there)
     int nW = nWinW, nH = (int)((int64_t)nWinW * s_nHeight / s_nWidth);
     if (nH > nWinH)
     {
@@ -1842,10 +1938,15 @@ void rd_Present(void)
 #endif
     glBlitFramebuffer(0, 0, s_nWidth, s_nHeight, x, y, x + nW, y + nH, GL_COLOR_BUFFER_BIT,
                       nW == s_nWidth && nH == s_nHeight ? GL_NEAREST : GL_LINEAR);
+#endif
 #ifdef NOLF_SDL
+#ifndef NOLF_QUEST
     gu_DrawOverlay(nWinW, nWinH);
+#endif
     uint64_t nSwap = gu_Now();
+#ifndef NOLF_QUEST
     SDL_GL_SwapWindow(plat_SDLWindow());
+#endif
     s_bEyes = s_bLayer = false;
     if (vr_Wanted())
     {

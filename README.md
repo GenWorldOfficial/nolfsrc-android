@@ -71,6 +71,30 @@ Some launchers show only one icon for each app: then install
 It needs a graphics driver with OpenGL ES 3 or OpenGL 4.3, which those for any
 graphics card of the last ten years or so have.
 
+### Quest 3 by itself (early test)
+
+`NOLF-Quest-VR.apk` is the VR version below, running on the headset: no PC while you play. **It has
+never run on a real headset yet**, only in an emulator with a simulated one.
+
+1. Turn on **developer mode** for the headset (in the Meta Horizon app on your phone; it asks for a
+   free developer account), and connect it to the PC with a USB cable. Allow the PC in the headset.
+2. Install `NOLF-Quest-VR.apk` with [SideQuest](https://sidequestvr.com) (**Install APK file from
+   folder**), or with `adb install -r NOLF-Quest-VR.apk`.
+3. Start **No One Lives Forever VR** once (App library, **Unknown sources**). It says that the
+   game's files are missing. Close it.
+4. On the PC, open the headset's storage and copy your whole game folder, named `NOLF`, into
+   `Android/data/org.nolf.vr/files`.
+5. Start it again. From then on it goes straight into the game.
+
+Uninstalling the app deletes that folder, **saves too**. If you would rather keep the game at the top
+of the headset's storage, put `NOLF` there; the app then asks once for access to files.
+
+It aims at 72 pictures a second. If it is too slow, or you want it sharper, make a text file
+`quest.txt` in the `NOLF` folder on the headset: `scale 0.8` draws fewer pixels (1 is what the headset
+recommends), `hz 90` asks for 90 pictures a second.
+
+If it does not start or stops, send the file `nolf.log` from that folder.
+
 ### VR (Windows, early test)
 
 The first three of five steps: the game around you in 3D, and the gun in your right hand at its
@@ -104,6 +128,16 @@ ammunition, objectives, messages, a keyboard, quick save and load. Touch it with
 right hand, or point at it and pull the trigger; the right stick scrolls. The game slows down
 meanwhile. Y or the ✕ closes it. The watch itself shows your health and armor.
 
+**You pick things up with your left hand.** Point it at intelligence, a weapon, ammunition or whatever
+else lies about, up to three metres away, and press **X**. You need not look, and roughly is good
+enough: the controller ticks when there is something. Keep X down and sweep the hand to take one thing
+after the other. Doors, switches and people work the same way, if you point right at them. If your
+hand points at nothing, X uses what you look at, as before. `VRTakeDot 1` marks what you would take
+with a small dot.
+
+**There is no HUD.** Your watch shows health and armor, and the menu on it the ammunition. If you want
+the HUD back, press **HUD is off** at the bottom of that menu, or see **Options > Game**.
+
 **You reload by hand:**
 
 1. Press **B**: the magazine slides out and falls. If your left hand is squeezing the pistol, or
@@ -131,7 +165,8 @@ a magazine you drop are not lost. The lasers need no reloading.
 | Move, turn | left stick, right stick |
 | Fire | right trigger |
 | Zoom a scope in | look through it, and pull the left trigger as far as you like |
-| Jump, use | A, X |
+| Jump | A |
+| Pick up, open, talk | point the left hand at it and press X |
 | Reload | B |
 | Kick | press the right stick |
 | Crouch, and up again | pull the right stick down; twice quickly to lie down |
@@ -154,7 +189,8 @@ Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR 
 its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
 and holding the gun were played on a Quest 3; reloading by hand, punches, taking hold of
 bodies and enemies, and the guns you wear were too; holding a long gun with the left hand alone and
-the menu on the watch have been tested with a simulated headset only so far.
+the menu on the watch were too. Picking things up with the left hand has been tested with a
+simulated headset only so far.
 
 **Options > Controls > Controller** has **Smooth turning** (No: 45 degrees at each push) and
 **Turning speed**, **Grip toggles** (squeeze once to drop, once to take),
@@ -372,7 +408,8 @@ Any of it can be turned off or tuned:
 | **Steam Deck** | **Not yet: to be tested soon.** |
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
-| VR | Seeing, aiming, holding the gun and switching weapons played on a Quest 3. Reloading by hand, punches, taking hold of bodies and enemies: only with a simulated headset so far. |
+| VR on Windows | Played on a Quest 3 connected to the PC. Picking things up with the left hand: only with a simulated headset so far. |
+| VR on a Quest 3 by itself | **Not yet.** It starts and draws in Android's emulator with a simulated headset. |
 
 **Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured
 on the Thor yet.

@@ -72,6 +72,7 @@
 #include "cshell/p6_bots.h"
 #include "cres/p6.h"
 #include "cshell/p8_vr.h"
+#include "cshell/p8_take.h"
 #include "cshell/p8_reload.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
@@ -8405,6 +8406,10 @@ void CGameClientShell::DoActivate(LTBOOL bEditMode)
 		g_pLTClient->GetObjectRotation(hPlayerObj, &rRot);
 		g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
 	}
+
+#ifdef NOLF_NATIVE
+	if (!bEditMode && !m_bUsingExternalCamera && P8Take_Press(vPos, vF)) return;	// M-P8-12: the left hand's
+#endif
 
     HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_PLAYER_ACTIVATE);
     g_pLTClient->WriteToMessageVector(hMessage, &vPos);

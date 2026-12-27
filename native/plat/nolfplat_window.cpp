@@ -167,7 +167,7 @@ HWND CreateWindowEx(DWORD, LPCSTR pClass, LPCSTR pTitle, DWORD dwStyle, int x, i
     return (HWND)pw;
 }
 
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
 #include <jni.h>
 bool plat_PanelTyping(bool bOn, bool bInPlay);      // nolfplat_panel.cpp
 
@@ -190,7 +190,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeTyped(JN
 // panel's, or the screen's
 extern "C" void plat_Typing(int bTyping)
 {
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     static bool s_bTyping;
     if (s_bTyping == (bTyping != 0))
         return;
@@ -820,7 +820,7 @@ SHORT GetAsyncKeyState(int vk)
         int sc = vk >= 0 && vk < 256 ? s_Cache[vk] : -1;
         const Uint8* keys = SDL_GetKeyboardState(NULL);
         bDown = sc >= 0 && keys[sc];
-#ifndef __ANDROID__
+#ifndef NOLF_PHONE
         bDown = bDown || watch_KeyDown(sc);
 #endif
         break;

@@ -17,6 +17,7 @@
 #ifdef NOLF_NATIVE
 
 #include "PlayerObj.h"
+#include "Camera.h"
 #include "AIHuman.h"
 #include "CharacterAlignment.h"
 #include "ServerUtilities.h"
@@ -190,6 +191,29 @@ void CAIHuman::P8Update()
 	m_fP8Wary = g_pLTServer->GetTime() + c_fHoldAgain;
 	if (!m_damage.IsDead())
 		TellLoose(m_hObject);
+}
+
+// M-P8-12: what the left hand points at (cshell/p8_take.cpp) is hers: a weapon
+// or ammunition as if she had walked over it, the rest as if she had used it
+void P8Take_Do(CPlayerObj* pPlayer, HOBJECT hObj)
+{
+	LTVector vPos, vAt;
+	if (!pPlayer || !hObj || pPlayer->IsDead() || Camera::IsActive())
+		return;
+	g_pLTServer->GetObjectPos(pPlayer->m_hObject, &vPos);
+	g_pLTServer->GetObjectPos(hObj, &vAt);
+	if ((vAt - vPos).Mag() > 600.0f || !(g_pLTServer->GetObjectFlags(hObj) & FLAG_VISIBLE))
+		return;
+
+	if (IsKindOf(hObj, "PickupItem"))
+	{
+		// (one that is not to be touched is not to be had)
+		BaseClass* pItem = (BaseClass*)g_pLTServer->HandleToObject(hObj);
+		if (pItem && (g_pLTServer->GetObjectFlags(hObj) & FLAG_TOUCH_NOTIFY))
+			pItem->EngineMessageFn(MID_TOUCHNOTIFY, pPlayer->m_hObject, 0.0f);
+	}
+	else if (g_pLTServer->GetObjectUserFlags(hObj) & USRFLG_CAN_ACTIVATE)
+		SendTriggerMsgToObject(pPlayer, hObj, LTFALSE, "ACTIVATE");
 }
 
 #endif // NOLF_NATIVE

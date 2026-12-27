@@ -4971,6 +4971,15 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 		}
 		break;
 
+		case CP_TAKE :		// M-P8-12
+		{
+			HOBJECT hObj = g_pLTServer->ReadFromMessageObject(hRead);
+
+			if (g_pGameServerShell->GetGameType() == SINGLE)
+				P8Take_Do(this, hObj);
+		}
+		break;
+
 		case CP_BODY :		// M-P6-18
 		{
 			uint8 nFlags = g_pLTServer->ReadFromMessageByte(hRead);

@@ -29,6 +29,13 @@ target_include_directories(main SYSTEM BEFORE PRIVATE ${AINC})
 target_include_directories(main PRIVATE ${NATIVE}/plat ${NATIVE}/third_party ${MR} ${CMAKE_BINARY_DIR}/gen)
 target_compile_definitions(main PRIVATE NOLF_NATIVE NDEBUG NO_PRAGMA_LIBS NOLFSRC_MODERN NOLF_SDL NOLF_REALPATHS
     __stdcall= __cdecl= __fastcall= __thiscall= export=nolf_export)
+# a headset's app (build.sh quest), or a phone's
+option(NOLF_QUEST "for a Quest headset by itself" OFF)
+if(NOLF_QUEST)
+    target_compile_definitions(main PRIVATE NOLF_QUEST)
+else()
+    target_compile_definitions(main PRIVATE NOLF_PHONE)
+endif()
 target_compile_options(main PRIVATE -O2 -g -fno-strict-aliasing -fwrapv -fsigned-char -fno-omit-frame-pointer -w
     "SHELL:-ivfsoverlay ${OVERLAY}" "SHELL:-include ${AINC}/nolfcrt.h")
 target_link_options(main PRIVATE -Wl,-z,max-page-size=16384 -Wl,--no-undefined)

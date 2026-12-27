@@ -44,6 +44,7 @@
 #include "VarTrack.h"
 #include "WeaponMgr.h"
 #include "cshell/p7_rumble.h"
+#include "cshell/p8_take.h"
 #include "CommonUtilities.h"
 #include "vrgun.h"
 
@@ -68,6 +69,7 @@ namespace
 {
 	VarTrack	s_vtScale;			// units a metre
 	VarTrack	s_vtSnap;			// degrees a turn; 0: smoothly
+	VarTrack	s_vtTakeDot;		// M-P8-12: how large the dot is on what the left hand would take
 	VarTrack	s_vtTurnSpeed;		// degrees a second, smoothly
 
 	const float	c_fInside = 15.0f;	// how far from her middle the camera may be; she is 24 wide
@@ -1395,7 +1397,27 @@ bool P8VR_AimAngles(LTVector& v)
 // the eyes
 static void SendGun()
 {
-	s_Gun.bDot = s_Gun.bScope = 0;
+	s_Gun.bDot = s_Gun.bScope = s_Gun.bTake = 0;
+	{
+		// M-P8-12: what the left hand points at
+		VRHands  h;
+		LTVector vHand(0.0f, 0.0f, 0.0f), vDir(0.0f, 0.0f, 1.0f), vAt, vCam;
+		bool     bOn = s_bView && plat_VRHands(&h) && h.h[0].bKnown;
+		if (bOn)
+		{
+			RoomPos(h.h[0].Pos, vHand);
+			RoomDir(h.h[0].Aim, 2, vDir);
+		}
+		if (P8Take_Update(bOn, vHand, vDir, vAt) && Var(s_vtTakeDot, 0.0f) > 0.0f)
+		{
+			g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &vCam);
+			s_Gun.bTake = 1;
+			s_Gun.Take[0] = vAt.x;
+			s_Gun.Take[1] = vAt.y;
+			s_Gun.Take[2] = vAt.z;
+			s_Gun.fTake = (vAt - vCam).Mag() * 0.006f * Var(s_vtTakeDot, 0.0f);
+		}
+	}
 	P8Drop_Update(g_pGameClientShell->GetFrameTime());
 	ShowPlaces(s_bView && s_bHeld);		// M-P8-07
 	if (!s_bView || !s_bHeld)
@@ -1440,6 +1462,8 @@ void P8VR_Init()
 	s_vtY.Init(g_pLTClient, "VRGunUp", LTNULL, 0.0f);
 	s_vtZ.Init(g_pLTClient, "VRGunForward", LTNULL, 0.0f);
 	s_vtDot.Init(g_pLTClient, "VRAimDot", LTNULL, 0.0f);
+	s_vtTakeDot.Init(g_pLTClient, "VRTakeDot", LTNULL, 0.0f);
+	P8Take_Init();		// M-P8-12
 	s_vtTwoHands.Init(g_pLTClient, "VRTwoHands", LTNULL, 1.0f);
 	s_vtSpread.Init(g_pLTClient, "VRSpread", LTNULL, 0.0f);
 	s_vtLeftHolds.Init(g_pLTClient, "VRLeftHolds", LTNULL, 1.0f);

@@ -3,7 +3,10 @@
 # which only opens the game's controller screen
 #
 #   ANDROID_NDK=<ndk> ANDROID_SDK=<folder with android.jar's platform and the build tools>
-#   SDL2_SOURCE=<SDL2 2.30's source>  [FFMPEG_SOURCE=<FFmpeg's>]  native/android/build.sh [x86_64]
+#   SDL2_SOURCE=<SDL2 2.30's source>  [FFMPEG_SOURCE=<FFmpeg's>]  native/android/build.sh [quest] [x86_64]
+#
+# quest: the app for a Quest headset by itself, out/android/nolf-quest.apk. It
+# needs OPENXR_SOURCE=<Khronos' OpenXR-SDK>, for its loader.
 #
 # Needs what native/TESTING.md section 7 installs, and binutils-aarch64-linux-gnu,
 # a JDK and zip. Without FFMPEG_SOURCE (ext/ffmpeg's commit is what it was made
@@ -16,6 +19,8 @@ TOOLS=${ANDROID_BUILD_TOOLS:-$ANDROID_SDK/build-tools/35.0.0}
 SDL2_SOURCE=$(realpath "$SDL2_SOURCE")
 O=$PWD/out/android
 ABI=arm64-v8a ARCH=aarch64
+QUEST=
+if [ "$1" = quest ]; then QUEST=1; shift; : "${OPENXR_SOURCE:?}"; fi
 if [ "$1" = x86_64 ]; then      # for the emulator on a PC
     O=$PWD/out/android-x86_64 ABI=x86_64 ARCH=x86_64
 fi
@@ -44,33 +49,43 @@ cmake -S native -B $O/images -G Ninja -DNOLF_ARCH=$ARCH -DNOLF_IMAGES_ONLY=ON -D
 cmake --build $O/images
 native/tools/check_links.sh $O/images
 # this side's
+MAIN=main MANIFEST=native/android/AndroidManifest.xml APP=nolf
+if [ -n "$QUEST" ]; then
+    MAIN=main-quest MANIFEST=native/android/quest/AndroidManifest.xml APP=nolf-quest
+    cmake -S $OPENXR_SOURCE -B $O/openxr -G Ninja -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+        -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
+        -DDYNAMIC_LOADER=ON -DBUILD_TESTS=OFF -DBUILD_API_LAYERS=OFF -DBUILD_CONFORMANCE_TESTS=OFF > /dev/null
+    cmake --build $O/openxr --target openxr_loader
+fi
 FF=
 if [ -n "$FFMPEG_SOURCE" ]; then
     native/tools/ffmpeg.sh "$FFMPEG_SOURCE" $O/ffmpeg $ARCH
     FF=$O/ffmpeg
 fi
-cmake -S native/android -B $O/main -G Ninja -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+cmake -S native/android -B $O/$MAIN -DNOLF_QUEST=${QUEST:-0} -G Ninja -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
     -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-30 -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release \
     -DSDL2_SOURCE=$SDL2_SOURCE -DNOLF_FFMPEG=$FF > /dev/null
-cmake --build $O/main -- -k 0
+cmake --build $O/$MAIN -- -k 0
 
 # the app
 rm -rf $O/apk && mkdir -p $O/apk/lib/$ABI $O/classes
 BIN=$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
-$BIN/llvm-strip -o $O/apk/lib/$ABI/libmain.so $O/main/libmain.so
-$BIN/llvm-strip -o $O/apk/lib/$ABI/libSDL2.so $(find $O/main -name libSDL2.so | head -1)
+$BIN/llvm-strip -o $O/apk/lib/$ABI/libmain.so $O/$MAIN/libmain.so
+$BIN/llvm-strip -o $O/apk/lib/$ABI/libSDL2.so $(find $O/$MAIN -name libSDL2.so | head -1)
+[ -z "$QUEST" ] || $BIN/llvm-strip -o $O/apk/lib/$ABI/libopenxr_loader.so $(find $O/openxr -name libopenxr_loader.so | head -1)
 for i in engine cshell object render; do cp $O/images/libnolf_$i.so $O/apk/lib/$ABI/; done
 rm -rf $O/classes/*
 javac -nowarn -source 11 -target 11 -classpath $PLATFORM/android.jar -d $O/classes \
     $(find native/android/java $SDL2_SOURCE/android-project/app/src/main/java -name '*.java') 2>&1 | grep -v "^Note\|warning\|Picked up" || true
 $TOOLS/d8 --release --min-api 30 --lib $PLATFORM/android.jar --output $O/apk $(find $O/classes -name '*.class')
 $TOOLS/aapt2 compile --dir native/android/res -o $O/res.zip
-$TOOLS/aapt2 link -I $PLATFORM/android.jar --manifest native/android/AndroidManifest.xml --min-sdk-version 30 \
+$TOOLS/aapt2 link -I $PLATFORM/android.jar --manifest $MANIFEST --min-sdk-version 30 \
     --target-sdk-version 34 --version-code $(git rev-list --count HEAD) --version-name "$(cat VERSION)" \
-    -o $O/unsigned.apk $O/res.zip
+    ${NOLF_DEBUGGABLE:+--debug-mode} -o $O/unsigned.apk $O/res.zip
 (cd $O/apk && zip -q -r $O/unsigned.apk classes.dex lib)
 $TOOLS/zipalign -f 4 $O/unsigned.apk $O/aligned.apk
-sign $O/aligned.apk $O/nolf.apk
+sign $O/aligned.apk $O/$APP.apk
+if [ -n "$QUEST" ]; then ls -la $O/$APP.apk; exit; fi
 
 # NOLF Controller, for launchers that show one icon for each app
 C=native/android/controller

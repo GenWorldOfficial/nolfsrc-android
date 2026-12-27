@@ -10,6 +10,10 @@
 // Khronos' loader and so without API layers: its file is what the system
 // names as the active one.
 //
+// On the headset itself (NOLF_QUEST, native/android/build.sh quest) it is
+// Khronos' loader that finds the runtime, and OpenGL ES that both draw with;
+// the eyes are drawn right into the runtime's images (gles_device.cpp).
+//
 // OpenXR's space is right-handed, metres, -z ahead; the game's left-handed
 // with +z ahead: z changes its sign here, and nothing outside sees the first.
 
@@ -18,7 +22,7 @@
 #include "nolfplat_vr.h"
 #include "../../src/modern/vrgun.h"
 
-#if !defined(__ANDROID__) && (defined(__LP64__) || defined(_WIN64))
+#if !defined(NOLF_PHONE) && (defined(__LP64__) || defined(_WIN64))
 
 #ifdef _WIN32
 #include "../windows/winsys.h"
@@ -41,11 +45,24 @@ void  win_GLContext(void** ppDC, void** ppRC);
 }
 #endif
 
+#ifdef NOLF_QUEST
+#include <EGL/egl.h>
+#include <jni.h>
+#include <pthread.h>
+#include <unistd.h>
+#define XR_USE_PLATFORM_ANDROID
+#define XR_USE_GRAPHICS_API_OPENGL_ES
+#endif
 #include <openxr/openxr.h>
+#ifdef NOLF_QUEST
+#include <openxr/openxr_platform.h>
+#endif
 #include <openxr/openxr_loader_negotiation.h>
 
 // openxr_platform.h's, without the system headers it wants
+#ifndef NOLF_QUEST
 #define XR_KHR_opengl_enable_NAME "XR_KHR_opengl_enable"
+#endif
 struct VRBindingWin32 { XrStructureType type; const void* next; void* hDC; void* hGLRC; };
 struct VRImageGL { XrStructureType type; void* next; uint32_t image; };
 struct VRRequirementsGL { XrStructureType type; void* next; XrVersion nMin, nMax; };
@@ -128,6 +145,58 @@ static bool ReadText(const std::string& path, std::string* pOut)
     return true;
 }
 
+#ifdef NOLF_QUEST
+static jobject s_hActivity;
+static JavaVM* s_pVM;
+
+// Khronos' loader, which is in the app
+static bool LoadLoader()
+{
+    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    if (!env || env->GetJavaVM(&s_pVM) != 0)
+        return false;
+    if (!s_hActivity)
+    {
+        jobject o = (jobject)SDL_AndroidGetActivity();
+        s_hActivity = o ? env->NewGlobalRef(o) : NULL;
+        if (o)
+            env->DeleteLocalRef(o);
+    }
+    if (getenv("XR_RUNTIME_JSON"))      // (tests: a runtime of theirs)
+        return true;
+    void* h = dlopen("libopenxr_loader.so", RTLD_NOW | RTLD_LOCAL);
+    s_pGet = h ? (PFN_xrGetInstanceProcAddr)dlsym(h, "xrGetInstanceProcAddr") : NULL;
+    PFN_xrInitializeLoaderKHR pInit = NULL;
+    if (!s_pGet || XR_FAILED(s_pGet(XR_NULL_HANDLE, "xrInitializeLoaderKHR", (PFN_xrVoidFunction*)&pInit)) || !pInit)
+    {
+        plat_Log("nolf: VR: no loader: %s", h ? "it is not one" : dlerror());
+        s_pGet = NULL;
+        return false;
+    }
+    XrLoaderInitInfoAndroidKHR li = { XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR };
+    li.applicationVM = s_pVM;
+    li.applicationContext = s_hActivity;
+    return Ok(pInit((const XrLoaderInitInfoBaseHeaderKHR*)&li), "xrInitializeLoaderKHR");
+}
+#endif
+
+// What this runtime has beyond OpenXR itself
+static std::vector<std::string> s_Has;
+static bool Has(const char* p) { return std::find(s_Has.begin(), s_Has.end(), p) != s_Has.end(); }
+static void AskWhatItHas()
+{
+    PFN_xrEnumerateInstanceExtensionProperties p = NULL;
+    uint32_t n = 0;
+    s_Has.clear();
+    if (XR_FAILED(s_pGet(XR_NULL_HANDLE, "xrEnumerateInstanceExtensionProperties", (PFN_xrVoidFunction*)&p)) || !p ||
+        XR_FAILED(p(NULL, 0, &n, NULL)))
+        return;
+    std::vector<XrExtensionProperties> v(n, XrExtensionProperties{ XR_TYPE_EXTENSION_PROPERTIES });
+    if (XR_SUCCEEDED(p(NULL, n, &n, v.data())))
+        for (const auto& e : v)
+            s_Has.push_back(e.extensionName);
+}
+
 static std::string RuntimeLibrary()
 {
     std::string json, path;
@@ -177,6 +246,12 @@ const char* vr_Probe()
 {
     if (s_Instance)
         return NULL;
+#ifdef NOLF_QUEST
+    if (!LoadLoader())
+        return "This headset's VR system could not be used. (nolf.log says more.)";
+    if (!s_pGet)
+    {
+#endif
     std::string lib = RuntimeLibrary();
     if (lib.empty())
         return "No VR program was found on this PC. Start Virtual Desktop (or SteamVR, or the Meta app), connect your headset "
@@ -198,16 +273,36 @@ const char* vr_Probe()
         return "The VR program on this PC could not be used. Start Virtual Desktop (or SteamVR, or the Meta app) again, connect "
                "your headset with it, and then start this again. (nolf.log says which one it is.)";
     s_pGet = req.getInstanceProcAddr;
+#ifdef NOLF_QUEST
+    }
+    AskWhatItHas();
+#endif
 
     PFN_xrCreateInstance pCreate;
     XrInstanceCreateInfo ci = { XR_TYPE_INSTANCE_CREATE_INFO };
-    static const char* s_Ext[] = { XR_KHR_opengl_enable_NAME };
+#ifdef NOLF_QUEST
+    std::vector<const char*> ext = { XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME, XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME };
+    for (const char* p : { XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME, XR_FB_FOVEATION_EXTENSION_NAME,
+                           XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME,
+                           XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME, XR_KHR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME })
+    {
+        plat_Log("nolf: VR: %s: %s", p, Has(p) ? "yes" : "no");
+        if (Has(p))
+            ext.push_back(p);
+    }
+    XrInstanceCreateInfoAndroidKHR ai = { XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR };
+    ai.applicationVM = s_pVM;
+    ai.applicationActivity = s_hActivity;
+    ci.next = &ai;
+#else
+    std::vector<const char*> ext = { XR_KHR_opengl_enable_NAME };
+#endif
     snprintf(ci.applicationInfo.applicationName, sizeof(ci.applicationInfo.applicationName), "No One Lives Forever");
     snprintf(ci.applicationInfo.engineName, sizeof(ci.applicationInfo.engineName), "nolfsrc");
     ci.applicationInfo.applicationVersion = 1;
     ci.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 34);
-    ci.enabledExtensionCount = 1;
-    ci.enabledExtensionNames = s_Ext;
+    ci.enabledExtensionCount = (uint32_t)ext.size();
+    ci.enabledExtensionNames = ext.data();
     if (!Get("xrCreateInstance", &pCreate) || !Ok(pCreate(&ci, &s_Instance), "xrCreateInstance"))
     {
         s_Instance = XR_NULL_HANDLE;
@@ -482,9 +577,78 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
 
 // ---- the session ---------------------------------------------------------------------------------------
 
+#ifdef NOLF_QUEST
+static const XrStructureType IMAGE_TYPE = XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_ES_KHR;
+static bool Foveates()
+{
+    return Has(XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME) && Has(XR_FB_FOVEATION_EXTENSION_NAME) &&
+           Has(XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME);
+}
+
+// The headset is told what this is: a game, which wants its speed kept up
+static void Faster()
+{
+    if (Has(XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME))
+    {
+        PFN_xrPerfSettingsSetPerformanceLevelEXT p;
+        if (Get("xrPerfSettingsSetPerformanceLevelEXT", &p))
+        {
+            Ok(p(s_Session, XR_PERF_SETTINGS_DOMAIN_CPU_EXT, XR_PERF_SETTINGS_LEVEL_SUSTAINED_HIGH_EXT), "the processor's level");
+            Ok(p(s_Session, XR_PERF_SETTINGS_DOMAIN_GPU_EXT, XR_PERF_SETTINGS_LEVEL_SUSTAINED_HIGH_EXT), "the graphics' level");
+        }
+    }
+    if (Has(XR_KHR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME))
+    {
+        PFN_xrSetAndroidApplicationThreadKHR p;
+        if (Get("xrSetAndroidApplicationThreadKHR", &p))
+            Ok(p(s_Session, XR_ANDROID_THREAD_TYPE_RENDERER_MAIN_KHR, (uint32_t)gettid()), "the game's thread");
+    }
+    if (Has(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME))
+    {
+        PFN_xrRequestDisplayRefreshRateFB p;
+        const char* pHz = getenv("NOLF_VR_HZ");
+        if (Get("xrRequestDisplayRefreshRateFB", &p))
+            Ok(p(s_Session, pHz ? (float)atof(pHz) : 72.0f), "pictures a second");
+    }
+}
+static void Foveate()
+{
+    PFN_xrCreateFoveationProfileFB pMake;
+    PFN_xrDestroyFoveationProfileFB pDrop;
+    PFN_xrUpdateSwapchainFB pUpdate;
+    if (!Foveates() || !Get("xrCreateFoveationProfileFB", &pMake) || !Get("xrDestroyFoveationProfileFB", &pDrop) ||
+        !Get("xrUpdateSwapchainFB", &pUpdate))
+        return;
+    // as much of it as the load asks for
+    XrFoveationLevelProfileCreateInfoFB li = { XR_TYPE_FOVEATION_LEVEL_PROFILE_CREATE_INFO_FB };
+    li.level = XR_FOVEATION_LEVEL_HIGH_FB;
+    li.dynamic = XR_FOVEATION_DYNAMIC_LEVEL_ENABLED_FB;
+    XrFoveationProfileCreateInfoFB pi = { XR_TYPE_FOVEATION_PROFILE_CREATE_INFO_FB, &li };
+    XrFoveationProfileFB h = XR_NULL_HANDLE;
+    if (!Ok(pMake(s_Session, &pi, &h), "xrCreateFoveationProfileFB"))
+        return;
+    for (int i = 0; i < 2; i++)
+    {
+        XrSwapchainStateFoveationFB st = { XR_TYPE_SWAPCHAIN_STATE_FOVEATION_FB };
+        st.profile = h;
+        Ok(pUpdate(s_Chain[i].h, (const XrSwapchainStateBaseHeaderFB*)&st), "xrUpdateSwapchainFB");
+    }
+    pDrop(h);
+}
+#else
+static const XrStructureType IMAGE_TYPE = XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR;
+#endif
+
 static bool MakeChain(int i, int w, int h)
 {
     XrSwapchainCreateInfo ci = { XR_TYPE_SWAPCHAIN_CREATE_INFO };
+#ifdef NOLF_QUEST
+    // (coarser towards the edges, where the lenses blur what is there)
+    XrSwapchainCreateInfoFoveationFB fi = { XR_TYPE_SWAPCHAIN_CREATE_INFO_FOVEATION_FB };
+    fi.flags = XR_SWAPCHAIN_CREATE_FOVEATION_SCALED_BIN_BIT_FB;
+    if (i < 2 && Foveates())
+        ci.next = &fi;
+#endif
     ci.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT;
     ci.format = s_nFormat;
     ci.sampleCount = 1;
@@ -500,7 +664,7 @@ static bool MakeChain(int i, int w, int h)
         return false;
     uint32_t n = 0;
     EnumerateSwapchainImages_(c.h, 0, &n, NULL);
-    std::vector<VRImageGL> v(n, VRImageGL{ XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR, NULL, 0 });
+    std::vector<VRImageGL> v(n, VRImageGL{ IMAGE_TYPE, NULL, 0 });
     if (!Ok(EnumerateSwapchainImages_(c.h, n, &n, (XrSwapchainImageBaseHeader*)v.data()), "xrEnumerateSwapchainImages"))
         return false;
     for (const VRImageGL& x : v)
@@ -528,12 +692,25 @@ bool vr_Start(int nWidth, int nHeight)
         return false;
     }
     VRGetRequirements pReq;
+#ifdef NOLF_QUEST
+    VRRequirementsGL req = { XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR };
+    if (!Get("xrGetOpenGLESGraphicsRequirementsKHR", &pReq) || !Ok(pReq(s_Instance, s_System, &req), "OpenGL ES' requirements"))
+        return false;
+    XrGraphicsBindingOpenGLESAndroidKHR bind = { XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR };
+    bind.display = eglGetCurrentDisplay();
+    bind.context = eglGetCurrentContext();
+    EGLint nId = 0, nFound = 0;
+    eglQueryContext(bind.display, bind.context, EGL_CONFIG_ID, &nId);
+    const EGLint want[] = { EGL_CONFIG_ID, nId, EGL_NONE };
+    eglChooseConfig(bind.display, want, &bind.config, 1, &nFound);
+#else
     VRRequirementsGL req = { XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_KHR };
     if (!Get("xrGetOpenGLGraphicsRequirementsKHR", &pReq) || !Ok(pReq(s_Instance, s_System, &req), "OpenGL's requirements"))
         return false;
     VRBindingWin32 bind = { XR_TYPE_GRAPHICS_BINDING_OPENGL_WIN32_KHR };
 #ifdef _WIN32
     win_GLContext(&bind.hDC, &bind.hGLRC);
+#endif
 #endif
     XrSessionCreateInfo ci = { XR_TYPE_SESSION_CREATE_INFO, &bind };
     ci.systemId = s_System;
@@ -547,6 +724,9 @@ bool vr_Start(int nWidth, int nHeight)
     s_Local = MakeSpace(XR_REFERENCE_SPACE_TYPE_LOCAL);
     s_View = MakeSpace(XR_REFERENCE_SPACE_TYPE_VIEW);
     MakeActions();
+#ifdef NOLF_QUEST
+    Faster();
+#endif
 
     uint32_t n = 0;
     EnumerateSwapchainFormats_(s_Session, 0, &n, NULL);
@@ -574,6 +754,9 @@ bool vr_Start(int nWidth, int nHeight)
         vr_Stop();
         return false;
     }
+#ifdef NOLF_QUEST
+    Foveate();
+#endif
     plat_Log("nolf: VR: %dx%d for each eye, format 0x%x, the flat picture %dx%d", w, h, (unsigned)s_nFormat, nWidth, nHeight);
     return true;
 }
@@ -638,7 +821,15 @@ static void Events()
             EndSession_(s_Session);
         }
         else if (s_eState == XR_SESSION_STATE_EXITING || s_eState == XR_SESSION_STATE_LOSS_PENDING)
+        {
             s_bRunning = false;             // the game goes on, on the monitor
+#ifdef NOLF_QUEST                           // (where there is one)
+            SDL_Event q;
+            memset(&q, 0, sizeof(q));
+            q.type = SDL_QUIT;
+            SDL_PushEvent(&q);
+#endif
+        }
     }
 }
 
@@ -899,8 +1090,13 @@ static void Point()
     if (plat_SDLWindow())
         SDL_GetWindowSize(plat_SDLWindow(), &w, &hh);
     float fTall = SCREEN_WIDE * s_Chain[2].h_ / s_Chain[2].w;
-    int x = (int)((u / SCREEN_WIDE + 0.5f) * w), y = (int)((0.5f - v / fTall) * hh);
-    bool bIn = x >= 0 && y >= 0 && x < w && y < hh, bPull = s_In.fTrigger[s_nHand] > (s_bDown ? 0.3f : 0.6f);
+    // (the picture has its own shape in a window of another: plat_ToDraw)
+    int rw = w, rh = (int)((int64_t)w * s_Chain[2].h_ / s_Chain[2].w);
+    if (rh > hh)
+        rh = hh, rw = (int)((int64_t)hh * s_Chain[2].w / s_Chain[2].h_);
+    float fx = u / SCREEN_WIDE + 0.5f, fy = 0.5f - v / fTall;
+    int x = (w - rw) / 2 + (int)(fx * rw), y = (hh - rh) / 2 + (int)(fy * rh);
+    bool bIn = fx >= 0 && fy >= 0 && fx < 1 && fy < 1, bPull = s_In.fTrigger[s_nHand] > (s_bDown ? 0.3f : 0.6f);
     if (bPull != s_bDown && (bIn || s_bDown))
     {
         s_bDown = bPull;
@@ -927,6 +1123,9 @@ void vr_BeginFrame()
     if (!s_bRunning)
     {
         memset(&s_In, 0, sizeof(s_In));
+#ifdef NOLF_QUEST
+        SDL_Delay(5);                   // (nothing else sets the pace)
+#endif
         return;
     }
     XrFrameWaitInfo wi = { XR_TYPE_FRAME_WAIT_INFO };

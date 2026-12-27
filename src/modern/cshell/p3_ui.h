@@ -112,5 +112,8 @@ void        P3_DrawScaledSolid(HSURFACE hDest, HSURFACE hSrc, int x, int y, floa
 // ---- M-P3-14: frame-rate counter
 
 void        P3_DrawFramerate(HSURFACE hScreen);
+// M-P3-24: is the HUD on, and the name of the setting that says so here
+LTBOOL      P3_ShowHUD();
+const char* P3_HUDVar();
 
 #endif // P3_UI_H

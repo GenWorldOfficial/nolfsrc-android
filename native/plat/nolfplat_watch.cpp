@@ -9,7 +9,7 @@
 // What it shows changes on the game's thread; it is drawn on one of its own,
 // from a copy, for that takes longer than a frame in a headset may.
 
-#ifndef __ANDROID__
+#ifndef NOLF_PHONE
 
 #include "nolfplat_watch.h"
 #include <SDL.h>
@@ -331,6 +331,7 @@ struct Face
     bool first = true;
     std::map<std::string, std::shared_ptr<Picture>> pictures;
     int tab = GEAR;
+    bool hud = true;
     float scroll[PAGES] = {}, scrollMax[PAGES] = {};
     std::string armed, flash, down;             // waits for its second tap; just done; pressed
     int held[KEYS_IN_ALL] = {};
@@ -647,15 +648,15 @@ struct Painter
 
     void footer(float m, float top)
     {
-        int n = PAGES + 2;
+        int n = PAGES + 3;
         float gap = 12 * u, w = (at.w() - 2 * m - (n - 1) * gap) / n, x = at.l + m, bottom = at.b - m * .8f;
         bool play = f.mode == "play", load = play || f.mode == "dead";
         for (int i = 0; i < n; i++, x += w + gap)
         {
             Rect r = R(x, top, x + w, bottom);
-            bool page = i < PAGES, save = i == PAGES;
-            std::string act = page ? "tab " + std::to_string(i) : save ? "save" : "load", label = page ? s_Tabs[i] : save ? "Quick save" : "Quick load";
-            bool on = page && f.tab == i && f.choices.empty(), off = page ? !f.choices.empty() : save ? !play : !load, sure = f.armed == act;
+            bool page = i < PAGES, hud = i == PAGES, save = i == PAGES + 1;
+            std::string act = page ? "tab " + std::to_string(i) : hud ? "hud" : save ? "save" : "load", label = page ? s_Tabs[i] : hud ? (f.hud ? "HUD is on" : "HUD is off") : save ? "Quick save" : "Quick load";
+            bool on = page && f.tab == i && f.choices.empty(), off = page ? !f.choices.empty() : hud ? false : save ? !play : !load, sure = f.armed == act;
             Color back = on ? SKY : sure ? RED : f.flash == act ? GREEN : CELL;
             if (pressed(act) && !off)
                 back = on ? SKY : BLUE;
@@ -1123,6 +1124,7 @@ void watch_State(const char* pState)
         size_t n = v.size();
         if (k == "mode" && n > 1) f.mode = v[1];
         else if (k == "title" && n > 1) f.title = v[1];
+        else if (k == "hud" && n > 1) f.hud = Num(v[1]) != 0;
         else if (k == "typed" && n > 1) f.say = v[1], f.bSay = true;
         else if (k == "health" && n > 2) f.health = Num(v[1]), f.maxHealth = std::max(1, Num(v[2]));
         else if (k == "armor" && n > 2) f.armor = Num(v[1]), f.maxArmor = std::max(1, Num(v[2]));
@@ -1330,4 +1332,4 @@ void watch_Vitals(float* pHealth, float* pArmor)
     *pArmor = std::min(1.0f, s_Face.armor / (float)s_Face.maxArmor);
 }
 
-#endif // __ANDROID__
+#endif // NOLF_PHONE

@@ -45,6 +45,7 @@ protected:
 	LTBOOL				m_bCrouchToggle;
 	LTBOOL				m_bLeanToggle;		// M-P5-20
 	int					m_nBlood;			// M-P5-24
+	LTBOOL				m_bHUD;				// M-P3-24
 #endif
 
 	CLTGUICycleCtrl		*m_pDifficultyCtrl;			// The difficulty control

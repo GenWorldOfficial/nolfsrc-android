@@ -16,6 +16,7 @@ This file says which is which; it is not legal advice and grants nothing.
 | `src/nolfsrc/`, `src/modern/`, `native/`, `build/`, `tools/`, `docker/`, `progress/`, `Makefile`, the documentation | written for this project | no licence is declared |
 | `ext/openmiles` (submodule) | **OpenMiles**, a clean-room reimplementation of the Miles Sound System, upstream at github.com/maci0/openmiles; vendors miniaudio and TinySoundFont | GPL-3.0-only (its vendored libraries: MIT, MIT-0, zlib); see its `LICENSE` and `deps/README.md` |
 | `ext/patches/openmiles/` | our fixes to OpenMiles, applied by `build/ext.sh` | GPL-3.0-only, as the code they change |
+| Khronos' OpenXR loader (OpenXR-SDK, release 1.1.49), only in the Quest app and not in the repository | **The Khronos Group Inc.** and others; in it JsonCpp, jnipp, android-jni-wrappers | Apache-2.0 or MIT; public domain or MIT, MIT, BSL-1.0 |
 | `native/third_party/stb_truetype.h` | **Sean Barrett**, stb_truetype 1.28 | MIT or public domain, at the end of the file |
 | `native/third_party/roboto/` | **The Roboto Project Authors**, parts of Roboto and Roboto Condensed (the letters the watch's panel needs) | SIL Open Font License 1.1 (`OFL.txt`) |
 | `ext/ffmpeg` (submodule) | **FFmpeg**, upstream at github.com/FFmpeg/FFmpeg | LGPL-2.1-or-later as the modern build and the native one (`native/tools/ffmpeg.sh`, which the Android app links) configure it (no GPL or non-free parts enabled); see its `LICENSE.md` |

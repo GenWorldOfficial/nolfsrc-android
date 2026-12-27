@@ -17,6 +17,7 @@ VarTrack g_vtP3NoFunMenus;
 VarTrack g_vtP3Cinematics4x3;
 VarTrack g_vtP3UseGotyMenu;
 VarTrack g_vtP3TextScale;
+static VarTrack s_vtShowHUD, s_vtVRShowHUD;
 
 void P3_InitVars()
 {
@@ -31,6 +32,8 @@ void P3_InitVars()
 	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, 0.0f);
 #endif
 	g_vtP3ShowFramerate.Init(g_pLTClient, "ShowFramerate", LTNULL, 0.0f);
+	s_vtShowHUD.Init(g_pLTClient, "ShowHUD", LTNULL, 1.0f);
+	s_vtVRShowHUD.Init(g_pLTClient, "VRShowHUD", LTNULL, 0.0f);
 	g_vtP3NoFunMenus.Init(g_pLTClient, "NoFunMenus", LTNULL, 0.0f);
 	g_vtP3Cinematics4x3.Init(g_pLTClient, "RestrictCinematicsTo4x3", LTNULL, 0.0f);
 	g_vtP3UseGotyMenu.Init(g_pLTClient, "UseGotyMenu", LTNULL, 1.0f);
@@ -363,6 +366,22 @@ namespace
 	float		s_fFrameTimeSum = 0.0f;
 	int			s_nFrameSamples = 0;
 	float		s_fFramerate = 0.0f;
+}
+
+// M-P3-24: the HUD can be off altogether. In a headset it is, unless asked for:
+// the watch on the left wrist has what it said.
+const char* P3_HUDVar()
+{
+#ifdef NOLF_NATIVE
+	if (P8VR_On()) return "VRShowHUD";
+#endif
+	return "ShowHUD";
+}
+
+LTBOOL P3_ShowHUD()
+{
+	VarTrack& vt = strcmp(P3_HUDVar(), "ShowHUD") ? s_vtVRShowHUD : s_vtShowHUD;
+	return !vt.IsInitted() || vt.GetFloat() != 0.0f;
 }
 
 void P3_DrawFramerate(HSURFACE hScreen)
