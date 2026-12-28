@@ -154,6 +154,13 @@ the HUD back, press **HUD is off** at the bottom of that menu, or see **Options 
 **The bolt-action rifle** (De Lisle) wants its bolt worked after every shot: take its handle with
 the left grip, lift, pull back, push forward, down. Just pulling and pushing will do.
 
+**Slides and bolts are free.** Take one with your left hand whenever you like, on every gun that has one.
+Pull it a little to see whether there is a round in the barrel; pull it all the way and that round flies
+out, and the next one comes in from the magazine. You do not lose it: it goes back to your pocket. Take
+the magazine out and pull once more, and the gun is empty. An empty pistol's slide stays back: pull it
+and let go to close it. Cartridges are seen on top of every magazine. **B** also opens a revolver, the
+grenade launcher or the single-shot pistol that is still loaded, and shuts it again.
+
 A round in the barrel stays there, so a gun you reload in time needs no step 4. Rounds left in
 a magazine you drop are not lost. The lasers need no reloading.
 
@@ -169,8 +176,11 @@ a magazine you drop are not lost. The lasers need no reloading.
 | Jump | A |
 | Pick up, open, talk | point the left hand at it and press X |
 | Reload | B |
+| Pull the slide or bolt, any time | left grip on it, and pull back |
 | Kick | press the right stick |
 | Crouch, and up again | pull the right stick down; twice quickly to lie down |
+| Slide | run forward, and pull the right stick down |
+| Dive, in any direction | run, press A, and pull the right stick down in the air |
 | Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
 | Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
 | Hold the gun with both hands | left grip, with the left hand at the front of the gun, or on the right hand for a pistol (you feel a tick there) |

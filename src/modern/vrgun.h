@@ -36,6 +36,13 @@ struct VRGun {
     // forward
     int   bLoader;
     float Loader[12];
+    // M-P8-14: cartridges, in the world: the middle of the base, which way the
+    // bullet is (a unit long), how long all of it is, how much of that the
+    // bullet, half as wide the case; the bullet's kind; whether it has a neck
+    int   nRounds;
+    struct { float At[3], Along[3], fLong, fBullet, fWide; int nTip, bNeck; } Round[16];
+    int   bPort;                // an opening in the weapon's side, dark: its corners
+    float Port[12];
     int   bDot;                 // a dot in the world: where it points
     float Dot[3], fDot;         // its place, and half its width
     int   bTake;                // M-P8-12: a dot on what the left hand would take

@@ -7,6 +7,7 @@
 #ifdef NOLF_NATIVE
 
 struct WEAPON;
+struct VRGun;
 
 // What it is told each frame (p8_vr.cpp).  "Held": the weapon straight, its
 // handle at the origin, in the model's units
@@ -43,6 +44,7 @@ void P8Reload_Shot();							// it was fired
 bool P8Reload_Bolt();							// it wants its bolt worked after each shot
 bool P8Reload_Open();							// its barrel is not where it was
 void P8Reload_Shown(P8Pose* pPose, P8Loader* pLoader);
+void P8Reload_Rounds(VRGun* pGun);				// M-P8-14: the cartridges that are seen
 bool P8Reload_Again();							// the left hand is free again, and still squeezed: once
 float P8Reload_Near(const LTVector& vHand);		// how far what a hand could take of it is, metres
 bool P8Reload_Busy();							// the left hand has something, or something to do

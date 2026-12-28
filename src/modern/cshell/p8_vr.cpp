@@ -1097,6 +1097,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		Columns(nWorks ? aPose : aHand[1], s_Gun.Right);
 	float fOff = s_bLeftHas ? 1.0f : 0.0f;
 	s_Gun.fRight += fOff > s_Gun.fRight ? (float)__min(fStep, fOff - s_Gun.fRight) : -(float)__min(fStep, s_Gun.fRight - fOff);
+	P8Reload_Rounds(&s_Gun);
 	s_Gun.bLoader = aLoader.bOn;
 	if (aLoader.bOn)
 	{

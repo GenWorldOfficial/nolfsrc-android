@@ -1526,6 +1526,92 @@ static void mr_DrawLoader(void)
     rd_PopAttrib();
 }
 
+// M-P8-14: cartridges, turned on a lathe too: a rim and its groove, the case,
+// a neck if it has one, the bullet.  And the opening some weapons need for them.
+static void mr_DrawRounds(void)
+{
+    const VRGun& g = g_VRGun;
+    if (!g_Frame.m_bHand || (g.nRounds <= 0 && !g.bPort))
+        return;
+    rd_PushAttrib(RD_ATTR_ALL);
+    rd_Disable(RD_FOG);
+    rd_Disable(RD_ALPHA_TEST);
+    rd_Disable(RD_BLEND);
+    rd_ActiveTexture(0);
+    rd_Disable(RD_TEXTURE_2D);
+    rd_MatrixMode(RD_MODELVIEW);
+    rd_PushMatrix();
+    rd_LoadIdentity();
+    rd_Begin(RD_TRIANGLES);
+    if (g.bPort)
+    {
+        static const int s_aOrder[12] = { 0, 1, 2, 0, 2, 3, 2, 1, 0, 3, 2, 0 };
+        rd_Color4ub(9, 9, 10, 255);
+        for (int k = 0; k < 12; k++)
+        {
+            LTVector c;
+            mr_LensPoint(&g.Port[s_aOrder[k] * 3], &c);
+            rd_Vertex3fv(&c.x);
+        }
+    }
+    static const float s_Brass[3] = { 198, 152, 74 }, s_Dark[3] = { 104, 76, 34 };
+    // copper; lead with a hole in it; the ones that burn, poison and burst
+    static const float s_aTip[5][3] = { { 176, 98, 58 }, { 118, 116, 114 }, { 206, 206, 196 }, { 70, 142, 74 }, { 196, 50, 40 } };
+    for (int n = 0; n < g.nRounds && n < (int)(sizeof(g.Round) / sizeof(g.Round[0])); n++)
+    {
+        const float* z = g.Round[n].Along;
+        float w = g.Round[n].fWide, l = g.Round[n].fLong, b = g.Round[n].fBullet, fCase = l - b;
+        const float* pTip = s_aTip[g.Round[n].nTip >= 0 && g.Round[n].nTip < 5 ? g.Round[n].nTip : 0];
+        // two axes across it, the second as far up as it goes
+        float y[3], x[3], fY = fabsf(z[1]) > 0.95f ? 0.0f : 1.0f, fX = 1.0f - fY;
+        float d = z[1] * fY + z[0] * fX;
+        y[0] = fX - z[0] * d; y[1] = fY - z[1] * d; y[2] = -z[2] * d;
+        d = sqrtf(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]);
+        for (int j = 0; j < 3; j++)
+            y[j] /= d;
+        x[0] = y[1] * z[2] - y[2] * z[1]; x[1] = y[2] * z[0] - y[0] * z[2]; x[2] = y[0] * z[1] - y[1] * z[0];
+        float fNeck = g.Round[n].bNeck ? 0.68f : 0.94f, fWall = g.Round[n].bNeck ? fCase * 0.74f : fCase * 0.96f;
+        struct { float z, r; const float* c; } aRing[] = {
+            { 0.0f, 0.0f, s_Brass }, { 0.0f, 0.42f * w, s_Dark }, { 0.0f, 0.46f * w, s_Brass }, { 0.0f, 0.94f * w, s_Brass }, { 0.05f * w, w, s_Brass },
+            { 0.32f * w, w, s_Brass }, { 0.36f * w, 0.82f * w, s_Dark }, { 0.62f * w, 0.82f * w, s_Dark }, { 0.75f * w, w, s_Brass },
+            { fWall, 0.97f * w, s_Brass }, { fWall + fCase * 0.10f * (g.Round[n].bNeck ? 1.0f : 0.1f), fNeck * w, s_Brass }, { fCase, fNeck * w, s_Brass },
+            { fCase, (fNeck - 0.05f) * w, pTip }, { fCase + b * 0.45f, (fNeck - 0.12f) * w, pTip }, { fCase + b * 0.80f, fNeck * 0.52f * w, pTip },
+            { l, (g.Round[n].nTip == 1 ? 0.34f : 0.12f) * w, pTip }, { g.Round[n].nTip == 1 ? l - b * 0.2f : l, 0.0f, g.Round[n].nTip == 1 ? s_Dark : pTip } };
+        enum { SIDES = 14, RINGS = sizeof(aRing) / sizeof(aRing[0]) - 1 };
+        static const int s_aEnd[6] = { 0, 1, 1, 0, 1, 0 }, s_aSide[6] = { 0, 0, 1, 0, 1, 1 };
+        // as light as it is there
+        float aLight[3];
+        LTVector vAt = { g.Round[n].At[0], g.Round[n].At[1], g.Round[n].At[2] };
+        mr_LightGridSample(vAt, aLight);
+        float fLight = (aLight[0] + aLight[1] + aLight[2]) / (3.0f * 120.0f);
+        fLight = fLight < 0.45f ? 0.45f : fLight > 1.0f ? 1.0f : fLight;
+        for (int i = 0; i < RINGS; i++)
+            for (int k = 0; k < SIDES; k++)
+                for (int v = 0; v < 6; v++)
+                {
+                    int   e = i + s_aEnd[v], nSide = k + s_aSide[v];
+                    float a = nSide * 6.2831853f / SIDES, c0 = cosf(a), s0 = sinf(a), p[3];
+                    float fOut = aRing[i + 1].z - aRing[i].z > 1e-5f ? 1.0f : 0.0f, fUp = s0 * y[1] * fOut;
+                    float fShine = fUp > 0.0f ? fUp * fUp * fUp * fUp * fUp * fUp : 0.0f;
+                    float f = (0.62f + 0.38f * fUp) * fLight;
+                    float aC[3];
+                    for (int j = 0; j < 3; j++)
+                    {
+                        p[j] = g.Round[n].At[j] + (x[j] * c0 + y[j] * s0) * aRing[e].r + z[j] * aRing[e].z;
+                        aC[j] = aRing[i + 1].c[j] * f + 95.0f * fShine * fLight;
+                        aC[j] = aC[j] > 255.0f ? 255.0f : aC[j];
+                    }
+                    rd_Color4ub((uint8_t)aC[0], (uint8_t)aC[1], (uint8_t)aC[2], 255);
+                    LTVector c;
+                    mr_LensPoint(p, &c);
+                    rd_Vertex3fv(&c.x);
+                }
+    }
+    rd_End();
+    rd_PopMatrix();
+    rd_PopAttrib();
+}
+
 // M-P8-10: the panel over the left hand's watch, before all but the hands.
 float g_LeftWrist[12];
 bool  g_bLeftWrist;
@@ -1924,6 +2010,7 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
     mr_FlushObjects();
 #ifdef NOLF_NATIVE
     mr_DrawLoader();
+    mr_DrawRounds();
     mr_DrawWatch();
     mr_DrawLens();
     mr_DrawHandDot();

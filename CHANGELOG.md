@@ -39,6 +39,10 @@ Since the first public release:
   version of mission 7's third scene are part of the missions, on every version. Single player >
   Custom level starts the flashbacks by themselves. Saved games go on working with and without the
   mod. (M-P9-01)
+- **Slides and bolts move whenever you pull them** in a headset, not only after a new magazine: a little way
+  to look into the barrel, all the way to throw out the round in it, which your pocket has back. **Cartridges
+  are seen** on top of magazines, in the barrel, flying and on the ground, with the color of their
+  ammunition. B opens a loaded revolver, grenade launcher or single-shot pistol to look, and shuts it. (M-P8-14)
 - In a headset, a **borderless** window made the game change to the monitor's resolution while it started, and
   the headset's picture began anew without the intro movies. The window beside it is always a small one now.
 - With the Thief mod, Cate's sunglasses in the main menu were inside her head.
