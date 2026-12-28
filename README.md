@@ -512,9 +512,8 @@ Monolith Productions.
 
 **No game data is included.** The build takes the game's data (and the Miles
 and Bink sound/video runtime, the only binaries not built from source) from
-the retail Game of the Year Edition, which the `rez/` submodule installs from
-the redump images of its two discs, fetched from archive.org. The modern
-build replaces that runtime with open-source builds from `ext/`: OpenMiles
+the retail Game of the Year Edition, which you need to own; the `rez/`
+submodule installs it from images of its two discs. The modern build replaces that runtime with open-source builds from `ext/`: OpenMiles
 for Miles, and our own Bink player on FFmpeg.
 
 ## Roadmap
@@ -641,8 +640,8 @@ the game to anyone else, give them the `-public` archive instead
 (`out/nolf-modern-release-public.tar.gz`, about 5 MB): the same directory
 without anything from the discs, and three scripts that copy it out of their
 own disc images of the Game of the Year Edition (Europe). An image can be a
-plain `.iso` (an own rip), redump's `.bin` (or its `.cue`), or redump's
-`.zip` as archive.org serves it; a `.bin` or `.zip` is converted to a
+plain `.iso` (an own rip), a `.bin` (or its `.cue`), or a `.zip` with
+those in it; a `.bin` or `.zip` is converted to a
 temporary `.iso` first (about 0.6 GB a disc; on Linux this needs
 `python3`). They check each image's SHA-256 and every file they write, so
 the result is the `-private` archive's directory, byte for byte:
