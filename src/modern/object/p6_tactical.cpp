@@ -219,11 +219,15 @@ namespace
 		g_pLTServer->WriteToMessageByte(hMessage, (uint8)n);
 		for (int i = 0; i < n; i++)
 		{
+			bool bHands = Now() - apAll[i]->m_fP6Hands < 1.0f;		// M-P6-21
 			g_pLTServer->WriteToMessageObject(hMessage, apAll[i]->m_hObject);
-			g_pLTServer->WriteToMessageByte(hMessage, (uint8)(apAll[i]->m_nP6Body | (Now() - apAll[i]->m_fP6Kick < 0.35f ? P6BODY_KICK : 0)));
+			g_pLTServer->WriteToMessageByte(hMessage, (uint8)(apAll[i]->m_nP6Body | (Now() - apAll[i]->m_fP6Kick < 0.35f ? P6BODY_KICK : 0) |
+				(bHands ? P6BODY_HANDS : 0)));
 			g_pLTServer->WriteToMessageByte(hMessage, (uint8)apAll[i]->m_nP6Lean);
 			g_pLTServer->WriteToMessageByte(hMessage, (uint8)apAll[i]->m_nP6Pitch);
 			g_pLTServer->WriteToMessageByte(hMessage, apAll[i]->m_nP6Head);
+			for (int k = 0; bHands && k < P6HANDS_BYTES; k++)
+				g_pLTServer->WriteToMessageByte(hMessage, apAll[i]->m_aP6Hands[k]);
 		}
 		// (the client counts for itself, but knows no rounds)
 		g_pLTServer->WriteToMessageByte(hMessage, (uint8)s_aWins[TEAM_1]);

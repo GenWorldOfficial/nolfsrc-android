@@ -200,7 +200,7 @@ void    CFolderHostOptions::OnFocus(LTBOOL bFocus)
 		}
 
 #ifdef NOLF_NATIVE
-		if (P6Mode_Rounds((int)g_vtNetGameType.GetFloat()) || (int)g_vtNetGameType.GetFloat() == P6MODE_TAC_ALL)
+		if (P6Mode_Rounds((int)g_vtNetGameType.GetFloat()) || P6Mode_Plays((int)g_vtNetGameType.GetFloat()) == P6MODE_TAC_ALL)
 		{
 			s_nP6Rounds = GetConsoleInt("NetRounds", 5);
 			s_nP6Time = GetConsoleInt("NetRoundTime", 180);
@@ -221,7 +221,7 @@ void    CFolderHostOptions::OnFocus(LTBOOL bFocus)
 	{
 		UpdateData();
 #ifdef NOLF_NATIVE
-		if (P6Mode_Rounds((int)g_vtNetGameType.GetFloat()) || (int)g_vtNetGameType.GetFloat() == P6MODE_TAC_ALL)
+		if (P6Mode_Rounds((int)g_vtNetGameType.GetFloat()) || P6Mode_Plays((int)g_vtNetGameType.GetFloat()) == P6MODE_TAC_ALL)
 		{
 			WriteConsoleInt("NetRounds", s_nP6Rounds);
 			WriteConsoleInt("NetRoundTime", s_nP6Time);

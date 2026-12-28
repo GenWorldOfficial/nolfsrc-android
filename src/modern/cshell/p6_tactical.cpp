@@ -102,6 +102,38 @@ void P6Tac_Send(int nWay, bool bRun, float fLean, float fHead, float fTime)
 	s_fSince = 0.0f;
 }
 
+// M-P6-21: a headset's player: where his hands are in the world, and which way
+// what is in the right one points
+void P6Tac_Hands(const LTVector& vRight, const LTVector& vLeft, const LTVector& vWay)
+{
+	static float s_fSent;
+	float    fNow = g_pLTClient->GetTime(), fYaw = g_pGameClientShell->GetYaw(), c = (float)cos(fYaw), s = (float)sin(fYaw);
+	HOBJECT  hBody = g_pGameClientShell->GetMoveMgr()->GetObject();
+	LTVector vPos;
+
+	if (!P6Tac_On() || !hBody || (fNow >= s_fSent && fNow - s_fSent < 0.07f))
+		return;
+	s_fSent = fNow;
+	g_pLTClient->GetObjectPos(hBody, &vPos);
+	int a[P6HANDS_BYTES];
+	for (int i = 0; i < 2; i++)
+	{
+		LTVector v = (i ? vLeft : vRight) - vPos;
+		a[i * 3] = (int)((v.x * c - v.z * s) * c_fP6Hand);
+		a[i * 3 + 1] = (int)(v.y * c_fP6Hand);
+		a[i * 3 + 2] = (int)((v.x * s + v.z * c) * c_fP6Hand);
+	}
+	float x = vWay.x * c - vWay.z * s, z = vWay.x * s + vWay.z * c, y = vWay.y > 1.0f ? 1.0f : vWay.y < -1.0f ? -1.0f : vWay.y;
+	a[6] = (int)(atan2(x, z) * 127.0f / MATH_PI);
+	a[7] = (int)(asin(y) * 127.0f / MATH_HALFPI);
+
+	HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_PLAYER_CLIENTMSG);
+	g_pLTClient->WriteToMessageByte(hMessage, CP_VRHANDS);
+	for (int i = 0; i < P6HANDS_BYTES; i++)
+		g_pLTClient->WriteToMessageByte(hMessage, (uint8)(int8)Between(a[i], -127, 127));
+	g_pLTClient->EndMessage2(hMessage, 0);		// (the next one makes up for one that is lost)
+}
+
 void P6Tac_Watch(HLOCALOBJ hCamera)
 {
 	LTVector   vAt, vUp, vRight, vForward;
@@ -143,7 +175,9 @@ void P6Tac_Hosted(int nChoice, NetGame* pGame)
 	static const char* const s_aAM[] = { "01Constructionsite_AM", "02Blizzard_AM", "03Marrakech_AM", "04CityInRuins_AM", "05Beaujolais_AM", "06Storm_AM" };
 	static const int s_aKinds[] = { P6MODE_TAC_DM, P6MODE_TAC_HVU, P6MODE_TAC_LAST, P6MODE_TAC_TEAMS };
 	int i;
+	const bool bVR = P6Mode_VR(nChoice);		// M-P6-21
 
+	nChoice = P6Mode_Plays(nChoice);
 	pGame->m_byType = (uint8)P6Mode_Type(nChoice);
 	pGame->m_nP6Rounds = (uint8)Between(GetConsoleInt("NetRounds", 5), 1, 50);
 	pGame->m_nP6RoundTime = (uint16)Between(GetConsoleInt("NetRoundTime", 180), 0, 6000);
@@ -182,7 +216,16 @@ void P6Tac_Hosted(int nChoice, NetGame* pGame)
 	}
 
 	// so that it shows in a list of servers
-	if (P6Mode_Tactical(nChoice) && strncmp(pGame->m_sSession, "[TAC]", 5))
+	if (bVR)
+	{
+		char szName[MAX_SESSION_NAME + 8];
+		if (strncmp(pGame->m_sSession, "[VR]", 4))
+		{
+			sprintf(szName, "[VR] %.*s", MAX_SESSION_NAME - 6, pGame->m_sSession);
+			strcpy(pGame->m_sSession, szName);
+		}
+	}
+	else if (P6Mode_Tactical(nChoice) && strncmp(pGame->m_sSession, "[TAC]", 5))
 	{
 		char szName[MAX_SESSION_NAME + 8];
 		sprintf(szName, "[TAC] %.*s", MAX_SESSION_NAME - 7, pGame->m_sSession);

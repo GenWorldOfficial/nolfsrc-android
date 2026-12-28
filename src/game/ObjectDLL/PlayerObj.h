@@ -184,6 +184,8 @@ class CPlayerObj : public CCharacter
 		int     m_nP6Wins;
 		LTFLOAT m_fP6Died;
 		LTFLOAT m_fP6Kick;
+		uint8   m_aP6Hands[8];		// M-P6-21 (P6HANDS_BYTES)
+		LTFLOAT m_fP6Hands;			// ..and when that came
 #endif
 #endif
 

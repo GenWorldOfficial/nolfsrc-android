@@ -49,6 +49,7 @@
 #include "WeaponMgr.h"
 #include "cshell/p7_rumble.h"
 #include "cshell/p8_take.h"
+#include "cshell/p6_tactical.h"
 #include "CommonUtilities.h"
 #include "vrgun.h"
 
@@ -1323,6 +1324,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	g_pLTClient->AlignRotation(&rCam, &s_vF, &s_vU);
 	vCam = P8VR_ToWorld(vObj) - vObj;
 
+	P6Tac_Hands(vRight, bLeft ? vLeft : vRight, s_vF);		// M-P6-21
 	s_bHeld = true;
 	s_Gun.bOn = 1;
 	plat_VRGun(&s_Gun, s_bNear || s_bGrip || P8Second_On());

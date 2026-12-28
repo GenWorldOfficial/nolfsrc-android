@@ -62,4 +62,11 @@ BEGIN
     IDS_P6_BOT_ANYWEAPON            "Any"
     IDS_P6_BOTS_FOLLOW              "Bots that follow you"
     IDS_P6_HELP_BOTS_FOLLOW         "In team games: how many of your team stay with you, and with each other player"
+    IDS_P6_VR_HVU                   "VR H.A.R.M. vs. UNITY"
+    IDS_P6_VR_DM                    "VR Deathmatch"
+    IDS_P6_VR_LAST                  "VR Last One Standing"
+    IDS_P6_VR_TEAMS                 "VR Team Elimination"
+    IDS_P6_VR_ALL                   "VR playlist"
+    IDS_P6_HOST_VR                  "Host VR game"
+    IDS_P6_HELP_HOST_VR             "Host a battle for headsets, with your own hands. People without one can join it too."
 END

@@ -60,7 +60,7 @@ namespace
 	bool     s_bAim;
 	float    s_fAim;				// 0..1, on the way there
 	float    s_fSide = 1.0f;		// 1 the right shoulder, -1 the left
-	enum { N_BODY, N_TORSO, N_CHEST, N_NECK, N_HEAD, N_HIPL, N_KNEEL, N_FOOTL, N_HIPR, N_KNEER, N_FOOTR, N_ARML, N_ARMR, N_HANDR, N_HANDL, NUM_N };
+	enum { N_BODY, N_TORSO, N_CHEST, N_NECK, N_HEAD, N_HIPL, N_KNEEL, N_FOOTL, N_HIPR, N_KNEER, N_FOOTR, N_ARML, N_ARMR, N_HANDR, N_HANDL, N_ELBL, N_ELBR, NUM_N };
 	HOBJECT  MyBody();				// the player's, while it is posed
 	int      MyNode(int i);
 	float    s_fDead;				// 0..1, the camera is looking after her
@@ -236,7 +236,8 @@ bool P5Third_Wanted()
 	if (!s_vtOn.IsInitted() || !g_pGameClientShell)
 		return false;
 	// (M-P6-18: a tactical game is nothing else)
-	return g_pGameClientShell->GetGameType() == SINGLE ? s_vtOn.GetFloat() != 0.0f : P6Tac_On() && !P6Tac_Watches();
+	// (M-P6-21: but not in a headset: there it is his own eyes)
+	return g_pGameClientShell->GetGameType() == SINGLE ? s_vtOn.GetFloat() != 0.0f : P6Tac_On() && !P6Tac_Watches() && !P8VR_On();
 }
 
 void P5Third_Toggle()
@@ -457,7 +458,8 @@ namespace
 	{
 		"_zN_LowerBody", "Torso_node", "Torso_u_node", "Neck_node", "Head_node",
 		"Left_legu_node", "Left_legl_node", "Left_legl_foot_node", "Right_Legu_node", "Right_legl_node", "Right_legl_foot_node",
-		"Left_armu_shoulder_node", "Right_armu_shoulder_node", "right_arml_hand_node", "Left_arml_hand_node"
+		"Left_armu_shoulder_node", "Right_armu_shoulder_node", "right_arml_hand_node", "Left_arml_hand_node",
+		"Left_arml_node", "Right_arml_node"
 	};
 
 	// The retail animations of her legs, and how much ground one second of
@@ -557,6 +559,13 @@ namespace
 		int        m_nWay;				// which way the legs are to go (plat_ThirdLegs)
 		bool       m_bRun;
 		int        m_bMan;				// (whose animations: hers or the men's)
+		// M-P6-21: a headset's player: his hands, right and left, and which way
+		// what he has in the right one points; in the world
+		float      m_fHands;			// how much of that there is, 0..1
+		LTVector   m_aHand[2], m_vGun;
+		Mat3       m_mGrip;				// how that hand is turned to what it points at
+		bool       m_bGrip;
+
 		HMODELANIM m_aPoints[NUM_P];
 		HOBJECT    m_hPoints;
 
@@ -586,8 +595,28 @@ namespace
 					case N_CHEST: Put(pMat, m_mChest.Mul(r), v); break;
 					case N_NECK:  Put(pMat, m_mNeck.Mul(m_mHead.Mul(r)), v); break;
 					case N_HEAD:  Put(pMat, m_mHead.Mul(r), v); break;
-					case N_ARML:  if (m_fLow > 0.0f) Put(pMat, m_mArmL.Mul(r), v); break;
-					case N_ARMR:  if (m_fLow > 0.0f) Put(pMat, m_mArms.Mul(r), v); break;
+					case N_ARML:
+					case N_ARMR:
+						if (m_fHands > 0.01f)
+							Upper(i == N_ARMR ? 0 : 1, r, v, pMat);
+						else if (m_fLow > 0.0f)
+							Put(pMat, (i == N_ARMR ? m_mArms : m_mArmL).Mul(r), v);
+						break;
+					case N_ELBL:
+					case N_ELBR:
+						if (m_fHands > 0.01f)
+						{
+							int      k = i == N_ELBR ? 0 : 1;
+							LTVector vFore = m_aSnapRot[i].Transposed().Mul(m_aSnapPos[k ? N_HANDL : N_HANDR] - m_aSnapPos[i]);
+							LTVector vNow = Unit(r.Mul(vFore), LTVector(0, -1, 0));
+							LTVector vTo = Unit(m_aHand[k] - v, vNow);
+							Put(pMat, Align(vNow, Unit(vNow * (1.0f - m_fHands) + vTo * m_fHands, vNow)).Mul(r), v);
+						}
+						break;
+					case N_HANDR:
+						if (m_fHands > 0.5f && m_bGrip)
+							Put(pMat, Frame(LTVector(0, 1, 0), m_vGun).Mul(m_mGrip), v);
+						break;
 
 					case N_HIPL:
 					case N_HIPR:
@@ -629,6 +658,22 @@ namespace
 			}
 			if (!m_pOther)
 				P2BigHead_ScaleNode(hObj, hNode, pMat);
+		}
+
+		// M-P6-21: an arm from the shoulder to where the hand is: the elbow is where
+		// both bones reach, down and a little out
+		void Upper(int k, const Mat3& r, const LTVector& v, LTMatrix* pMat)
+		{
+			int      nS = k ? N_ARML : N_ARMR, nE = k ? N_ELBL : N_ELBR, nH = k ? N_HANDL : N_HANDR;
+			LTVector vUpper = m_aSnapRot[nS].Transposed().Mul(m_aSnapPos[nE] - m_aSnapPos[nS]);
+			float    a = Len(m_aSnapPos[nE] - m_aSnapPos[nS]), b = Len(m_aSnapPos[nH] - m_aSnapPos[nE]);
+			LTVector vWay = m_aHand[k] - v, vDir = Unit(vWay, LTVector(0, -1, 0));
+			float    d = Clamp(Len(vWay), (float)fabs(a - b) + 1.0f, (a + b) * 0.998f);
+			LTVector vOut = LTVector((float)cos(m_fYaw), 0, -(float)sin(m_fYaw)) * (k ? -0.45f : 0.45f) - LTVector((float)sin(m_fYaw), 0, (float)cos(m_fYaw)) * 0.3f + LTVector(0, -1, 0);
+			LTVector vPole = Unit(vOut - vDir * Dot(vOut, vDir), LTVector(0, -1, 0));
+			float    c = Clamp((a * a + d * d - b * b) / (2.0f * a * d), -1.0f, 1.0f);
+			LTVector vTo = vDir * c + vPole * (float)sqrt(1.0f - c * c), vNow = Unit(r.Mul(vUpper), LTVector(0, -1, 0));
+			Put(pMat, Align(vNow, Unit(vNow * (1.0f - m_fHands) + vTo * m_fHands, vNow)).Mul(r), v);
 		}
 
 		bool Snap(HOBJECT hBody)			// where the animation has it all
@@ -841,6 +886,13 @@ namespace
 			{
 				m_bPosed = false;
 				return;
+			}
+
+			// M-P6-21: how the hand is turned when the animation has the gun straight out
+			if (m_fPoints > 0.95f)
+			{
+				m_mGrip = Frame(LTVector(0, 1, 0), LTVector((float)sin(fYaw), 0, (float)cos(fYaw))).Transposed().Mul(m_aSnapRot[N_HANDR]);
+				m_bGrip = true;
 			}
 
 			// ---- standing, her feet stay as she turns, and follow when it is far --
@@ -1242,6 +1294,16 @@ void P5Third_Pose(float fTime)
 
 	if (!P5Third_On() || !hBody || g_pGameClientShell->IsPlayerDead())
 	{
+		// M-P6-21: with his own eyes, but the others see him
+		if (P8VR_On() && P6Tac_On() && pMove && pMove->GetObject() && !g_pGameClientShell->IsPlayerDead())
+		{
+			LTVector vVel = pMove->GetVelocity();
+			float    fYaw = g_pGameClientShell->GetYaw(), fAhead = vVel.x * (float)sin(fYaw) + vVel.z * (float)cos(fYaw);
+			vVel.y = 0.0f;
+			float    fSpeed = Len(vVel);
+			bool     bLegs = !pMove->IsFreeMovement() && !pMove->IsBodyInLiquid() && !pMove->IsBodyOnLadder() && !pMove->IsZipCordOn();
+			P6Tac_Send(!bLegs ? 0 : fSpeed < 12.0f ? 1 : fAhead < -0.1f * fSpeed ? 3 : 2, fSpeed > 185.0f, P5Lean_Amount(), P5Stance_Head(), fTime);
+		}
 		s_Me.m_bPosed = false;
 		plat_ThirdLegs(0, 0);
 		return;
@@ -1305,6 +1367,10 @@ namespace
 		float   fHead, fHeads;		// (the same: which way he lies)
 		float   fCrawl, fHeard;		// (seconds since)
 		LTVector vWas;
+		// M-P6-21: from the middle of him, as he is turned; and which way he points
+		bool     bHands;
+		LTVector aHand[2], aHands[2];
+		float    fGun, fGunUp, fGuns, fGunUps;
 		Body    body;
 	};
 	const int c_nOthers = 32;
@@ -1345,6 +1411,9 @@ void P5Others_Hear(HMESSAGEREAD hMessage)
 		int8    nLean = (int8)g_pLTClient->ReadFromMessageByte(hMessage);
 		int8    nPitch = (int8)g_pLTClient->ReadFromMessageByte(hMessage);
 		uint8   nHead = g_pLTClient->ReadFromMessageByte(hMessage);
+		int8    aHands[P6HANDS_BYTES] = { 0 };
+		for (int i = 0; (nFlags & P6BODY_HANDS) && i < P6HANDS_BYTES; i++)
+			aHands[i] = (int8)g_pLTClient->ReadFromMessageByte(hMessage);
 
 		if (!hObj || hObj == g_pLTClient->GetClientObject() || !P6Tac_On())
 			continue;
@@ -1372,6 +1441,14 @@ void P5Others_Hear(HMESSAGEREAD hMessage)
 		p->fLean = Clamp(nLean * 0.01f, -1.0f, 1.0f);
 		p->fPitch = Clamp(nPitch * 0.1f, -1.35f, 1.35f);
 		p->fHeard = 0.0f;
+		p->bHands = (nFlags & P6BODY_HANDS) != 0;
+		if (p->bHands)
+		{
+			for (int i = 0; i < 2; i++)
+				p->aHand[i].Init(aHands[i * 3] / c_fP6Hand, aHands[i * 3 + 1] / c_fP6Hand, aHands[i * 3 + 2] / c_fP6Hand);
+			p->fGun = aHands[6] * MATH_PI / 127.0f;
+			p->fGunUp = aHands[7] * MATH_HALFPI / 127.0f;
+		}
 	}
 	if (bWhole)
 	{
@@ -1518,6 +1595,23 @@ void P5Others_Pose(float fTime)
 		in.fSeen   = 1000.0f;
 		LTVector vFlat((float)sin(in.fYaw), 0, (float)cos(in.fYaw));
 		in.vAt     = in.vEye + (vFlat * (float)cos(in.fPitch) - LTVector(0, (float)sin(in.fPitch), 0)) * in.fSeen;
+
+		// M-P6-21
+		Body& b = o.body;
+		b.m_fHands = Near(b.m_fHands, o.bHands && !eStance ? 1.0f : 0.0f, 8.0f, fTime);
+		if (o.bHands)
+		{
+			LTVector vSide((float)cos(in.fYaw), 0, -(float)sin(in.fYaw));
+			for (int k = 0; k < 2; k++)
+			{
+				o.aHands[k] = o.aHands[k] + (o.aHand[k] - o.aHands[k]) * (1.0f - (float)exp(-16.0f * fTime));
+				b.m_aHand[k] = vPos + vSide * o.aHands[k].x + vFlat * o.aHands[k].z + LTVector(0, o.aHands[k].y, 0);
+			}
+			o.fGuns = Angle(o.fGuns + Angle(o.fGun - o.fGuns) * (1.0f - (float)exp(-16.0f * fTime)));
+			o.fGunUps = Near(o.fGunUps, o.fGunUp, 16.0f, fTime);
+			float fWay = in.fYaw + o.fGuns;
+			b.m_vGun = LTVector((float)(sin(fWay) * cos(o.fGunUps)), (float)sin(o.fGunUps), (float)(cos(fWay) * cos(o.fGunUps)));
+		}
 		o.body.Pose(o.hObj, in, fTime);
 	}
 }

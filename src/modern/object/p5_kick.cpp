@@ -170,7 +170,9 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 	bool bGun = (nFlags & 1) != 0, bHead = (nFlags & 2) != 0;
 	while ((hObj = g_pLTServer->GetNextObject(hObj)) != LTNULL)
 	{
-		if (g_pLTServer->GetObjectType(hObj) != OT_MODEL || !IsKindOf(hObj, "CAI"))
+		// (M-P6-21: in a tactical game the other players)
+		if (hObj == pPlayer->m_hObject || g_pLTServer->GetObjectType(hObj) != OT_MODEL ||
+			(!IsKindOf(hObj, "CAI") && !(P6Tac_On() && IsPlayer(hObj) && !((CPlayerObj*)g_pLTServer->HandleToObject(hObj))->IsDead())))
 			continue;
 
 		LTVector v, vDims;
@@ -196,6 +198,17 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 		LTFLOAT fDamage = (bGun ? 2.5f : 1.2f) + (bGun ? 5.5f : 3.6f) * fHow;
 		if (bHead)
 			fDamage *= 1.6f;
+		if (IsPlayer(hBest))
+		{
+			DamageStruct damage;
+			damage.eType = DT_MELEE;
+			damage.fDamage = fDamage * 4.0f;		// (they have 100)
+			damage.hDamager = pPlayer->m_hObject;
+			damage.vDir = vFlat;
+			damage.DoDamage(pPlayer, hBest);
+			Thud(vAt, LTFALSE);
+			return;
+		}
 		if (IsKindOf(hBest, "CAIHuman"))
 		{
 			if (!((CAIHuman*)pAI)->IsAlert())

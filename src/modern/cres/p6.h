@@ -69,4 +69,13 @@
 #define IDS_P6_BOTS_FOLLOW              31555
 #define IDS_P6_HELP_BOTS_FOLLOW         31556
 
+// M-P6-21: for headsets
+#define IDS_P6_VR_HVU                   31557
+#define IDS_P6_VR_DM                    31558
+#define IDS_P6_VR_LAST                  31559
+#define IDS_P6_VR_TEAMS                 31560
+#define IDS_P6_VR_ALL                   31561
+#define IDS_P6_HOST_VR                  31562
+#define IDS_P6_HELP_HOST_VR             31563
+
 #endif // __P6_STRINGS_H__

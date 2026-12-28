@@ -19,6 +19,7 @@ namespace
 {
 	const uint32 FOLDER_CMD_JOIN_LAN = FOLDER_CMD_CUSTOM+1;
 	const uint32 FOLDER_CMD_HOST_TAC = FOLDER_CMD_CUSTOM+2;
+	const uint32 FOLDER_CMD_HOST_VR = FOLDER_CMD_CUSTOM+3;
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -47,6 +48,7 @@ LTBOOL CFolderMulti::Build()
 	AddTextItem(IDS_HOST,			FOLDER_CMD_HOST,		IDS_HELP_HOST);
 #ifdef NOLF_NATIVE
 	AddTextItem(IDS_P6_HOST_TAC,	FOLDER_CMD_HOST_TAC,	IDS_P6_HELP_HOST_TAC);	// M-P6-18
+	AddTextItem(IDS_P6_HOST_VR,		FOLDER_CMD_HOST_VR,		IDS_P6_HELP_HOST_VR);	// M-P6-21
 #endif
 
  	// Make sure to call the base class
@@ -73,9 +75,10 @@ uint32 CFolderMulti::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam
 			break;
 		}
 #ifdef NOLF_NATIVE
+	case FOLDER_CMD_HOST_VR:		// M-P6-21
 	case FOLDER_CMD_HOST_TAC:		// M-P6-18: the playlist, chosen already
 		{
-			WriteConsoleFloat("NetGameType", (float)P6MODE_TAC_ALL);
+			WriteConsoleFloat("NetGameType", (float)(dwCommand == FOLDER_CMD_HOST_VR ? P6MODE_VR_ALL : P6MODE_TAC_ALL));
 			m_pFolderMgr->SetCurrentFolder(FOLDER_ID_HOST);
 			break;
 		}

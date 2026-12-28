@@ -148,6 +148,11 @@ LTBOOL CFolderHost::Build()
 	m_pTypeCtrl->AddString(IDS_P6_TAC_LAST);
 	m_pTypeCtrl->AddString(IDS_P6_TAC_TEAMS);
 	m_pTypeCtrl->AddString(IDS_P6_TAC_ALL);
+	m_pTypeCtrl->AddString(IDS_P6_VR_HVU);		// M-P6-21
+	m_pTypeCtrl->AddString(IDS_P6_VR_DM);
+	m_pTypeCtrl->AddString(IDS_P6_VR_LAST);
+	m_pTypeCtrl->AddString(IDS_P6_VR_TEAMS);
+	m_pTypeCtrl->AddString(IDS_P6_VR_ALL);
 #endif
 
 	AddTextItem(IDS_HOST_OPTIONS, CMD_SET_OPTIONS, IDS_HELP_HOST_OPTIONS);
@@ -388,7 +393,7 @@ uint32 CFolderHost::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2
 #ifdef NOLF_NATIVE
 			// M-P6-18: the playlist has no list of its own
 			m_pTypeCtrl->UpdateData(LTTRUE);
-			if (m_nGameType == P6MODE_TAC_ALL)
+			if (P6Mode_Plays(m_nGameType) == P6MODE_TAC_ALL)
 			{
 				HSTRING hText = g_pLTClient->FormatString(IDS_P6_TAC_LEVELS);
 				g_pInterfaceMgr->ShowMessageBox(hText, LTMB_OK, LTNULL, LTNULL);
@@ -707,7 +712,7 @@ void CFolderHost::FillGameStruct(NetGame *pNG)
         pNG->m_byNumLevels = (uint8)GetConsoleInt("NetNumLevels", 0);
 	}
 #ifdef NOLF_NATIVE
-	if (nChoice != P6MODE_TAC_ALL)
+	if (P6Mode_Plays(nChoice) != P6MODE_TAC_ALL)
 #endif
 	if (pNG->m_byNumLevels <= 0) return;
 
@@ -740,7 +745,7 @@ void CFolderHost::FillGameStruct(NetGame *pNG)
 	{
 		OPTION* pOpt = g_pServerOptionMgr->GetOption(i);
 #ifdef NOLF_NATIVE
-		if (m_nGameType == pOpt->eGameType || pOpt->eGameType == SINGLE || nChoice == P6MODE_TAC_ALL)
+		if (m_nGameType == pOpt->eGameType || pOpt->eGameType == SINGLE || P6Mode_Plays(nChoice) == P6MODE_TAC_ALL)
 #else
 		if (m_nGameType == pOpt->eGameType || pOpt->eGameType == SINGLE)
 #endif
@@ -773,7 +778,7 @@ void CFolderHost::HandleLaunch()
 
 	int cLevels = 0;
 #ifdef NOLF_NATIVE
-	if (m_nGameType == P6MODE_TAC_ALL)
+	if (P6Mode_Plays(m_nGameType) == P6MODE_TAC_ALL)
 	{
 		cLevels = 1;		// M-P6-18: it has some of its own
 	}

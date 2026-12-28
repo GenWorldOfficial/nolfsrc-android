@@ -315,6 +315,8 @@ CPlayerObj::CPlayerObj() : CCharacter()
 	m_nP6Wins = 0;
 	m_fP6Died = 0.0f;
 	m_fP6Kick = -9.0f;
+	m_fP6Hands = -9.0f;
+	memset(m_aP6Hands, 0, sizeof(m_aP6Hands));
 #endif
 	m_bRespawnCalled = LTFALSE;
 
@@ -4973,7 +4975,7 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 			g_pLTServer->ReadFromMessageVector(hRead, &vHow);
 			uint8 nFlags = g_pLTServer->ReadFromMessageByte(hRead);
 
-			if (g_pGameServerShell->GetGameType() == SINGLE)
+			if (g_pGameServerShell->GetGameType() == SINGLE || P6Tac_On())
 				P8Punch_Do(this, vAt, vHow, nFlags);
 		}
 		break;
@@ -4996,6 +4998,14 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 
 			if (g_pGameServerShell->GetGameType() == SINGLE)
 				P8Take_Do(this, hObj);
+		}
+		break;
+
+		case CP_VRHANDS :	// M-P6-21
+		{
+			for (int i = 0; i < P6HANDS_BYTES; i++)
+				m_aP6Hands[i] = g_pLTServer->ReadFromMessageByte(hRead);
+			m_fP6Hands = g_pLTServer->GetTime();
 		}
 		break;
 

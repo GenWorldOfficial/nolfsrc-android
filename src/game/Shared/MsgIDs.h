@@ -212,6 +212,8 @@
 #define CPG_LEG						2
 // M-P8-12: the left hand takes what it points at (the object); single player
 #define CP_TAKE						25
+// M-P6-21: P6HANDS_BYTES (p6_mode.h)
+#define CP_VRHANDS					27
 // M-P5-42: a hand in a headset at a door: a byte, the door, where the hand is
 #define CP_DOOR						26
 #define CPD_LET						0
