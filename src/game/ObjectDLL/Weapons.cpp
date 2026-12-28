@@ -26,6 +26,11 @@
 #include "GameServerShell.h"
 #include "WeaponItems.h"
 
+#ifdef NOLF_NATIVE
+// M-P9-01: what the game itself has (WEAPONS.txt); a mod's are after them
+static const int P9_GAME_WEAPONS = 45;
+#endif
+
 
 CBankedList<CWeapon> s_bankCWeapon;
 CVarTrack g_WeaponsStay;
@@ -872,6 +877,17 @@ void CWeapons::Save(HMESSAGEWRITE hWrite, uint8 nType)
 
 		for (int i=0; i < nNumWeapons; i++)
 		{
+#ifdef NOLF_NATIVE
+			// M-P9-01: a mod's weapons come after the game's. If there are any,
+			// the first one's flag says so (2), and their number follows it.
+			if (i == 0 && nNumWeapons > P9_GAME_WEAPONS)
+			{
+				SAVE_BYTE(2 | (m_pWeapons[0] ? 1 : 0));
+				SAVE_BYTE(nNumWeapons);
+				if (m_pWeapons[0]) m_pWeapons[0]->Save(hWrite, nType);
+				continue;
+			}
+#endif
 			if (m_pWeapons[i])
 			{
                 SAVE_BOOL(LTTRUE);
@@ -928,6 +944,24 @@ void CWeapons::Load(HMESSAGEREAD hRead, uint8 nType)
         LTBOOL bLoad;
 		LOAD_BOOL(bLoad);
 
+#ifdef NOLF_NATIVE
+		if (i == 0)		// M-P9-01: as many as were saved, not as there are now
+		{
+			if (bLoad & 2)
+			{
+				LOAD_BYTE(nNumWeapons);
+				bLoad &= 1;
+			}
+			else if (nNumWeapons > P9_GAME_WEAPONS)
+				nNumWeapons = P9_GAME_WEAPONS;
+		}
+		if (bLoad && i >= g_pWeaponMgr->GetNumWeapons())
+		{
+			CWeapon gone;	// (its mod is not there any more)
+			gone.Load(hRead, nType);
+			continue;
+		}
+#endif
 		if (bLoad)
 		{
 			CreateWeapon(i);
@@ -945,6 +979,14 @@ void CWeapons::Load(HMESSAGEREAD hRead, uint8 nType)
 
 	for (i=0; i < nNumAmmoTypes; i++)
 	{
+#ifdef NOLF_NATIVE
+		if (i >= g_pWeaponMgr->GetNumAmmoTypes())	// M-P9-01
+		{
+			int nGone;
+			LOAD_INT(nGone);
+			continue;
+		}
+#endif
 		if (m_pAmmo)
 		{
 			LOAD_INT(m_pAmmo[i]);

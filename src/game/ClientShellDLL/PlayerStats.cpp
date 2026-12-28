@@ -1752,6 +1752,12 @@ void CPlayerStats::UpdatePlayerAmmo()
 }
 
 
+#ifdef NOLF_NATIVE
+// M-P9-01: what the game itself has (WEAPONS.txt); a mod's are after them
+static const int P9_GAME_WEAPONS = 45, P9_GAME_AMMO = 54;
+static bool P9_More() { return g_pWeaponMgr->GetNumWeapons() > P9_GAME_WEAPONS || g_pWeaponMgr->GetNumAmmoTypes() > P9_GAME_AMMO; }
+#endif
+
 // --------------------------------------------------------------------------- //
 //
 //	ROUTINE:	CPlayerStats::Save
@@ -1778,6 +1784,17 @@ void CPlayerStats::Save(HMESSAGEWRITE hWrite)
     uint8 i;
     for (i = 0; i < nNumAmmoTypes; i++)
 	{
+#ifdef NOLF_NATIVE
+		// M-P9-01: a mod's weapons and ammunition come after the game's; if
+		// there are any, the first flag says so (2) and their numbers follow it
+		if (i == 0 && P9_More())
+		{
+			g_pLTClient->WriteToMessageByte(hWrite, 2 | (m_pbCanUseAmmo[0] ? 1 : 0));
+			g_pLTClient->WriteToMessageByte(hWrite, (uint8)nNumAmmoTypes);
+			g_pLTClient->WriteToMessageByte(hWrite, (uint8)g_pWeaponMgr->GetNumWeapons());
+		}
+		else
+#endif
         g_pLTClient->WriteToMessageByte(hWrite, m_pbCanUseAmmo[i]);
         g_pLTClient->WriteToMessageByte(hWrite, m_pbHaveAmmo[i]);
         g_pLTClient->WriteToMessageDWord(hWrite, m_pnAmmo[i]);
@@ -1836,16 +1853,60 @@ void CPlayerStats::Load(HMESSAGEREAD hRead)
 
     uint8 i;
 	int nNumAmmoTypes = g_pWeaponMgr->GetNumAmmoTypes();
+#ifdef NOLF_NATIVE
+	// what a loaded game lacks is not hers
+	memset(m_pbCanUseAmmo, 0, sizeof(LTBOOL) * nNumAmmoTypes);
+	memset(m_pbHaveAmmo, 0, sizeof(LTBOOL) * nNumAmmoTypes);
+	int nP9Weapons = g_pWeaponMgr->GetNumWeapons();
+	memset(m_pbCanUseWeapon, 0, sizeof(LTBOOL) * nP9Weapons);
+	memset(m_pbHaveWeapon, 0, sizeof(LTBOOL) * nP9Weapons);
+#endif
     for (i = 0; i < nNumAmmoTypes; i++)
 	{
+#ifdef NOLF_NATIVE
+		uint8 nFlag = g_pLTClient->ReadFromMessageByte(hRead);
+		if (i == 0)
+		{
+			if (nFlag & 2)
+			{
+				nNumAmmoTypes = g_pLTClient->ReadFromMessageByte(hRead);
+				nP9Weapons = g_pLTClient->ReadFromMessageByte(hRead);
+				nFlag &= 1;
+			}
+			else
+			{
+				if (nNumAmmoTypes > P9_GAME_AMMO) nNumAmmoTypes = P9_GAME_AMMO;
+				if (nP9Weapons > P9_GAME_WEAPONS) nP9Weapons = P9_GAME_WEAPONS;
+			}
+		}
+		if (i >= g_pWeaponMgr->GetNumAmmoTypes())	// (its mod is not there any more)
+		{
+			g_pLTClient->ReadFromMessageByte(hRead);
+			g_pLTClient->ReadFromMessageDWord(hRead);
+			continue;
+		}
+        m_pbCanUseAmmo[i]   = (LTBOOL) nFlag;
+#else
         m_pbCanUseAmmo[i]   = (LTBOOL) g_pLTClient->ReadFromMessageByte(hRead);
+#endif
         m_pbHaveAmmo[i] = (LTBOOL) g_pLTClient->ReadFromMessageByte(hRead);
         m_pnAmmo[i]         = g_pLTClient->ReadFromMessageDWord(hRead);
 	}
 
 	int nNumWeapons = g_pWeaponMgr->GetNumWeapons();
+#ifdef NOLF_NATIVE
+	nNumWeapons = nP9Weapons;
+#endif
 	for ( i = 0; i < nNumWeapons; i++)
 	{
+#ifdef NOLF_NATIVE
+		if (i >= g_pWeaponMgr->GetNumWeapons())
+		{
+			g_pLTClient->ReadFromMessageByte(hRead);
+			g_pLTClient->ReadFromMessageByte(hRead);
+			continue;
+		}
+#endif
         m_pbCanUseWeapon[i] = (LTBOOL) g_pLTClient->ReadFromMessageByte(hRead);
         m_pbHaveWeapon[i] = (LTBOOL) g_pLTClient->ReadFromMessageByte(hRead);
 	}

@@ -37,7 +37,8 @@ Since the first public release:
 - **The PlayStation 2 levels.** With StenApp's Thief mod (`ThiefV1_0.rez`,
   [ModDB](https://www.moddb.com/mods/thief-mod)) in the game's folder, its three flashbacks and its
   version of mission 7's third scene are part of the missions, on every version. Single player >
-  Custom level starts the flashbacks by themselves. (M-P9-01)
+  Custom level starts the flashbacks by themselves. Saved games go on working with and without the
+  mod. (M-P9-01)
 - Android: the frame-rate numbers over the picture are off, until "NOLF Controller" turns them on.
 - **A launcher on Windows**: on the monitor or in VR, the resolution and the window. It looks like the
   game because it uses the game's own title picture and letters, from your copy. `nolf -flat` and
