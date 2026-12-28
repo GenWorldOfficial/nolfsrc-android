@@ -1306,6 +1306,23 @@ void vr_EndFrame()
 
 // ---- what the game asks -----------------------------------------------------------------------------------
 
+// Whether a headset's software is there, and its json, for the launcher
+bool vr_Runtime(std::string* pPath)
+{
+#ifdef NOLF_QUEST
+    return false;
+#else
+    char b[1024] = "";
+    if (const char* p = getenv("XR_RUNTIME_JSON"))
+        snprintf(b, sizeof(b), "%s", p);
+#ifdef _WIN32
+    else if (!win_ActiveRuntime(b, sizeof(b)))
+        b[0] = 0;
+#endif
+    *pPath = b;
+    return b[0] && access(b, R_OK) == 0;
+#endif
+}
 extern "C" int plat_VROn() { return s_bWanted && s_Session; }
 
 // Where the head is: x, y, z in metres, how it is turned (yaw, pitch; right
@@ -1434,6 +1451,7 @@ bool vr_Panel(float*) { return false; }
 bool vr_PanelFlat() { return false; }
 bool vr_PanelCursor(float*, float*, bool*) { return false; }
 extern "C" void plat_VRWatch(int, float) {}
+bool vr_Runtime(std::string*) { return false; }
 extern "C" int plat_VROn() { return 0; }
 extern "C" int plat_VRHead(float*, int*) { return 0; }
 extern "C" int plat_VRKick() { return 0; }

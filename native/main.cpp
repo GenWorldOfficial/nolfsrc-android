@@ -3,6 +3,9 @@
 //
 //   nolf [arguments]         run in the game directory (or NOLF_DIR=<dir>)
 //   nolf -vr [arguments]     in a headset, with settings of its own (autoexec-vr.cfg)
+//   nolf -flat [arguments]   on the monitor
+//
+// On Windows `nolf` alone asks which (plat/nolfplat_launcher.cpp).
 //
 // With no arguments it runs with those in nolfcmds.txt, as the launcher
 // does, when the game directory has that file (but for the launcher's display
@@ -15,6 +18,10 @@
 // is loaded after the game's own archives. NOLF_ARGS=<arguments> adds to
 // what nolfcmds.txt says.
 
+#include "plat/nolfplat_launcher.h"
+#ifndef NOLF_VERSION
+#define NOLF_VERSION "?"
+#endif
 #include <windows.h>
 
 #include <stdio.h>
@@ -290,12 +297,29 @@ int main(int argc, char** argv)
 #ifdef NOLF_QUEST
     bVR = true;                         // (there is nothing else there)
 #endif
+    std::string picture;                // what the launcher says of it
 #ifndef __ANDROID__
     if (argc > 1 && !strcasecmp(argv[1], "-vr"))
     {
         bVR = true;
         argc--;
         argv++;
+    }
+    else if (argc > 1 && !strcasecmp(argv[1], "-flat"))
+    {
+        argc--;
+        argv++;
+    }
+#ifdef _WIN32
+    else if (argc < 2)
+#else
+    else if (argc < 2 && getenv("NOLF_LAUNCHER"))
+#endif
+    {
+        LauncherChoice eChoice = plat_Launcher(&picture, NOLF_VERSION);
+        if (eChoice == LAUNCH_QUIT)
+            return 0;
+        bVR = eChoice == LAUNCH_VR;
     }
 #endif
     std::string cmd;
@@ -334,7 +358,9 @@ int main(int argc, char** argv)
     std::string data = DataDir();
     if (!data.empty())
         cmd += " -rez \"" + data + "\"";
-    if (bScreen)
+    if (!picture.empty() && !bVR)
+        cmd += picture;
+    else if (bScreen)
         cmd += ScreenArgs();
     if (bVR)
         cmd += VRArgs();

@@ -15,7 +15,8 @@
 SDL_Window* plat_SDLWindow();
 extern "C" void plat_SetDrawSize(int w, int h);
 
-void plat_EnumModes(PlatModeFn fn, void* pUser)
+// The sizes there are to choose from (the launcher's too)
+int plat_ModeList(uint32_t (*modes)[2], int nMax)
 {
     uint32_t nW = 1920, nH = 1080;
     SDL_DisplayMode dm;
@@ -24,14 +25,13 @@ void plat_EnumModes(PlatModeFn fn, void* pUser)
         nW = (uint32_t)dm.w;
         nH = (uint32_t)dm.h;
     }
-    uint32_t modes[24][2];
     int nModes = 0;
     static const uint32_t s_Classic[][2] = {
         { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1280, 960 }, { 1280, 720 }, { 1600, 900 }, { 1920, 1080 },
     };
     static const uint32_t s_Fractions[][2] = { { 1, 2 }, { 2, 3 }, { 3, 4 }, { 1, 1 } };
     for (const auto& m : s_Classic)
-        if (m[0] <= nW && m[1] <= nH)
+        if (m[0] <= nW && m[1] <= nH && nModes < nMax)
         {
             modes[nModes][0] = m[0];
             modes[nModes][1] = m[1];
@@ -45,13 +45,20 @@ void plat_EnumModes(PlatModeFn fn, void* pUser)
         bool bDup = false;
         for (int i = 0; i < nModes; i++)
             bDup |= modes[i][0] == w && modes[i][1] == h;
-        if (!bDup && nModes < 24)
+        if (!bDup && nModes < nMax)
         {
             modes[nModes][0] = w;
             modes[nModes][1] = h;
             nModes++;
         }
     }
+    return nModes;
+}
+
+void plat_EnumModes(PlatModeFn fn, void* pUser)
+{
+    uint32_t modes[24][2];
+    int nModes = plat_ModeList(modes, 24);
     for (int i = 0; i < nModes; i++)
     {
         NOLF_CALL(fn, modes[i][0], modes[i][1], 16, pUser);

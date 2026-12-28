@@ -70,6 +70,7 @@ for f in "$N/main.cpp" "$N"/host/*.cpp "$N"/plat/*.cpp "$N/plat/nolfplat_wchar16
     x=-std=gnu++17; [[ $f == *.c ]] && x="-x c"
     # (the compiler does not say that it read the logo)
     dep=; [[ $f == */nolfplat_bink.cpp && -f $N/media/intro.webm ]] && dep=" | $N/media/intro.webm"
+    [[ $f == */main.cpp ]] && x+=" -DNOLF_VERSION='\"$V\"'"
     printf 'build %s: cc %s%s\n  flags = %s %s\n' "$o" "$f" "$dep" "$x" "$(printf '%q ' "${FLAGS[@]}")" >> "$O/build.ninja"
 done
 printf 'build %s: cc %s\n  flags = -std=gnu++17 -O2 -g1\n' "$O/obj/winsys.o" "$W/winsys.cpp" >> "$O/build.ninja"

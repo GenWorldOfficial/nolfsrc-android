@@ -66,7 +66,8 @@ Some launchers show only one icon for each app: then install
    protected your PC": press **More info**, then **Run anyway**.
 2. Choose your game folder, then where to install. It needs about 1.1 GB and no
    administrator.
-3. Start **No One Lives Forever (unofficial)** from the desktop or the Start menu.
+3. Start **No One Lives Forever (unofficial)** from the desktop or the Start menu. Its launcher
+   asks how to play, **on your monitor** or **in VR**, and at what resolution.
 
 It needs a graphics driver with OpenGL ES 3 or OpenGL 4.3, which those for any
 graphics card of the last ten years or so have.
@@ -158,7 +159,7 @@ a magazine you drop are not lost. The lasers need no reloading.
 
 1. Connect the headset to the PC with Virtual Desktop (its OpenXR runtime set to
    VDXR) or SteamVR.
-2. Start **No One Lives Forever VR (unofficial)** from the desktop.
+2. Start **No One Lives Forever (unofficial)** from the desktop and choose **In VR**.
 
 | | Touch controllers |
 |---|---|

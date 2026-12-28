@@ -34,6 +34,9 @@ Since the first public release:
   pistol, and is seen to. (M-P8-02, M-P8-03)
 - **The left hand holds a long gun alone** in a headset: open the right one and the gun stays, to
   be reloaded with it. `VRLeftHolds`. (M-P8-09)
+- **A launcher on Windows**: on the monitor or in VR, the resolution and the window. It looks like the
+  game because it uses the game's own title picture and letters, from your copy. `nolf -flat` and
+  `nolf -vr` go past it. (M-P3-26)
 - **Smaller text on monitors**, which 4K made very large, and a **Text size** in **Options >
   Interface**. Every menu page's text is on its panel and in line. The HUD's switch and style are in
   **Interface** too now. `UITextScale`, `UIScale`. (M-P3-25)

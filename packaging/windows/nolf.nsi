@@ -137,8 +137,9 @@ Section
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateShortCut "$SMPROGRAMS\No One Lives Forever (unofficial).lnk" "$INSTDIR\nolf.exe"
   CreateShortCut "$DESKTOP\No One Lives Forever (unofficial).lnk" "$INSTDIR\nolf.exe"
-  CreateShortCut "$SMPROGRAMS\No One Lives Forever VR (unofficial).lnk" "$INSTDIR\nolf.exe" "-vr"
-  CreateShortCut "$DESKTOP\No One Lives Forever VR (unofficial).lnk" "$INSTDIR\nolf.exe" "-vr"
+  ; (nolf.exe asks: on the monitor or in VR; before 1.0.48 VR had these)
+  Delete "$SMPROGRAMS\No One Lives Forever VR (unofficial).lnk"
+  Delete "$DESKTOP\No One Lives Forever VR (unofficial).lnk"
   WriteRegStr HKCU "Software\nolfsrc-android" "Dir" "$INSTDIR"
   WriteRegStr HKCU "Software\nolfsrc-android" "Game" "$Game"
   WriteRegStr HKCU "${UN}" "DisplayName" "No One Lives Forever (unofficial)"
