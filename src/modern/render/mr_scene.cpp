@@ -1667,7 +1667,7 @@ static void mr_WatchPoint(float fAlong, float fSide, float fOut, float fLight, c
 }
 static void mr_DrawWatch(void)
 {
-    if (!g_Frame.m_bHand || !g_bLeftWrist || g_VRGun.nLeft[1] < 0)     // (on a vehicle's handlebars there is none)
+    if (!g_Frame.m_bHand || !g_bLeftWrist || (g_VRGun.bMirror ? g_VRGun.nRight[1] : g_VRGun.nLeft[1]) < 0)     // (on a vehicle's handlebars there is none)
         return;
     float fHealth, fArmor;
     rd_VRVitals(&fHealth, &fArmor);

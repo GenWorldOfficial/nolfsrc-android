@@ -38,6 +38,7 @@ namespace
 	const float	c_fWide = 0.21f;			// ..or so much of its distance (12 degrees)
 
 	bool		s_bOn;
+	int			s_nHand;					// which one: 0 the left
 	LTVector	s_vHand, s_vDir;
 	HLOCALOBJ	s_hAt, s_hTook;				// what it points at; what was taken last
 	float		s_fTook;					// when
@@ -130,11 +131,13 @@ namespace
 		g_pLTClient->WriteToMessageByte(hMessage, CP_TAKE);
 		g_pLTClient->WriteToMessageObject(hMessage, s_hAt);
 		g_pLTClient->EndMessage(hMessage);
-		P7Rumble_Hand(0, 0.5f, 60);
+		P7Rumble_Hand(s_nHand, 0.5f, 60);
 		s_hTook = s_hAt;
 		s_fTook = g_pLTClient->GetTime();
 	}
 }
+
+void P8Take_Hand(int n) { s_nHand = n; }		// M-P8-19
 
 void P8Take_Init()
 {
@@ -151,7 +154,7 @@ bool P8Take_Update(bool bOn, const LTVector& vHand, const LTVector& vDir, LTVect
 	s_hAt = s_bOn && !g_pGameClientShell->IsMultiplayerGame() ? Find(vAt) : LTNULL;
 	// (the hand feels that there is something: she need not look)
 	if (s_hAt && s_hAt != hWas)
-		P7Rumble_Hand(0, 0.15f, 25);
+		P7Rumble_Hand(s_nHand, 0.15f, 25);
 	float fNow = g_pLTClient->GetTime();
 	if (!g_pLTClient->IsCommandOn(COMMAND_ID_ACTIVATE))
 		s_hTook = LTNULL;

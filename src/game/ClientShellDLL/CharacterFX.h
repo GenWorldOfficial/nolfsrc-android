@@ -41,6 +41,7 @@ class CCharacterFX : public CSpecialFX
 #ifdef NOLF_NATIVE
 			m_fPace = 1.0f;
 			m_fPaceEnds = -100.0f;
+			m_pDown = LTNULL;
 #endif
 			m_fNextCigaretteTime	= -1.0f;
 			m_fNextSmokepuffTime	= -1.0f;
@@ -194,6 +195,7 @@ class CCharacterFX : public CSpecialFX
 #ifdef NOLF_NATIVE
 		LTFLOAT				m_fPace;			// M-P5-27: how fast it animates
 		LTFLOAT				m_fPaceEnds;		// and until when
+		class CP5Ragdoll*	m_pDown;			// M-P5-43: he was kicked over
 #endif
         LTFLOAT             m_fNextBubbleTime;
         LTFLOAT             m_fNextHeartTime;

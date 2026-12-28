@@ -126,7 +126,7 @@ extern "C" void* plat_BotEngine() { return s_pBotEngine; }
 // What the server's bodies (ObjectDLL/Body.cpp) and the client's ragdolls
 // (src/modern/cshell/p5_ragdoll.cpp) tell each other: they are one process.
 
-struct RagdollNote { int nDoll, nState; float aPos[3], aPush[3]; char szNode[40]; int nParts; float aParts[28][3]; };     // 0 made, 1 falls, 2 lies
+struct RagdollNote { int nDoll, nState; float aPos[3], aPush[3]; char szNode[40]; int nParts; float aParts[28][3], aLies[3]; };     // 0 made, 1 falls, 2 lies; 3 of one who lives ("@down"), told which
 static RagdollNote s_aDolls[1024];          // (as many bodies as a level may hold)
 static int s_nDolls;
 static std::mutex s_DollLock;
@@ -136,8 +136,9 @@ extern "C" int plat_RagdollNote(const float* pPos, const float* pPush, const cha
     std::lock_guard<std::mutex> lock(s_DollLock);
     RagdollNote& d = s_aDolls[++s_nDolls % 1024];
     d.nDoll = s_nDolls;
-    d.nState = 0;
+    d.nState = pNode && !strcmp(pNode, "@down") ? 3 : 0;
     d.nParts = 0;
+    memset(d.aLies, 0, sizeof(d.aLies));
     memcpy(d.aPos, pPos, sizeof(d.aPos));
     memcpy(d.aPush, pPush, sizeof(d.aPush));
     snprintf(d.szNode, sizeof(d.szNode), "%s", pNode ? pNode : "");
@@ -181,6 +182,18 @@ extern "C" void plat_RagdollMoved(int nDoll, const float* pPos, int bDone)
         return;
     memcpy(d.aPos, pPos, sizeof(d.aPos));
     d.nState = bDone ? 2 : 1;
+}
+
+// M-P5-43: which way one lies who is to get up again: from his hips to his head, x and z,
+// and whether his front is up. Nothing given: asked for
+extern "C" int plat_RagdollLies(int nDoll, float* pLies, int bAsk)
+{
+    std::lock_guard<std::mutex> lock(s_DollLock);
+    RagdollNote& d = s_aDolls[(unsigned)nDoll % 1024];
+    if (!nDoll || d.nDoll != nDoll || (bAsk && d.nState != 1 && d.nState != 2))
+        return 0;
+    memcpy(bAsk ? pLies : d.aLies, bAsk ? d.aLies : pLies, sizeof(d.aLies));
+    return 1;
 }
 
 // Where all of it is, points close enough together to be a body, and whether

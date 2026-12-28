@@ -759,6 +759,7 @@ void CAIHumanStateUnconscious::SetKicked(LTBOOL bFront, LTFLOAT fDown)
 	m_fRegainConsciousnessTime = g_pLTServer->GetTime() + m_fUnconsciousTime;
 	GetAI()->SetBlinking(LTTRUE);
 	GetAI()->PlayKicked(bFront ? "DT" : "DTB", fPace, fFall, LTTRUE);
+	GetAI()->P5Down();		// M-P5-43
 }
 
 void CAIHumanStateStunned::SetKicked(LTFLOAT fTime)
@@ -887,6 +888,9 @@ void CAIHumanStateUnconscious::Update()
 				if ( IsKicked() )
 				{
 					// (each begins about as the fall ended: on his back, or not)
+					LTBOOL bBack;
+					if ( GetAI()->P5Up(&bBack) )
+						m_bAware = bBack ? kKicked : kKickedFromBehind;
 					if ( m_bAware == kKicked )
 						GetAI()->PlayKicked("PrUn-St", 2.8f, 6.0f / 2.8f, LTFALSE);
 					else

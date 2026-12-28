@@ -11,6 +11,12 @@ class CP5Ragdoll;
 void        P5Ragdoll_Init();								// console variables
 CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState);	// LTNULL: this body keeps its death animation
 CP5Ragdoll* P5Ragdoll_Rest(HOBJECT hBody, int nBodyState);	// one that lies there already: likewise
+// M-P5-43: how he is seen, every frame, so that he becomes one as he was; one who is only
+// kicked over, until he gets up (false: he has)
+void        P5Ragdoll_Seen(HOBJECT hObj);
+CP5Ragdoll* P5Ragdoll_Down(HOBJECT hObj, int nDoll, const LTVector& vPush);
+void        P5Ragdoll_Rise(CP5Ragdoll* pDoll);
+bool        P5Ragdoll_DownUpdate(CP5Ragdoll* pDoll);
 void        P5Ragdoll_Blast(const LTVector& vAt, float fRadius);	// an explosion
 void        P5Ragdoll_Update(CP5Ragdoll* pDoll);			// once a frame
 void        P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage, bool bLight = false);	// the player's bullet

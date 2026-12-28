@@ -5,10 +5,11 @@
 // PURPOSE : Package P5 (MODERN.md), M-P5-27: what the player's kick meets
 //           (the client's side is cshell/p5_kick.cpp).
 //
-//           An enemy who stands firm stumbles back a step or two in the
-//           animation of the stunned.  One who is staggering already, from
-//           two hits within two seconds, a kick or a stun, goes down and
-//           gets up again, in the animations of the sleeping gas's victims.
+//           An enemy goes down (M-P5-43): back a step and over, as a ragdoll
+//           for as long as he lies there, and then gets up again from there,
+//           in the animations of the sleeping gas's victims.  A fist or a
+//           door does that only to one who is staggering already, from two
+//           hits within two seconds or a stun; who stands firm stumbles.
 //           It hurts little.  He does not go through walls or over edges.
 //
 // ----------------------------------------------------------------------- //
@@ -31,6 +32,10 @@
 #include "SFXMsgIds.h"
 
 #include <math.h>
+
+extern "C" int plat_RagdollNote(const float* pPos, const float* pPush, const char* pNode);	// native/plat/nolfplat_system.cpp
+extern "C" int plat_RagdollWhere(int nDoll, float* pPos);
+extern "C" int plat_RagdollLies(int nDoll, float* pLies, int bAsk);
 
 static const LTFLOAT c_fReach  = 100.0f;	// middle to middle; two who touch are 48 apart
 static const LTFLOAT c_fAcross = 0.7f;		// cosine: how far to the side
@@ -252,7 +257,7 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 
 LTBOOL CAIHuman::Kick(CPlayerObj* pPlayer, const LTVector& vDir)
 {
-	return Blow(pPlayer, vDir, c_fP5KickDamage, 1.0f, LTTRUE, LTTRUE);
+	return Blow(pPlayer, vDir, c_fP5KickDamage, 1.0f, LTTRUE, 2);		// (2: he need not stagger first)
 }
 
 LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage, LTFLOAT fPush, LTBOOL bStumbles, LTBOOL bFalls)
@@ -297,8 +302,8 @@ LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage
 		return LTTRUE;
 
 	Target(pPlayer->m_hObject);
-	m_vKick = vDir * (bStaggered ? c_fP5KickSpeed * 0.7f : c_fP5KickSpeed) * fPush;
-	bFalls = bFalls && bStaggered;
+	m_vKick = vDir * (bStaggered && bFalls != 2 ? c_fP5KickSpeed * 0.7f : c_fP5KickSpeed) * fPush;
+	bFalls = bFalls == 2 || (bFalls && bStaggered);
 	// (one who stumbles already goes on with that)
 	if (!bFalls && (!bStumbles || eState == CAIHumanState::eStateStunned))
 	{
@@ -347,6 +352,54 @@ LTBOOL CAIHuman::IsKickedDown()
 		((CAIHumanStateUnconscious*)m_pHumanState)->IsKicked();
 }
 
+// M-P5-43: he is a ragdoll from here on, if the client has them (cshell/
+// p5_ragdoll.cpp).  Here the fall goes on as an animation, for one that has not
+void CAIHuman::P5Down()
+{
+	if (g_pGameServerShell->GetGameType() != SINGLE)
+		return;
+	m_nP5Doll = plat_RagdollNote(&m_vPos.x, &m_vKick.x, "@down");
+	P5Tell(m_nP5Doll);
+}
+
+void CAIHuman::P5Tell(int nDoll)
+{
+	HMESSAGEWRITE hMessage = g_pLTServer->StartMessage(LTNULL, MID_SFX_MESSAGE);
+	g_pLTServer->WriteToMessageByte(hMessage, SFX_CHARACTER_ID);
+	g_pLTServer->WriteToMessageObject(hMessage, m_hObject);
+	g_pLTServer->WriteToMessageByte(hMessage, CFX_DOWN_MSG);
+	g_pLTServer->WriteToMessageDWord(hMessage, (uint32)nDoll);
+	g_pLTServer->WriteToMessageVector(hMessage, &m_vKick);
+	g_pLTServer->EndMessage2(hMessage, MESSAGE_GUARANTEED);
+}
+
+// ..and gets up: turned so that the animation begins as he lies.  False: he was
+// none
+LTBOOL CAIHuman::P5Up(LTBOOL* pbBack)
+{
+	LTFLOAT aLies[3];
+	int     nDoll = m_nP5Doll;
+
+	m_nP5Doll = 0;
+	if (!nDoll)
+		return LTFALSE;
+	LTBOOL bLay = plat_RagdollLies(nDoll, aLies, 1);
+	m_vKick.Init();
+	P5Tell(0);
+	if (!bLay || (aLies[0] == 0.0f && aLies[1] == 0.0f))
+		return LTFALSE;
+
+	// on his back his head is behind him, on his face before him
+	*pbBack = aLies[2] > 0.0f;
+	LTVector   vUp(0.0f, 1.0f, 0.0f), vDir(aLies[0], 0.0f, aLies[1]);
+	LTRotation rRot;
+	if (*pbBack)
+		vDir *= -1.0f;
+	g_pLTServer->AlignRotation(&rRot, &vDir, &vUp);
+	g_pLTServer->SetObjectRotation(m_hObject, &rRot);
+	return LTTRUE;
+}
+
 // The original's animations for this take their time: they run faster for so
 // many seconds, here and, since each side counts for itself, on the client.
 void CAIHuman::PlayKicked(const char* pAni, LTFLOAT fPace, LTFLOAT fTime, LTBOOL bStay)
@@ -373,13 +426,27 @@ void CAIHuman::UpdateKick()
 {
 	LTFLOAT fTime = g_pLTServer->GetFrameTime(), fSpeed = m_vKick.Mag();
 	IntersectInfo info;
-
+	
 	if (g_pLTServer->GetTime() < m_fPaceEnds)
 		P5Kick_Hurry(m_hObject, m_fPace, fTime);
+
+	// M-P5-43: where the ragdoll goes he goes, as far as he may
+	LTVector vDoll;
+	int      nDoll = m_nP5Doll ? plat_RagdollWhere(m_nP5Doll, &vDoll.x) : 0;
+	if (nDoll == 1 || nDoll == 2)
+	{
+		vDoll -= m_vPos;
+		vDoll.y = 0.0f;
+		LTFLOAT fFar = vDoll.Mag();
+		if (fFar < 1.0f || fTime < 0.0001f)
+			return;
+		m_vKick = vDoll * ((fFar / fTime > 500.0f ? 500.0f : fFar / fTime) / fFar);
+		fSpeed = m_vKick.Mag();
+	}
 	if (fSpeed < 1.0f)
 		return;
 
-	LTFLOAT  fLess = fSpeed - c_fP5KickSlow * fTime;
+	LTFLOAT  fLess = nDoll == 1 || nDoll == 2 ? fSpeed : fSpeed - c_fP5KickSlow * fTime;
 	LTVector vTo = m_vPos + m_vKick * fTime, vWay = m_vKick * (1.0f / fSpeed);
 
 	if (fLess < 1.0f || m_damage.IsDead())

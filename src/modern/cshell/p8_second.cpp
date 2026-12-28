@@ -9,7 +9,8 @@
 //           animations and its hands.  The left hand's is another: her
 //           own model of it, without the arms that belong to that (the renderer
 //           leaves them out), a magazine and a trigger of its own.  A
-//           pistol shoots; a rifle is only carried, so that the right hand can
+//           weapon that has its handle in that hand shoots (M-P8-19: any); a rifle
+//           that it has by the fore-end is only carried, so that the right hand can
 //           draw a pistol, and shoots again when that one takes its handle.
 //           The rounds are out of the same pockets.  The server makes the
 //           shot with the weapon that the message names (CPlayerObj::
@@ -44,6 +45,7 @@
 #include "cshell/p8_drop.h"
 #include "cshell/p8_holster.h"
 #include "cshell/p8_reload.h"
+#include "cshell/p8_vr.h"
 
 #include <math.h>
 
@@ -58,6 +60,7 @@ namespace
 	P8Lies			s_Lies;
 	float			s_fFrom;
 	bool			s_bPulled;			// the trigger, still
+	bool			s_bFires;			// ..and it has fired since
 	float			s_fShot, s_fKick;
 	float			s_fLoads;			// it is being loaded: seconds yet
 	bool			s_bAtBelt;
@@ -293,9 +296,9 @@ namespace
 			g_pLTClient->SetModelLooping(s_hObj, LTFALSE);
 			g_pLTClient->ResetModelAnimation(s_hObj);
 		}
-		P7Rumble_Hand(0, 0.9f, 60);
+		P7Rumble_Hand(P8VR_Hand(0), 0.9f, 60);
 
-		HMESSAGEWRITE hWrite = g_pLTClient->StartMessage(MID_WEAPON_FIRE);
+	HMESSAGEWRITE hWrite = g_pLTClient->StartMessage(MID_WEAPON_FIRE);
 		g_pLTClient->WriteToMessageVector(hWrite, (LTVector*)&vMuzzle);
 		g_pLTClient->WriteToMessageVector(hWrite, &vFrom);
 		g_pLTClient->WriteToMessageVector(hWrite, &vF);
@@ -350,6 +353,7 @@ void P8Second_Init()
 bool P8Second_Can() { return Var(s_vtOn, 1.0f) != 0.0f && g_pGameClientShell && !g_pGameClientShell->IsMultiplayerGame(); }
 bool P8Second_On() { return s_nId != WMGR_INVALID_ID; }
 int  P8Second_Id() { return s_nId; }
+bool P8Second_Busy() { return s_fLoads > 0.0f || s_bPulled || s_fKick > 0.05f; }
 bool P8Second_Long() { return P8Second_On() && s_bLong; }
 int  P8Second_Clip() { return s_nClip; }
 int  P8Second_Uses(int nAmmoId) { return P8Second_On() && !s_bLong && nAmmoId == s_nAmmo ? s_nClip : 0; }
@@ -357,10 +361,10 @@ P8Lies& P8Second_Lies() { return s_Lies; }
 
 bool P8Second_Fires(const WEAPON* pWeapon)
 {
-	if (!pWeapon || P8Holster_For(pWeapon) != P8H_HIP)
+	if (!pWeapon || P8Holster_For(pWeapon) == P8H_NONE)
 		return false;
 	AMMO* pAmmo = g_pWeaponMgr->GetAmmo((uint8)pWeapon->nDefaultAmmoType);
-	return pAmmo && pAmmo->eType == VECTOR && pAmmo->eInstDamageType == DT_BULLET;
+	return pAmmo && (pAmmo->eType == VECTOR || pAmmo->eType == PROJECTILE);
 }
 
 void P8Second_Take(int nWeaponId, int nAmmoId, int nClip, bool bLong, const P8Lies& lies, float fFrom)
@@ -372,6 +376,7 @@ void P8Second_Take(int nWeaponId, int nAmmoId, int nClip, bool bLong, const P8Li
 	s_bLong = bLong;
 	s_Lies = lies;
 	s_fFrom = fFrom;
+	s_bFires = false;
 	s_bPulled = true;				// (one that is pulled already does nothing)
 	s_fKick = s_fLoads = 0.0f;
 	s_bAtBelt = true;
@@ -393,7 +398,7 @@ int P8Second_Draw(int nWeaponId)
 	P8Second_Take(nWeaponId, nAmmo, 0, false, lies, 0.0f);
 	s_nClip = Full(pWeapon, nAmmo);
 	P8Drop_Left(true);
-	P7Rumble_Hand(0, 0.6f, 40);
+	P7Rumble_Hand(P8VR_Hand(0), 0.6f, 40);
 	if (pWeapon->szSelectSound[0])
 		g_pClientSoundMgr->PlaySoundLocal(pWeapon->szSelectSound, SOUNDPRIORITY_PLAYER_MEDIUM);
 	return s_nClip;
@@ -425,8 +430,9 @@ void P8Second_End()
 void P8Second_Fall(const P8SecondHand& h)
 {
 	if (WEAPON* pWeapon = Weapon())
-		P8Drop_Start(pWeapon, h.vAt, h.vR, h.vU, h.vF, h.vVel * 1.2f, LTVector(0.0f, 0.0f, 0.0f), h.fReach, 1);
-	P7Rumble_Hand(0, 0.25f, 25);
+		P8Drop_Start(pWeapon, h.vAt, h.vR, h.vU, h.vF, h.vVel * 1.2f, h.vTurn, h.fReach, 1);
+	P8Drop_Loaded(s_nAmmo, s_nClip);
+	P7Rumble_Hand(P8VR_Hand(0), 0.25f, 25);
 	P8Second_End();
 }
 
@@ -469,7 +475,7 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 			{
 				s_nClip = Full(pWeapon, s_nAmmo);
 				ItsSound(pWeapon, 1);
-				P7Rumble_Hand(0, 0.7f, 50);
+				P7Rumble_Hand(P8VR_Hand(0), 0.7f, 50);
 			}
 		}
 		else if (h.bBelt && !s_bAtBelt)
@@ -489,7 +495,7 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 				P8Reload_Shed(pWeapon, h.vAt, aAxes, h.fScale, s_nClip, s_nAmmo);		// M-P8-16
 				s_fLoads = 0.45f;
 				ItsSound(pWeapon, 0);
-				P7Rumble_Hand(0, 0.4f, 30);
+				P7Rumble_Hand(P8VR_Hand(0), 0.4f, 30);
 			}
 		}
 		s_bAtBelt = h.bBelt;
@@ -498,23 +504,27 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 		float fNow = g_pLTClient->GetTime(), fSince = fNow - s_fShot, fLeast = pWeapon->m_nFireDelay * 0.001f;
 		if (fLeast < 0.11f) fLeast = 0.11f;
 		if (fLeast > 0.4f)	fLeast = 0.4f;
-		if (bPulled && !s_bPulled && s_fLoads <= 0.0f)
+		// (what has a magazine like that goes on by itself; and loads itself at the belt)
+		const bool bAuto = pWeapon->nShotsPerClip >= 20 && s_nClip > 0;
+		if (bPulled && (!s_bPulled || (bAuto && s_bFires)) && s_fLoads <= 0.0f)
 		{
 			if (s_nClip <= 0)
 			{
 				if (pWeapon->szDryFireSound[0])
 					g_pClientSoundMgr->PlaySoundLocal(pWeapon->szDryFireSound, SOUNDPRIORITY_PLAYER_HIGH);
-				P7Rumble_Hand(0, 0.25f, 20);
+				P7Rumble_Hand(P8VR_Hand(0), 0.25f, 20);
 			}
 			else if (fSince < 0.0f || fSince > fLeast)
 			{
 				s_fShot = fNow;
+				s_bFires = true;
 				Shoot(pWeapon, vMuzzle, h.vHand, vF, vU);
 			}
-			else
+			else if (!s_bPulled)
 				bPulled = false;			// (too soon: as soon as it can)
 		}
 		s_bPulled = bPulled;
+		s_bFires = s_bFires && bPulled;
 	}
 
 	// it kicks, to the eye

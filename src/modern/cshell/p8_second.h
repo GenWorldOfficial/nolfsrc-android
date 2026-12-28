@@ -26,6 +26,7 @@ struct P8SecondHand
 	float    fTrigger;
 	bool     bBelt;				// the hand is at the belt
 	LTVector vVel;				// how it moves, units a second
+	LTVector vTurn;				// ..and turns
 	float    fCm;
 	float    fTime;
 };
@@ -34,6 +35,7 @@ void P8Second_Init();
 bool P8Second_Can();							// this game has it
 bool P8Second_On();
 int  P8Second_Id();								// or WMGR_INVALID_ID
+bool P8Second_Busy();							// it fires, or is being loaded
 bool P8Second_Long();							// a rifle: it is only carried
 int  P8Second_Clip();
 int  P8Second_Uses(int nAmmoId);				// how many of these rounds are in it

@@ -98,11 +98,18 @@ If it does not start or stops, send the file `nolf.log` from that folder.
 
 ### VR (Windows, early test)
 
-The first three of five steps: the game around you in 3D, and the gun in your right hand at its
-real size. Its handle lies where the controller's handle is, so aim with its sights, as with a
-real one. The right grip holds it: let go and it falls to the floor, squeeze again and it is back
-in your hand (ammunition and all). Squeeze the left grip at the front of a long gun, or under a
-pistol, to steady it with both hands.
+The first three of five steps: the game around you in 3D, and the gun in your hand at its real
+size. Its handle lies where the controller's handle is, so aim with its sights, as with a real one.
+The grip holds it: let go and it falls to the floor, squeeze again and it is back in your hand
+(ammunition and all). Squeeze your other grip at the front of a long gun, or on the hand that holds a
+pistol, to steady it with both.
+
+**Either hand will do.** Every gun works the same in your left hand as in your right: that hand's
+trigger fires it, and the other hand loads and steadies it.
+- **Throw a gun up and catch it** with either hand. Squeeze the grip as it comes past; the controller ticks
+  when it is close enough. A trigger that is already pulled when you catch it does not fire.
+- **Hand it over:** take hold of the handle with your other hand too, and let go with the first.
+- **On the floor?** Pick it up with either hand. Or squeeze an empty hand anywhere, and it comes back to it.
 
 **You fight with your hands:** a punch lands where your fist does and is as hard as you swing it. A
 good one makes him stumble, and a hard one while he is still off balance puts him down. Bodies can
@@ -112,25 +119,24 @@ be taken by whatever you get hold of, dragged, lifted (better with two hands) an
 cannot shoot while you hold him, but after about three seconds he tears himself loose. If he has not
 noticed you, sneak up behind him, crouch, and pull his leg away.
 
-**You wear your guns:** a rifle over your right shoulder and a pistol at your right hip. Reach
-there with an empty hand and squeeze the grip to draw; let go of a gun there to put it away. At
-first the shoulder has the gun of key 0 (or the nearest rifle you carry) and the hip your first
+**You wear your guns:** a rifle on your back, and a pistol at your right hip. Reach over either shoulder
+or to the hip with an empty hand and squeeze the grip to draw; let go of a gun there to put it away. At
+first your back has the gun of key 0 (or the nearest rifle you carry) and the hip your first
 pistol. After that each keeps the gun you last put there. Anywhere else a gun you let go of falls.
 
-**Your left hand can hold a long gun alone.** With both hands on a rifle, a submachine gun, a sniper
-rifle, the grenade launcher, the crossbow or the spear gun, open your right hand: the gun stays in
-your left and goes where it goes. Your right hand is free to pull the magazine out, fetch a new one
-at your waist, push it in and work the bolt. Squeeze the right grip at the handle to take it back:
-the gun stays exactly where it is.
-It does not fire until you do, and it falls when both hands are off. (Pistols stay in the right hand.)
+**You can hold a long gun by its front.** With both hands on a rifle, a submachine gun, a sniper
+rifle, the grenade launcher, the crossbow or the spear gun, open the hand at the handle: the gun stays in
+the other one and goes where it goes. The free hand can pull the magazine out, fetch a new one
+at your waist, push it in and work the bolt. Squeeze its grip at the handle to take it back:
+the gun stays exactly where it is. Or pull the trigger of the hand at the front, and the handle slides
+into that hand, ready to fire with the next pull.
 
-**Each hand can have its own gun.** In single player:
-- Holding a rifle? Let go with your right hand and draw the pistol from your right hip. Your left hand keeps
-  the rifle. Drop or holster the pistol, take the rifle's handle with your right hand, and it fires again.
-- A second pistol hangs at your left hip. Draw it with your left hand and fire it with the **left trigger**.
-  If you own only one pistol, you get a matching pair.
-- To pass a pistol to your left hand, take hold of it with both hands and let go with the right. To take it
-  back, squeeze it with your empty right hand, then let go with the left.
+**Each hand can have its own gun,** any gun. In single player:
+- Holding one already? Draw another with your free hand, from a hip or over a shoulder. Each trigger fires
+  the gun in its own hand.
+- A second pistol hangs at your left hip. If you own only one pistol, you get a matching pair.
+- Throw them both and catch them crossed over, if you like.
+- Holding a rifle by its front? Draw a pistol with your other hand, and the rifle stays where it is.
 - With both hands full, touch a gun to the front of your belt to reload it.
 
 **The menu is on your watch.** Press **Y** and it opens over the watch on your left hand: weapons,
@@ -148,7 +154,7 @@ with a small dot.
 **There is no HUD.** Your watch shows health and armor, and the menu on it the ammunition. If you want
 the HUD back, press **HUD is off** at the bottom of that menu, or see **Options > Interface**.
 
-**You reload by hand:**
+**You reload by hand** (said for a gun in your right hand; in your left it is the other way round):
 
 1. Press **B**: the magazine slides out and falls. If your left hand is squeezing the pistol, or
    the magazine itself, it comes down in that hand. (The revolver, the grenade launcher and
@@ -186,7 +192,7 @@ slowly. `nolf.log` says what each eye has.
 | | Touch controllers |
 |---|---|
 | Move, turn | left stick, right stick |
-| Fire | right trigger |
+| Fire | the trigger of the hand that holds the gun |
 | Zoom a scope in | look through it, and pull the left trigger as far as you like |
 | Jump | A |
 | Pick up, open, talk | point the left hand at it and press X |
@@ -197,10 +203,11 @@ slowly. `nolf.log` says what each eye has.
 | Slide | run forward, and pull the right stick down |
 | Dive, in any direction | run, press A, and pull the right stick down in the air |
 | Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
-| Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
-| Hold the gun with both hands | left grip, with the left hand at the front of the gun, or on the right hand for a pistol (you feel a tick there) |
-| Draw a gun, put it away | squeeze the right grip over your right shoulder or at your right hip; let go there |
-| Draw a second pistol, fire it | squeeze the left grip at your left hip; left trigger |
+| Hold a gun, drop it, take it back | squeeze either grip, let go, squeeze again |
+| Throw a gun, and catch it | let go in a swing; squeeze either grip as it comes past |
+| Hold the gun with both hands | the other grip, at the front of the gun, or on the hand that holds it (you feel a tick there) |
+| Draw a gun, put it away | squeeze either grip over a shoulder or at your right hip; let go there |
+| Draw a second gun | the same with your free hand; a second pistol is at your left hip |
 | Reload with both hands full | touch the gun to the front of your belt |
 | Other ammunition | right stick up |
 | Punch | swing a fist at him; with a gun in it, hit him with that |
@@ -208,7 +215,7 @@ slowly. `nolf.log` says what each eye has.
 | Take hold of a body, and throw it | squeeze the grip of a free hand on it, and let go in a swing |
 | Bullet time | press the left stick |
 | Menu on the watch: weapons, objectives, keyboard, quick save | Y |
-| Let go of a long gun with the right hand | open it while the left one holds the front |
+| Hand a gun over | take hold of its handle with the other hand too, and let go with the first |
 | Ride a motorcycle or snowmobile | right trigger or left stick forward to go, left trigger to brake, X to get on and off |
 | Steer it | squeeze both grips with your hands on the handlebars and turn them, or use either stick |
 | Open a door by hand | squeeze the grip of a free hand on it, then push or pull; let go in a swing to slam it |
@@ -277,7 +284,7 @@ She keeps her gun on what you aim at through all of it.
 | **Dive** | Any way you run: forward, back or to a side. She lands on her belly, her back or her side. |
 | **On the ground** | She stays as she fell. Aim elsewhere and she rolls over to it, and can shoot from there. Duck crouches, jump stands up. |
 | **Lean** | Around corners, left and right, as in Rainbow Six Siege. |
-| **Kick** | Makes enemies stumble, and knocks down those who are staggering already. Bursts doors open, into whoever is behind them. |
+| **Kick** | Knocks enemies off their feet: they go back a little, fall as a ragdoll, and get up again. Bursts doors open, into whoever is behind them. |
 | **Third person** | Over the shoulder, and back, at any time. Swap shoulders with a button. |
 | **Bullet time** | The world slows down, you aim at full speed. A meter refills it. |
 
@@ -470,7 +477,7 @@ Any of it can be turned off or tuned:
 | **Steam Deck** | **Not yet: to be tested soon.** |
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
-| VR on Windows | Played on a Quest 3 connected to the PC. Picking things up with the left hand, and a gun in each hand: only with a simulated headset so far. |
+| VR on Windows | Played on a Quest 3 connected to the PC. Picking things up with the left hand, a gun in each hand, guns in the left hand, and throwing and catching them: only with a simulated headset so far. |
 | VR multiplayer, doors and steering by hand | Only with a simulated headset, against a second game on the same PC. **Not yet on a real one.** |
 | VR on a Quest 3 by itself | **Not yet.** It starts and draws in Android's emulator with a simulated headset. |
 

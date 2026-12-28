@@ -116,6 +116,8 @@ class CAIHuman : public CAI
 		LTBOOL WasStaggered();
 		LTBOOL IsKickedDown();
 		void PlayKicked(const char* pAni, LTFLOAT fPace, LTFLOAT fTime, LTBOOL bStay);
+		void P5Down();							// M-P5-43
+		LTBOOL P5Up(LTBOOL* pbBack);
 #endif
 
 		// Holster
@@ -223,6 +225,8 @@ class CAIHuman : public CAI
 
 		void		Hurt(const DamageStruct& damage);
 		void		UpdateKick();
+		void		P5Tell(int nDoll);
+		int			m_nP5Doll;		// M-P5-43: the ragdoll he is (not saved)
 
 		LTVector	m_vKick;					// How fast a kick sends us back
 		LTFLOAT		m_fPace;					// How fast that animates

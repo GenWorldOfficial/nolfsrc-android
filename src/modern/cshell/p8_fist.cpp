@@ -202,6 +202,11 @@ void P8Fist_Init()
 
 bool P8Fist_Holds(int nHand) { return s_aHands[nHand & 1].bHolds; }
 
+bool P8Fist_Near(const LTVector& vAt)
+{
+	return Var(s_vtGrab, 1.0f) != 0.0f && ((g_pGameClientShell->GetGameType() == SINGLE && (P5Ragdoll_Near(vAt) || P8Hold_Near(vAt))) || P8Door_Near(vAt));
+}
+
 bool P8Fist_Take(int nHand, const LTVector& vAt)
 {
 	State& s = s_aHands[nHand & 1];
@@ -271,7 +276,7 @@ void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
 				continue;
 			}
 		}
-		bool bNear = h.bTakes && !s.bSqueezed && Var(s_vtGrab, 1.0f) != 0.0f && ((bAlone && (P5Ragdoll_Near(h.vAt) || P8Hold_Near(h.vAt))) || P8Door_Near(h.vAt));
+		bool bNear = h.bTakes && !s.bSqueezed && P8Fist_Near(h.vAt);
 		if (bNear && !s.bNear)
 			P7Rumble_Hand(i, 0.15f, 15);
 		if (s.bNear != bNear && !s.bSqueezed)

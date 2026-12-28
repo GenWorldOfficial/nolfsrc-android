@@ -60,6 +60,7 @@ extern VarTrack	g_vtTestSleepingFX;
 #ifdef NOLF_NATIVE
 #include "cshell/p5_third.h"
 #include "cshell/p8_hold.h"
+#include "cshell/p5_ragdoll.h"
 #endif
 extern VarTrack	g_vtTestBurnFX;
 extern VarTrack	g_vtTestChokeFX;
@@ -157,6 +158,10 @@ LTBOOL CCharacterFX::Init(SFXCREATESTRUCT* psfxCreateStruct)
 
 CCharacterFX::~CCharacterFX()
 {
+#ifdef NOLF_NATIVE
+	P5Ragdoll_End(m_pDown);		// M-P5-43
+	m_pDown = LTNULL;
+#endif
 	RemoveUnderwaterFX();
 	RemoveCigaretteFX();
 	RemoveSmokepuffsFX();
@@ -487,6 +492,17 @@ LTBOOL CCharacterFX::Update()
 
 	// Update node controller...
 
+#ifdef NOLF_NATIVE
+	// M-P5-43
+	if ( m_pDown && !P5Ragdoll_DownUpdate(m_pDown) )
+	{
+		P5Ragdoll_End(m_pDown);
+		m_pDown = LTNULL;
+	}
+	if ( !m_cs.bIsPlayer )
+		P5Ragdoll_Seen(m_hServerObject);
+	if ( !m_pDown )
+#endif
 	m_NodeController.Update();
 
 
@@ -2123,6 +2139,21 @@ LTBOOL CCharacterFX::OnServerMessage(HMESSAGEREAD hMessage)
 #ifdef NOLF_NATIVE
 		case CFX_LOOSE_MSG:		// M-P8-07
 			P8Hold_Loose(m_hServerObject);
+		break;
+
+		case CFX_DOWN_MSG:		// M-P5-43
+		{
+			int      nDoll = (int)g_pLTClient->ReadFromMessageDWord(hMessage);
+			LTVector vPush;
+			g_pLTClient->ReadFromMessageVector(hMessage, &vPush);
+			if ( !nDoll )
+			{
+				P5Ragdoll_Rise(m_pDown);
+				break;
+			}
+			P5Ragdoll_End(m_pDown);
+			m_pDown = P5Ragdoll_Down(m_hServerObject, nDoll, vPush);
+		}
 		break;
 
 		case CFX_PACE_MSG:		// M-P5-27

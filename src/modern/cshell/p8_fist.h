@@ -23,6 +23,7 @@ struct P8Fist
 void P8Fist_Init();
 void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime);	// the left, the right; units a metre
 bool P8Fist_Holds(int nHand);
+bool P8Fist_Near(const LTVector& vAt);			// there is something it could take
 bool P8Fist_Take(int nHand, const LTVector& vAt);		// at once, if there is something
 void P8Fist_Reset();
 

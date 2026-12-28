@@ -4,6 +4,7 @@
 #define __P8_TAKE_H__
 #ifdef NOLF_NATIVE
 void P8Take_Init();
+void P8Take_Hand(int n);		// M-P8-19: the right one (1), while the left has the weapon
 // Each frame: where the left hand is and points, and whether it can.  True: there
 // is something for it, at vAt
 bool P8Take_Update(bool bOn, const LTVector& vHand, const LTVector& vDir, LTVector& vAt);

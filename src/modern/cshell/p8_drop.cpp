@@ -36,6 +36,8 @@ namespace
 		bool		bLies;
 		int			nBounced;
 		float		fAge;
+		float		fReach;
+		int			nId, nAmmo, nClip;	// M-P8-19: whose it is, and what is in it
 	};
 	Fallen		s_a[2];					// the right hand's, and the left's (M-P8-15)
 	Fallen*		s_p = s_a;
@@ -123,6 +125,9 @@ void P8Drop_Start(WEAPON* pWeapon, const LTVector& vPos, const LTVector& vRight,
 		g_pLTClient->SetObjectScale(s_p->hObj, &vScale);
 	}
 
+	s_p->fReach = fReach;
+	s_p->nId = pWeapon->nId;
+	s_p->nAmmo = s_p->nClip = 0;
 	s_p->vPos = vPos;
 	s_p->vVel = vVel;
 	s_p->vTurn = vTurn;
@@ -139,9 +144,9 @@ static void Falls(float fTime)
 {
 	if (!s_p->hObj)
 		return;
-	// (the left hand's is at its place on her again before long)
+	// (the other one's is at its place on her again after a while)
 	s_p->fAge += fTime;
-	if (s_p == &s_a[1] && s_p->fAge > 4.0f)
+	if (s_p == &s_a[1] && s_p->fAge > 20.0f)
 	{
 		End();
 		return;
@@ -202,6 +207,50 @@ void P8Drop_Update(float fTime)
 		s_p = &s_a[i];
 		Falls(fTime);
 	}
+}
+
+// M-P8-19: it is there for whichever hand takes it
+bool P8Drop_Has(int n) { return s_a[n].hObj != LTNULL; }
+bool P8Drop_Flies(int n) { return s_a[n].hObj && !s_a[n].bLies && s_a[n].nBounced < 2 && s_a[n].fAge < 4.0f; }
+int  P8Drop_Id() { return s_a[1].hObj ? s_a[1].nId : WMGR_INVALID_ID; }
+
+void P8Drop_Where(int n, LTVector& vAt, LTVector& vF, LTVector& vU)
+{
+	vAt = s_a[n].vPos;
+	vF = s_a[n].vF;
+	vU = s_a[n].vU;
+}
+
+float P8Drop_Far(int n, const LTVector& vHand)
+{
+	const Fallen& p = s_a[n];
+	float f = (vHand - p.vPos).Dot(p.vF), fMost = p.fReach * 0.8f;
+	return (vHand - p.vPos - p.vF * (f < 0.0f ? 0.0f : f > fMost ? fMost : f)).Mag();
+}
+
+void P8Drop_Loaded(int nAmmo, int nClip)
+{
+	s_a[1].nAmmo = nAmmo;
+	s_a[1].nClip = nClip;
+}
+
+void P8Drop_Rounds(int& nId, int& nAmmo, int& nClip)
+{
+	nId = P8Drop_Id();
+	nAmmo = s_a[1].nAmmo;
+	nClip = s_a[1].nClip;
+}
+
+// The weapon's becomes the other one, where it lies
+void P8Drop_Other(int nId, int nAmmo, int nClip)
+{
+	s_p = &s_a[1];
+	End();
+	s_a[1] = s_a[0];
+	s_a[0].hObj = LTNULL;
+	s_a[1].nId = nId;
+	s_a[1].fAge = 0.0f;
+	P8Drop_Loaded(nAmmo, nClip);
 }
 
 bool P8Drop_Left(bool bEnd)

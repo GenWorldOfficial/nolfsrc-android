@@ -114,6 +114,8 @@ static XrActionSet s_Set;
 static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim, s_Hold, s_Rest, s_Buzz;
 static VRGun       s_Gun;               // M-P8-02: this frame's
 static bool        s_bHasRest;          // the left thumb's rest is felt; without one the left grip and the stick do it
+static int         s_nMain = 1;         // M-P8-19: the hand that has the weapon: 0 the left
+static bool        s_bLetGo;            // ..or had it
 static int         s_nHolds;            // the left grip is for the weapon in the other hand
 static XrPath      s_Side[2];
 
@@ -567,8 +569,15 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
         n |= s_bDown ? B : 0;
         if (fabsf(s_In.x[1]) < 0.4f)
             n |= s_In.y[1] > 0.85f ? UP : 0;
-        p->lt = s_In.fTrigger[0];
-        p->rt = s_In.fTrigger[1];
+        // M-P8-19: the hand that has the weapon shoots.  A trigger that was pulled when it
+        // came there, as when it was caught, does nothing until it is let go
+        static bool s_bStaleTrigger;
+        static int  s_nMainWas = 1;
+        const int   nMain = s_nMain;
+        s_bStaleTrigger = s_In.fTrigger[nMain] > 0.25f && (s_bStaleTrigger || nMain != s_nMainWas || s_bLetGo);
+        s_nMainWas = nMain;
+        p->lt = s_In.fTrigger[1 - nMain];
+        p->rt = s_bStaleTrigger ? 0 : s_In.fTrigger[nMain];
         p->rx = s_bChoose ? 0 : s_In.x[1];
         p->ry = s_In.y[1];
     }
@@ -1523,6 +1532,8 @@ extern "C" int plat_VRHands(void* pOut)
 extern "C" void plat_VRGun(const void* p, int bLeftGrip)
 {
     s_Gun = *(const VRGun*)p;
+    s_nMain = s_Gun.bOn && s_Gun.bMirror ? 0 : 1;
+    s_bLetGo = s_Gun.bOn && s_Gun.bEmpty;
     if (bLeftGrip >= 0)
         s_nHolds = bLeftGrip;
 }
@@ -1543,9 +1554,10 @@ extern "C" void plat_VRBuzz(int nHand, int nHow, int nMs)
 void vr_Rumble(int nHeavy, int nLight, int nMs)
 {
     int n = std::max(nHeavy, nLight * 2 / 3);
-    plat_VRBuzz(1, n, nMs);
+    const int nMain = s_nMain;
+    plat_VRBuzz(nMain, n, nMs);
     if (s_nHolds || nMs >= 150)
-        plat_VRBuzz(0, n * 2 / 3, nMs);
+        plat_VRBuzz(1 - nMain, n * 2 / 3, nMs);
 }
 bool vr_Gun(void* p)
 {

@@ -90,7 +90,9 @@ int P8Holster_At(const LTVector& vHand, float fEyes)
 	if (!P8Holster_On())
 		return P8H_NONE;
 	// (a rifle that is aimed has its handle before the face)
-	if (vHand.z < 0.02f && (vHand - Where(P8H_SHOULDER, fEyes)).Mag() < 0.25f * fReach)
+	// (M-P8-19: and it is over either shoulder: each hand has its own)
+	const LTVector vOver((float)fabs(vHand.x), vHand.y, vHand.z);
+	if (vHand.z < 0.02f && (vOver - Where(P8H_SHOULDER, fEyes)).Mag() < 0.25f * fReach)
 		return P8H_SHOULDER;
 	if ((vHand - Where(P8H_HIP, fEyes)).Mag() < 0.19f * fReach)
 		return P8H_HIP;

@@ -27,6 +27,13 @@
 //           M-P8-04: in a headset hands take hold of it and throw it
 //           (p8_fist.cpp).
 //
+//           M-P5-43: who is kicked over is one too, for as long as he lies
+//           there: then he gets up out of it, as he lies, into the animation
+//           for that.  And whoever becomes one does so as he was last seen,
+//           moving as he did (P5Ragdoll_Seen): what a pose has that a ragdoll
+//           may not, knees together, a foot in the floor, gives way by and by
+//           instead of throwing him about.
+//
 //           The native port only (NOLF_NATIVE), and single player.
 //
 // ----------------------------------------------------------------------- //
@@ -49,6 +56,7 @@ extern CGameClientShell*	g_pGameClientShell;
 // native/plat/nolfplat_system.cpp
 extern "C" int  plat_RagdollTake(const float* pPos, float* pPush, char* pNode, int nNode, int bRest);			// its number, or 0
 extern "C" void plat_RagdollParts(int nDoll, const float* pParts, int nParts);
+extern "C" int  plat_RagdollLies(int nDoll, float* pLies, int bAsk);
 extern "C" void plat_RagdollMoved(int nDoll, const float* pPos, int bDone);
 
 namespace
@@ -69,6 +77,8 @@ namespace
 	const float c_fRadius	= 4.5f;
 	const float c_fMaxSpeed	= 1400.0f;
 	const float c_fAge		= 9.0f;		// seconds, at most
+	const float c_fSettles	= 0.45f;	// M-P5-43: until a pose is all that a ragdoll's has to be
+	const float c_fRises	= 0.5f;		// and until he is in the animation again
 
 	enum
 	{
@@ -219,7 +229,14 @@ namespace
 class CP5Ragdoll
 {
 public:
-	bool Start(HOBJECT hBody, int nBodyState, bool bRest);
+	bool Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown = 0, const LTVector* pPush = LTNULL);	// nDown: he lives
+	bool Lives() const { return m_bLives; }
+	bool Of(HOBJECT hObj) const { return m_hBody == hObj; }
+	void Rise() { if (m_fRise < 0.0f) m_fRise = 0.0f; }
+	bool Rises(float fTime) { if (m_fRise >= 0.0f) m_fRise += fTime / c_fRises; return m_fRise < 1.0f; }
+	bool IsRising() const { return m_fRise >= 0.0f; }
+	void Tether(float fTime);
+	void Look(LTVector* pPos, Mat3* pRot, LTVector* pVel) const;	// all of its nodes, all of its points' speeds
 	void Blast(const LTVector& vAt, float fRadius);
 	float Foot(const LTVector& vFrom, const LTVector& vDir);
 	void Boot(const LTVector& vFrom, const LTVector& vDir);
@@ -237,7 +254,7 @@ public:
 	void End() { plat_GibsSet((unsigned)(uintptr_t)m_hBody, LTNULL); g_pLTClient->ModelNodeControl(m_hBody, LTNULL, LTNULL); plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, 1); }
 
 private:
-	struct Bone { short a, b; float fMin, fMax; };
+	struct Bone { short a, b; float fMin, fMax, fWas; };	// fWas: in the pose it started from
 
 	static void NodeFn(HOBJECT hObj, HMODELNODE hNode, LTMatrix* pMat, void* pUser)
 	{
@@ -245,10 +262,13 @@ private:
 	}
 
 	void Node(HOBJECT hObj, HMODELNODE hNode, LTMatrix* pMat);
+	float Ease() const { float f = m_fSince / c_fSettles; return f >= 1.0f ? 1.0f : f * f * (3.0f - 2.0f * f); }
+	float Rad(int i) const { return m_aRad[i] + (c_fRadius - m_aRad[i]) * Ease(); }
+	void Tame(float fTime);
 	void Add(int a, int b, float fMin, float fMax)
 	{
 		Bone& bone = m_aBones[m_nBones++];
-		bone.a = a; bone.b = b; bone.fMin = fMin; bone.fMax = fMax;
+		bone.a = a; bone.b = b; bone.fMin = fMin; bone.fMax = fMax; bone.fWas = Dist(a, b);
 	}
 	float Dist(int a, int b) const { return Len(m_aPos0[a] - m_aPos0[b]); }	// a bone's length
 	void Rigid(int a, int b) { float f = Dist(a, b); Add(a, b, f, f); }
@@ -374,17 +394,121 @@ private:
 	Mat3		m_aNodeRot0[NUM_N], m_aNodeRot[NUM_N];
 	LTVector	m_aPos0[NUM_P];
 	Mat3		m_mPelvis0, m_mChest0;	// transposed
+
+	// M-P5-43
+	bool		m_bLives;				// he was kicked over, and gets up again
+	float		m_fRise;				// how far he is with that, or -1
+	Mat3		m_aBackRot[NUM_N];		// from a node as it is drawn meanwhile to where the animation has it
+	LTVector	m_aBackPos[NUM_N];
+	float		m_aRad[NUM_P];			// how near to the floor each point was at first
+	LTVector	m_aLag[NUM_P];			// and how far from where it has to be
+	float		m_fLaunch, m_fLaunchUp;	// how fast it all started
+	bool		m_bFree;				// (something else has moved it since)
 };
 
-bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
+namespace
 {
-	HMODELNODE hNode;
-	LTransform tf;
-	LTVector   vPush(0, 0, 0), vScale(1, 1, 1);
+	// M-P5-43: how everybody was last seen: his nodes, and how fast his points went
+	struct Seen
+	{
+		HOBJECT		hObj;
+		float		fAt;
+		LTVector	vAt, aPos[NUM_N], aLast[NUM_P], aVel[NUM_P];
+		Mat3		aRot[NUM_N];
+	};
+	Seen		s_aSeen[32];
+
+	bool Nodes(HOBJECT hObj, LTVector* pPos, Mat3* pRot, int* pIs)
+	{
+		LTVector vScale(1, 1, 1);
+		g_pLTClient->GetObjectScale(hObj, &vScale);
+		for (int i = 0; i < NUM_N; i++)
+		{
+			HMODELNODE hNode;
+			LTransform tf;
+			LTVector   vRight, vUp, vForward;
+			if (g_pModelLT->GetNode(hObj, (char*)s_aNodes[i], hNode) != LT_OK || g_pModelLT->GetNodeTransform(hObj, hNode, tf, LTTRUE) != LT_OK)
+				return false;
+			g_pMathLT->GetRotationVectors(tf.m_Rot, vRight, vUp, vForward);
+			if (pIs)
+				pIs[i] = (int)(uint32)hNode;
+			pPos[i] = tf.m_Pos;
+			pRot[i].x = vRight * vScale.x;
+			pRot[i].y = vUp * vScale.y;
+			pRot[i].z = vForward * vScale.z;
+		}
+		return true;
+	}
+
+	struct Quat { float x, y, z, w; };
+	Quat ToQuat(const Mat3& m)
+	{
+		Quat  q;
+		float t = m.x.x + m.y.y + m.z.z;
+		if (t > 0.0f)
+		{
+			float s = (float)sqrt(t + 1.0f) * 2.0f;
+			q.w = 0.25f * s; q.x = (m.y.z - m.z.y) / s; q.y = (m.z.x - m.x.z) / s; q.z = (m.x.y - m.y.x) / s;
+		}
+		else if (m.x.x > m.y.y && m.x.x > m.z.z)
+		{
+			float s = (float)sqrt(1.0f + m.x.x - m.y.y - m.z.z) * 2.0f;
+			q.w = (m.y.z - m.z.y) / s; q.x = 0.25f * s; q.y = (m.y.x + m.x.y) / s; q.z = (m.z.x + m.x.z) / s;
+		}
+		else if (m.y.y > m.z.z)
+		{
+			float s = (float)sqrt(1.0f + m.y.y - m.x.x - m.z.z) * 2.0f;
+			q.w = (m.z.x - m.x.z) / s; q.x = (m.y.x + m.x.y) / s; q.y = 0.25f * s; q.z = (m.z.y + m.y.z) / s;
+		}
+		else
+		{
+			float s = (float)sqrt(1.0f + m.z.z - m.x.x - m.y.y) * 2.0f;
+			q.w = (m.x.y - m.y.x) / s; q.x = (m.z.x + m.x.z) / s; q.y = (m.z.y + m.y.z) / s; q.z = 0.25f * s;
+		}
+		return q;
+	}
+	// from the one to the other, f of the way; each may be larger than life
+	Mat3 Between(const Mat3& a, const Mat3& b, float f)
+	{
+		float fA = Len(a.x), fB = Len(b.x), fScale = fA + (fB - fA) * f;
+		Mat3  ua = a, ub = b;
+		if (fA < 0.0001f || fB < 0.0001f)
+			return b;
+		ua.x = a.x * (1.0f / fA); ua.y = a.y * (1.0f / fA); ua.z = a.z * (1.0f / fA);
+		ub.x = b.x * (1.0f / fB); ub.y = b.y * (1.0f / fB); ub.z = b.z * (1.0f / fB);
+		Quat  p = ToQuat(ua), q = ToQuat(ub);
+		float c = p.x * q.x + p.y * q.y + p.z * q.z + p.w * q.w, s0 = 1.0f - f, s1 = f;
+		if (c < 0.0f)
+		{
+			q.x = -q.x; q.y = -q.y; q.z = -q.z; q.w = -q.w;
+			c = -c;
+		}
+		if (c < 0.9995f)
+		{
+			float o = (float)acos(c), s = (float)sin(o);
+			s0 = (float)sin(s0 * o) / s;
+			s1 = (float)sin(s1 * o) / s;
+		}
+		float x = p.x * s0 + q.x * s1, y = p.y * s0 + q.y * s1, z = p.z * s0 + q.z * s1, w = p.w * s0 + q.w * s1;
+		float n = 2.0f / (x * x + y * y + z * z + w * w);
+		Mat3  r;
+		r.x = LTVector(1.0f - n * (y * y + z * z), n * (x * y + w * z), n * (x * z - w * y)) * fScale;
+		r.y = LTVector(n * (x * y - w * z), 1.0f - n * (x * x + z * z), n * (y * z + w * x)) * fScale;
+		r.z = LTVector(n * (x * z + w * y), n * (y * z - w * x), 1.0f - n * (x * x + y * y)) * fScale;
+		return r;
+	}
+}
+
+bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, const LTVector* pPush)
+{
+	LTVector   vPush(0, 0, 0);
 	int        i;
 
 	m_hBody = hBody;
-	g_pLTClient->GetObjectScale(hBody, &vScale);
+	m_bLives = nDown != 0;
+	m_fRise = m_fLaunch = -1.0f;
+	m_fLaunchUp = 0.0f;
+	m_bFree = bRest;
 	m_nBones = 0;
 	m_nNext = 0;
 	memset(m_aTangled, 0, sizeof(m_aTangled));
@@ -405,26 +529,46 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	for (i = 0; i < NUM_C; i++)
 		m_aOff[i].bOff = false;
 
+	if (!Nodes(hBody, m_aNodePos0, m_aNodeRot0, m_aNodeIs))
+		return false;
 	for (i = 0; i < NUM_N; i++)
 	{
-		if (g_pModelLT->GetNode(hBody, (char*)s_aNodes[i], hNode) != LT_OK || (uint32)hNode >= sizeof(m_aIndex) ||
-			g_pModelLT->GetNodeTransform(hBody, hNode, tf, LTTRUE) != LT_OK)
+		if (m_aNodeIs[i] < 0 || m_aNodeIs[i] >= (int)sizeof(m_aIndex))
 			return false;
+		m_aIndex[m_aNodeIs[i]] = (signed char)i;
+	}
 
-		LTVector vRight, vUp, vForward;
-		g_pMathLT->GetRotationVectors(tf.m_Rot, vRight, vUp, vForward);
-		m_aIndex[(uint32)hNode] = (signed char)i;
-		m_aNodeIs[i] = (int)(uint32)hNode;
-		m_aNodePos0[i] = tf.m_Pos;
-		m_aNodeRot0[i].x = vRight * vScale.x;
-		m_aNodeRot0[i].y = vUp * vScale.y;
-		m_aNodeRot0[i].z = vForward * vScale.z;
+	// M-P5-43: as he was last seen, and not as his death's animation begins
+	const Seen* pSeen = LTNULL;
+	if (!bRest)
+	{
+		LTVector vIs;
+		float    fNow = g_pLTClient->GetTime(), fBest = 30.0f;
+		float    fShank = Len(m_aNodePos0[N_LEGLL] - m_aNodePos0[N_LEGUL]), fArmIs = Len(m_aNodePos0[N_ARMLL] - m_aNodePos0[N_ARMUL]);
+		g_pLTClient->GetObjectPos(hBody, &vIs);
+		for (i = 0; i < (int)(sizeof(s_aSeen) / sizeof(s_aSeen[0])); i++)
+		{
+			const Seen& s = s_aSeen[i];
+			float f = Len(s.vAt - vIs);
+			if (!s.hObj || (m_bLives && s.hObj != hBody) || fNow < s.fAt || fNow - s.fAt > 0.35f || f >= fBest ||
+				fabs(Len(s.aPos[N_LEGLL] - s.aPos[N_LEGUL]) - fShank) > fShank * 0.04f || fabs(Len(s.aPos[N_ARMLL] - s.aPos[N_ARMUL]) - fArmIs) > fArmIs * 0.04f)
+				continue;
+			fBest = f;
+			pSeen = &s;
+		}
+		if (pSeen)
+		{
+			memcpy(m_aNodePos0, pSeen->aPos, sizeof(m_aNodePos0));
+			memcpy(m_aNodeRot0, pSeen->aRot, sizeof(m_aNodeRot0));
+		}
 	}
 
 	for (i = 0; i < NUM_P; i++)
 	{
 		m_aPos[i] = m_aNodePos0[s_aPointNode[i]];
 		m_aGround[i] = m_aTouch[i] = false;
+		m_aRad[i] = c_fRadius;
+		m_aLag[i] = LTVector(0, 0, 0);
 	}
 
 	// (the bones are as they were, whatever comes out of a wall below)
@@ -436,8 +580,22 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	LTVector vMiddle, vNormal, vPoint;
 	g_pLTClient->GetObjectPos(hBody, &vMiddle);
 	for (i = 0; i < NUM_P; i++)
+	{
+		// (M-P5-43: at once in truth, by and by to the eye; and a foot that is
+		// nearer to the floor than it may be stays so for a moment)
 		if (Ray(vMiddle, m_aPos[i], &vNormal, &vPoint))
-			m_aPos[i] = vPoint + vNormal * c_fRadius;
+		{
+			LTVector vTo = vPoint + vNormal * (bRest ? c_fRadius : 1.0f);
+			m_aLag[i] = m_aPos[i] - vTo;
+			m_aPos[i] = vTo;
+			m_aRad[i] = bRest ? c_fRadius : 1.0f;
+		}
+		else if (!bRest && Ray(m_aPos[i], m_aPos[i] - LTVector(0, c_fRadius * 1.5f, 0), &vNormal, &vPoint))
+		{
+			float f = Dot(m_aPos[i] - vPoint, vNormal);
+			m_aRad[i] = f < 0.5f ? 0.5f : f > c_fRadius ? c_fRadius : f;
+		}
+	}
 
 	// the head's point is in its middle
 	m_aPos[P_HEAD] = m_aPos[P_HEAD] + Unit(m_aPos0[P_HEAD] - m_aPos0[P_NECK], LTVector(0, 1, 0)) * 4.0f;
@@ -493,6 +651,12 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	// the push: most of it at the chest, a little of it a turn
 	char szNode[40] = "";
 	g_pLTClient->GetObjectPos(hBody, &m_vObject);
+	if (m_bLives)
+	{
+		m_nDoll = nDown;
+		vPush = *pPush;
+	}
+	else
 	m_nDoll = plat_RagdollTake(&m_vObject.x, &vPush.x, szNode, sizeof(szNode), bRest);
 	m_fLoose = m_fSince = m_fSpine = 0.0f;
 	m_vPool = m_vSmear = m_vObject;
@@ -501,8 +665,9 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	float fForce = (bExplode ? 260.0f : 135.0f) * s_vtForce.GetFloat();
 	float fSpin = bExplode ? GetRandom(-0.25f, 0.25f) : 0.0f;
 
-	if (!(Dot(vPush, vPush) < 100.0f))		// (a NaN too)
+	if (!(Dot(vPush, vPush) < (m_bLives ? 400.0f * 400.0f : 100.0f)))		// (a NaN too)
 		vPush = LTVector(0, 0, 0);
+	if (!m_bLives)
 	vPush = vPush * fForce;
 	if (nBodyState == eBodyStateExplode)
 		vPush.y = vPush.y > 0 ? vPush.y + 220.0f : 220.0f;
@@ -517,7 +682,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 
 		if (i == P_SHL || i == P_ELL || i == P_HANDL) f += fSpin;
 		if (i == P_SHR || i == P_ELR || i == P_HANDR) f -= fSpin;
-		m_aVel[i] = vPush * f;
+		m_aVel[i] = vPush * f + (pSeen ? pSeen->aVel[i] : LTVector(0, 0, 0));
 	}
 
 	Pose();
@@ -575,11 +740,25 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest)
 	m_vWay = LTVector(vPush.x, 0, vPush.z);
 	m_vWay = Unit(m_vWay, vForward * -1.0f);
 
+	// M-P5-43: he lives: off his feet and back a little, and down
+	if (m_bLives)
+	{
+		for (i = 0; i < NUM_P; i++)
+		{
+			bool bTrunk = i <= P_HEAD, bLeg = i >= P_KNEEL;
+			m_aVel[i] = (pSeen ? pSeen->aVel[i] * 0.5f : LTVector(0, 0, 0)) + vPush * (i == P_HIPL || i == P_HIPR ? 0.9f : i == P_WAIST ? 1.05f : bTrunk ? 1.25f : i >= P_FOOTL ? 0.3f : bLeg ? 0.55f : 0.9f) * 0.8f +
+				LTVector(0, bTrunk ? 85.0f : bLeg ? 60.0f : 70.0f, 0);
+		}
+		m_bPool = true;			// (nobody bleeds from that)
+		Tell(0);
+		return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;
+	}
+
 	// M-P5-27: a kick makes no wounds, and he goes over the way it sent him
 	if (!_stricmp(szNode, "kick"))
 	{
 		for (i = 0; i < NUM_P; i++)
-			m_aVel[i] = m_aVel[i] + m_vWay * (i >= P_HIPL && i <= P_HEAD ? 135.0f : 45.0f);
+			m_aVel[i] = m_aVel[i] + m_vWay * (i >= P_HIPL && i <= P_HEAD ? 142.0f : 47.0f);
 		return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;
 	}
 
@@ -762,7 +941,7 @@ void CP5Ragdoll::Update(float fTime)
 	{
 		// (the server's body comes to where it lies first)
 		m_fStill += fTime;
-		if (m_fStill < 2.5f)
+		if (m_fStill < 2.5f || m_bLives)
 		{
 			m_vObject = vObject;
 			return;
@@ -833,10 +1012,72 @@ void CP5Ragdoll::Update(float fTime)
 	m_vObject = vObject;
 }
 
+// M-P5-43: what comes of the pose itself, as it is made to fit, is no speed:
+// for that moment nothing goes faster than he was sent, and fell, and nothing up
+void CP5Ragdoll::Tame(float fTime)
+{
+	int i;
+	if (m_bFree || m_fSince >= c_fSettles)
+		return;
+	if (m_fLaunch < 0.0f)
+		for (i = 0; i < NUM_P; i++)
+		{
+			float f = Len(m_aVel[i]);
+			m_fLaunch = f > m_fLaunch ? f : m_fLaunch;
+			m_fLaunchUp = m_aVel[i].y > m_fLaunchUp ? m_aVel[i].y : m_fLaunchUp;
+		}
+	float fMost = m_fLaunch + 60.0f + c_fGravity * m_fSince, fUp = m_fLaunchUp + 25.0f + 60.0f * Ease();
+	for (i = 0; i < NUM_P; i++)
+	{
+		float f = Len(m_aVel[i]);
+		if (f > fMost)
+			m_aVel[i] = m_aVel[i] * (fMost / f);
+		if (m_aVel[i].y > fUp)
+			m_aVel[i].y = fUp;
+	}
+}
+
+// Not farther from where the server has him than he can get up from
+void CP5Ragdoll::Tether(float fTime)
+{
+	LTVector v;
+	g_pLTClient->GetObjectPos(m_hBody, &v);
+	v = m_aPos[P_WAIST] - v;
+	v.y = 0.0f;
+	float f = Len(v);
+	if (f < 45.0f)
+		return;
+	v = v * (1.0f / f);
+	for (int i = 0; i < NUM_P; i++)
+	{
+		float fOut = Dot(m_aVel[i], v), fMay = (45.0f - f) * 4.0f;
+		if (fOut > fMay)
+			m_aVel[i] = m_aVel[i] + v * ((fMay - fOut) * (1.0f - (float)exp(-12.0f * fTime)));
+	}
+	if (m_bDone && f > 60.0f)
+		Wake(0.0f);
+}
+
+void CP5Ragdoll::Look(LTVector* pPos, Mat3* pRot, LTVector* pVel) const
+{
+	memcpy(pPos, m_aNodePos, sizeof(m_aNodePos));
+	memcpy(pRot, m_aNodeRot, sizeof(m_aNodeRot));
+	memcpy(pVel, m_aVel, sizeof(m_aVel));
+}
+
 void CP5Ragdoll::Step(float fTime)
 {
 	LTVector aWas[NUM_P];
 	int      i;
+
+	Tame(fTime);
+	// (who is kicked goes over that way, however he was bent: his shoulders before his feet)
+	if (m_bLives && m_fSince < 0.4f)
+		for (i = 0; i < NUM_P; i++)
+		{
+			float f = i == P_SHL || i == P_SHR || i == P_NECK || i == P_HEAD ? 950.0f : i == P_WAIST ? 450.0f : i >= P_KNEEL ? -350.0f : 0.0f;
+			m_aVel[i] = m_aVel[i] + (m_vWay * f + LTVector(0, f > 500.0f ? 450.0f : 0.0f, 0)) * fTime;
+		}
 
 	// M-P8-04: an arm goes where the hand does, a whole man after it, and with
 	// two hands sooner than with one
@@ -920,12 +1161,14 @@ void CP5Ragdoll::Step(float fTime)
 		if (m_aTouch[i])
 			m_aVel[i] = m_aVel[i] * fCalm;
 	}
+	Tame(fTime);
 	Gather();
 }
 
 void CP5Ragdoll::Solve()
 {
 	Spine();
+	const float fEase = Ease();
 	for (int i = 0; i < m_nBones; i++)
 	{
 		const Bone& bone = m_aBones[i];
@@ -933,7 +1176,10 @@ void CP5Ragdoll::Solve()
 			continue;
 		LTVector    v = m_aPos[bone.b] - m_aPos[bone.a];
 		float       f = Len(v);
-		float       fWant = f < bone.fMin ? bone.fMin : f > bone.fMax ? bone.fMax : f;
+		// (M-P5-43: what the pose had is let go of by and by)
+		float       fMin = bone.fWas < bone.fMin ? bone.fWas + (bone.fMin - bone.fWas) * fEase : bone.fMin;
+		float       fMax = bone.fWas > bone.fMax ? bone.fWas + (bone.fMax - bone.fWas) * fEase : bone.fMax;
+		float       fWant = f < fMin ? fMin : f > fMax ? fMax : f;
 
 		if (f == fWant || f < 0.001f)
 			continue;
@@ -1706,7 +1952,7 @@ void CP5Ragdoll::Spine()
 	Mat3  p = Frame(m_aPos[P_HIPR] - m_aPos[P_HIPL], m_aPos[P_WAIST] - Middle(m_aPos));
 	Mat3  c = Frame(m_aPos[P_SHR] - m_aPos[P_SHL], m_aPos[P_NECK] - m_aPos[P_WAIST]), to;
 
-	if (!Limit(p, c, 1.0f, &to))
+	if (!Limit(p, c, 1.0f + 6.0f * (1.0f - Ease()), &to))
 		return;
 
 	Mat3 turn = to.Mul(c.Transposed()), back = turn.Transposed();
@@ -1902,6 +2148,16 @@ void CP5Ragdoll::Tell(int bDone)
 	for (i = 0; i < c_nParts; i++)
 		aParts[NUM_P + i] = (m_aPos[s_aParts[i].a] + m_aPos[s_aParts[i].b]) * 0.5f;
 	plat_RagdollParts(m_nDoll, &aParts[0].x, NUM_P + c_nParts);
+	if (m_bLives)
+	{
+		// (as Limit has his front)
+		Mat3     c = Frame(m_aPos[P_SHR] - m_aPos[P_SHL], m_aPos[P_NECK] - m_aPos[P_WAIST]);
+		LTVector v = m_aPos[P_NECK] - Middle(m_aPos);
+		v.y = 0.0f;
+		v = Unit(v, LTVector(0, 0, 0));
+		float aLies[3] = { v.x, v.z, c.z.y * -m_fKnee };
+		plat_RagdollLies(m_nDoll, aLies, 0);
+	}
 	plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, bDone);
 }
 
@@ -1910,6 +2166,7 @@ void CP5Ragdoll::Wake(float fLoose)
 	if (m_bDone)
 		g_pLTClient->GetObjectPos(m_hBody, &m_vObject);
 	m_bDone = false;
+	m_bFree = true;
 	m_fStill = 0.0f;
 	if (m_fAge > 1.0f)
 		m_fAge = 1.0f;
@@ -1970,7 +2227,7 @@ void CP5Ragdoll::Boot(const LTVector& vFrom, const LTVector& vDir)
 		v.y = 0.0f;
 		float f = 1.0f - Len(v) / 170.0f;
 		f = f < 0.35f ? 0.35f : f;
-		m_aVel[i] = m_aVel[i] + (vFlat * (bStood ? 120.0f : 150.0f) + LTVector(0, bStood ? 0.0f : 85.0f, 0)) * f;
+		m_aVel[i] = m_aVel[i] + (vFlat * (bStood ? 126.0f : 157.5f) + LTVector(0, bStood ? 0.0f : 89.0f, 0)) * f;
 	}
 	m_vWay = vFlat;
 	m_fStand = m_fHold = 0.0f;
@@ -2044,6 +2301,7 @@ void CP5Ragdoll::Collide(int i, const LTVector& vWas)
 {
 	LTVector vNormal, vPoint;
 	int      nPass;
+	const float fRad = Rad(i);
 
 	m_aGround[i] = m_aTouch[i] = false;
 	for (nPass = 0; nPass < 3; nPass++)
@@ -2053,10 +2311,10 @@ void CP5Ragdoll::Collide(int i, const LTVector& vWas)
 
 		if (f < 0.001f)
 			break;
-		if (!Ray(vWas, m_aPos[i] + vMove * (c_fRadius / f), &vNormal, &vPoint))
+		if (!Ray(vWas, m_aPos[i] + vMove * (fRad / f), &vNormal, &vPoint))
 			break;
 
-		float fDepth = c_fRadius - Dot(m_aPos[i] - vPoint, vNormal);
+		float fDepth = fRad - Dot(m_aPos[i] - vPoint, vNormal);
 		if (fDepth <= 0.0f)
 			break;
 		m_aTouch[i] = true;
@@ -2072,9 +2330,9 @@ void CP5Ragdoll::Collide(int i, const LTVector& vWas)
 	}
 
 	// what is under it, however slowly it sinks
-	if (Ray(m_aPos[i] + LTVector(0, 3.0f, 0), m_aPos[i] - LTVector(0, c_fRadius, 0), &vNormal, &vPoint) && vNormal.y > 0.3f)
+	if (Ray(m_aPos[i] + LTVector(0, 3.0f, 0), m_aPos[i] - LTVector(0, fRad, 0), &vNormal, &vPoint) && vNormal.y > 0.3f)
 	{
-		float fDepth = c_fRadius - Dot(m_aPos[i] - vPoint, vNormal);
+		float fDepth = fRad - Dot(m_aPos[i] - vPoint, vNormal);
 		if (fDepth > 0.0f)
 		{
 			m_aPos[i] = m_aPos[i] + vNormal * fDepth;
@@ -2112,13 +2370,22 @@ void CP5Ragdoll::Untangle(int i)
 // the nodes' matrices from the points
 void CP5Ragdoll::Pose()
 {
+	LTVector aTrue[NUM_P];
+	const bool bLags = !m_bFree && m_fSince < c_fSettles;
+	if (bLags)
+	{
+		memcpy(aTrue, m_aPos, sizeof(aTrue));
+		for (int k = 0; k < NUM_P; k++)
+			m_aPos[k] = m_aPos[k] + m_aLag[k] * (1.0f - Ease());
+	}
+
 	LTVector vHips = (m_aPos[P_HIPL] + m_aPos[P_HIPR]) * 0.5f, vHips0 = (m_aPos0[P_HIPL] + m_aPos0[P_HIPR]) * 0.5f;
 	Mat3     mPelvis = Frame(m_aPos[P_HIPR] - m_aPos[P_HIPL], m_aPos[P_WAIST] - vHips);
 	Mat3     mChest = Frame(m_aPos[P_SHR] - m_aPos[P_SHL], m_aPos[P_NECK] - m_aPos[P_WAIST]), mTo;
 	int      i;
 
 	// (wedged in somewhere a point may be off for a moment: that is not shown)
-	if (m_fSpine > 0.15f && Limit(mPelvis, mChest, 1.5f, &mTo))
+	if (m_fSpine > 0.15f && Limit(mPelvis, mChest, 1.5f + 6.0f * (1.0f - Ease()), &mTo))
 		mChest = mTo;
 	mPelvis = mPelvis.Mul(m_mPelvis0);
 	mChest = mChest.Mul(m_mChest0);
@@ -2161,6 +2428,8 @@ void CP5Ragdoll::Pose()
 		m_aNodeRot[s_aEnds[i][0]] = aTurn[s_aEnds[i][1]].Mul(m_aNodeRot0[s_aEnds[i][0]]);
 		m_aNodePos[s_aEnds[i][0]] = m_aPos[s_aEnds[i][2]];
 	}
+	if (bLags)
+		memcpy(m_aPos, aTrue, sizeof(aTrue));
 	PoseOff();
 }
 
@@ -2592,8 +2861,42 @@ void CP5Ragdoll::Node(HOBJECT hObj, HMODELNODE hNode, LTMatrix* pMat)
 
 	if (i >= 0 && pMat)
 	{
-		const Mat3&     r = m_aNodeRot[i];
-		const LTVector& p = m_aNodePos[i];
+		Mat3     r = m_aNodeRot[i];
+		LTVector p = m_aNodePos[i];
+
+		if (m_fRise >= 0.0f)
+		{
+			// M-P5-43: what comes hangs on the parent as that was made; where the
+			// animation has it is that much farther
+			static const signed char s_aUp[NUM_N] =
+			{
+				-1, N_PELVIS, N_PELVIS, N_PELVIS, N_CHEST, N_CHEST, N_CHEST, N_NECK,
+				N_CLAVL, N_ARMUL, N_CLAVR, N_ARMUR, N_LEGPL, N_LEGUL, N_LEGPR, N_LEGUR, N_ARMLL, N_ARMLR, N_LEGLL, N_LEGLR
+			};
+			Mat3     t;
+			LTVector v(pMat->m[0][3], pMat->m[1][3], pMat->m[2][3]);
+			t.x = LTVector(pMat->m[0][0], pMat->m[1][0], pMat->m[2][0]);
+			t.y = LTVector(pMat->m[0][1], pMat->m[1][1], pMat->m[2][1]);
+			t.z = LTVector(pMat->m[0][2], pMat->m[1][2], pMat->m[2][2]);
+			if (s_aUp[i] >= 0)
+			{
+				const Mat3& b = m_aBackRot[s_aUp[i]];
+				t = b.Mul(t);
+				v = b.Mul(v) + m_aBackPos[s_aUp[i]];
+			}
+			float f = m_fRise > 1.0f ? 1.0f : m_fRise;
+			f = f * f * (3.0f - 2.0f * f);
+			r = Between(r, t, f);
+			p = p + (v - p) * f;
+			float    fOne = Dot(r.x, r.x);
+			Mat3     back = r.Transposed();
+			if (fOne > 0.0001f)
+			{
+				back.x = back.x * (1.0f / fOne); back.y = back.y * (1.0f / fOne); back.z = back.z * (1.0f / fOne);
+			}
+			m_aBackRot[i] = t.Mul(back);
+			m_aBackPos[i] = v - m_aBackRot[i].Mul(p);
+		}
 
 		pMat->m[0][0] = r.x.x; pMat->m[0][1] = r.y.x; pMat->m[0][2] = r.z.x; pMat->m[0][3] = p.x;
 		pMat->m[1][0] = r.x.y; pMat->m[1][1] = r.y.y; pMat->m[1][2] = r.z.y; pMat->m[1][3] = p.y;
@@ -2711,15 +3014,113 @@ void P5Ragdoll_Update(CP5Ragdoll* pDoll)
 	pDoll->Update(fTime);
 }
 
+// M-P5-43: every frame, whoever may be one the next
+void P5Ragdoll_Seen(HOBJECT hObj)
+{
+	LTVector vAt, vCam;
+	float    fNow = g_pLTClient->GetTime();
+
+	if (!s_vtRagdolls.IsInitted() || s_vtRagdolls.GetFloat() == 0.0f || !hObj || !g_pGameClientShell || g_pGameClientShell->GetGameType() != SINGLE)
+		return;
+	g_pLTClient->GetObjectPos(hObj, &vAt);
+	g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &vCam);
+	if (Len(vAt - vCam) > 3000.0f)
+		return;
+
+	Seen* p = &s_aSeen[0];
+	for (int i = 0; i < (int)(sizeof(s_aSeen) / sizeof(s_aSeen[0])); i++)
+	{
+		if (s_aSeen[i].hObj == hObj)
+		{
+			p = &s_aSeen[i];
+			break;
+		}
+		if (!s_aSeen[i].hObj || s_aSeen[i].fAt > fNow || s_aSeen[i].fAt < p->fAt)
+			p = &s_aSeen[i];
+	}
+	float fTime = p->hObj == hObj ? fNow - p->fAt : -1.0f;
+	if (fTime == 0.0f)
+		return;
+	const CP5Ragdoll* pDoll = s_pFirst;
+	while (pDoll && !(pDoll->Lives() && pDoll->Of(hObj)))
+		pDoll = pDoll->m_pNext;
+	if (pDoll)
+		pDoll->Look(p->aPos, p->aRot, p->aVel);
+	else if (!Nodes(hObj, p->aPos, p->aRot, LTNULL))
+	{
+		p->hObj = LTNULL;
+		return;
+	}
+	for (int k = 0; k < NUM_P; k++)
+	{
+		LTVector v = p->aPos[s_aPointNode[k]];
+		if (!pDoll)
+		{
+			LTVector w = fTime > 0.0f && fTime < 0.2f ? (v - p->aLast[k]) * (1.0f / fTime) : LTVector(0, 0, 0);
+			float    f = Len(w);
+			if (f > 260.0f)
+				w = w * (260.0f / f);
+			p->aVel[k] = fTime > 0.0f && fTime < 0.2f ? p->aVel[k] + (w - p->aVel[k]) * 0.5f : w;
+		}
+		p->aLast[k] = v;
+	}
+	p->hObj = hObj;
+	p->vAt = vAt;
+	p->fAt = fNow;
+}
+
+// One who is kicked over; nDoll as the server knows him.  LTNULL: he falls as
+// the animation has it
+CP5Ragdoll* P5Ragdoll_Down(HOBJECT hObj, int nDoll, const LTVector& vPush)
+{
+	if (!s_vtRagdolls.IsInitted() || s_vtRagdolls.GetFloat() == 0.0f || !hObj || !nDoll || !g_pGameClientShell ||
+		g_pGameClientShell->GetGameType() != SINGLE || g_pGameClientShell->IsUsingExternalCamera())
+		return LTNULL;
+	CP5Ragdoll* pDoll = debug_new(CP5Ragdoll);
+	if (pDoll && !pDoll->Start(hObj, eBodyStateNormal, false, nDoll, &vPush))
+	{
+		debug_delete(pDoll);
+		pDoll = LTNULL;
+	}
+	if (pDoll)
+	{
+		pDoll->m_pNext = s_pFirst;
+		s_pFirst = pDoll;
+	}
+	return pDoll;
+}
+
+void P5Ragdoll_Rise(CP5Ragdoll* pDoll)
+{
+	if (pDoll)
+		pDoll->Rise();
+}
+
+// false: he stands again, or nearly: the animation has him
+bool P5Ragdoll_DownUpdate(CP5Ragdoll* pDoll)
+{
+	float fTime = g_pGameClientShell->GetFrameTime();
+	if (!pDoll->Rises(fTime))
+		return false;
+	if (!pDoll->IsRising())
+	{
+		pDoll->Tether(fTime);
+		P5Ragdoll_Update(pDoll);
+	}
+	return true;
+}
+
 void P5Ragdoll_Blast(const LTVector& vAt, float fRadius)
 {
 	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		if (!pDoll->Lives())
 		pDoll->Blast(vAt, fRadius);
 }
 
 void P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage, bool bLight)
 {
 	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		if (!pDoll->Lives())
 		pDoll->Shot(vFrom, vDir, fRange, fDamage, bLight);
 }
 
@@ -2749,6 +3150,8 @@ bool P5Ragdoll_Punch(const LTVector& vFrom, const LTVector& vTo, const LTVector&
 	{
 		int   nPart = 0;
 		float fAlong = 0.0f;
+		if (pDoll->Lives())
+			continue;
 		if (pDoll->Reach(vFrom, vTo, &nPart, &fAlong) < 4.0f)
 		{
 			pDoll->Punch(pDoll->Point(nPart, fAlong), vDir, fHow);
@@ -2767,7 +3170,7 @@ static CP5Ragdoll* Nearest(const LTVector& vAt, int* pPart, float* pAlong)
 	{
 		int   nPart = 0;
 		float fAlong = 0.0f, f = pDoll->Reach(vAt, vAt, &nPart, &fAlong);
-		if (f < fBest)
+		if (f < fBest && !pDoll->Lives())
 		{
 			fBest = f;
 			pBest = pDoll;

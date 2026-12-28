@@ -77,6 +77,9 @@ struct VRGun {
     // from the hand, in its axes, metres; 2 nothing that is near
     int   nTip;
     float Tip[3];
+    // M-P8-19: the left hand holds the weapon: all of the above is the mirror's
+    // image, left and right change places, and Hand turns it over
+    int   bMirror;
 };
 
 // Each hand, left first: whether it is known, its place in the room (metres),

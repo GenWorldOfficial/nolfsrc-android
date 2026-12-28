@@ -40,6 +40,7 @@ void P8VR_Fired();							// it kicks
 float P8VR_Spread();								// how much of a weapon's own spread there is
 void P8VR_Silencer(LTVector& vPos, LTRotation& rRot);	// where it is put on the weapon
 bool P8VR_LeftHas();							// the left hand holds it, the right one is off it
+int  P8VR_Hand(int n);							// M-P8-19: the real hand, 0 left or 1 right, for the weapon's (1) or the other (0)
 bool P8VR_Empty();
 void P8VR_Reset();							// another world
 

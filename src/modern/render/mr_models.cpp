@@ -848,11 +848,12 @@ static void mr_TipBegin(const ModelView& model, uint32_t nNodes)
     const VRGun& g = g_VRGun;
     float h[3][4];
     s_Tip.bOn = false;
-    if (g.nTip || g_Frame.m_fScope > 0.0f || nNodes > 256 || g.nRight[1] < 0 || (uint32_t)g.nRight[1] >= nNodes ||
-        !mr_HandAt(g.nRight, -1.0f, nNodes, h))
+    const int* pHand = g.bMirror ? g.nLeft : g.nRight;
+    if (g.nTip || g_Frame.m_fScope > 0.0f || nNodes > 256 || pHand[1] < 0 || (uint32_t)pHand[1] >= nNodes ||
+        !mr_HandAt(pHand, g.bMirror ? 1.0f : -1.0f, nNodes, h))
         return;
     memset(s_Tip.Marks, 0, sizeof(s_Tip.Marks));
-    mr_MarkNodes(model.Nodes()[g.nRight[1]], s_Tip.Marks, nNodes, 0);
+    mr_MarkNodes(model.Nodes()[pHand[1]], s_Tip.Marks, nNodes, 0);
     for (int k = 0; k < 3; k++)
         s_Tip.F[k] = h[k][0];
     s_Tip.fMost = -1e9f;
@@ -911,16 +912,20 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
     mr_PutHand(model, nNodes, g.nLeft, 1.0f, g.Left, g.fLeft);
     mr_PutHand(model, nNodes, g.nRight, -1.0f, g.Right, g.fRight);
     float h[3][4];
-    g_bLeftWrist = g.nLeft[0] >= 0 && mr_HandAt(g.nLeft, 1.0f, nNodes, h);
+    // (M-P8-19: in the mirror her left hand is the model's right one, and what is out of
+    // that one's back is out of this one's palm)
+    const int* pWatch = g.bMirror ? g.nRight : g.nLeft;
+    const float fOut = g.bMirror ? -1.0f : 1.0f;
+    g_bLeftWrist = pWatch[0] >= 0 && mr_HandAt(pWatch, fOut, nNodes, h);
     if (g_bLeftWrist)
     {
         const LTMatrix& W = g_Frame.m_HandWorld;
-        const LTMatrix& J = g_pNodeXforms[g.nLeft[1]];
+        const LTMatrix& J = g_pNodeXforms[pWatch[1]];
         for (int r = 0; r < 3; r++)
         {
             g_LeftWrist[r] = W.m[r][0] * J.m[0][3] + W.m[r][1] * J.m[1][3] + W.m[r][2] * J.m[2][3] + W.m[r][3];
             for (int k = 0; k < 3; k++)
-                g_LeftWrist[3 + k * 3 + r] = (W.m[r][0] * h[0][k] + W.m[r][1] * h[1][k] + W.m[r][2] * h[2][k]) / g.fScale;
+                g_LeftWrist[3 + k * 3 + r] = (W.m[r][0] * h[0][k] + W.m[r][1] * h[1][k] + W.m[r][2] * h[2][k]) / g.fScale * (k == 2 ? fOut : 1.0f);
         }
     }
     if (g.fCuff < 1.0f)
@@ -1166,6 +1171,11 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     // d3d.ren culls a model's back faces in software (TriFacing): without
     // it the inside of a modelled-thick glass bottle drew over its label.
     rd_CullBack(true);
+#ifdef NOLF_NATIVE
+    const int nTurned = bReallyClose && g_VRGun.bMirror && mr_InHand(pInst) ? 2 : 0;     // M-P8-19: its front is what was its back
+#else
+    const int nTurned = 0;
+#endif
 #ifdef NOLF_SDL
     if (bGibs)
         gib_Begin(model, g_pNodeXforms, s_aPre, nNodes, nAlpha, sqrtf(dx * dx + dy * dy + dz * dz));
@@ -1281,7 +1291,7 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #endif
                 for (int k = 0; k < 3; k++)
                 {
-                    uint32_t idx = tri.m_Indices[k];
+                    uint32_t idx = tri.m_Indices[abs(nTurned - k)];
                     if (idx >= pLOD->m_nVerts)
                         idx = 0;
                     const LTVector& N = pLOD->m_Verts[idx].m_Normal;
@@ -1312,11 +1322,12 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #endif
             for (int k = 0; k < 3; k++)
             {
-                uint32_t idx = tri.m_Indices[k];
+                const int c = abs(nTurned - k);
+                uint32_t idx = tri.m_Indices[c];
                 if (idx >= pLOD->m_nVerts)
                     idx = 0;
                 rd_Color4ubv(&g_pColors[idx * 4]);
-                rd_TexCoord2f(tri.m_UV[k][0], tri.m_UV[k][1]);
+                rd_TexCoord2f(tri.m_UV[c][0], tri.m_UV[c][1]);
                 rd_Vertex3fv(&g_pSkinned[idx * 3]);
             }
         }
