@@ -444,7 +444,7 @@ struct Page
             float y = i ? 184.0f : 82.0f;
             Color ink = i && !bVR ? GREY : bOn ? WHITE : INK;
             c.Text(large, i ? "In VR" : "On your monitor", 680, y, 0.88f, ink);
-            std::string t = i ? (bVR ? "Through " + headset : "No headset software was found") : window == 2 ? "Borderless" : Size() + ", " + (window ? "in a window" : "full screen");
+            std::string t = i ? (bVR ? "Through " + headset + (window == 2 ? "" : ", " + Size()) : "No headset software was found") : window == 2 ? "Borderless" : Size() + ", " + (window ? "in a window" : "full screen");
             c.Text(small, t, 681, y + 31, 0.95f, i && !bVR ? GREY : INK);
         }
         Row(PIXELS, 278, "Resolution", Size(), window != 2);

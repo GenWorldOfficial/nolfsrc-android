@@ -39,12 +39,16 @@ Since the first public release:
   version of mission 7's third scene are part of the missions, on every version. Single player >
   Custom level starts the flashbacks by themselves. Saved games go on working with and without the
   mod. (M-P9-01)
+- **VR at the resolution you choose**: menus, movies and the monitor's picture have the launcher's resolution and
+  window from the start, and each eye at least as many lines. At 3840x2160 that is 2160, even where the headset's
+  software would do with fewer. (1.0.51 and 1.0.52 kept them to 1600x900.)
+- The headings of menus were tiny at 3840x2160 with the text at 100%.
 - **Slides and bolts move whenever you pull them** in a headset, not only after a new magazine: a little way
   to look into the barrel, all the way to throw out the round in it, which your pocket has back. **Cartridges
   are seen** on top of magazines, in the barrel, flying and on the ground, with the color of their
   ammunition. B opens a loaded revolver, grenade launcher or single-shot pistol to look, and shuts it. (M-P8-14)
 - In a headset, a **borderless** window made the game change to the monitor's resolution while it started, and
-  the headset's picture began anew without the intro movies. The window beside it is always a small one now.
+  the headset's picture began anew without the intro movies.
 - With the Thief mod, Cate's sunglasses in the main menu were inside her head.
 - Android: the frame-rate numbers over the picture are off, until "NOLF Controller" turns them on.
 - **A launcher on Windows**: on the monitor or in VR, the resolution and the window. It looks like the

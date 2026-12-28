@@ -910,7 +910,12 @@ CSurfaceQ40C* cis_CreateSurfaceQ40C(uint32 nWidth, uint32 nHeight)
 	CSurfaceQ40C* pSurface;
 	uint32        nPitch;
 
+#ifdef NOLF_NATIVE
+	// (a menu's title at 3840x2160 has letters 5161 pixels wide side by side)
+	if (!nWidth || !nHeight || nWidth > 16384 || nHeight > 16384)
+#else
 	if (!nWidth || !nHeight || nWidth > 5000 || nHeight > 5000)
+#endif
 		return LTNULL;
 
 	if (!g_pRender)                                       // 0x0040c167

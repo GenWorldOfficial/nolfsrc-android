@@ -218,11 +218,50 @@ static bool StartVR()
     vr_Want(true);
     return true;
 }
-// Its flat picture: menus, the HUD. The headset has its own size for the rest.
-static std::string VRArgs()
+// Its flat picture (menus, movies, what the monitor shows): what the player chose
+// for the monitor, in the launcher or before. It is that from the first picture
+// on: another size later would start the headset's anew (p1_window.cpp). A full
+// screen is a borderless window here: the headset's software needs the focus too.
+static std::string VRArgs(const std::string& picture)
 {
-    SDL_DisplayMode dm;
-    int w = 1600, h = 900;
+    SDL_DisplayMode dm = {};
+    int w = 0, h = 0, nWindowed = 0, nMode = 1;
+#ifndef NOLF_QUEST
+    if (sscanf(picture.c_str(), " ++windowed %d ++WindowMode %d ++screenwidth %d ++screenheight %d", &nWindowed, &nMode, &w, &h) != 4)
+    {
+        w = h = nWindowed = 0;
+        if (FILE* f = fopen(plat_Path("autoexec.cfg").c_str(), "rb"))
+        {
+            char line[512];
+            int n;
+            while (fgets(line, sizeof(line), f))
+            {
+                for (char* p = line; *p; p++)
+                    *p = (char)tolower((unsigned char)*p);
+                if (sscanf(line, "\"screenwidth\" \"%d", &n) == 1)
+                    w = n;
+                else if (sscanf(line, "\"screenheight\" \"%d", &n) == 1)
+                    h = n;
+                else if (sscanf(line, "\"windowed\" \"%d", &n) == 1)
+                    nWindowed = n;
+                else if (sscanf(line, "\"windowmode\" \"%d", &n) == 1)
+                    nMode = n;
+            }
+            fclose(f);
+        }
+    }
+    if (nWindowed != 1)
+        nMode = 2;
+    if (w >= 1280 && h >= 720)
+    {
+        if (nWindowed == 1 && nMode == 2 && SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0)
+            w = dm.w, h = dm.h;
+        char b[200];
+        snprintf(b, sizeof(b), " ++windowed 1 ++WindowMode %d ++screenwidth %d ++screenheight %d ++bitdepth 32", nMode == 2 ? 2 : 1, w, h);
+        return b;
+    }
+#endif
+    w = 1600, h = 900;
 #ifdef NOLF_QUEST
     w = 1280, h = 720;
 #else
@@ -395,7 +434,7 @@ int main(int argc, char** argv)
     else if (bScreen)
         cmd += ScreenArgs();
     if (bVR)
-        cmd += VRArgs();
+        cmd += VRArgs(picture);
     if (const char* more = getenv("NOLF_ARGS"))
         cmd += std::string(" ") + more;
     int r = Run(cmd.c_str());

@@ -168,6 +168,10 @@ a magazine you drop are not lost. The lasers need no reloading.
    VDXR) or SteamVR.
 2. Start **No One Lives Forever (unofficial)** from the desktop and choose **In VR**.
 
+The launcher's **Resolution** and **Window mode** count for VR too: menus, movies and what the monitor shows
+have that size, and each eye at least as many lines (2160 at 3840 x 2160). Choose a lower one if VR runs
+slowly. `nolf.log` says what each eye has.
+
 | | Touch controllers |
 |---|---|
 | Move, turn | left stick, right stick |

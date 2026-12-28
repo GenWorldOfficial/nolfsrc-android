@@ -1892,6 +1892,12 @@ void rd_Present(void)
         if (GLuint nTex = vr_Acquire(2))
         {
             gu_Give(nTex, nPicture, nPicture == s_nFrontFBO ? s_nFrontColor : s_nDrawColor, s_nWidth, s_nHeight);
+            if (vr_Mips(2) > 1)
+            {
+                glBindTexture(GL_TEXTURE_2D, nTex);
+                glGenerateMipmap(GL_TEXTURE_2D);
+                glBindTexture(GL_TEXTURE_2D, 0);
+            }
             glFlush();
             vr_Release(2);
         }

@@ -23,6 +23,7 @@ void vr_EndFrame();
 // The images to draw into: 0 and 1 the eyes, 2 the flat picture
 unsigned vr_Acquire(int nChain);
 void vr_Release(int nChain);
+int  vr_Mips(int nChain);                 // how many sizes of it there are
 
 // Where the eyes are, for a scene the game asked for (plat_VRScene), once:
 // 12 floats of the head and 16 of each eye: place, rows of the rotation

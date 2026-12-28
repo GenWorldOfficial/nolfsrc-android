@@ -92,7 +92,7 @@ static XrTime      s_nTime;
 static PFN_xrGetInstanceProcAddr s_pGet;
 
 enum { CHAINS = 4 };                    // the eyes, the flat picture, the panel
-static struct { XrSwapchain h; int w, h_; std::vector<uint32_t> Images; bool bDrawn; } s_Chain[CHAINS];
+static struct { XrSwapchain h; int w, h_; std::vector<uint32_t> Images; bool bDrawn; int nMips; } s_Chain[CHAINS];
 static int64_t     s_nFormat;
 
 static XrView      s_Eyes[2];           // what the eyes were drawn from
@@ -639,7 +639,7 @@ static void Foveate()
 static const XrStructureType IMAGE_TYPE = XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR;
 #endif
 
-static bool MakeChain(int i, int w, int h)
+static bool MakeChain(int i, int w, int h, int nMips = 1)
 {
     XrSwapchainCreateInfo ci = { XR_TYPE_SWAPCHAIN_CREATE_INFO };
 #ifdef NOLF_QUEST
@@ -654,14 +654,19 @@ static bool MakeChain(int i, int w, int h)
     ci.sampleCount = 1;
     ci.width = (uint32_t)w;
     ci.height = (uint32_t)h;
-    ci.faceCount = ci.arraySize = ci.mipCount = 1;
+    ci.faceCount = ci.arraySize = 1;
+    ci.mipCount = (uint32_t)nMips;
     auto& c = s_Chain[i];
     c.w = w;
     c.h_ = h;
+    c.nMips = nMips;
     c.bDrawn = false;
     c.Images.clear();
     if (!Ok(CreateSwapchain_(s_Session, &ci, &c.h), "xrCreateSwapchain"))
-        return false;
+    {
+        c.h = XR_NULL_HANDLE;
+        return nMips > 1 && MakeChain(i, w, h);
+    }
     uint32_t n = 0;
     EnumerateSwapchainImages_(c.h, 0, &n, NULL);
     std::vector<VRImageGL> v(n, VRImageGL{ IMAGE_TYPE, NULL, 0 });
@@ -749,7 +754,22 @@ bool vr_Start(int nWidth, int nHeight)
     float fScale = getenv("NOLF_VR_SCALE") ? (float)atof(getenv("NOLF_VR_SCALE")) : 1;
     if (fScale > 0.2f && fScale < 3)
         w = (int)(w * fScale) & ~1, h = (int)(h * fScale) & ~1;
-    if (!MakeChain(0, w, h) || !MakeChain(1, w, h) || !MakeChain(2, nWidth, nHeight) || !MakeChain(3, WATCH_W, WATCH_H))
+    int nMips = 1;
+#ifndef NOLF_QUEST
+    // no coarser than the resolution the player chose: at 3840x2160 an eye has 2160
+    // lines at least, whatever the headset's software would do with
+    if (h < nHeight && !getenv("NOLF_VR_SCALE"))
+    {
+        float f = std::min((float)nHeight / h, 2.0f);
+        f = std::min(f, std::min((float)v[0].maxImageRectWidth / w, (float)v[0].maxImageRectHeight / h));
+        if (f > 1)
+            w = (int)(w * f + 0.5f) & ~1, h = (int)(h * f + 0.5f) & ~1;
+    }
+    // (the menus' picture is larger than it is seen: with smaller copies of it, it does not shimmer)
+    for (int n = nWidth > 2000 ? nHeight : 0; n > 600; n /= 2)
+        nMips++;
+#endif
+    if (!MakeChain(0, w, h) || !MakeChain(1, w, h) || !MakeChain(2, nWidth, nHeight, nMips) || !MakeChain(3, WATCH_W, WATCH_H))
     {
         vr_Stop();
         return false;
@@ -1168,6 +1188,7 @@ unsigned vr_Acquire(int i)
     c.bDrawn = true;
     return c.Images[n];
 }
+int  vr_Mips(int i) { return s_Chain[i].nMips; }
 void vr_Release(int i) { Ok(ReleaseSwapchainImage_(s_Chain[i].h, NULL), "xrReleaseSwapchainImage"); }
 
 bool vr_TakeScene(float* p)
@@ -1437,6 +1458,7 @@ bool vr_Wanted() { return false; }
 bool vr_Running() { return false; }
 const char* vr_Probe() { return NULL; }
 bool vr_Start(int, int) { return false; }
+int vr_Mips(int) { return 1; }
 void vr_Stop() {}
 void vr_EyeSize(int*, int*) {}
 void vr_BeginFrame() {}
