@@ -352,6 +352,9 @@ Door::Door() : GameBase(OT_WORLDMODEL)
 
 	m_hShadowLightsString = NULL;
 	m_nLightAnims = 0;
+#ifdef NOLF_NATIVE
+	m_bAjar = LTFALSE;
+#endif
 }
 
 // ----------------------------------------------------------------------- //

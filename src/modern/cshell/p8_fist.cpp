@@ -38,6 +38,7 @@
 #include "cshell/p5_ragdoll.h"
 #include "cshell/p7_rumble.h"
 #include "cshell/p8_hold.h"
+#include "cshell/p8_door.h"
 
 #include <math.h>
 
@@ -53,6 +54,7 @@ namespace
 		bool  bOut;				// it was drawn back, or slowed down, since it last did
 		bool  bSqueezed, bHolds, bNear;
 		bool  bLives;			// ..and he whom it holds
+		bool  bDoor;			// M-P5-42: it is a door
 		float fAfter;			// he died in that hand: until when his body is taken
 	};
 	State	s_aHands[2];
@@ -86,7 +88,9 @@ namespace
 
 	void Drop(int nHand, const LTVector& vVel)
 	{
-		if (s_aHands[nHand].bLives)
+		if (s_aHands[nHand].bDoor)
+			P8Door_Let(nHand);
+		else if (s_aHands[nHand].bLives)
 			P8Hold_Let(nHand);
 		else
 			P5Ragdoll_Let(nHand, vVel);
@@ -203,12 +207,17 @@ bool P8Fist_Take(int nHand, const LTVector& vAt)
 	State& s = s_aHands[nHand & 1];
 	if (s.bHolds || Var(s_vtGrab, 1.0f) == 0.0f)
 		return false;
-	s.bLives = false;
-	if (!P5Ragdoll_Grab(nHand & 1, vAt))
+	s.bLives = s.bDoor = false;
+	// (bodies are each player's own in a multiplayer game)
+	bool bAlone = g_pGameClientShell->GetGameType() == SINGLE;
+	if (!bAlone || !P5Ragdoll_Grab(nHand & 1, vAt))
 	{
-		if (!P8Hold_Take(nHand & 1, vAt))
+		if (bAlone && P8Hold_Take(nHand & 1, vAt))
+			s.bLives = true;
+		else if (P8Door_Take(nHand & 1, vAt))
+			s.bDoor = true;
+		else
 			return false;
-		s.bLives = true;
 	}
 	s.bHolds = s.bSqueezed = true;
 	P7Rumble_Hand(nHand, 0.7f, 45);
@@ -217,8 +226,7 @@ bool P8Fist_Take(int nHand, const LTVector& vAt)
 
 void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
 {
-	if (g_pGameClientShell->GetGameType() != SINGLE)
-		return;
+	const bool bAlone = g_pGameClientShell->GetGameType() == SINGLE;
 	for (int i = 0; i < 2; i++)
 	{
 		const P8Fist& h = pHands[i];
@@ -243,7 +251,7 @@ void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
 				s.bHolds = false;
 				s.fWait = 0.3f;
 			}
-			else if (s.bLives ? !P8Hold_Pull(i, h.vAt, fScale, fTime) : !P5Ragdoll_Pull(i, h.vAt))
+			else if (s.bDoor ? !P8Door_Pull(i, h.vAt, fScale, fTime) : s.bLives ? !P8Hold_Pull(i, h.vAt, fScale, fTime) : !P5Ragdoll_Pull(i, h.vAt))
 			{
 				s.bHolds = false;
 				s.fWait = 0.3f;
@@ -263,7 +271,7 @@ void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
 				continue;
 			}
 		}
-		bool bNear = h.bTakes && !s.bSqueezed && Var(s_vtGrab, 1.0f) != 0.0f && (P5Ragdoll_Near(h.vAt) || P8Hold_Near(h.vAt));
+		bool bNear = h.bTakes && !s.bSqueezed && Var(s_vtGrab, 1.0f) != 0.0f && ((bAlone && (P5Ragdoll_Near(h.vAt) || P8Hold_Near(h.vAt))) || P8Door_Near(h.vAt));
 		if (bNear && !s.bNear)
 			P7Rumble_Hand(i, 0.15f, 15);
 		if (s.bNear != bNear && !s.bSqueezed)

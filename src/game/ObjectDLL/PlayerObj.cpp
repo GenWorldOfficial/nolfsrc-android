@@ -42,6 +42,7 @@
 #include "object/p5_fixes.h"
 #include "object/p5_lean.h"
 #include "object/p6_tactical.h"
+#include "object/p5_doors.h"
 #include "object/p6_botstance.h"
 #ifdef NOLF_NATIVE
 #include "figure.h"
@@ -4995,6 +4996,16 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 
 			if (g_pGameServerShell->GetGameType() == SINGLE)
 				P8Take_Do(this, hObj);
+		}
+		break;
+
+		case CP_DOOR :		// M-P5-42
+		{
+			LTVector vAt;
+			uint8   nDo = g_pLTServer->ReadFromMessageByte(hRead);
+			HOBJECT hObj = g_pLTServer->ReadFromMessageObject(hRead);
+			g_pLTServer->ReadFromMessageVector(hRead, &vAt);
+			P5Door_Hand(this, nDo, hObj, vAt);
 		}
 		break;
 

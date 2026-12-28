@@ -18,6 +18,8 @@
 #ifdef NOLFSRC_MODERN
 // M-P7-04: the controller's left stick on a vehicle
 #include "cshell/p7_pad.h"
+#include "cshell/p8_vr.h"
+#include "cshell/p8_ride.h"
 #endif
 
 #define MOTORCYCLE_SLIDE_TO_STOP_TIME	3.0f
@@ -938,6 +940,12 @@ void CVehicleMgr::UpdateVehicleMotion()
 	}
 
 
+#ifdef NOLF_NATIVE
+	if (P8VR_Rides())
+		P8Ride_KeepOff(hObj);		// M-P8-19
+#endif
+
+
 	// Handle case when we just start moving...
 
     g_pMoveMgr->UpdateStartMotion(LTFALSE);
@@ -1803,6 +1811,13 @@ void CVehicleMgr::UpdateVehicleModel()
 	m_fVehicleYaw	= vPitchYawRollDelta.y + m_fHeadYaw;
 	m_fVehicleRoll  = vPitchYawRollDelta.z;
 
+#ifdef NOLF_NATIVE
+	// M-P8-19: in a headset it is a part of the one below her, and stays on it
+	const bool bRides = P8VR_Rides();
+	if (bRides)
+		m_fVehiclePitch = m_fVehicleYaw = m_fVehicleRoll = 0.0f;
+#endif
+
     g_pLTClient->SetupEuler(&rRot, m_fVehiclePitch, m_fVehicleYaw, m_fVehicleRoll);
 
     LTVector vU, vR, vF;
@@ -1815,6 +1830,10 @@ void CVehicleMgr::UpdateVehicleModel()
 	vNewPos += vR * (m_vVehicleOffset.x + m_vHeadOffset.x);
 	vNewPos += vU * (m_vVehicleOffset.y + m_vHeadOffset.y);
 	vNewPos += vF * (m_vVehicleOffset.z + m_vHeadOffset.z);
+#ifdef NOLF_NATIVE
+	if (bRides)
+		vNewPos = m_vVehicleOffset;
+#endif
 
     g_pLTClient->SetObjectPos(m_hVehicleModel, &vNewPos, LTTRUE);
     g_pLTClient->SetObjectRotation(m_hVehicleModel, &rRot);
@@ -3104,6 +3123,20 @@ void CVehicleMgr::CalculateVehicleRotation(LTVector & vPlayerPYR,
 		m_bKeyboardTurning = LTFALSE;
 	}
 
+#ifdef NOLF_NATIVE
+	// M-P8-19: the hands have the bars: as far as those are turned
+	float fHow = 0.0f;
+	bool  bHands = P8VR_Rides() && P8Ride_Steers(&fHow) &&
+		!(m_dwControlFlags & (BC_CFLG_STRAFE_LEFT | BC_CFLG_LEFT | BC_CFLG_STRAFE_RIGHT | BC_CFLG_RIGHT));
+	if (bHands)
+	{
+		m_fYawDiff = fHow * fMaxOffset;
+		m_eMouseTurnDirection = m_fYawDiff > fOffset ? TD_RIGHT : m_fYawDiff < -fOffset ? TD_LEFT : TD_CENTER;
+		m_bKeyboardTurning = LTTRUE;		// (it comes back to the middle when they let go)
+		fYawDelta = 0.0f;
+	}
+	else
+#endif
 	// See if we are turning (using the keyboard)...
 
 	if ((m_dwControlFlags & BC_CFLG_STRAFE_LEFT) || (m_dwControlFlags & BC_CFLG_LEFT))
@@ -3167,6 +3200,11 @@ void CVehicleMgr::CalculateVehicleRotation(LTVector & vPlayerPYR,
 		fAdjustedYawDelta = (fYawDelta > 0.0f ? fAdjustedYawDelta : -fAdjustedYawDelta);
 		m_fYawDiff += fAdjustedYawDelta;
 	}
+
+#ifdef NOLF_NATIVE
+	if (!bHands)
+		P8Ride_Shown(m_fYawDiff / fMaxOffset);
+#endif
 
 	// Depending on the direction we are turning, cap our yaw difference (from center)
 	// and determine if the direciton we're turning changed...
@@ -3461,6 +3499,10 @@ void CVehicleMgr::AdjustCameraRoll(LTFLOAT & fRoll)
 		// Save off roll value for updating handlebars...
 
 		m_fHandlebarRoll = fMaxCant * fPercent;
+#ifdef NOLF_NATIVE
+		if (P8VR_Rides())			// M-P8-19: p8_ride.cpp turns the bars, and nothing tilts
+			m_fHandlebarRoll = 0.0f;
+#endif
 
 
 		// Update head can't only when moving...

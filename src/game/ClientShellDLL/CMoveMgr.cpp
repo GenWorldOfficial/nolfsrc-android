@@ -33,6 +33,7 @@
 #include "cshell/p5_lean.h"
 #include "cshell/p5_stance.h"
 #include "cshell/p5_kick.h"
+#include "cshell/p8_door.h"
 #endif
 
 #define SPECTATOR_ACCELERATION			100000.0f
@@ -1436,6 +1437,9 @@ void CMoveMgr::UpdateNormalMotion()
 	// Reset the mouse strafe flags in case they are set
 	m_nMouseStrafeFlags = 0;
 
+#ifdef NOLF_NATIVE
+	P8Door_Walk(m_hObject, vAccel);		// M-P5-42
+#endif
 
 	g_pPhysicsLT->SetAcceleration(m_hObject, &vAccel);
 

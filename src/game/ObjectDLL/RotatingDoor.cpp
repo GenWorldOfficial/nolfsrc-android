@@ -114,6 +114,12 @@ RotatingDoor::RotatingDoor() : Door()
 	m_vOpenDir.Init();
 
 	m_bStuck = LTFALSE;
+#ifdef NOLF_NATIVE
+	m_bP5Free = m_bP5Held = LTFALSE;	// M-P5-42
+	m_fP5Spin = m_fP5Want = m_fP5Off = m_fP5Till = 0.0f;
+	m_fP5Hit = 0.0f;
+	m_hP5By = LTNULL;
+#endif
 
 	m_fPitch = 0.0f;
 	m_fYaw	 = 0.0f;
@@ -300,7 +306,33 @@ void RotatingDoor::SetOpening()
 	}
 
 	Door::SetOpening();
+#ifdef NOLF_NATIVE
+	// M-P5-42: from where it stands on, to the side it is open to
+	m_bP5Free = m_bAjar = LTFALSE;
+	if (m_dwDoorState == DOORSTATE_OPENING && fabs(P5Angle()) > 0.02f && P5Can())
+		P5Side(P5Angle() > 0.0f ? 1.0f : -1.0f);
+#endif
 }
+
+#ifdef NOLF_NATIVE
+void RotatingDoor::SetClosing()
+{
+	Door::SetClosing();
+	m_bP5Free = m_bAjar = LTFALSE;
+	if (fabs(P5Angle()) > 0.02f && P5Can())
+		P5Side(P5Angle() > 0.0f ? 1.0f : -1.0f);
+}
+
+void RotatingDoor::TriggerHandler(LTBOOL bTriggerLink)
+{
+	if (m_bAjar && m_dwDoorState == DOORSTATE_OPEN && !m_bLocked)
+	{
+		SetOpening();
+		return;
+	}
+	Door::TriggerHandler(bTriggerLink);
+}
+#endif
 
 // --------------------------------------------------------------------------- //
 //
@@ -327,6 +359,9 @@ void RotatingDoor::SetOpen(LTBOOL bInitialize)
 
 void RotatingDoor::SetClosed(LTBOOL bInitialize)
 {
+#ifdef NOLF_NATIVE
+	m_bP5Free = m_bAjar = LTFALSE;
+#endif
 	Door::SetClosed(bInitialize);
 	m_bStuck = LTFALSE;
 }
@@ -342,6 +377,13 @@ void RotatingDoor::SetClosed(LTBOOL bInitialize)
 
 void RotatingDoor::Opening()
 {
+#ifdef NOLF_NATIVE
+	if (m_bP5Free)
+	{
+		P5Swing();		// M-P5-42
+		return;
+	}
+#endif
     LTBOOL bDoneInX = LTFALSE;
     LTBOOL bDoneInY = LTFALSE;
     LTBOOL bDoneInZ = LTFALSE;

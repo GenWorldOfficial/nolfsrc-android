@@ -212,6 +212,12 @@
 #define CPG_LEG						2
 // M-P8-12: the left hand takes what it points at (the object); single player
 #define CP_TAKE						25
+// M-P5-42: a hand in a headset at a door: a byte, the door, where the hand is
+#define CP_DOOR						26
+#define CPD_LET						0
+#define CPD_TAKE					1
+#define CPD_MOVE					2
+#define CPD_WALK					3			// she walks against it
 // ..and everybody, to everybody: how many; each: object, that byte, lean, pitch
 #define MID_P6_BODIES				246
 #endif

@@ -68,6 +68,36 @@ class RotatingDoor : public Door
 
 		LTBOOL		m_bStuck;			// Are we stuck?
 
+#ifdef NOLF_NATIVE
+	public :
+		// M-P5-42: it swings (object/p5_doors.cpp)
+		LTBOOL		P5Push(class CPlayerObj* pBy, const LTVector& vAt, const LTVector& vDir, LTBOOL bKick);
+		LTBOOL		P5Hand(class CPlayerObj* pBy, const LTVector& vAt, LTBOOL bTake);
+		void		P5Bump(HOBJECT hObj);
+		void		P5Let(class CPlayerObj* pBy);
+
+	protected :
+		LTBOOL		P5Can();
+		float		P5Angle();
+		LTVector	P5Hinge();
+		float		P5Spin(const LTVector& vAt, const LTVector& vVel);
+		LTBOOL		P5Unlatch(float fSide);
+		HOBJECT		P5Meets(float fYaw, float fSpin);
+		void		P5Swing();
+		virtual void	P5Side(float fSide);
+		virtual LTBOOL	P5BothWays() { return LTFALSE; }
+		virtual void	TouchNotify(HOBJECT hObj);
+		virtual void	SetClosing();
+		virtual void	TriggerHandler(LTBOOL bTriggerLink=LTTRUE);
+
+		LTBOOL		m_bP5Free;			// nothing but its swing moves it
+		float		m_fP5Spin;			// radians a second
+		LTBOOL		m_bP5Held;			// a hand has it, and wants it at..
+		float		m_fP5Want, m_fP5Off, m_fP5Till;
+		float		m_fP5Hit;			// until then it hurts nobody again
+		HOBJECT		m_hP5By;			// (only compared, but for who is there: see P5Swing)
+#endif
+
 	private :
 
         LTBOOL   ReadProp(ObjectCreateStruct *pData);

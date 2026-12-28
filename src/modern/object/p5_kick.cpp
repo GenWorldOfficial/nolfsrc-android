@@ -26,6 +26,7 @@
 #include "ServerSoundMgr.h"
 #include "object/p5_kick.h"
 #include "object/p6_tactical.h"
+#include "object/p5_doors.h"
 #include "P5Pace.h"
 #include "SFXMsgIds.h"
 
@@ -133,6 +134,7 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 	if (IsBlocked(pPlayer->m_hObject, vFoot, vFoot + vDir * 80.0f, &info))
 	{
 		Thud(info.m_Point, LTTRUE);
+		P5Door_Kick(pPlayer, info.m_hObject, info.m_Point, vDir, LTTRUE);		// M-P5-42
 		if (info.m_hObject && !IsMainWorld(info.m_hObject))
 		{
 			DamageStruct damage;
@@ -219,6 +221,7 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 	if (IsBlocked(pPlayer->m_hObject, vAt - vDir * 16.0f, vAt + vDir * 14.0f, &info))
 	{
 		Thud(info.m_Point, LTTRUE);
+		P5Door_Kick(pPlayer, info.m_hObject, info.m_Point, vDir, LTFALSE);	// M-P5-42
 		if (info.m_hObject && !IsMainWorld(info.m_hObject))
 		{
 			DamageStruct damage;

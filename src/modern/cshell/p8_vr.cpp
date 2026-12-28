@@ -37,6 +37,7 @@
 #include "cshell/p8_holster.h"
 #include "cshell/p8_litter.h"
 #include "cshell/p8_reload.h"
+#include "cshell/p8_ride.h"
 #include "cshell/p8_second.h"
 
 #ifdef NOLF_NATIVE
@@ -1791,6 +1792,7 @@ void P8VR_Init()
 	s_vtDrop.Init(g_pLTClient, "VRDropGun", LTNULL, 1.0f);
 	s_vtToggle.Init(g_pLTClient, "VRGripToggle", LTNULL, 0.0f);
 	s_vtFlash.Init(g_pLTClient, "VRMuzzleFlash", LTNULL, 0.35f);
+	P8Ride_Init();
 	s_vtCuff.Init(g_pLTClient, "VRCuff", LTNULL, 0.12f);
 	s_vtScale.Init(g_pLTClient, "VRScale", LTNULL, 59.0f);
 	s_vtSnap.Init(g_pLTClient, "VRSnapTurn", LTNULL, 0.0f);
@@ -1825,6 +1827,8 @@ namespace
 	float		s_fShotRoom;			// how the room is turned in the world
 	float		s_aAsk[9];
 	VRGun		s_Other;
+	const float	c_fSits = 0.12f;		// metres
+	const float	c_aOn[2][2] = { { -9.5f, 3.5f }, { -11.5f, 3.0f } };	// units up and forward: motorcycle, snowmobile
 
 	float Turn(float f)
 	{
@@ -1908,22 +1912,32 @@ namespace
 		s_fShot = fTurn;
 		if (nShot != SHOT_DEAD)
 			s_fShotRoom = Turn(fTurn - s_fShotHead);
-		Ask(vPos, s_aShotHead, s_fShotRoom);
+		// M-P8-19: she sits a little higher than the flat view has it
+		LTVector vEye = vPos;
+		if (nShot == SHOT_RIDE)
+			vEye.y += c_fSits * Var(s_vtScale, 59.0f);
+		Ask(vEye, s_aShotHead, s_fShotRoom);
 		s_bShot = true;
 
 		if (nShot == SHOT_RIDE)
 		{
-			// the handlebars with her hands on them, and how it leans
+			// the handlebars with her hands on them, upright as the rest of it is
 			LTRotation rRide;
-			g_pLTClient->SetupEuler(&rRide, 0.0f, fTurn, g_pGameClientShell->GetRoll());
-			Before(s_Other, vPos, rRide, c_fLife);
+			g_pLTClient->SetupEuler(&rRide, 0.0f, fTurn, 0.0f);
+			// (flat they are where they look well; here on the one below her)
+			CVehicleMgr* pRide = g_pGameClientShell->GetMoveMgr()->GetVehicleMgr();
+			const float* pOn = c_aOn[pRide->GetPhysicsModel() == PPM_SNOWMOBILE];
+			LTVector vOn(vPos.x + (float)sin(fTurn) * pOn[1], vPos.y + pOn[0], vPos.z + (float)cos(fTurn) * pOn[1]);
+			Before(s_Other, vOn, rRide, c_fLife);
+			s_Other.fCuff = Var(s_vtCuff, 0.12f);
+			P8Ride_Hands(s_Other, pRide->GetVehicleModel(), vEye, s_aShotHead, s_fShotRoom, Var(s_vtScale, 59.0f));
 			// (its own bars, and what holds them; the windshield)
 			static const char* const s_aBars[3][3] = { { "Handle", "cyl8", 0 }, { "cyl97", "cube23", 0 }, { "cyl104", 0, 0 } };
 			s_Other.hRide = (unsigned int)(size_t)s_hRide;
 			for (int i = 0; i < 3; i++)
 				s_Other.nRide[i] = s_hRide ? Node(s_hRide, s_aBars[i]) : -1;
 			s_hRide = LTNULL;		// (told anew every frame)
-			plat_VRGun(&s_Other, 0);
+			plat_VRGun(&s_Other, P8Ride_Busy());
 			s_LastGun = s_Other;
 		}
 	}

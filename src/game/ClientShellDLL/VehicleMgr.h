@@ -76,6 +76,9 @@ class CVehicleMgr
 	void		SetPhysicsModel(PlayerPhysicsModel eModel, LTBOOL bDoPreSet=LTTRUE);
 
 	void		AdjustCameraRoll(LTFLOAT & fRoll);
+#ifdef NOLF_NATIVE
+	HOBJECT		GetVehicleModel()		const { return m_hVehicleModel; }	// M-P8-19
+#endif
 
   protected:
 

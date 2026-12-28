@@ -84,7 +84,12 @@ class Door : public GameBase
 		virtual ~Door();
 
         LTFLOAT  GetMoveDist()   const { return m_fMoveDist; }
+#ifdef NOLF_NATIVE
+		// M-P5-42: one that is only ajar must be opened to go through
+		uint32  GetState()      const { return m_bAjar && m_dwDoorState == DOORSTATE_OPEN ? DOORSTATE_CLOSED : m_dwDoorState; }
+#else
         uint32  GetState()      const { return m_dwDoorState; }
+#endif
 
         LTBOOL   IsAITriggerable() const { return m_bAITriggerable; }
         LTBOOL   IsLocked() const { return m_bLocked; }
@@ -193,6 +198,9 @@ class Door : public GameBase
         uint32  m_dwStateFlags;         // Property info
         uint32  m_dwDoorState;          // current door state
         uint32  m_dwWaveform;
+#ifdef NOLF_NATIVE
+		LTBOOL  m_bAjar;				// M-P5-42
+#endif
 
         LTBOOL   m_bProcessTouch;        // Do we process touch notifies...
 

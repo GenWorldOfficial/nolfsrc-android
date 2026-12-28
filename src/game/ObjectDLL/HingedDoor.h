@@ -27,6 +27,10 @@ class HingedDoor : public RotatingDoor
         virtual void SetClosed(LTBOOL bInitialize=LTFALSE);
 		virtual void SetLightAnimOpen();
 		virtual float GetRotatingLightAnimPercent();
+#ifdef NOLF_NATIVE
+		virtual void	P5Side(float fSide);		// M-P5-42
+		virtual LTBOOL	P5BothWays() { return m_bOpenAway; }
+#endif
 
 	private :
 
