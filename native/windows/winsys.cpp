@@ -166,6 +166,11 @@ float win_BestTimers()
 
 // ---- the program ---------------------------------------------------------------------------------------
 
+bool win_Replace(const char* pFrom, const char* pTo)
+{
+    return MoveFileExA(pFrom, pTo, MOVEFILE_REPLACE_EXISTING) != 0;
+}
+
 void win_ExePath(char* pBuf, size_t nBuf)
 {
     DWORD n = GetModuleFileNameA(NULL, pBuf, (DWORD)nBuf);

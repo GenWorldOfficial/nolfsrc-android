@@ -311,7 +311,7 @@ The same native game runs on PCs, with its installers in `packaging/`:
   report of a crash. Drawing is with OpenGL ES 3, or OpenGL 4.3 where a driver has
   no ES. `packaging/windows/nolf.nsi` is the installer (NSIS).
   Played on a Windows PC.
-- **VR** (`nolf -vr`, Windows): `native/plat/nolfplat_vr.cpp` loads the OpenXR
+- **VR** (`nolf -vr`, Windows; or the launcher, `native/plat/nolfplat_launcher.cpp`, which `nolf` without arguments shows there): `native/plat/nolfplat_vr.cpp` loads the OpenXR
   runtime itself and has the session, the pictures and the controllers;
   `src/modern/cshell/p8_vr.cpp` is the player's camera, and what puts the weapon in the
   hand: the space that the game draws it in is moved there as a whole (`src/modern/vrgun.h`). `NOLF_VR_SCALE=0.8` draws the

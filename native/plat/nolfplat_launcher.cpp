@@ -22,6 +22,9 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include "../windows/winsys.h"
+#endif
 
 int plat_ModeList(uint32_t (*pModes)[2], int nMax);     // src/modern/render/gles/sdl_platform.cpp
 bool vr_Runtime(std::string* pPath);                    // nolfplat_vr.cpp
@@ -322,6 +325,40 @@ int Setting(const std::string& cfg, const char* pName, int nElse)
     return nElse;
 }
 
+// The same line with another value; a new line if there's none.
+void Set(std::string* pCfg, const char* pName, int n)
+{
+    std::string want = std::string("\"") + pName + "\"", line = want + " \"" + std::to_string(n) + "\"";
+    bool bFound = false;
+    for (size_t i = 0; i < pCfg->size(); )
+    {
+        size_t e = std::min(pCfg->find_first_of("\r\n", i), pCfg->size());
+        if (e - i >= want.size() && SDL_strncasecmp(pCfg->c_str() + i, want.c_str(), want.size()) == 0)
+        {
+            pCfg->replace(i, e - i, line);
+            e = i + line.size();
+            bFound = true;
+        }
+        i = e + 1;
+    }
+    if (!bFound)
+    {
+        if (!pCfg->empty() && pCfg->back() != '\n')
+            *pCfg += "\r\n";
+        *pCfg += line + "\r\n";
+    }
+}
+
+// (Windows' rename doesn't replace)
+void Replace(const char* pFrom, const char* pTo)
+{
+#ifdef _WIN32
+    win_Replace(pFrom, pTo);
+#else
+    rename(pFrom, pTo);
+#endif
+}
+
 std::string Headset()
 {
     std::string p;
@@ -618,6 +655,23 @@ LauncherChoice plat_Launcher(std::string* pArgs, const char* pVersion)
     snprintf(b, sizeof(b), " ++windowed %d ++WindowMode %d ++screenwidth %d ++screenheight %d ++bitdepth 32", p.window != 0, p.window == 2 ? 2 : 1,
              size.first, size.second);
     *pArgs = b;
+    // The game saves these when it ends as it should; a crash would lose them.
+    if (!bNew && !cfg.empty())
+    {
+        Set(&cfg, "windowed", p.window != 0);
+        Set(&cfg, "WindowMode", p.window == 2 ? 2 : 1);
+        Set(&cfg, "ScreenWidth", size.first);
+        Set(&cfg, "ScreenHeight", size.second);
+        std::string tmp = plat_Path("autoexec.cfg") + ".new";
+        FILE* f = fopen(tmp.c_str(), "wb");
+        bool bGood = f && fwrite(cfg.data(), 1, cfg.size(), f) == cfg.size();
+        if (f)
+            bGood = fclose(f) == 0 && bGood;
+        if (bGood)
+            Replace(tmp.c_str(), plat_Path("autoexec.cfg").c_str());
+        else
+            remove(tmp.c_str());
+    }
     return nPick == HEADSET ? LAUNCH_VR : LAUNCH_FLAT;
 }
 

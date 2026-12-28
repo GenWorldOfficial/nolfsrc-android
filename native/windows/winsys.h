@@ -27,6 +27,7 @@ extern "C" int  win_SetJump(WinJump* p) __attribute__((returns_twice));
 extern "C" void win_Jump(WinJump* p) __attribute__((noreturn));
 
 // ---- the program
+bool win_Replace(const char* pFrom, const char* pTo);        // rename, over a file that's there
 void win_ExePath(char* pBuf, size_t nBuf);                  // with '/'
 void win_MessageBox(const char* pText);
 // A crash: told once, with where it was, what called it, and after a 0 what

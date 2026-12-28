@@ -1016,7 +1016,11 @@ static void plat_RegSave()
         fprintf(f, "\n");
     }
     fclose(f);
+#ifdef _WIN32
+    win_Replace(tmp.c_str(), plat_RegFile().c_str());    // (its rename doesn't)
+#else
     rename(tmp.c_str(), plat_RegFile().c_str());
+#endif
 }
 
 static std::string plat_RegRoot(HKEY h)

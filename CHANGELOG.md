@@ -37,6 +37,7 @@ Since the first public release:
 - **A launcher on Windows**: on the monitor or in VR, the resolution and the window. It looks like the
   game because it uses the game's own title picture and letters, from your copy. `nolf -flat` and
   `nolf -vr` go past it. (M-P3-26)
+- Windows: settings the game keeps in `nolf.reg` were saved the first time only.
 - **Smaller text on monitors**, which 4K made very large, and a **Text size** in **Options >
   Interface**. Every menu page's text is on its panel and in line. The HUD's switch and style are in
   **Interface** too now. `UITextScale`, `UIScale`. (M-P3-25)
