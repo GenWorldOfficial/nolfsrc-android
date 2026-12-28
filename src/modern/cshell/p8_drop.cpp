@@ -27,12 +27,18 @@
 
 namespace
 {
-	HLOCALOBJ	s_hObj;
-	LTVector	s_vPos, s_vVel, s_vTurn;
-	LTVector	s_vR, s_vU, s_vF;
-	LTVector	s_vFloor;				// what it lies on
-	bool		s_bLies;
-	int			s_nBounced;
+	struct Fallen
+	{
+		HLOCALOBJ	hObj;
+		LTVector	vPos, vVel, vTurn;
+		LTVector	vR, vU, vF;
+		LTVector	vFloor;				// what it lies on
+		bool		bLies;
+		int			nBounced;
+		float		fAge;
+	};
+	Fallen		s_a[2];					// the right hand's, and the left's (M-P8-15)
+	Fallen*		s_p = s_a;
 
 	const float	c_fHalf = 2.0f;			// half as thick as a weapon is
 
@@ -48,22 +54,29 @@ namespace
 		return f > 0.0001f ? v * (1.0f / f) : vElse;
 	}
 
+	void End()
+	{
+		if (s_p->hObj)
+			g_pLTClient->DeleteObject(s_p->hObj);
+		s_p->hObj = LTNULL;
+	}
+
 	void Place()
 	{
 		// (these models lie on their side: their up is the weapon's right)
 		LTRotation rRot;
-		g_pLTClient->AlignRotation(&rRot, &s_vF, &s_vR);
-		g_pLTClient->SetObjectRotation(s_hObj, &rRot);
-		g_pLTClient->SetObjectPos(s_hObj, &s_vPos);
+		g_pLTClient->AlignRotation(&rRot, &s_p->vF, &s_p->vR);
+		g_pLTClient->SetObjectRotation(s_p->hObj, &rRot);
+		g_pLTClient->SetObjectPos(s_p->hObj, &s_p->vPos);
 	}
 
 	void Rotate(const LTVector& vAxis, float f)
 	{
 		float c = (float)cos(f), s = (float)sin(f);
-		s_vF = Unit(s_vF * c + Across(vAxis, s_vF) * s + vAxis * (vAxis.Dot(s_vF) * (1.0f - c)), s_vF);
-		s_vU = s_vU * c + Across(vAxis, s_vU) * s + vAxis * (vAxis.Dot(s_vU) * (1.0f - c));
-		s_vU = Unit(s_vU - s_vF * s_vU.Dot(s_vF), s_vU);
-		s_vR = Across(s_vU, s_vF);
+		s_p->vF = Unit(s_p->vF * c + Across(vAxis, s_p->vF) * s + vAxis * (vAxis.Dot(s_p->vF) * (1.0f - c)), s_p->vF);
+		s_p->vU = s_p->vU * c + Across(vAxis, s_p->vU) * s + vAxis * (vAxis.Dot(s_p->vU) * (1.0f - c));
+		s_p->vU = Unit(s_p->vU - s_p->vF * s_p->vU.Dot(s_p->vF), s_p->vU);
+		s_p->vR = Across(s_p->vU, s_p->vF);
 	}
 
 	bool Ray(const LTVector& vFrom, const LTVector& vTo, IntersectInfo* pInfo)
@@ -77,9 +90,10 @@ namespace
 }
 
 void P8Drop_Start(WEAPON* pWeapon, const LTVector& vPos, const LTVector& vRight, const LTVector& vUp, const LTVector& vForward,
-				  const LTVector& vVel, const LTVector& vTurn, float fReach)
+				  const LTVector& vVel, const LTVector& vTurn, float fReach, int nHand)
 {
-	P8Drop_End();
+	s_p = &s_a[nHand ? 1 : 0];
+	End();
 	if (!pWeapon || !pWeapon->szHHModel[0])
 		return;
 
@@ -93,91 +107,121 @@ void P8Drop_Start(WEAPON* pWeapon, const LTVector& vPos, const LTVector& vRight,
 	theStruct.m_Scale = pWeapon->vHHScale;
 	SAFE_STRCPY(theStruct.m_Filename, pWeapon->szHHModel);
 	SAFE_STRCPY(theStruct.m_SkinName, pWeapon->szHHSkin);
-	s_hObj = g_pLTClient->CreateObject(&theStruct);
-	if (!s_hObj)
+	s_p->hObj = g_pLTClient->CreateObject(&theStruct);
+	if (!s_p->hObj)
 		return;
 
 	// Other people's weapons are drawn larger than life; this one is as large
 	// as it was in the hand
 	HMODELSOCKET hSocket;
 	LTransform   tr;
-	if (g_pModelLT->GetSocket(s_hObj, "Flash", hSocket) == LT_OK && g_pModelLT->GetSocketTransform(s_hObj, hSocket, tr, LTTRUE) == LT_OK)
+	if (g_pModelLT->GetSocket(s_p->hObj, "Flash", hSocket) == LT_OK && g_pModelLT->GetSocketTransform(s_p->hObj, hSocket, tr, LTTRUE) == LT_OK)
 	{
 		float f = (tr.m_Pos - vPos).Mag();
 		f = f > 1.0f ? fReach / f : 1.0f;
 		LTVector vScale = pWeapon->vHHScale * (f < 0.3f ? 0.3f : f > 1.3f ? 1.3f : f);
-		g_pLTClient->SetObjectScale(s_hObj, &vScale);
+		g_pLTClient->SetObjectScale(s_p->hObj, &vScale);
 	}
 
-	s_vPos = vPos;
-	s_vVel = vVel;
-	s_vTurn = vTurn;
-	s_vR = vRight;
-	s_vU = vUp;
-	s_vF = vForward;
-	s_bLies = false;
-	s_nBounced = 0;
+	s_p->vPos = vPos;
+	s_p->vVel = vVel;
+	s_p->vTurn = vTurn;
+	s_p->vR = vRight;
+	s_p->vU = vUp;
+	s_p->vF = vForward;
+	s_p->bLies = false;
+	s_p->fAge = 0.0f;
+	s_p->nBounced = 0;
+	Place();
+}
+
+static void Falls(float fTime)
+{
+	if (!s_p->hObj)
+		return;
+	// (the left hand's is at its place on her again before long)
+	s_p->fAge += fTime;
+	if (s_p == &s_a[1] && s_p->fAge > 4.0f)
+	{
+		End();
+		return;
+	}
+	if (fTime > 0.1f)
+		fTime = 0.1f;
+
+	if (s_p->bLies)
+	{
+		// onto its side, whichever is nearer
+		LTVector vSide = s_p->vFloor * (s_p->vR.Dot(s_p->vFloor) < 0.0f ? -1.0f : 1.0f);
+		float    f = 1.0f - (float)exp(-14.0f * fTime);
+		LTVector vR = Unit(s_p->vR + (vSide - s_p->vR) * f, vSide);
+		s_p->vF = Unit(s_p->vF - vR * s_p->vF.Dot(vR), s_p->vF);
+		s_p->vR = vR;
+		s_p->vU = Across(s_p->vF, s_p->vR);
+		Place();
+		return;
+	}
+
+	s_p->vVel.y -= 580.0f * fTime;
+	float fTurn = s_p->vTurn.Mag();
+	if (fTurn > 0.01f)
+		Rotate(s_p->vTurn * (1.0f / fTurn), fTurn * fTime);
+
+	IntersectInfo info;
+	LTVector vTo = s_p->vPos + s_p->vVel * fTime, vWay = Unit(s_p->vVel, LTVector(0, -1, 0));
+	if (Ray(s_p->vPos, vTo + vWay * c_fHalf, &info))
+	{
+		LTVector n = info.m_Plane.m_Normal;
+		float    fInto = s_p->vVel.Dot(n);
+
+		s_p->vPos = info.m_Point + n * c_fHalf;
+		s_p->vVel = (s_p->vVel - n * (fInto * 1.3f)) * 0.55f;
+		s_p->vTurn = s_p->vTurn * 0.4f + Across(n, s_p->vVel) * 0.05f;
+		if (fInto < -60.0f && s_p->nBounced < 4)
+		{
+			char szName[64];
+			sprintf(szName, "SFX\\Debris\\Snd\\SmallMetal\\gib_%d.wav", GetRandom(1, 2));
+			g_pClientSoundMgr->PlaySoundFromPos(s_p->vPos, szName, 600.0f, SOUNDPRIORITY_MISC_LOW, 0, s_p->nBounced ? 45 : 80);
+		}
+		s_p->nBounced++;
+		if (n.y > 0.6f && (s_p->vVel.Mag() < 50.0f || s_p->nBounced > 5))
+		{
+			s_p->bLies = true;
+			s_p->vFloor = n;
+		}
+	}
+	else
+		s_p->vPos = vTo;
 	Place();
 }
 
 void P8Drop_Update(float fTime)
 {
-	if (!s_hObj)
-		return;
-	if (fTime > 0.1f)
-		fTime = 0.1f;
-
-	if (s_bLies)
+	for (int i = 0; i < 2; i++)
 	{
-		// onto its side, whichever is nearer
-		LTVector vSide = s_vFloor * (s_vR.Dot(s_vFloor) < 0.0f ? -1.0f : 1.0f);
-		float    f = 1.0f - (float)exp(-14.0f * fTime);
-		LTVector vR = Unit(s_vR + (vSide - s_vR) * f, vSide);
-		s_vF = Unit(s_vF - vR * s_vF.Dot(vR), s_vF);
-		s_vR = vR;
-		s_vU = Across(s_vF, s_vR);
-		Place();
-		return;
+		s_p = &s_a[i];
+		Falls(fTime);
 	}
-
-	s_vVel.y -= 580.0f * fTime;
-	float fTurn = s_vTurn.Mag();
-	if (fTurn > 0.01f)
-		Rotate(s_vTurn * (1.0f / fTurn), fTurn * fTime);
-
-	IntersectInfo info;
-	LTVector vTo = s_vPos + s_vVel * fTime, vWay = Unit(s_vVel, LTVector(0, -1, 0));
-	if (Ray(s_vPos, vTo + vWay * c_fHalf, &info))
-	{
-		LTVector n = info.m_Plane.m_Normal;
-		float    fInto = s_vVel.Dot(n);
-
-		s_vPos = info.m_Point + n * c_fHalf;
-		s_vVel = (s_vVel - n * (fInto * 1.3f)) * 0.55f;
-		s_vTurn = s_vTurn * 0.4f + Across(n, s_vVel) * 0.05f;
-		if (fInto < -60.0f && s_nBounced < 4)
-		{
-			char szName[64];
-			sprintf(szName, "SFX\\Debris\\Snd\\SmallMetal\\gib_%d.wav", GetRandom(1, 2));
-			g_pClientSoundMgr->PlaySoundFromPos(s_vPos, szName, 600.0f, SOUNDPRIORITY_MISC_LOW, 0, s_nBounced ? 45 : 80);
-		}
-		s_nBounced++;
-		if (n.y > 0.6f && (s_vVel.Mag() < 50.0f || s_nBounced > 5))
-		{
-			s_bLies = true;
-			s_vFloor = n;
-		}
-	}
-	else
-		s_vPos = vTo;
-	Place();
 }
 
-void P8Drop_End()
+bool P8Drop_Left(bool bEnd)
 {
-	if (s_hObj)
-		g_pLTClient->DeleteObject(s_hObj);
-	s_hObj = LTNULL;
+	bool b = s_a[1].hObj != LTNULL;
+	if (b && bEnd)
+	{
+		s_p = &s_a[1];
+		End();
+	}
+	return b;
+}
+
+void P8Drop_End(bool bBoth)
+{
+	for (int i = 0; i < (bBoth ? 2 : 1); i++)
+	{
+		s_p = &s_a[i];
+		End();
+	}
 }
 
 #endif // NOLF_NATIVE

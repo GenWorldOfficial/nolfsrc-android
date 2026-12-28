@@ -49,6 +49,7 @@
 #include "VarTrack.h"
 #include "WeaponMgr.h"
 #include "cshell/p7_rumble.h"
+#include "cshell/p8_second.h"
 #include "cshell/p8_vr.h"
 #include "vrgun.h"
 
@@ -231,7 +232,10 @@ namespace
 	int All()
 	{
 		CPlayerStats* pStats = g_pGameClientShell->GetPlayerStats();
-		return pStats && Weapon() ? pStats->GetAmmoCount(Weapon()->GetAmmoId()) : 0;
+		if (!pStats || !Weapon())
+			return 0;
+		int n = (int)pStats->GetAmmoCount(Weapon()->GetAmmoId()) - P8Second_Uses(Weapon()->GetAmmoId());	// M-P8-15
+		return n > 0 ? n : 0;
 	}
 
 	// The weapon's own sounds of its animation: out, in, the slide
@@ -854,6 +858,24 @@ bool P8Reload_Button(bool bAll)
 	}
 
 	Out(bAll, bTakes);
+	return true;
+}
+
+bool P8Reload_Belt()
+{
+	// (this frame's hand is not placed yet: P8Reload_Can does not know)
+	if (!s_p || !s_bGun || !s_pWeapon || s_vtOn.GetFloat(1.0f) == 0.0f)
+		return false;
+	CWeaponModel* pModel = Weapon();
+	int nFull = All() < s_pWeapon->nShotsPerClip ? All() : s_pWeapon->nShotsPerClip;
+	if (nFull <= 0 || (pModel->GetAmmoInClip() >= nFull && !s_bOut && !s_bPull && !s_bOpen))
+		return false;
+	pModel->P8SetClip(nFull);
+	s_bOut = s_bInHand = s_bOpen = s_bPull = s_bPulls = s_bSpent = s_bPulled = false;
+	s_eRail = NONE;
+	s_fIn = 0.0f;
+	PlayIts(1);
+	P7Rumble_Hand(1 - s_h.nHand, 0.7f, 50);
 	return true;
 }
 

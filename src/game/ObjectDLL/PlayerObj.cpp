@@ -4704,6 +4704,13 @@ void CPlayerObj::HandleWeaponFireMessage(HMESSAGEREAD hRead)
 	}
 
 	CWeapon* pWeapon = m_pPlayerAttachments->GetWeapon();
+#ifdef NOLF_NATIVE
+	// M-P8-15: the left hand's own, in a headset
+	if (bAltFire == 2 && pAmmoData->eType != GADGET && g_pGameServerShell->GetGameType() == SINGLE)
+		pWeapon = m_pPlayerAttachments->GetWeapon(nWeaponId);
+	if (bAltFire == 2)
+		bAltFire = LTFALSE;
+#endif
 	if (!pWeapon || nWeaponId != pWeapon->GetId()) return;
 
 

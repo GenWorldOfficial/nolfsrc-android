@@ -8,11 +8,12 @@
 
 struct WEAPON;
 
-enum { P8H_NONE, P8H_SHOULDER, P8H_HIP, P8H_NUM };
+enum { P8H_NONE, P8H_SHOULDER, P8H_HIP, P8H_LEFT, P8H_NUM };
 
 // In metres, from her head: to her right, up, before her
 void P8Holster_Init();
 bool P8Holster_On();
+bool P8Holster_Belt(const LTVector& vHand, float fEyes);		// M-P8-15: a hand is before the belt
 int  P8Holster_At(const LTVector& vHand, float fEyes);		// which one a hand is at
 int  P8Holster_For(const WEAPON* pWeapon);					// where that one belongs
 int  P8Holster_Has(int nSlot);								// the weapon that hangs there, or WMGR_INVALID_ID

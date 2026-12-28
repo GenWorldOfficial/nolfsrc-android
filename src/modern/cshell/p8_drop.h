@@ -11,9 +11,10 @@ struct WEAPON;
 // From the hand: where, its axes, how it moves (units a second), and turns
 // (about what, radians a second); how far its muzzle is from there
 void P8Drop_Start(WEAPON* pWeapon, const LTVector& vPos, const LTVector& vRight, const LTVector& vUp, const LTVector& vForward,
-				  const LTVector& vVel, const LTVector& vTurn, float fReach);
+				  const LTVector& vVel, const LTVector& vTurn, float fReach, int nHand = 0);	// nHand 1: the left's
+bool P8Drop_Left(bool bEnd);					// the left hand's lies there still
 void P8Drop_Update(float fTime);
-void P8Drop_End();
+void P8Drop_End(bool bBoth = false);			// she has it again (the right hand's)
 
 #endif
 

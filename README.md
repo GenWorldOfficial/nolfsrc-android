@@ -124,6 +124,15 @@ at your waist, push it in and work the bolt. Squeeze the right grip at the handl
 the gun stays exactly where it is.
 It does not fire until you do, and it falls when both hands are off. (Pistols stay in the right hand.)
 
+**Each hand can have its own gun.** In single player:
+- Holding a rifle? Let go with your right hand and draw the pistol from your right hip. Your left hand keeps
+  the rifle. Drop or holster the pistol, take the rifle's handle with your right hand, and it fires again.
+- A second pistol hangs at your left hip. Draw it with your left hand and fire it with the **left trigger**.
+  If you own only one pistol, you get a matching pair.
+- To pass a pistol to your left hand, take hold of it with both hands and let go with the right. To take it
+  back, squeeze it with your empty right hand, then let go with the left.
+- With both hands full, touch a gun to the front of your belt to reload it.
+
 **The menu is on your watch.** Press **Y** and it opens over the watch on your left hand: weapons,
 ammunition, objectives, messages, a keyboard, quick save and load. Touch it with the finger of your
 right hand, or point at it and pull the trigger; the right stick scrolls. The game slows down
@@ -189,6 +198,8 @@ slowly. `nolf.log` says what each eye has.
 | Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
 | Hold the gun with both hands | left grip, with the left hand at the front of the gun, or on the right hand for a pistol (you feel a tick there) |
 | Draw a gun, put it away | squeeze the right grip over your right shoulder or at your right hip; let go there |
+| Draw a second pistol, fire it | squeeze the left grip at your left hip; left trigger |
+| Reload with both hands full | touch the gun to the front of your belt |
 | Other ammunition | right stick up |
 | Punch | swing a fist at him; with a gun in it, hit him with that |
 | Pull an enemy down | squeeze the grip of a free hand on his wrist or gun, or on his leg if he has not noticed you, and pull |
@@ -436,7 +447,7 @@ Any of it can be turned off or tuned:
 | **Steam Deck** | **Not yet: to be tested soon.** |
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
-| VR on Windows | Played on a Quest 3 connected to the PC. Picking things up with the left hand: only with a simulated headset so far. |
+| VR on Windows | Played on a Quest 3 connected to the PC. Picking things up with the left hand, and a gun in each hand: only with a simulated headset so far. |
 | VR on a Quest 3 by itself | **Not yet.** It starts and draws in Android's emulator with a simulated headset. |
 
 **Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured

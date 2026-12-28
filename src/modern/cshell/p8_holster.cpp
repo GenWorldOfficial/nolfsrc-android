@@ -12,6 +12,9 @@
 //           she carries that is the next before it, and the hip the first
 //           pistol of the keys, from 1 on.
 //
+//           M-P8-15: and another pistol at the left hip, for the left hand; if
+//           she has only one, there are two of it (VRTwins 0: there are not).
+//
 //           VRHolsters 0: none of this.  VRHolsterReach: how near the hand
 //           must be, 1 as made.  VRHipDown, VRHipRight: where the hip's is,
 //           centimetres more than it would be.
@@ -29,6 +32,7 @@
 #include "CommandIDs.h"
 #include "VarTrack.h"
 #include "WeaponMgr.h"
+#include "cshell/p8_second.h"
 
 #include <math.h>
 
@@ -36,8 +40,8 @@ extern CGameClientShell* g_pGameClientShell;
 
 namespace
 {
-	VarTrack	s_vtOn, s_vtReach, s_vtDown, s_vtRight;
-	int			s_aPut[P8H_NUM] = { WMGR_INVALID_ID, WMGR_INVALID_ID, WMGR_INVALID_ID };
+	VarTrack	s_vtOn, s_vtReach, s_vtDown, s_vtRight, s_vtTwins;
+	int			s_aPut[P8H_NUM] = { WMGR_INVALID_ID, WMGR_INVALID_ID, WMGR_INVALID_ID, WMGR_INVALID_ID };
 
 	struct Shown { HLOCALOBJ hObj; int nId; };
 	Shown		s_aShown[P8H_NUM];
@@ -49,7 +53,8 @@ namespace
 	bool Fits(int nId, int nSlot)
 	{
 		CPlayerStats* pStats = g_pGameClientShell->GetPlayerStats();
-		return nId != WMGR_INVALID_ID && pStats && pStats->HaveWeapon((uint8)nId) && P8Holster_For(g_pWeaponMgr->GetWeapon(nId)) == nSlot;
+		return nId != WMGR_INVALID_ID && pStats && pStats->HaveWeapon((uint8)nId) && P8Holster_For(g_pWeaponMgr->GetWeapon(nId)) == (nSlot == P8H_LEFT ? P8H_HIP : nSlot) &&
+			(nSlot != P8H_LEFT || P8Second_Fires(g_pWeaponMgr->GetWeapon(nId)));
 	}
 	int OfCommand(int nCommand)
 	{
@@ -64,7 +69,7 @@ namespace
 		// (where hips are, for one as tall; one who sits has them nearer)
 		float fDown = fEyes * 0.40f;
 		fDown = fDown < 0.50f ? 0.50f : fDown > 0.70f ? 0.70f : fDown;
-		return LTVector(0.22f + Var(s_vtRight, 0.0f) * 0.01f, -fDown - 0.10f - Var(s_vtDown, 0.0f) * 0.01f, -0.02f);
+		return LTVector((0.22f + Var(s_vtRight, 0.0f) * 0.01f) * (nSlot == P8H_LEFT ? -1.0f : 1.0f), -fDown - 0.10f - Var(s_vtDown, 0.0f) * 0.01f, -0.02f);
 	}
 }
 
@@ -74,6 +79,7 @@ void P8Holster_Init()
 	s_vtReach.Init(g_pLTClient, "VRHolsterReach", LTNULL, 1.0f);
 	s_vtDown.Init(g_pLTClient, "VRHipDown", LTNULL, 0.0f);
 	s_vtRight.Init(g_pLTClient, "VRHipRight", LTNULL, 0.0f);
+	s_vtTwins.Init(g_pLTClient, "VRTwins", LTNULL, 1.0f);
 }
 
 bool P8Holster_On() { return Var(s_vtOn, 1.0f) != 0.0f; }
@@ -86,7 +92,16 @@ int P8Holster_At(const LTVector& vHand, float fEyes)
 	// (a rifle that is aimed has its handle before the face)
 	if (vHand.z < 0.02f && (vHand - Where(P8H_SHOULDER, fEyes)).Mag() < 0.25f * fReach)
 		return P8H_SHOULDER;
-	return (vHand - Where(P8H_HIP, fEyes)).Mag() < 0.19f * fReach ? P8H_HIP : P8H_NONE;
+	if ((vHand - Where(P8H_HIP, fEyes)).Mag() < 0.19f * fReach)
+		return P8H_HIP;
+	return P8Second_Can() && (vHand - Where(P8H_LEFT, fEyes)).Mag() < 0.19f * fReach ? P8H_LEFT : P8H_NONE;
+}
+
+bool P8Holster_Belt(const LTVector& vHand, float fEyes)
+{
+	LTVector v = vHand - Where(P8H_HIP, fEyes);
+	v.x = vHand.x;
+	return fabs(v.x) < 0.13f && v.y > -0.12f && v.y < 0.24f && v.z > -0.08f && v.z < 0.30f;
 }
 
 int P8Holster_For(const WEAPON* pWeapon)
@@ -99,18 +114,37 @@ int P8Holster_Has(int nSlot)
 {
 	if (nSlot <= P8H_NONE || nSlot >= P8H_NUM || !P8Holster_On() || !g_pWeaponMgr)
 		return WMGR_INVALID_ID;
-	if (Fits(s_aPut[nSlot], nSlot))
+	// (M-P8-15: what the left hand has is not there; and at the left hip hangs
+	// another than at the right one, or in the right hand)
+	int nNot = P8Second_Id(), nNot2 = WMGR_INVALID_ID;
+	if (nSlot == P8H_LEFT)
+	{
+		if (!P8Second_Can() || (P8Second_On() && !P8Second_Long()))
+			return WMGR_INVALID_ID;
+		CWeaponModel* pModel = g_pGameClientShell->GetWeaponModel();
+		nNot = P8Holster_Has(P8H_HIP);
+		nNot2 = pModel && pModel->GetWeapon() ? pModel->GetWeapon()->nId : WMGR_INVALID_ID;
+	}
+	if (s_aPut[nSlot] != nNot && s_aPut[nSlot] != nNot2 && Fits(s_aPut[nSlot], nSlot))
 		return s_aPut[nSlot];
 
 	int nFirst = g_pWeaponMgr->GetFirstWeaponCommandId(), nLast = g_pWeaponMgr->GetLastWeaponCommandId();
 	const int nZero = COMMAND_ID_WEAPON_BASE + 9;			// (the key 0 is the tenth)
 	if (nSlot == P8H_SHOULDER)
 		for (int n = nZero; n >= nFirst; n--)
-			if (Fits(OfCommand(n), nSlot))
+			if (OfCommand(n) != nNot && Fits(OfCommand(n), nSlot))
 				return OfCommand(n);
 	for (int n = nSlot == P8H_SHOULDER ? nZero + 1 : nFirst; n <= nLast; n++)
-		if (Fits(OfCommand(n), nSlot))
+		if (OfCommand(n) != nNot && OfCommand(n) != nNot2 && Fits(OfCommand(n), nSlot))
 			return OfCommand(n);
+	// (she has no other: two of the same)
+	if (nSlot != P8H_SHOULDER && Var(s_vtTwins, 1.0f) != 0.0f)
+	{
+		if (Fits(nNot, nSlot))
+			return nNot;
+		if (Fits(nNot2, nSlot))
+			return nNot2;
+	}
 	return WMGR_INVALID_ID;
 }
 

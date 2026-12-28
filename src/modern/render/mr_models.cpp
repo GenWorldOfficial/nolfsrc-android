@@ -771,23 +771,27 @@ static void mr_MarkNodes(ModelNode* pNode, uint8_t* pMarks, uint32_t nNodes, int
     for (uint32_t c = 0; c < pNode->m_nChildren; c++)
         mr_MarkNodes(pNode->m_pChildren[c], pMarks, nNodes, nDepth + 1);
 }
-static void mr_OnlyHands(const ModelView& model, uint32_t nNodes)
+// (or, bNone, all but them)
+static void mr_OnlyHands(const ModelView& model, uint32_t nNodes, const int* pWrists, bool bNone)
 {
     uint8_t Marks[256];
     ModelNode* pRoot = nNodes && nNodes <= 256 ? model.Nodes()[0] : NULL;
     if (!pRoot)
         return;
     memset(Marks, 0, sizeof(Marks));
-    const int Wrists[2] = { g_VRGun.nLeft[1], g_VRGun.nRight[1] };
     for (int i = 0; i < 2; i++)
-        for (uint32_t c = 0; Wrists[i] >= 0 && c < pRoot->m_nChildren; c++)
-            if (mr_HasNode(pRoot->m_pChildren[c], (uint32_t)Wrists[i], 0))
+        for (uint32_t c = 0; pWrists[i] >= 0 && c < pRoot->m_nChildren; c++)
+            if (mr_HasNode(pRoot->m_pChildren[c], (uint32_t)pWrists[i], 0))
                 mr_MarkNodes(pRoot->m_pChildren[c], Marks, nNodes, 0);
     for (uint32_t n = 0; n < nNodes; n++)
-        if (!Marks[n])
+        if ((Marks[n] != 0) == bNone)
             for (int r = 0; r < 3; r++)
+            {
                 for (int c = 0; c < 3; c++)
                     g_pNodeXforms[n].m[r][c] = 0.0f;
+                if (bNone)              // (all at one point: nothing is spanned between them)
+                    g_pNodeXforms[n].m[r][3] = g_pNodeXforms[0].m[r][3];
+            }
 }
 
 // One hand, with all that hangs on it, to where it is: pTo, a share of the way.
@@ -848,7 +852,10 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
             mr_MoveNodes(model, (uint32_t)g.Move[i].nNode, T, 0);
         }
     if (g.bEmpty)
-        mr_OnlyHands(model, nNodes);
+    {
+        const int Wrists[2] = { g.nLeft[1], g.nRight[1] };
+        mr_OnlyHands(model, nNodes, Wrists, false);
+    }
     mr_PutHand(model, nNodes, g.nLeft, 1.0f, g.Left, g.fLeft);
     mr_PutHand(model, nNodes, g.nRight, -1.0f, g.Right, g.fRight);
     float h[3][4];
@@ -988,6 +995,8 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #ifdef NOLF_NATIVE
     if (bReallyClose && g_VRGun.hObj == (uint32_t)(uintptr_t)pInst && mr_InHand(pInst))
         mr_PoseHands(model, nNodes);
+    else if (g_VRGun.hSecond && g_VRGun.hSecond == (uint32_t)(uintptr_t)pInst)      // M-P8-15
+        mr_OnlyHands(model, nNodes, g_VRGun.nSecond, true);
 #endif
 
     // Lighting, LOD. A model with a NormalRef node is lit (and chromed) in

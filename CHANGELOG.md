@@ -39,6 +39,9 @@ Since the first public release:
   version of mission 7's third scene are part of the missions, on every version. Single player >
   Custom level starts the flashbacks by themselves. Saved games go on working with and without the
   mod. (M-P9-01)
+- **A gun in each hand** in a headset, in single player: the left hand keeps the rifle while the right one draws a
+  pistol; another pistol hangs at the left hip and has its own trigger, magazine and aim; pistols go from hand to
+  hand. With both hands full a gun that touches the belt is loaded. `VRSecondGun 0` turns this off.
 - **The dying fight the fall**: staggering, they make for a wall that is near and put a hand to it, or take hold of
   an edge; it holds them up a moment longer, slides down as they weaken, and leaves blood if it was on the wound.
   As the legs give they hang on by it, snatch at what is in reach, and put their hands out to the floor. One hit

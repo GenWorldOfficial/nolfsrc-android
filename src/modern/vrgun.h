@@ -57,6 +57,10 @@ struct VRGun {
     float fZoom;                // times
     float fField;               // the tangent of half of what is seen in it, zoomed
     int   bNight;               // it sees in the dark
+    // M-P8-15: the left hand's own weapon, in the world, and its wrists: the
+    // arms of that model are not drawn
+    unsigned int hSecond;
+    int   nSecond[2];
 };
 
 // Each hand, left first: whether it is known, its place in the room (metres),

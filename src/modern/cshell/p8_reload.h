@@ -46,6 +46,7 @@ bool P8Reload_Open();							// its barrel is not where it was
 void P8Reload_Shown(P8Pose* pPose, P8Loader* pLoader);
 void P8Reload_Rounds(VRGun* pGun);				// M-P8-14: the cartridges that are seen
 bool P8Reload_Again();							// the left hand is free again, and still squeezed: once
+bool P8Reload_Belt();							// M-P8-15: the other hand is full: held to the belt it is loaded
 float P8Reload_Near(const LTVector& vHand);		// how far what a hand could take of it is, metres
 bool P8Reload_Busy();							// the left hand has something, or something to do
 bool P8Reload_Can();							// this weapon, in this hand
