@@ -12,6 +12,17 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **VR multiplayer.** Multiplayer, **Host VR game** starts a playlist for headsets: deathmatch,
+  H.A.R.M. vs. UNITY, last one standing and team elimination, on every map. You aim, reload and
+  punch with your own hands, and the others see your arms move. People without a headset, and
+  bots, can join. Everybody needs this version. (M-P6-21)
+- **Doors swing.** Kick one and it bursts open, into whoever is behind it. Walk into one that is ajar
+  and it gives way. In a headset, take hold of it with a free hand and push, pull or slam it. In single
+  player and multiplayer. Locked doors stay locked. (M-P5-42)
+- **Hands on the handlebars** in a headset: squeeze the grips on a motorcycle or snowmobile and steer
+  with them. Turning no longer pulls the bars off the bike, and its front stays out of walls. (M-P8-18)
+- **Choosing equipment:** at higher resolutions what you carry filled the page and hid what you could
+  choose from. Both are on one page now. (M-P3-27)
 - **The Cassette Runner**, a figure of this project's own, for multiplayer: choose
   `CASSETTE,RUNNER` as the player model in Player setup, or as the figure of a bot. Players
   whose version does not know him see a UNITY agent (M-P6-20).

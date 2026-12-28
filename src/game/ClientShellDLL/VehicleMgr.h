@@ -77,7 +77,7 @@ class CVehicleMgr
 
 	void		AdjustCameraRoll(LTFLOAT & fRoll);
 #ifdef NOLF_NATIVE
-	HOBJECT		GetVehicleModel()		const { return m_hVehicleModel; }	// M-P8-19
+	HOBJECT		GetVehicleModel()		const { return m_hVehicleModel; }	// M-P8-18
 #endif
 
   protected:

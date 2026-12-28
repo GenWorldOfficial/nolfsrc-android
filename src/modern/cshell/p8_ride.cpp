@@ -2,7 +2,7 @@
 //
 // MODULE  : p8_ride.cpp
 //
-// PURPOSE : Package P8 (MODERN.md), M-P8-19: motorcycles and snowmobiles are
+// PURPOSE : Package P8 (MODERN.md), M-P8-18: motorcycles and snowmobiles are
 //           steered with the hands.
 //
 //           Each hand is where its controller is.  Near a grip it takes hold

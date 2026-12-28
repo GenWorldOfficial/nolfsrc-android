@@ -68,8 +68,9 @@ the modern build.
 | `VRAimDot` | 0 | In a headset: how large a dot is shown where the weapon points; 0 for none. The crosshair's switch turns it off too. |
 | `VRManualReload` | 1 | In a headset: 0 and the reload button does it all, with the animation (Controller options: Reload by hand). |
 | `VRPunch`, `VRPunchSpeed` | 1, 1.6 | In a headset: how hard fists hit (0: not at all), and from how many metres a second on a swing is a punch. |
-| `VRGrab` | 1 | In a headset: 0 and hands take no hold of bodies. |
+| `VRGrab` | 1 | In a headset: 0 and hands take no hold of bodies and doors. |
 | `VRGrabLive`, `VRPull` | 1, 1 | In a headset: 0 and hands take hold of bodies only, not of enemies who live; and how far and how fast one must be pulled to fall (0.5: half as much). |
+| `VRSteer`, `VRSteerFull` | 1, 30 | In a headset: 0 and only the stick steers vehicles; and how many degrees the handlebars turn (10-60: less is quicker). |
 | `VRHolsters`, `VRHolsterReach` | 1, 1 | In a headset: 0 and no weapons hang over the shoulder and at the hip; and how near a hand must come to them (2: twice as far). |
 | `VRHipDown`, `VRHipRight` | 0, 0 | In a headset: how many centimetres lower, and farther to the right, the weapon at the hip hangs. |
 | `VRSecondGun`, `VRTwins` | 1, 1 | In a headset, single player: 0 and the left hand has no gun of its own; 0 and there are not two of the only pistol. |
@@ -91,6 +92,7 @@ the modern build.
 | `Ragdolls`, `RagdollForce` | 1, 1 | Bodies fall as they are pushed (0: the original death animations), and how hard. |
 | `RagdollMuscles`, `RagdollWeight` | 1, 1 | How long the dying stagger and hold their wounds (0: they drop at once), and how heavy bodies are. |
 | `RagdollCatch` | 1 | How long the dying hold on to walls and edges to stay up (0: they do not try; at most 3). |
+| `DoorPhysics`, `DoorSwing` | 1, 1 | Doors swing: kicked open, pushed, held by hand in a headset (0: as in the original); and how freely (2: twice as long). The server's, in multiplayer. |
 | `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |
 | `RagdollSpine` | 1 | How firmly a body's hips, stomach and chest hold together (0: loose, as before 1.0.15; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
@@ -251,7 +253,7 @@ the modern build.
 | `NetPort` | 27888 | The port a hosted game uses. Host options. |
 | `NetSessionName`, `NetPassword`, `NetUsePassword` | | A hosted game's name and password. Host options. |
 | `NetMaxPlayers` | 8 | Players on a hosted game. |
-| `NetGameType` | 2 | Hosted game type: 2 deathmatch, 1 co-op assault (H.A.R.M. vs. UNITY). Native builds, tactical: 3 H.A.R.M. vs. UNITY, 4 deathmatch, 5 last one standing, 6 team elimination, 7 all in turn. |
+| `NetGameType` | 2 | Hosted game type: 2 deathmatch, 1 co-op assault (H.A.R.M. vs. UNITY). Native builds, tactical: 3 H.A.R.M. vs. UNITY, 4 deathmatch, 5 last one standing, 6 team elimination, 7 all in turn. For headsets: 8 H.A.R.M. vs. UNITY, 9 deathmatch, 10 last one standing, 11 team elimination, 12 all in turn. |
 | `NetRounds`, `NetRoundTime` | 5, 180 | Tactical games by rounds: how many win a level, and the seconds of one (0: no limit). Host > Game options. |
 | `NetBots` | 0 | Native builds, experimental: how many bots are in a game you host (0-15). Host > Bots, or Escape > Bots in a game you host, sets this and most of the next ones. They walk about, fight, die and come back; they climb ladders, jump and open doors. The first time on a map they need some seconds to find their way; the game keeps it in the folder `Routes`. Set it before hosting (`autoexec.cfg`, or `+NetBots 3`): the console does not open in multiplayer. |
 | `NetBotReaction`, `NetBotSpread` | 0.5, 3 | Native builds: how good bots are. Seconds until one shoots at whom he sees, and how many degrees beside him the shots may go. Harder: 0.2 and 1. Easier: 1 and 6. |

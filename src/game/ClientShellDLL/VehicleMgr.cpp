@@ -942,7 +942,7 @@ void CVehicleMgr::UpdateVehicleMotion()
 
 #ifdef NOLF_NATIVE
 	if (P8VR_Rides())
-		P8Ride_KeepOff(hObj);		// M-P8-19
+		P8Ride_KeepOff(hObj);		// M-P8-18
 #endif
 
 
@@ -1812,7 +1812,7 @@ void CVehicleMgr::UpdateVehicleModel()
 	m_fVehicleRoll  = vPitchYawRollDelta.z;
 
 #ifdef NOLF_NATIVE
-	// M-P8-19: in a headset it is a part of the one below her, and stays on it
+	// M-P8-18: in a headset it is a part of the one below her, and stays on it
 	const bool bRides = P8VR_Rides();
 	if (bRides)
 		m_fVehiclePitch = m_fVehicleYaw = m_fVehicleRoll = 0.0f;
@@ -3124,7 +3124,7 @@ void CVehicleMgr::CalculateVehicleRotation(LTVector & vPlayerPYR,
 	}
 
 #ifdef NOLF_NATIVE
-	// M-P8-19: the hands have the bars: as far as those are turned
+	// M-P8-18: the hands have the bars: as far as those are turned
 	float fHow = 0.0f;
 	bool  bHands = P8VR_Rides() && P8Ride_Steers(&fHow) &&
 		!(m_dwControlFlags & (BC_CFLG_STRAFE_LEFT | BC_CFLG_LEFT | BC_CFLG_STRAFE_RIGHT | BC_CFLG_RIGHT));
@@ -3500,7 +3500,7 @@ void CVehicleMgr::AdjustCameraRoll(LTFLOAT & fRoll)
 
 		m_fHandlebarRoll = fMaxCant * fPercent;
 #ifdef NOLF_NATIVE
-		if (P8VR_Rides())			// M-P8-19: p8_ride.cpp turns the bars, and nothing tilts
+		if (P8VR_Rides())			// M-P8-18: p8_ride.cpp turns the bars, and nothing tilts
 			m_fHandlebarRoll = 0.0f;
 #endif
 

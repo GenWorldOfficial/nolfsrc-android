@@ -446,10 +446,17 @@ LTBOOL P5Door_Kick(CPlayerObj* pPlayer, HOBJECT hObj, const LTVector& vAt, const
 {
 	RotatingDoor* pDoor = Swings(hObj);
 	LTVector vFlat(vDir.x, 0.0f, vDir.z);
-	if (!pDoor || !pPlayer || vFlat.Mag() < 0.05f)
+	if (!pPlayer || vFlat.Mag() < 0.05f)
 		return LTFALSE;
 	vFlat.Norm();
-	return pDoor->P5Push(pPlayer, vAt, vFlat, bKick);
+	if (pDoor && pDoor->P5Push(pPlayer, vAt, vFlat, bKick))
+		return LTTRUE;
+	// what slides opens as if it was used: most doors of the multiplayer levels do
+	if (!bKick || !hObj || !IsKindOf(hObj, "Door") || !(g_pLTServer->GetObjectUserFlags(hObj) & USRFLG_CAN_ACTIVATE) ||
+		((Door*)g_pLTServer->HandleToObject(hObj))->GetState() != DOORSTATE_CLOSED)
+		return LTFALSE;
+	SendTriggerMsgToObject(pPlayer, hObj, LTFALSE, "ACTIVATE");
+	return LTTRUE;
 }
 
 // CP_DOOR: a hand of the headset's at a door

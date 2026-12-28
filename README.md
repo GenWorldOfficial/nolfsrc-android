@@ -209,7 +209,10 @@ slowly. `nolf.log` says what each eye has.
 | Bullet time | press the left stick |
 | Menu on the watch: weapons, objectives, keyboard, quick save | Y |
 | Let go of a long gun with the right hand | open it while the left one holds the front |
-| Ride a motorcycle or snowmobile | right trigger or left stick forward to go, left trigger to brake, either stick left and right to steer, X to get on and off |
+| Ride a motorcycle or snowmobile | right trigger or left stick forward to go, left trigger to brake, X to get on and off |
+| Steer it | squeeze both grips with your hands on the handlebars and turn them, or use either stick |
+| Open a door by hand | squeeze the grip of a free hand on it, then push or pull; let go in a swing to slam it |
+| Kick a door open | press the right stick |
 | Menu | the menu button |
 | In menus | point and pull the trigger; B goes back |
 | Skip an intro movie | A |
@@ -274,7 +277,7 @@ She keeps her gun on what you aim at through all of it.
 | **Dive** | Any way you run: forward, back or to a side. She lands on her belly, her back or her side. |
 | **On the ground** | She stays as she fell. Aim elsewhere and she rolls over to it, and can shoot from there. Duck crouches, jump stands up. |
 | **Lean** | Around corners, left and right, as in Rainbow Six Siege. |
-| **Kick** | Makes enemies stumble, and knocks down those who are staggering already. |
+| **Kick** | Makes enemies stumble, and knocks down those who are staggering already. Bursts doors open, into whoever is behind them. |
 | **Third person** | Over the shoulder, and back, at any time. Swap shoulders with a button. |
 | **Bullet time** | The world slows down, you aim at full speed. A meter refills it. |
 
@@ -336,6 +339,16 @@ others until the next round. The rounds to win, the time of a round, the weapon 
 and the damage by where a shot hits are in **Game options**.
 
 Deathmatch and H.A.R.M. vs. UNITY as the original has them, in first person, are there too.
+
+### VR multiplayer
+
+**Multiplayer > Host VR game** plays the same four kinds of games in turn, for headsets; **Game type**
+picks one of them. You see with your own eyes and fight with your own hands: aim, reload, punch, kick
+and open doors. The others see your arms move as you move them. Join as any other game; VR games are
+marked **[VR]** in the list. People without a headset can join too, in third person, and so can bots.
+
+A gun in each hand, and taking hold of people and bodies, are in single player only. Weapons and
+ammunition that lie about are picked up by walking over them.
 
 ### The Cassette Runner
 
@@ -458,6 +471,7 @@ Any of it can be turned off or tuned:
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
 | VR on Windows | Played on a Quest 3 connected to the PC. Picking things up with the left hand, and a gun in each hand: only with a simulated headset so far. |
+| VR multiplayer, doors and steering by hand | Only with a simulated headset, against a second game on the same PC. **Not yet on a real one.** |
 | VR on a Quest 3 by itself | **Not yet.** It starts and draws in Android's emulator with a simulated headset. |
 
 **Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured

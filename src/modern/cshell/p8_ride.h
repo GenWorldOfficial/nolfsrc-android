@@ -1,4 +1,4 @@
-// p8_ride.h -- M-P8-19 (MODERN.md): hands on the handlebars, in a headset.  See
+// p8_ride.h -- M-P8-18 (MODERN.md): hands on the handlebars, in a headset.  See
 // p8_ride.cpp.  Native port only (NOLF_NATIVE).
 
 #ifndef __P8_RIDE_H__

@@ -1914,7 +1914,7 @@ namespace
 		s_fShot = fTurn;
 		if (nShot != SHOT_DEAD)
 			s_fShotRoom = Turn(fTurn - s_fShotHead);
-		// M-P8-19: she sits a little higher than the flat view has it
+		// M-P8-18: she sits a little higher than the flat view has it
 		LTVector vEye = vPos;
 		if (nShot == SHOT_RIDE)
 			vEye.y += c_fSits * Var(s_vtScale, 59.0f);
