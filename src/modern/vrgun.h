@@ -5,6 +5,10 @@
 #ifndef __VRGUN_H__
 #define __VRGUN_H__
 
+// M-P8-16: a model with these user flags lies about, and only its joint of that
+// number, with what hangs on it, is to be seen
+#define VRGUN_LITTER 0x4D610000u
+
 struct VRGun {
     unsigned int hObj;          // the weapon's model
     unsigned int hOn[3];        // and what is mounted on it: other models there are effects
@@ -41,7 +45,10 @@ struct VRGun {
     // bullet is (a unit long), how long all of it is, how much of that the
     // bullet, half as wide the case; the bullet's kind; whether it has a neck
     int   nRounds;
-    struct { float At[3], Along[3], fLong, fBullet, fWide; int nTip, bNeck; } Round[16];
+    struct { float At[3], Along[3], fLong, fBullet, fWide; int nTip, bNeck; } Round[80];
+    // M-P8-16: speed loaders that lie about: as Loader
+    int   nLitter;
+    float Litter[16][12];
     int   bPort;                // an opening in the weapon's side, dark: its corners
     float Port[12];
     int   bDot;                 // a dot in the world: where it points

@@ -171,7 +171,9 @@ and let go to close it. Cartridges are seen on top of every magazine. **B** also
 grenade launcher or the single-shot pistol that is still loaded, and shuts it again.
 
 A round in the barrel stays there, so a gun you reload in time needs no step 4. Rounds left in
-a magazine you drop are not lost. The lasers need no reloading.
+a magazine you drop are not lost. Dropped magazines stay on the ground for two minutes; change that
+with **VR magazine cleanup** under Options, Game (all the way up, they stay until the level ends).
+The lasers need no reloading.
 
 1. Connect the headset to the PC with Virtual Desktop (its OpenXR runtime set to
    VDXR) or SteamVR.

@@ -46,4 +46,8 @@
 #define IDS_P5_CONTROL_PRONE            31422
 #define IDS_P5_ACTIONSTRING_PRONE       31423
 
+// M-P8-16
+#define IDS_P8_MAGAZINES                31424
+#define IDS_P8_HELP_MAGAZINES           31425
+
 #endif // __P5_STRINGS_H__

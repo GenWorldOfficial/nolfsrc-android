@@ -13,6 +13,7 @@
 // M-P5-12, M-P5-19: quick switch and crouch toggle strings
 #include "cres/p5.h"
 #include "cshell/p3_ui.h"
+#include "cshell/p8_vr.h"
 #endif
 
 
@@ -49,6 +50,7 @@ CFolderGame::CFolderGame()
 	// M-P5-20
 	m_bLeanToggle = LTTRUE;
 	m_nBlood = 100;
+	m_nMagazines = 120;
 #endif
 
 }
@@ -95,6 +97,17 @@ LTBOOL CFolderGame::Build()
 		pBlood->SetNumericDisplay(LTTRUE);
 #endif
 	}
+
+#ifdef NOLF_NATIVE
+	// M-P8-16
+	if (P8VR_On())
+	{
+		CSliderCtrl *pMagazines=AddSlider(IDS_P8_MAGAZINES, IDS_P8_HELP_MAGAZINES, kGap, kWidth, &m_nMagazines);
+		pMagazines->SetSliderRange(30, 600);
+		pMagazines->SetSliderIncrement(30);
+		pMagazines->SetNumericDisplay(LTTRUE);
+	}
+#endif
 
 	CToggleCtrl *pFadeBodies = AddToggle(IDS_FADEBODIES,IDS_HELP_FADEBODIES,kGap,&m_bFadeBodies);
 	pFadeBodies->SetOnString(IDS_YES);
@@ -202,6 +215,8 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		// M-P5-20
 		m_bLeanToggle = ( GetConsoleInt("LeanToggle",1) > 0 );
 		m_nBlood = (int)(100.0f * GetConsoleFloat("BloodAmount",1.0f) + 0.5f);
+		m_nMagazines = (int)GetConsoleFloat("VRMagazineTime",120.0f);
+		m_nMagazines = m_nMagazines < 30 ? 30 : m_nMagazines > 600 ? 600 : m_nMagazines;
 #endif
 
         UpdateData(LTFALSE);
@@ -234,6 +249,8 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		WriteConsoleInt("LeanToggle",(int)m_bLeanToggle);
 #ifdef NOLF_NATIVE
 		WriteConsoleFloat("BloodAmount",(LTFLOAT)m_nBlood / 100.0f);
+		if (P8VR_On())
+			WriteConsoleFloat("VRMagazineTime",(LTFLOAT)m_nMagazines);
 #endif
 #endif
 

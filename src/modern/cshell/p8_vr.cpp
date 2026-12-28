@@ -35,6 +35,7 @@
 #include "cshell/p8_drop.h"
 #include "cshell/p8_fist.h"
 #include "cshell/p8_holster.h"
+#include "cshell/p8_litter.h"
 #include "cshell/p8_reload.h"
 #include "cshell/p8_second.h"
 
@@ -633,6 +634,27 @@ namespace
 			LetGo(pWeapon, s_vHandVel);
 		}
 	}
+}
+
+// M-P8-16
+bool P8VR_HeldBy(HOBJECT hObj, const char* pModel, LTVector* pRows, LTVector& vTo)
+{
+	const char* pName = strrchr(pModel, '\\');
+	pName = pName ? pName + 1 : pModel;
+	for (int i = 0; i < (int)(sizeof(c_Guns) / sizeof(c_Guns[0])); i++)
+	{
+		const GunModel& g = c_Guns[i];
+		LTVector a[3], v;
+		if (_strnicmp(pName, g.pModel, strlen(g.pModel)) != 0 || pName[strlen(g.pModel)] != '.' || !NodeAxes(hObj, g.nNode, a, v))
+			continue;
+		LTVector x = Vec(g.vX), y = Vec(g.vY), z = Across(x, y), h = v + a[0] * g.vHandle[0] + a[1] * g.vHandle[1] + a[2] * g.vHandle[2];
+		pRows[0] = a[0] * x.x + a[1] * y.x + a[2] * z.x;
+		pRows[1] = a[0] * x.y + a[1] * y.y + a[2] * z.y;
+		pRows[2] = a[0] * x.z + a[1] * y.z + a[2] * z.z;
+		vTo.Init(-pRows[0].Dot(h), -pRows[1].Dot(h), -pRows[2].Dot(h));
+		return true;
+	}
+	return false;
 }
 
 // M-P8-07: how long it is, for where it belongs
@@ -1306,6 +1328,7 @@ void P8VR_Fired()
 void P8VR_Reset()
 {
 	P8Drop_End(true);
+	P8Litter_End();
 	P8Second_End();
 	s_nBack = -1;
 	s_bRegrip = false;
@@ -1682,6 +1705,8 @@ static void SendGun()
 	s_Gun.nSecond[0] = hSecond ? Node(hSecond, c_LWrist) : -1;
 	s_Gun.nSecond[1] = hSecond ? Node(hSecond, c_RWrist) : -1;
 	P8Drop_Update(g_pGameClientShell->GetFrameTime());
+	s_Gun.nLitter = 0;
+	P8Litter_Update(g_pGameClientShell->GetFrameTime(), s_bView && s_bHeld ? &s_Gun : LTNULL);	// M-P8-16
 	ShowPlaces(s_bView && s_bHeld);		// M-P8-07
 	if (!s_bView || !s_bHeld)
 	{
@@ -1736,6 +1761,7 @@ void P8VR_Init()
 	P8Fist_Init();
 	P8Holster_Init();
 	P8Second_Init();
+	P8Litter_Init();
 	s_vtScope.Init(g_pLTClient, "VRScope", LTNULL, 1.0f);
 	s_vtScopeBase.Init(g_pLTClient, "VRScopeZoom", LTNULL, 2.5f);
 	s_vtScopeSize.Init(g_pLTClient, "VRScopeSize", LTNULL, 1.5f);

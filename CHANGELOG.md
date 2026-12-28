@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- In VR, every magazine you drop stays on the ground, for two minutes or as
+  long as you choose under Options, Game, VR magazine cleanup (M-P8-16).
 - **The gun in your hand** in a headset (Windows, `nolf -vr`): in the right one, at its
   real size, its handle where the controller's is. Shots go where its sights point. The
   right grip holds it; let go and it falls, squeeze and it is back. The left grip steadies

@@ -1480,10 +1480,8 @@ static void mr_LensQuad(const MRLens& l, float x0, float y0, float x1, float y1,
 
 // M-P8-03: the speed loader, which the revolver's model has the rounds of but
 // not the body: a disc that holds them, a neck and a knob, turned on a lathe.
-static void mr_DrawLoader(void)
+static void mr_DrawLoader(const float* Loader)
 {
-    if (!g_Frame.m_bHand || !g_VRGun.bLoader)
-        return;
     const VRGun& g = g_VRGun;
     // from the front back: how far, how wide, how light (model units)
     static const float s_aRing[][3] = {
@@ -1509,13 +1507,13 @@ static void mr_DrawLoader(void)
                 int   nSide = k + s_aSide[v];
                 float a = nSide * 6.2831853f / SIDES, x = cosf(a), y = sinf(a), p[3];
                 // (light from above: how far up what is seen here looks)
-                float fUp = g.Loader[4] * x + g.Loader[7] * y;
+                float fUp = Loader[4] * x + Loader[7] * y;
                 float fBack = fabsf(s_aRing[i][1] - s_aRing[i + 1][1]) > fabsf(s_aRing[i][0] - s_aRing[i + 1][0]) ? 0.0f : 1.0f;
                 float f = (0.75f + 0.45f * fUp * fBack) * s_aRing[i][2];
                 if (i >= 6 && fBack > 0.0f && (k & 1))
                     f *= 0.7f;                  // (the knob is milled)
                 for (int j = 0; j < 3; j++)
-                    p[j] = g.Loader[j] + (g.Loader[3 + j] * x * e[1] + g.Loader[6 + j] * y * e[1] + g.Loader[9 + j] * e[0]) * g.fScale;
+                    p[j] = Loader[j] + (Loader[3 + j] * x * e[1] + Loader[6 + j] * y * e[1] + Loader[9 + j] * e[0]) * g.fScale;
                 rd_Color4ub((uint8_t)(40 * f), (uint8_t)(42 * f), (uint8_t)(47 * f), 255);
                 LTVector c;
                 mr_LensPoint(p, &c);
@@ -2009,7 +2007,10 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
     }
     mr_FlushObjects();
 #ifdef NOLF_NATIVE
-    mr_DrawLoader();
+    if (g_Frame.m_bHand && g_VRGun.bLoader)
+        mr_DrawLoader(g_VRGun.Loader);
+    for (int i = 0; g_Frame.m_bHand && i < g_VRGun.nLitter; i++)      // M-P8-16
+        mr_DrawLoader(g_VRGun.Litter[i]);
     mr_DrawRounds();
     mr_DrawWatch();
     mr_DrawLens();

@@ -73,6 +73,7 @@ the modern build.
 | `VRHolsters`, `VRHolsterReach` | 1, 1 | In a headset: 0 and no weapons hang over the shoulder and at the hip; and how near a hand must come to them (2: twice as far). |
 | `VRHipDown`, `VRHipRight` | 0, 0 | In a headset: how many centimetres lower, and farther to the right, the weapon at the hip hangs. |
 | `VRSecondGun`, `VRTwins` | 1, 1 | In a headset, single player: 0 and the left hand has no gun of its own; 0 and there are not two of the only pistol. |
+| `VRMagazineTime` | 120 | In a headset: how many seconds dropped magazines stay on the ground. 600 or more: until the level ends. |
 | `VRManualBolt` | 1 | In a headset: 0 and the bolt-action rifle works its own bolt after each shot. |
 | `VRScope` | 1 | In a headset: 0 and a scope fills the view when it is zoomed, as on a screen. |
 | `VRScopeSize` | 1.5 | In a headset: how large a scope's glass is, 1 being as the weapon has it (to 2.5). |

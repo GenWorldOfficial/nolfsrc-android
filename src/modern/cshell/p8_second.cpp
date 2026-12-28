@@ -43,6 +43,7 @@
 #include "cshell/p7_rumble.h"
 #include "cshell/p8_drop.h"
 #include "cshell/p8_holster.h"
+#include "cshell/p8_reload.h"
 
 #include <math.h>
 
@@ -484,6 +485,8 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 					}
 			if (s_nClip < Full(pWeapon, s_nAmmo))
 			{
+				const LTVector aAxes[3] = { vR, vU, vF };
+				P8Reload_Shed(pWeapon, h.vAt, aAxes, h.fScale, s_nClip, s_nAmmo);		// M-P8-16
 				s_fLoads = 0.45f;
 				ItsSound(pWeapon, 0);
 				P7Rumble_Hand(0, 0.4f, 30);

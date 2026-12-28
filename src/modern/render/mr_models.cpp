@@ -1033,6 +1033,17 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     ((*(SetupTMFn**)pInst)[0x38 / 4])(pInst, &tm);
     tm.m_hObject = pInst;
 #ifdef NOLF_NATIVE
+    // M-P8-16: a magazine that lies about: of its weapon only that joint
+    static uint8_t s_aLitter[256];
+    const bool bLitter = !bReallyClose && (pInst->m_UserFlags & 0xffff0000u) == VRGUN_LITTER && nNodes <= 256 &&
+                         (pInst->m_UserFlags & 0xffffu) < nNodes;
+    for (uint32_t i = 0; bLitter && i < tm.m_nTimeRefs && i < 8; i++)
+    {
+        AnimTimeRef& r = tm.m_TimeRefs[i];
+        r.m_CurAnim = r.m_PrevAnim;
+        r.m_PrevFrame = r.m_CurFrame = 0;
+        r.m_Percent = 0.0f;
+    }
     if (bReallyClose && g_VRGun.bStill && g_VRGun.hObj == (uint32_t)(uintptr_t)pInst && mr_InHand(pInst))
         for (uint32_t i = 0; i < tm.m_nTimeRefs && i < 8; i++)
         {
@@ -1061,6 +1072,21 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     }
     else if (g_VRGun.hSecond && g_VRGun.hSecond == (uint32_t)(uintptr_t)pInst)      // M-P8-15
         mr_OnlyHands(model, nNodes, g_VRGun.nSecond, true);
+    if (bLitter)
+    {
+        // the object is where that joint is to be; it is lit from a little above
+        const uint32_t iNode = pInst->m_UserFlags & 0xffffu;
+        const float d[3] = { pInst->m_Pos.x - g_pNodeXforms[iNode].m[0][3], pInst->m_Pos.y - g_pNodeXforms[iNode].m[1][3],
+                             pInst->m_Pos.z - g_pNodeXforms[iNode].m[2][3] };
+        memset(s_aLitter, 0, sizeof(s_aLitter));
+        mr_MarkNodes(model.Nodes()[iNode], s_aLitter, nNodes, 0);
+        for (uint32_t n = 0; n < nNodes; n++)
+            for (int r = 0; r < 3; r++)
+                g_pNodeXforms[n].m[r][3] += d[r];
+        lightWorld.m[1][3] += 4.0f;
+        vPos.y += 4.0f;
+    }
+#define LITTER_NOT(v) (bLitter && !((v).m_nWeights && (v).m_Weights[0].m_iNode < 256 && s_aLitter[(v).m_Weights[0].m_iNode]))
 #endif
 
     // Lighting, LOD. A model with a NormalRef node is lit (and chromed) in
@@ -1147,6 +1173,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         for (uint32_t v = 0; v < pLOD->m_nVerts; v++)
         {
             const ModelVert& mv = pLOD->m_Verts[v];
+#ifdef NOLF_NATIVE
+            if (LITTER_NOT(mv))
+                continue;
+#endif
             float px = 0, py = 0, pz = 0, pw = 0;
             for (uint32_t w = 0; w < mv.m_nWeights; w++)
             {
@@ -1210,6 +1240,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
             for (uint32_t t = 0; t < pLOD->m_nTris; t++)
             {
                 const ModelTri& tri = pLOD->m_Tris[t];
+#ifdef NOLF_NATIVE
+                if (bLitter && (tri.m_Indices[0] >= pLOD->m_nVerts || LITTER_NOT(pLOD->m_Verts[tri.m_Indices[0]])))
+                    continue;
+#endif
                 for (int k = 0; k < 3; k++)
                 {
                     uint32_t idx = tri.m_Indices[k];
@@ -1232,6 +1266,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         for (uint32_t t = 0; t < pLOD->m_nTris; t++)
         {
             const ModelTri& tri = pLOD->m_Tris[t];
+#ifdef NOLF_NATIVE
+            if (bLitter && (tri.m_Indices[0] >= pLOD->m_nVerts || LITTER_NOT(pLOD->m_Verts[tri.m_Indices[0]])))
+                continue;
+#endif
             for (int k = 0; k < 3; k++)
             {
                 uint32_t idx = tri.m_Indices[k];

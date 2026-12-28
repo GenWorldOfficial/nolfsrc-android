@@ -49,6 +49,7 @@
 #include "VarTrack.h"
 #include "WeaponMgr.h"
 #include "cshell/p7_rumble.h"
+#include "cshell/p8_litter.h"
 #include "cshell/p8_second.h"
 #include "cshell/p8_vr.h"
 #include "vrgun.h"
@@ -211,15 +212,7 @@ namespace
 	P8Pose			s_Pose;
 	P8Loader		s_Loader;
 
-	// What falls does so in the world, and stays there
-	struct Thing
-	{
-		bool		bOn, bLies;
-		LTVector	vAt, a[3];			// where what is held of it is; its axes
-		LTVector	vVel, vTurn, vFloor;
-		float		fThick, fAge;
-		int			nBounced;
-	};
+	typedef P8Thing	Thing;				// (what falls: p8_litter.cpp)
 	Thing			s_Mag, s_Empty;		// the magazine; the speed loader
 	Thing			s_aFlown[6];		// M-P8-14: rounds; what holds is a middle
 	int				s_nFlown, s_nTip;
@@ -286,6 +279,48 @@ namespace
 		t.vVel = vVel;
 		t.vTurn = t.a[0] * GetRandom(-2.5f, 2.5f) + t.a[1] * GetRandom(-1.5f, 1.5f) + t.a[2] * GetRandom(-1.5f, 1.5f);
 	}
+	// what the ammunition does shows on the bullet
+	int Tip(int nAmmo)
+	{
+		static const char* const s_aWhat[] = { "dum", "phos", "cyan", "expl" };
+		AMMO* p = g_pWeaponMgr->GetAmmo((uint8)nAmmo);
+		char  szName[64];
+		szName[0] = '\0';
+		if (p)
+			strncpy(szName, p->szName, sizeof(szName) - 1);
+		szName[sizeof(szName) - 1] = '\0';
+		_strlwr(szName);
+		for (int i = 0; i < 4; i++)
+			if (strstr(szName, s_aWhat[i]))
+				return i + 1;
+		return 0;
+	}
+	// The topmost two of a magazine's rounds: their middles, held
+	LTVector TopRound(int i)
+	{
+		LTVector v = Vec(s_pRounds->vTop), vInto = Vec(s_p->vIn), vSide = Across(vInto, LTVector(0.0f, 0.0f, 1.0f));
+		return v + vSide * (i ? -s_pRounds->fBeside : s_pRounds->fBeside * 0.5f) - vInto * (i * s_pRounds->fWide * 1.75f);
+	}
+	// M-P8-16: what was let go of is a thing by itself from now on, and the
+	// weapon's own joint is free for the next.  (A bolt or a spear is not)
+	void Leave(WEAPON* pWeapon, int nRounds, int nAmmo)
+	{
+		if (s_p->eKind == LAID)
+			return;
+		P8LitterRound a[2];
+		int n = 0;
+		for (; s_p->eKind == MAGAZINE && s_pRounds && n < 2 && n < nRounds; n++)
+		{
+			a[n].vAt = (TopRound(n) - Vec(s_p->vLoad)) * s_h.fWorld;
+			a[n].fLong = s_pRounds->fLong * s_h.fWorld;
+			a[n].fBullet = s_pRounds->fBullet * s_h.fWorld;
+			a[n].fWide = s_pRounds->fWide * s_h.fWorld;
+			a[n].nTip = Tip(nAmmo);
+			a[n].bNeck = s_pRounds->bNeck;
+		}
+		P8Litter_Magazine(s_Mag, pWeapon, s_p->nLoad, Vec(s_p->vLoad), s_h.fWorld, a, n);
+		s_Mag.bOn = false;
+	}
 	Place Where(const Thing& t)			// as it is held now
 	{
 		Place p;
@@ -295,64 +330,6 @@ namespace
 		p.t.Init();
 		p.t = LTVector(v.Dot(s_h.aGun[0]), v.Dot(s_h.aGun[1]), v.Dot(s_h.aGun[2])) - p.Of(Vec(s_p->vLoad));
 		return p;
-	}
-	void Turned(Thing& t, const LTVector& vAxis, float f)
-	{
-		float c = (float)cos(f), s = (float)sin(f);
-		for (int i = 0; i < 3; i++)
-			t.a[i] = t.a[i] * c + Across(vAxis, t.a[i]) * s + vAxis * (vAxis.Dot(t.a[i]) * (1.0f - c));
-	}
-	void Falls(Thing& t, float fTime)
-	{
-		if (!t.bOn)
-			return;
-		fTime = fTime > 0.1f ? 0.1f : fTime;
-		t.fAge += fTime;
-		if (t.bLies)
-		{
-			// onto its flat side
-			LTVector vSide = t.vFloor * (t.a[0].Dot(t.vFloor) < 0.0f ? -1.0f : 1.0f), vAxis = Across(t.a[0], vSide);
-			float    fSin = vAxis.Mag();
-			if (fSin > 0.001f)
-				Turned(t, vAxis * (1.0f / fSin), (float)atan2(fSin, t.a[0].Dot(vSide)) * (1.0f - (float)exp(-12.0f * fTime)));
-			return;
-		}
-		t.vVel.y -= 580.0f * fTime;
-		float fTurn = t.vTurn.Mag();
-		if (fTurn > 0.01f)
-			Turned(t, t.vTurn * (1.0f / fTurn), fTurn * fTime);
-
-		ClientIntersectQuery query;
-		IntersectInfo info;
-		LTVector vTo = t.vAt + t.vVel * fTime, vWay = t.vVel;
-		vWay = vWay.Mag() > 0.001f ? vWay * (1.0f / vWay.Mag()) : LTVector(0.0f, -1.0f, 0.0f);
-		query.m_From  = t.vAt;
-		query.m_To    = vTo + vWay * t.fThick;
-		query.m_Flags = IGNORE_NONSOLID | INTERSECT_HPOLY;
-		if (!g_pLTClient->IntersectSegment(&query, &info) || !IsMainWorld(info.m_hObject))
-		{
-			t.vAt = vTo;
-			t.bOn = t.fAge < 6.0f;		// (it fell out of the world)
-			return;
-		}
-		LTVector n = info.m_Plane.m_Normal;
-		float    fInto = t.vVel.Dot(n);
-		t.vAt = info.m_Point + n * t.fThick;
-		t.vVel = (t.vVel - n * (fInto * 1.25f)) * 0.5f;
-		t.vTurn = t.vTurn * 0.5f + Across(n, t.vVel) * 0.04f;
-		if (fInto < -60.0f && t.nBounced < 3)
-		{
-			char szName[64];
-			sprintf(szName, "SFX\\Debris\\Snd\\SmallMetal\\gib_%d.wav", GetRandom(1, 2));
-			g_pClientSoundMgr->PlaySoundFromPos(t.vAt, szName, 400.0f, SOUNDPRIORITY_MISC_LOW, 0, t.nBounced ? 25 : 50);
-		}
-		t.nBounced++;
-		if (n.y > 0.6f && (t.vVel.Mag() < 60.0f || t.nBounced > 4))
-		{
-			t.bLies = true;
-			t.vFloor = n;
-			t.fAge = 0.0f;
-		}
 	}
 	float Thick() { return (s_p->eKind == OPENS ? 0.11f : 0.085f) * s_h.fWorld; }
 
@@ -591,7 +568,7 @@ void P8Reload_Init()
 	s_vtBolt.Init(g_pLTClient, "VRManualBolt", LTNULL, 1.0f);
 }
 
-void P8Reload_New(const char* pModel)
+static void Find(const char* pModel)
 {
 	const char* pName = pModel ? strrchr(pModel, '\\') : LTNULL;
 	pName = pName ? pName + 1 : pModel;
@@ -603,6 +580,11 @@ void P8Reload_New(const char* pModel)
 	for (int j = 0; s_p && j < (int)(sizeof(c_aRounds) / sizeof(c_aRounds[0])); j++)
 		if (strcmp(s_p->pModel, c_aRounds[j].pModel) == 0)
 			s_pRounds = &c_aRounds[j];
+}
+
+void P8Reload_New(const char* pModel)
+{
+	Find(pModel);
 	for (int k = 0; k < (int)(sizeof(s_aFlown) / sizeof(s_aFlown[0])); k++)
 		s_aFlown[k].bOn = false;
 	s_bClosed = s_bWasLocked = s_bLook = false;
@@ -673,22 +655,6 @@ namespace
 		g->Round[g->nRounds].bNeck = s_pRounds->bNeck;
 		g->nRounds++;
 	}
-	// what the ammunition does shows on the bullet
-	int Tip()
-	{
-		static const char* const s_aWhat[] = { "dum", "phos", "cyan", "expl" };
-		AMMO* p = Weapon() ? g_pWeaponMgr->GetAmmo(Weapon()->GetAmmoId()) : LTNULL;
-		char  szName[64];
-		szName[0] = '\0';
-		if (p)
-			strncpy(szName, p->szName, sizeof(szName) - 1);
-		szName[sizeof(szName) - 1] = '\0';
-		_strlwr(szName);
-		for (int i = 0; i < 4; i++)
-			if (strstr(szName, s_aWhat[i]))
-				return i + 1;
-		return 0;
-	}
 }
 
 void P8Reload_Rounds(VRGun* g)
@@ -697,7 +663,7 @@ void P8Reload_Rounds(VRGun* g)
 	g->bPort = 0;
 	if (!s_p || !s_pRounds || !s_vtOn.IsInitted() || s_vtOn.GetFloat() == 0.0f || !Weapon())
 		return;
-	s_nTip = Tip();
+	s_nTip = Tip(Weapon()->GetAmmoId());
 	const LTVector vForward(0.0f, 0.0f, 1.0f);
 	int  nClip = Weapon()->GetAmmoInClip();
 	bool bIn = Chambered();
@@ -709,10 +675,7 @@ void P8Reload_Rounds(VRGun* g)
 		LTVector vAlong = ToWorld(s_aMag.Of(vForward) - s_aMag.t);
 		for (int i = 0; i < 2 && i < nIn; i++)
 		{
-			LTVector v = Vec(s_pRounds->vTop), vInto = Vec(s_p->vIn);
-			LTVector vSide = Across(vInto, vForward);
-			v += vSide * (i ? -s_pRounds->fBeside : s_pRounds->fBeside * 0.5f) - vInto * (i * s_pRounds->fWide * 1.75f);
-			Round(g, s_h.vGun + ToWorld(s_aMag.Of(v)) * s_h.fWorld, vAlong);
+			Round(g, s_h.vGun + ToWorld(s_aMag.Of(TopRound(i))) * s_h.fWorld, vAlong);
 		}
 	}
 	// before the slide or the bolt: the one from the barrel, or on its way there
@@ -870,6 +833,11 @@ bool P8Reload_Belt()
 	int nFull = All() < s_pWeapon->nShotsPerClip ? All() : s_pWeapon->nShotsPerClip;
 	if (nFull <= 0 || (pModel->GetAmmoInClip() >= nFull && !s_bOut && !s_bPull && !s_bOpen))
 		return false;
+	if (!s_bOut && s_p->eKind == MAGAZINE)
+	{
+		Let(s_Mag, OnRails(Still(), s_p->fRail), ToWorld(Vec(s_p->vIn)) * -60.0f, Thick());
+		Leave(s_pWeapon, pModel->GetAmmoInClip(), pModel->GetAmmoId());
+	}
 	pModel->P8SetClip(nFull);
 	s_bOut = s_bInHand = s_bOpen = s_bPull = s_bPulls = s_bSpent = s_bPulled = false;
 	s_eRail = NONE;
@@ -877,6 +845,29 @@ bool P8Reload_Belt()
 	PlayIts(1);
 	P7Rumble_Hand(1 - s_h.nHand, 0.7f, 50);
 	return true;
+}
+
+void P8Reload_Shed(WEAPON* pWeapon, const LTVector& vGun, const LTVector* pAxes, float fWorld, int nRounds, int nAmmo)
+{
+	const Works*  pWas = s_p;
+	const Rounds* pRoundsWas = s_pRounds;
+	const P8Hands hWas = s_h;
+
+	Find(pWeapon->szPVModel);
+	if (s_p && s_p->eKind == MAGAZINE)
+	{
+		s_h.vGun = vGun;
+		for (int i = 0; i < 3; i++)
+			s_h.aGun[i] = pAxes[i];
+		s_h.fWorld = fWorld;
+		const Thing tWas = s_Mag;
+		Let(s_Mag, OnRails(Still(), s_p->fRail), ToWorld(Vec(s_p->vIn)) * -60.0f, Thick());
+		Leave(pWeapon, nRounds, nAmmo);
+		s_Mag = tWas;
+	}
+	s_p = pWas;
+	s_pRounds = pRoundsWas;
+	s_h = hWas;
 }
 
 int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
@@ -967,6 +958,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 		{
 			LTVector vOut = aOpen.Of(vIn) - aOpen.t;
 			Let(s_Mag, OnRails(aOpen, s_fRail), ToWorld(vOut) * (-s_fSlips * h.fWorld), Thick());
+			Leave(s_pWeapon, s_nHas, pModel->GetAmmoId());
 			s_eRail = NONE;
 		}
 		else if (s_p->eKind == OPENS && s_fOpen <= 0.6f)
@@ -1034,7 +1026,10 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 				s_fSlips = 0.0f;
 			}
 			else
+			{
 				Let(s_Mag, InHand(), h.vLeftVel, Thick());
+				Leave(s_pWeapon, s_nHas, pModel->GetAmmoId());
+			}
 		}
 	}
 	float fTo = s_eRail != NONE ? 1.0f : 0.0f, fBy = h.fTime * 8.0f;
@@ -1072,7 +1067,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 	}
 
 	// Where it is to be seen
-	Falls(s_Mag, h.fTime);
+	P8Thing_Falls(s_Mag, h.fTime);
 	if (s_bOut || s_fIn > 0.0f)
 	{
 		Place p = Still();
@@ -1123,7 +1118,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 	}
 	for (int k = 0; k < (int)(sizeof(s_aFlown) / sizeof(s_aFlown[0])); k++)
 	{
-		Falls(s_aFlown[k], h.fTime);
+		P8Thing_Falls(s_aFlown[k], h.fTime);
 		if (s_aFlown[k].bOn && s_aFlown[k].bLies && s_aFlown[k].fAge > 25.0f)
 			s_aFlown[k].bOn = false;
 	}
@@ -1135,18 +1130,15 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 		{
 			s_bLoader = false;
 			Let(s_Empty, InHand(), h.vLeftVel, Thick());
-		}
-		Falls(s_Empty, h.fTime);
-		if (s_Empty.bOn && s_Empty.bLies && s_Empty.fAge > 20.0f)
+			P8Litter_Loader(s_Empty, ToWorld(InHand().Of(LTVector(vLoad.x, vLoad.y, 0.20f)) - InHand().Of(vLoad)) * h.fWorld);
 			s_Empty.bOn = false;
+		}
 		bool  bWith = s_bInHand || (s_eRail == GOES && s_bOut);
 		Place p = Still();
 		if (bWith || s_bLoader)
 			p = !bWith ? InHand() : s_eRail == GOES ? OnRails(aOpen, s_fRail) :
 				s_fRailed > 0.0f ? Between(InHand(), OnRails(aOpen, s_fRail), s_fRailed * s_fRailed * (3.0f - 2.0f * s_fRailed)) : InHand();
-		else if (s_Empty.bOn)
-			p = Where(s_Empty);
-		s_Loader.bOn = bWith || s_bLoader || s_Empty.bOn;
+		s_Loader.bOn = bWith || s_bLoader;
 		if (s_Loader.bOn)
 		{
 			s_Loader.vAt = h.vGun + ToWorld(p.Of(LTVector(vLoad.x, vLoad.y, 0.20f))) * h.fWorld;
