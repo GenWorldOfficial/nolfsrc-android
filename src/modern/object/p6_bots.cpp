@@ -26,6 +26,7 @@
 #include "bots.h"
 #include "CommonUtilities.h"
 #include "p6_botwho.h"
+#include "figure.h"
 #include "object/p6_bots.h"
 #include "object/p6_tactical.h"
 #include "object/p6_botmove.h"
@@ -80,6 +81,8 @@ namespace
 
 	bool FigureIs(const char* pFigure)
 	{
+		if (Figure_Is(pFigure))		// M-P6-20
+			return true;
 		char szTag[64];
 		SAFE_STRCPY(szTag, pFigure);
 		char* pComma = strchr(szTag, ',');

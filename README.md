@@ -337,6 +337,12 @@ and the damage by where a shot hits are in **Game options**.
 
 Deathmatch and H.A.R.M. vs. UNITY as the original has them, in first person, are there too.
 
+### The Cassette Runner
+
+A guest from another game: choose **CASSETTE,RUNNER** as the player model under Player setup, or
+as the figure of a bot. He moves and is hit as a UNITY agent is, and players with an older version,
+or with the original game, see him as one.
+
 ### Bots
 
 Up to 15 bots join any game you host, so you can play alone or fill up a match with friends.

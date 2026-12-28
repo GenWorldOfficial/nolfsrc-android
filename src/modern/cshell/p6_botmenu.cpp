@@ -26,6 +26,7 @@
 #include "WeaponMgr.h"
 #include "CommonUtilities.h"
 #include "p6_botwho.h"
+#include "figure.h"
 #include "cshell/p3_ui.h"
 #include "cshell/p5_gameplay.h"
 #include "cshell/p6_multiplayer.h"
@@ -345,6 +346,11 @@ void CFolderBot::ListFigures()
 	if (pFiles)
 		g_pLTClient->FreeFileList(pFiles);
 
+	if (plat_FigureRead(LTNULL, 0, 0) > 0 && m_nFigures < MOST_FIGURES)
+	{
+		SAFE_STRCPY(m_aszFigures[m_nFigures], FIGURE_NAME);		// M-P6-20
+		m_nFigures++;
+	}
 	qsort(m_aszFigures, m_nFigures, sizeof(m_aszFigures[0]), ByName);
 	for (int i = 0; i < m_nFigures; i++)
 		AddText(m_pFigureCtrl, m_aszFigures[i]);
@@ -540,7 +546,8 @@ void CFolderBot::ShowFigure()
 		return;
 
 	char szModel[64], szTag[64], szAnim[128], szFile[128], szSkin[256], szHead[256];
-	SAFE_STRCPY(szModel, m_aszFigures[m_nFigure]);
+	const bool bFigure = Figure_Is(m_aszFigures[m_nFigure]);	// M-P6-20
+	SAFE_STRCPY(szModel, bFigure ? FIGURE_BASE : m_aszFigures[m_nFigure]);
 	SAFE_STRCPY(szTag, szModel);
 	char* pStyle = strchr(szModel, ',');
 	*pStyle++ = '\0';
@@ -553,6 +560,11 @@ void CFolderBot::ShowFigure()
 	SAFE_STRCPY(szFile, pFile);
 	SAFE_STRCPY(szSkin, (const char*)g_pModelButeMgr->GetButeMgr()->GetString(szTag, "Skin0"));
 	SAFE_STRCPY(szHead, (const char*)g_pModelButeMgr->GetButeMgr()->GetString(szTag, "Head0"));
+	if (bFigure)
+	{
+		SAFE_STRCPY(szSkin, "Default," FIGURE_SKIN);
+		SAFE_STRCPY(szHead, "Default," FIGURE_HEAD);
+	}
 	char* pSkin = strchr(szSkin, ',');
 	char* pHead = strchr(szHead, ',');
 	if (!pSkin || !pHead)

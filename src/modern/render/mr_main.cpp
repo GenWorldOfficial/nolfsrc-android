@@ -239,6 +239,9 @@ static void r_Term(void)
         free(g.pScreenLock);
         g.pScreenLock = NULL;
     }
+#ifdef NOLF_NATIVE
+    mr_ForgetFigure();                  // M-P6-20
+#endif
     if (g.bContext)
         rd_DestroyDevice();
     g.bContext = false;

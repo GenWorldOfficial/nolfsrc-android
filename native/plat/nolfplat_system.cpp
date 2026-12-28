@@ -5,6 +5,7 @@
 #include "nolfplat.h"
 #include "nolfplat_vr.h"
 #include "../../src/modern/gibs.h"
+#include "../../src/modern/figure.h"
 #include "../../src/modern/shots.h"
 
 #include <SDL.h>
@@ -257,6 +258,44 @@ extern "C" int plat_GibsOf(unsigned nObject, Gibs* pGibs)
     *pGibs = it->second;
     return 1;
 }
+
+// ---- M-P6-20: the figure of this project's own (src/modern/figure.h) ----------
+
+#ifdef NOLF_FIGURE
+__asm__(
+#ifdef _WIN32
+    ".section .rdata,\"dr\"\n"
+#else
+    ".pushsection .rodata\n"
+#endif
+    ".balign 16\n"
+    ".globl nolf_figure\nnolf_figure:\n.incbin \"" NOLF_FIGURE "\"\n"
+    ".globl nolf_figureend\nnolf_figureend:\n.byte 0\n"
+#ifdef _WIN32
+    ".text\n");
+#else
+    ".popsection\n");
+#endif
+extern "C" const uint8_t nolf_figure[] __attribute__((visibility("hidden")));
+extern "C" const uint8_t nolf_figureend[] __attribute__((visibility("hidden")));
+#endif
+
+extern "C" unsigned plat_FigureRead(void* pTo, unsigned nAt, unsigned nBytes)
+{
+#ifdef NOLF_FIGURE
+    const unsigned nAll = (unsigned)(nolf_figureend - nolf_figure);
+    if (!pTo)
+        return nAll;
+    if (nAt < nAll)
+        memcpy(pTo, nolf_figure + nAt, nBytes < nAll - nAt ? nBytes : nAll - nAt);
+    return nAll;
+#else
+    (void)pTo; (void)nAt; (void)nBytes;
+    return 0;
+#endif
+}
+
+extern "C" unsigned plat_FigureClock(void) { return (unsigned)GetTickCount(); }
 
 void DebugBreak(void)
 {

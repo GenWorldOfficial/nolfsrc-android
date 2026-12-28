@@ -18,6 +18,9 @@
 // M-P5-09: player setup strings
 #include "cshell/p5_gameplay.h"
 #endif
+#ifdef NOLF_NATIVE
+#include "figure.h"
+#endif
 extern CGameClientShell* g_pGameClientShell;
 
 extern VarTrack g_vtPlayerName;
@@ -324,6 +327,14 @@ void    CFolderPlayer::OnFocus(LTBOOL bFocus)
 		{
 			char szTemp[512];
 			strcpy(szTemp, m_szPlayerModel);
+#ifdef NOLF_NATIVE
+			if (Figure_Is(szTemp))							// M-P6-20
+			{
+				strcpy(m_szPlayerSkin, "Default," FIGURE_SKIN);
+				strcpy(m_szPlayerHead, "Default," FIGURE_HEAD);
+			}
+			else
+#endif
 			if ( strchr(szTemp, ',') )
 			{
 				*strchr(szTemp, ',') = '_';
@@ -420,7 +431,12 @@ void    CFolderPlayer::OnFocus(LTBOOL bFocus)
 		{
             HSTRING hstrName = g_pLTClient->CreateString(m_szPlayerName);
 			if (!hstrName) return;
+#ifdef NOLF_NATIVE
+			// M-P6-20: to the server he is the agent
+			HSTRING hstrModel = g_pLTClient->CreateString(Figure_Is(m_szPlayerModel) ? (char*)FIGURE_BASE : m_szPlayerModel);
+#else
             HSTRING hstrModel = g_pLTClient->CreateString(m_szPlayerModel);
+#endif
 			if (!hstrModel) return;
             HSTRING hstrSkin = g_pLTClient->CreateString(strchr(m_szPlayerSkin, ',')+1);
 			if (!hstrSkin) return;
@@ -488,6 +504,11 @@ LTBOOL   CFolderPlayer::CreatePlayerModel(LTBOOL bNewSkin /* = LTTRUE */)
 	if (!strlen(m_szPlayerModel)) return LTFALSE;
 	char temp[128];
 	strcpy(temp,m_szPlayerModel);
+#ifdef NOLF_NATIVE
+	const LTBOOL bFigure = Figure_Is(m_szPlayerModel);		// M-P6-20
+	if (bFigure)
+		strcpy(temp, FIGURE_BASE);
+#endif
 	char *pTemp = strtok(temp,",");
 	strcpy(m_szModName,pTemp);
 	pTemp = strtok(NULL,",");
@@ -515,6 +536,20 @@ LTBOOL   CFolderPlayer::CreatePlayerModel(LTBOOL bNewSkin /* = LTTRUE */)
 		strcpy(szRestoreHead, m_szPlayerHead);
 		*strchr(szRestoreHead, ',') = 0;
 
+#ifdef NOLF_NATIVE
+		if (bFigure)
+		{
+			HSTRING hstr = g_pLTClient->CreateString("Default");
+			m_pSkinCtrl->AddString(hstr);
+			m_pHeadCtrl->AddString(hstr);
+			g_pLTClient->FreeString(hstr);
+			strcpy(m_aszSkins[0], FIGURE_SKIN);
+			strcpy(m_aszHeads[0], FIGURE_HEAD);
+			m_nSkinNum = m_nHeadNum = 0;
+			cSkins = cHeads = 1;
+		}
+		else
+#endif
 		if (g_pModelButeMgr->GetButeMgr()->Exist(szTag))
 		{
 			sprintf(szValue, "Skin%d", cSkins);
@@ -747,6 +782,10 @@ void CFolderPlayer::BuildModelList()
 		ptr = ptr->m_pNext;
 
 	}
+#ifdef NOLF_NATIVE
+	if (plat_FigureRead(LTNULL, 0, 0) > 0)
+		stringList.Add(CString(FIGURE_NAME));				// M-P6-20
+#endif
 
 	num = 0;
 	while (stringList.GetSize())

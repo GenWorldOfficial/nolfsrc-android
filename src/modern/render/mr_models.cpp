@@ -661,6 +661,7 @@ static LTMatrix* g_pNodeXforms;
 static uint32_t g_nNodeAlloc;
 
 #include "mr_gibs.h"
+#include "mr_figure.h"
 
 #ifdef NOLF_NATIVE
 // M-P8-02: the arms of a weapon in the player's hand. The left one, with all
@@ -1020,13 +1021,18 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     uint32_t nNodes = model.nNodes();
     if (!nNodes)
         return;
-    if (nNodes > g_nNodeAlloc)
+#ifdef NOLF_NATIVE
+    const uint32_t nRoom = nNodes + FIG_SOFT;       // M-P6-20
+#else
+    const uint32_t nRoom = nNodes;
+#endif
+    if (nRoom > g_nNodeAlloc)
     {
-        LTMatrix* p = (LTMatrix*)realloc(g_pNodeXforms, nNodes * sizeof(LTMatrix));
+        LTMatrix* p = (LTMatrix*)realloc(g_pNodeXforms, nRoom * sizeof(LTMatrix));
         if (!p)
             return;
         g_pNodeXforms = p;
-        g_nNodeAlloc = nNodes;
+        g_nNodeAlloc = nRoom;
     }
     TMHeader tm;
     memset(&tm, 0, sizeof(tm));
@@ -1164,12 +1170,32 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     if (bGibs)
         gib_Begin(model, g_pNodeXforms, s_aPre, nNodes, nAlpha, sqrtf(dx * dx + dy * dy + dz * dz));
 #endif
-    for (uint32_t i = 0; i < model.nPieces(); i++)
+#ifdef NOLF_NATIVE
+    // M-P6-20: a figure of ours: one piece in the place of all of the model's
+    const bool bFigure = !bReallyClose && fig_Is(pInst, nNodes);
+    if (bFigure)
     {
-        if (i < 32 && (nHidden & (1u << i)))
+        fig_Swing(pInst, g_pNodeXforms);
+        for (int i = 0; bGibs && i < g_Fig.nSoft; i++)
+        {
+            g_Gib.m_Part[nNodes + i] = g_Gib.m_Part[g_Fig.aRoot[i]];
+            g_Gib.m_Region[nNodes + i] = g_Gib.m_Region[g_Fig.aRoot[i]];
+        }
+        nNodes += g_Fig.nSoft;
+    }
+#else
+    const bool bFigure = false;
+#endif
+    for (uint32_t i = 0; i < (bFigure ? 1 : model.nPieces()); i++)
+    {
+        if (!bFigure && i < 32 && (nHidden & (1u << i)))
             continue;
         ModelPiece* pPiece = model.Pieces()[i];
-        PieceLOD* pLOD = pPiece ? mr_GetLOD(pPiece, lod) : NULL;
+        const PieceLOD* pLOD = pPiece ? mr_GetLOD(pPiece, lod) : NULL;
+#ifdef NOLF_NATIVE
+        if (bFigure)
+            pLOD = fig_LOD(fFar);
+#endif
         if (!pLOD || !pLOD->m_nTris || !mr_ReserveVerts(pLOD->m_nVerts))
             continue;
 
@@ -1221,6 +1247,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
                 pTex = (MRTexture*)pSkin->m_pRenderData;
             }
         }
+#ifdef NOLF_NATIVE
+        if (bFigure)
+            pTex = &g_Fig.Skin;
+#endif
 #ifdef NOLF_SDL
         if (bGibs)
         {
@@ -1267,6 +1297,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
             rd_Enable(RD_BLEND);
         }
         mr_SetBaseTexture(pTex);
+#ifdef NOLF_NATIVE
+        if (bFigure && nAlpha < 255)
+            fig_Depth(pLOD, g_pSkinned);
+#endif
         rd_Begin(RD_TRIANGLES);
         for (uint32_t t = 0; t < pLOD->m_nTris; t++)
         {
@@ -1287,6 +1321,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
             }
         }
         rd_End();
+#ifdef NOLF_NATIVE
+        if (bFigure)
+            fig_Glow(pLOD, g_pSkinned, nAlpha);
+#endif
     }
 #ifdef NOLF_SDL
     if (bGibs)

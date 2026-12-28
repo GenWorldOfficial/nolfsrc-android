@@ -131,6 +131,11 @@ void mr_BindTexture(SharedTexture* pTexture, LTBOOL bChanged);
 void mr_UnbindTexture(SharedTexture* pTexture);
 // The device texture of a SharedTexture, binding it on first use; 0 if it has none.
 uint32_t mr_TextureId(SharedTexture* pTexture);
+#ifdef NOLF_NATIVE
+// M-P6-20: a square DXT1 picture with its smaller sizes, that is not the engine's.
+void mr_TextureFromDXT1(MRTexture* pTex, uint32_t nWidth, int nLevels, const uint8_t* pData);
+void mr_ForgetFigure(void);             // mr_figure.h
+#endif
 
 // ---- the scene (mr_scene.cpp) ---------------------------------------------------
 

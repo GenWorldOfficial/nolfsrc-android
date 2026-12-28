@@ -422,6 +422,11 @@ if(EXISTS ${NATIVE}/media/intro.webm)
     target_compile_definitions(nolfplat PRIVATE NOLF_INTRO="${NATIVE}/media/intro.webm")
     set_property(SOURCE ${NATIVE}/plat/nolfplat_bink.cpp APPEND PROPERTY OBJECT_DEPENDS ${NATIVE}/media/intro.webm)
 endif()
+# and its own figure for players (nolfplat_system.cpp)
+if(EXISTS ${NATIVE}/media/runner.fig)
+    set_property(SOURCE ${NATIVE}/plat/nolfplat_system.cpp APPEND PROPERTY COMPILE_DEFINITIONS NOLF_FIGURE="${NATIVE}/media/runner.fig")
+    set_property(SOURCE ${NATIVE}/plat/nolfplat_system.cpp APPEND PROPERTY OBJECT_DEPENDS ${NATIVE}/media/runner.fig)
+endif()
 endif()
 
 # ---- 5. the renderer (src/modern/render) ----------------------------------------------------

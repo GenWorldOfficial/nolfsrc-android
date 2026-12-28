@@ -330,3 +330,34 @@ uint32_t mr_TextureId(SharedTexture* pTexture)
     MRTexture* pTex = (MRTexture*)pTexture->m_pRenderData;
     return pTex ? pTex->m_Id : 0;
 }
+
+#ifdef NOLF_NATIVE
+void mr_TextureFromDXT1(MRTexture* pTex, uint32_t nWidth, int nLevels, const uint8_t* pData)
+{
+    memset(pTex, 0, sizeof(*pTex));
+    pTex->m_Id = rd_GenTexture();
+    rd_BindTexture(pTex->m_Id);
+    rd_TexWrap(true, true);
+    uint8_t* pDecode = g_RDCaps.bS3TC ? NULL : (uint8_t*)malloc(nWidth * nWidth * 4);
+    uint32_t w = nWidth;
+    int n = 0;
+    for (; n < nLevels && w >= 4 && (pDecode || g_RDCaps.bS3TC); n++, w /= 2)
+    {
+        const uint32_t nBytes = mr_S3TCSize(w, w, BPP_S3TC_DXT1);
+        if (pDecode)
+        {
+            mr_DecodeS3TC(pData, w, w, BPP_S3TC_DXT1, pDecode);
+            rd_TexImage(n, RD_FMT_RGB8, w, w, RD_PIX_BGRA, pDecode);
+        }
+        else
+            rd_CompressedTexImage(n, RD_FMT_DXT1, w, w, nBytes, pData);
+        pData += nBytes;
+    }
+    free(pDecode);
+    rd_TexMaxLevel(n > 0 ? n - 1 : 0);
+    mr_ApplyTextureFilter(n);
+    pTex->m_nWidth = pTex->m_nHeight = pTex->m_nBaseWidth = pTex->m_nBaseHeight = nWidth;
+    pTex->m_fUMul = pTex->m_fVMul = 1.0f / nWidth;
+    pTex->m_fDetailScale = pTex->m_fDetailCos = 1.0f;
+}
+#endif

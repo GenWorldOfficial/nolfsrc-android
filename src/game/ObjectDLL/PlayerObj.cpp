@@ -43,6 +43,9 @@
 #include "object/p5_lean.h"
 #include "object/p6_tactical.h"
 #include "object/p6_botstance.h"
+#ifdef NOLF_NATIVE
+#include "figure.h"
+#endif
 #include "object/p6_bots.h"
 #include "object/p5_kick.h"
 #include "object/p8_hold.h"
@@ -3530,6 +3533,9 @@ LTBOOL CPlayerObj::P6BotInit(const char* pName, const char* pFigure)
 	SetNetName(pName);
 
 	char szModel[64], szTag[64];
+	const bool bFigure = Figure_Is(pFigure);		// M-P6-20
+	if (bFigure)
+		pFigure = FIGURE_BASE;
 	SAFE_STRCPY(szModel, pFigure);
 	SAFE_STRCPY(szTag, pFigure);
 	char* pStyle = strchr(szModel, ',');
@@ -3554,6 +3560,11 @@ LTBOOL CPlayerObj::P6BotInit(const char* pName, const char* pFigure)
 		if (strchr(szSkin, ',')) SAFE_STRCPY(m_szMultiplayerSkin, strchr(szSkin, ',') + 1);
 		SAFE_STRCPY(szSkin, (const char*)g_pModelButeMgr->GetButeMgr()->GetString(szTag, "Head0"));
 		if (strchr(szSkin, ',')) SAFE_STRCPY(m_szMultiplayerHead, strchr(szSkin, ',') + 1);
+	}
+	if (bFigure)
+	{
+		SAFE_STRCPY(m_szMultiplayerSkin, FIGURE_SKIN);
+		SAFE_STRCPY(m_szMultiplayerHead, FIGURE_HEAD);
 	}
 
 	ResetModel();

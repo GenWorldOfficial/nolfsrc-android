@@ -64,12 +64,15 @@ rule link
 EOF
 # this project's own logo, where there is one (nolfplat_bink.cpp)
 [ -f "$N/media/intro.webm" ] && FLAGS+=("-DNOLF_INTRO=\"$N/media/intro.webm\"")
+# and its own figure for players (nolfplat_system.cpp)
+[ -f "$N/media/runner.fig" ] && FLAGS+=("-DNOLF_FIGURE=\"$N/media/runner.fig\"")
 OBJS=()
 for f in "$N/main.cpp" "$N"/host/*.cpp "$N"/plat/*.cpp "$N/plat/nolfplat_wchar16.c" "$MR/gles/gles_device.cpp" "$MR/gles/sdl_platform.cpp"; do
     o=$O/obj/$(basename "$f").o; OBJS+=("$o")
     x=-std=gnu++17; [[ $f == *.c ]] && x="-x c"
     # (the compiler does not say that it read the logo)
     dep=; [[ $f == */nolfplat_bink.cpp && -f $N/media/intro.webm ]] && dep=" | $N/media/intro.webm"
+    [[ $f == */nolfplat_system.cpp && -f $N/media/runner.fig ]] && dep=" | $N/media/runner.fig"
     [[ $f == */main.cpp ]] && x+=" -DNOLF_VERSION='\"$V\"'"
     printf 'build %s: cc %s%s\n  flags = %s %s\n' "$o" "$f" "$dep" "$x" "$(printf '%q ' "${FLAGS[@]}")" >> "$O/build.ninja"
 done

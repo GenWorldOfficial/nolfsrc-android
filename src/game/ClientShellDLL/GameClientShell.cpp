@@ -70,6 +70,9 @@
 #include "cshell/p5_stance.h"
 #include "cshell/p6_tactical.h"
 #include "cshell/p6_bots.h"
+#ifdef NOLF_NATIVE
+#include "figure.h"
+#endif
 #include "cres/p6.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p8_take.h"
@@ -7718,6 +7721,16 @@ void CGameClientShell::InitMultiPlayer()
 	GetConsoleString("NetPlayerSkin",sSkin,"");
 	GetConsoleString("NetPlayerHead",sHead,"");
 	nTeam = GetConsoleInt("NetPlayerTeam",0);
+#ifdef NOLF_NATIVE
+	if (Figure_Is(sMod))		// M-P6-20: to the server he is the agent
+	{
+		SAFE_STRCPY(sMod, FIGURE_BASE);
+		SAFE_STRCPY(sSkin, "Default," FIGURE_SKIN);
+		SAFE_STRCPY(sHead, "Default," FIGURE_HEAD);
+	}
+	else if (strstr(sSkin, FIGURE_SKIN))	// (somebody else since, and his skin was kept)
+		sSkin[0] = '\0';
+#endif
 
 	if ( !sSkin[0] || !sHead[0] )
 	{

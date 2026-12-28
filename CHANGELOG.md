@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The Cassette Runner**, a figure of this project's own, for multiplayer: choose
+  `CASSETTE,RUNNER` as the player model in Player setup, or as the figure of a bot. Players
+  whose version does not know him see a UNITY agent (M-P6-20).
 - In VR, cut-scenes, motorcycles, snowmobiles, death and zoomed glasses are in full
   3D around you, and menus and loading screens stand in the world or in a room. Only the
   opening films are a screen. On a vehicle the triggers are throttle and brake (M-P8-17).
