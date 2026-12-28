@@ -33,6 +33,17 @@ char	CBaseSelectionFolder::m_sEmptyStr[32] = "";
 
 const int CBaseSelectionFolder::kEmptySlot = 9999;
 
+// M-P3-27: a control is as high as its text is on the screen, and the page is
+// laid out in units: a slot pushed the list down by so many pixels, taken for
+// units, and at a high resolution the slots alone filled the page
+#ifdef NOLFSRC_MODERN
+static int SlotStep(int nHeight)	{ return P3_TextLayout(nHeight) + 2; }
+static int SlotWidth(int nWidth)	{ return P3_TextLen(nWidth); }
+#else
+static int SlotStep(int nHeight)	{ return nHeight + 2; }
+static int SlotWidth(int nWidth)	{ return nWidth; }
+#endif
+
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
 //////////////////////////////////////////////////////////////////////
@@ -630,7 +641,7 @@ int CBaseSelectionFolder::AddToSlot(int nItemId, int nNameId, LTBOOL bRequired)
 		
 
 	LTIntPt offset(0,0);
-	int nWidth = (m_ListRect.right - m_ListRect.left) + (2*m_SlotOffset.x);
+	int nWidth = SlotWidth((m_ListRect.right - m_ListRect.left) + (2*m_SlotOffset.x));
 	int nHeight = Max(pBmp->GetHeight(),pCtrl->GetHeight()) + 2;
 	CGroupCtrl*	pGroup = CreateGroup(nWidth,nHeight,nNameId);
 
@@ -678,7 +689,7 @@ int CBaseSelectionFolder::AddToSlot(int nItemId, int nNameId, LTBOOL bRequired)
 		slotPos.x -= m_SlotOffset.x;
 		slotPos.y -= m_SlotOffset.y;
 
-		m_PageRect.top += (nHeight + 2);
+		m_PageRect.top += SlotStep(nHeight);
 		m_UpArrowPos.y = m_PageRect.top + g_UpArrowOffset.y;
 
 		if (m_pUpArrow)
@@ -728,7 +739,7 @@ int CBaseSelectionFolder::AddToSlot(int nItemId, int nNameId, LTBOOL bRequired)
 			slotPos.x -= m_SlotOffset.x;
 			slotPos.y -= m_SlotOffset.y;
 
-			m_PageRect.top += (nHeight + 2);
+			m_PageRect.top += SlotStep(nHeight);
 			m_UpArrowPos.y = m_PageRect.top + g_UpArrowOffset.y;
 
 			if (m_pUpArrow)
@@ -762,7 +773,7 @@ int CBaseSelectionFolder::AddEmptySlot()
 		
 
 	LTIntPt offset(0,0);
-	int nWidth = (m_ListRect.right - m_ListRect.left) + (2*m_SlotOffset.x);
+	int nWidth = SlotWidth((m_ListRect.right - m_ListRect.left) + (2*m_SlotOffset.x));
 	int nHeight = Max(pBmp->GetHeight(),pCtrl->GetHeight()) + 2;
 	CGroupCtrl*	pGroup = CreateGroup(nWidth,nHeight,LTNULL);
 
@@ -780,7 +791,7 @@ int CBaseSelectionFolder::AddEmptySlot()
 	slotPos.x -= m_SlotOffset.x;
 	slotPos.y -= m_SlotOffset.y;
 
-	m_PageRect.top += (nHeight + 2);
+	m_PageRect.top += SlotStep(nHeight);
 	m_UpArrowPos.y = m_PageRect.top + g_UpArrowOffset.y;;
 	if (m_pUpArrow)
 	{
@@ -816,7 +827,7 @@ void CBaseSelectionFolder::RemoveFromSlot(int nItemId)
 		
 
 	LTIntPt offset(0,0);
-	int nWidth = (m_ListRect.right - m_ListRect.left) + (2*m_SlotOffset.x);
+	int nWidth = SlotWidth((m_ListRect.right - m_ListRect.left) + (2*m_SlotOffset.x));
 	int nHeight = Max(pBmp->GetHeight(),pCtrl->GetHeight()) + 2;
 	CGroupCtrl*	pGroup = CreateGroup(nWidth,nHeight,LTNULL);
 
