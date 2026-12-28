@@ -1705,7 +1705,8 @@ static void gu_DrawRoom(void)
     float m[3] = { Screen[0] - sy * Screen[4], Screen[1], Screen[2] - cy * Screen[4] };
     auto  In = [&](const float* v, bool bPlace, GLint n) {
         float a = v[0] - (bPlace ? m[0] : 0), b = v[1] - (bPlace ? m[1] : 0), e = v[2] - (bPlace ? m[2] : 0);
-        glUniform3f(n, a * cy - e * sy, b, a * sy + e * cy);
+        const float w[3] = { a * cy - e * sy, b, a * sy + e * cy };
+        glUniform3fv(n, 1, w);
     };
     for (int i = 0; i < 2; i++)
     {
