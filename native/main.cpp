@@ -442,5 +442,13 @@ int main(int argc, char** argv)
     fflush(NULL);
     _exit(0);                           // the next start is to be a new one
 #endif
+    if (bVR)
+        vr_Leave();
+#ifdef _WIN32
+    // (Windows would ask each library first, and the headset's may not answer)
+    plat_Log("nolf: the end");
+    fflush(NULL);
+    win_End(r);
+#endif
     return r;
 }

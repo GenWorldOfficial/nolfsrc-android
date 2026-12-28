@@ -16,6 +16,9 @@
 #include "nolfplat_watch.h"
 
 #include <SDL.h>
+#if defined(__LP64__) || defined(_WIN64)
+#include "../host/image.h"
+#endif
 #include <deque>
 #include <map>
 #include <mutex>
@@ -39,6 +42,7 @@ static std::vector<PlatEventHook> s_Hooks;
 static int            s_nDrawW = 640, s_nDrawH = 480;   // what the game draws at
 static int            s_nShowCursor;                    // ShowCursor's count
 static bool           s_bQuitPosted;
+bool                  plat_bEnding;       // the game was told to end
 static int            s_nQuitCode;
 static POINT          s_LastMouse;                      // in draw coordinates
 static Uint32         s_nButtons;
@@ -435,9 +439,12 @@ BOOL PostMessage(HWND hWnd, UINT nMsg, WPARAM wParam, LPARAM lParam)
 
 void PostQuitMessage(int nExitCode)
 {
-    if (!s_bQuitPosted)
+    if (!s_bQuitPosted && !plat_bEnding)
         plat_Log("nolf: the game was told to end (Quit in its menu, or its window closed)");
-    s_bQuitPosted = true;
+    s_bQuitPosted = plat_bEnding = true;
+#if defined(__LP64__) || defined(_WIN64)
+    image_Ending();
+#endif
     s_nQuitCode = nExitCode;
 }
 

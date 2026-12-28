@@ -92,7 +92,7 @@ static XrTime      s_nTime;
 static PFN_xrGetInstanceProcAddr s_pGet;
 
 enum { CHAINS = 4 };                    // the eyes, the flat picture, the panel
-static struct { XrSwapchain h; int w, h_; std::vector<uint32_t> Images; bool bDrawn; int nMips; } s_Chain[CHAINS];
+static struct { XrSwapchain h; int w, h_; std::vector<uint32_t> Images; bool bDrawn; int nMips; bool bHeld; uint32_t nHeld; } s_Chain[CHAINS];
 static int64_t     s_nFormat;
 
 static XrView      s_Eyes[2];           // what the eyes were drawn from
@@ -792,6 +792,7 @@ void vr_Stop()
         if (c.h)
             DestroySwapchain_(c.h);
         c.h = XR_NULL_HANDLE;
+        c.bHeld = false;
         c.Images.clear();
     }
     for (Hand& h : s_Hands)
@@ -811,6 +812,14 @@ void vr_Stop()
     s_Session = XR_NULL_HANDLE;
     s_bRunning = s_bFrame = s_bScene = s_bHead = false;
     memset(&s_In, 0, sizeof(s_In));
+}
+
+void vr_Leave()
+{
+    vr_Stop();
+    if (s_Instance && DestroyInstance_)
+        DestroyInstance_(s_Instance);
+    s_Instance = XR_NULL_HANDLE;
 }
 
 static int s_nRecentred;                    // how often the player had it put before him anew
@@ -1140,7 +1149,7 @@ void vr_BeginFrame()
     s_bScene = false;
     s_Ask.bAsked = false;
     s_Gun.bOn = 0;
-    if (!s_bRunning)
+    if (!s_bRunning || plat_bEnding)       // (at the end nothing waits for the headset's software)
     {
         memset(&s_In, 0, sizeof(s_In));
 #ifdef NOLF_QUEST
@@ -1181,9 +1190,15 @@ unsigned vr_Acquire(int i)
     if (!s_bFrame || !c.h)
         return 0;
     uint32_t n = 0;
-    XrSwapchainImageWaitInfo wi = { XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO, NULL, XR_INFINITE_DURATION };
-    if (!Ok(AcquireSwapchainImage_(c.h, NULL, &n), "xrAcquireSwapchainImage") ||
-        !Ok(WaitSwapchainImage_(c.h, &wi), "xrWaitSwapchainImage") || n >= c.Images.size())
+    XrSwapchainImageWaitInfo wi = { XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO, NULL, 1000000000 };     // (a second)
+    if (c.bHeld)
+        n = c.nHeld;                    // (one that was not ready in time)
+    else if (!Ok(AcquireSwapchainImage_(c.h, NULL, &n), "xrAcquireSwapchainImage"))
+        return 0;
+    XrResult r = WaitSwapchainImage_(c.h, &wi);
+    c.bHeld = r == XR_TIMEOUT_EXPIRED;
+    c.nHeld = n;
+    if (c.bHeld || !Ok(r, "xrWaitSwapchainImage") || n >= c.Images.size())
         return 0;
     c.bDrawn = true;
     return c.Images[n];
@@ -1460,6 +1475,7 @@ const char* vr_Probe() { return NULL; }
 bool vr_Start(int, int) { return false; }
 int vr_Mips(int) { return 1; }
 void vr_Stop() {}
+void vr_Leave() {}
 void vr_EyeSize(int*, int*) {}
 void vr_BeginFrame() {}
 void vr_EndFrame() {}

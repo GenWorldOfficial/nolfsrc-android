@@ -29,6 +29,7 @@ void plat_Log(const char* pFormat, ...) __attribute__((format(printf, 1, 2)));
 // which it is; and there is nothing to watch while the app is away or a
 // message box waits.
 extern volatile unsigned plat_nMoves;
+extern bool plat_bEnding;                  // the game was told to end
 extern volatile int      plat_nSoundThread;     // gettid's, or 0
 extern volatile bool     plat_bWaiting;
 // For the log of what frames take: milliseconds the game has slept (the limit

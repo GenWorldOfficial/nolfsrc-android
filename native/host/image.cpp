@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <thread>
 #ifndef _WIN32
 #include <dlfcn.h>
 #include <elf.h>
@@ -445,6 +447,22 @@ static bool IsGame(uintptr_t n)
 }
 void image_CatchCrashes() { win_CatchCrashes(OnCrash, IsGame); }
 
+static void LogThread(const char* pWhose, int nThread)
+{
+    static uintptr_t at[48];
+    char buf[512];
+    int n = nThread ? win_Where(nThread, at, 48) : 0;
+    plat_Log("nolf: %s is at%s", pWhose, n ? "" : " a place it does not say");
+    for (int i = 0; i < n; i++)
+    {
+        if (!at[i])
+            continue;
+        if (!image_Describe(at[i], buf, sizeof(buf)) && !win_Module(at[i], buf, sizeof(buf)))
+            snprintf(buf, sizeof(buf), "%p", (void*)at[i]);
+        plat_Log(i ? "  perhaps %s" : "  %s", buf);
+    }
+}
+
 #else
 // Two words of memory that may not be there: a stack that is broken.
 static bool Peek(uintptr_t n, uintptr_t* p)
@@ -636,3 +654,23 @@ void image_CatchCrashes()
         pthread_detach(t);
 }
 #endif
+
+// ---- the end: a game that was told to end does.  Whatever holds it up -- the
+// headset's software, a driver -- is told of in nolf.log, once
+void image_Ending()
+{
+    static std::atomic<bool> s_bOnce;
+    if (s_bOnce.exchange(true))
+        return;
+    std::thread([] {
+        const int MOST = 7;                 // seconds; a good one is through in one or two
+        std::this_thread::sleep_for(std::chrono::seconds(MOST));
+        plat_Log("nolf: the game was told to end %d s ago and is still here: ended now", MOST);
+        LogThread("the game", s_nGameThread);
+#ifdef _WIN32
+        win_End(0);
+#else
+        _exit(0);
+#endif
+    }).detach();
+}

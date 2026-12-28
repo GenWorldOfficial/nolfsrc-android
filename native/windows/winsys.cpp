@@ -286,6 +286,53 @@ static LONG WINAPI OnUnhandled(EXCEPTION_POINTERS* e)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+int win_Where(int nThread, uintptr_t* pAt, int nMost)
+{
+    HANDLE h = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, nThread);
+    if (!h || nMost < 2)
+        return 0;
+    static CONTEXT c;
+    static uintptr_t s[2048];
+    SIZE_T nStack = 0;
+    int n = 0;
+    // (nothing that takes a lock while it is held still: it may have that lock)
+    if (SuspendThread(h) == (DWORD)-1)
+    {
+        CloseHandle(h);
+        return 0;
+    }
+    memset(&c, 0, sizeof(c));
+    c.ContextFlags = CONTEXT_FULL;
+    BOOL ok = GetThreadContext(h, &c);
+    for (SIZE_T k = sizeof(s); ok && k >= 64 && !nStack; k /= 2)
+        if (!ReadProcessMemory(GetCurrentProcess(), (void*)(c.Rsp & ~7ull), s, k, &nStack))
+            nStack = 0;
+    ResumeThread(h);
+    CloseHandle(h);
+    if (!ok)
+        return 0;
+    pAt[n++] = c.Rip;
+    pAt[n++] = 0;
+    for (SIZE_T i = 0; i < nStack / 8 && n < nMost; i++)
+    {
+        HMODULE m = NULL;
+        MEMORY_BASIC_INFORMATION mi;
+        bool bCode = s_pOurs && s_pOurs(s[i]);
+        if (!bCode && s[i] > 0x10000 && VirtualQuery((void*)s[i], &mi, sizeof(mi)) && mi.State == MEM_COMMIT &&
+            (mi.Protect & (PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY)))
+            bCode = GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                       (LPCSTR)s[i], &m);
+        if (bCode)
+            pAt[n++] = s[i];
+    }
+    return n;
+}
+void win_End(int nCode)
+{
+    TerminateProcess(GetCurrentProcess(), nCode);
+    for (;;)
+        Sleep(1000);
+}
 void win_CatchCrashes(void (*fn)(unsigned, uintptr_t, const uintptr_t*, int, bool), bool (*pOurs)(uintptr_t))
 {
     s_pOurs = pOurs;

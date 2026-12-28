@@ -14,6 +14,7 @@ const char* vr_Probe();
 // With the device: the session. nWidth x nHeight: the flat picture's size
 bool vr_Start(int nWidth, int nHeight);
 void vr_Stop();
+void vr_Leave();                        // the program ends
 bool vr_Running();                      // frames go to the headset
 void vr_EyeSize(int* w, int* h);
 

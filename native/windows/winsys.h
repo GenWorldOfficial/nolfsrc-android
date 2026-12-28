@@ -35,6 +35,9 @@ void win_MessageBox(const char* pText);
 void win_CatchCrashes(void (*fn)(unsigned nCode, uintptr_t nAddress, const uintptr_t* pPC, int nPC, bool bOurs),
                       bool (*pOurs)(uintptr_t n));
 bool win_Module(uintptr_t n, char* pBuf, size_t nBuf);      // "name.dll+0x12"
+// Where another thread is, and after a 0 what in its stack looks like code; how many
+int  win_Where(int nThread, uintptr_t* pAt, int nMost);
+void win_End(int nCode) __attribute__((noreturn));          // at once: no library is asked
 
 // ---- sockets, with Linux's numbers, which the game's code was built with
 extern "C" {

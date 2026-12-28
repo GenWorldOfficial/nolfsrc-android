@@ -39,6 +39,8 @@ Since the first public release:
   version of mission 7's third scene are part of the missions, on every version. Single player >
   Custom level starts the flashbacks by themselves. Saved games go on working with and without the
   mod. (M-P9-01)
+- **Quit ends the game**, in a headset too: it asks nothing more of the headset's software from then on, and if
+  something holds it up all the same, it is ended after seven seconds and `nolf.log` says where it was.
 - **A gun in each hand** in a headset, in single player: the left hand keeps the rifle while the right one draws a
   pistol; another pistol hangs at the left hip and has its own trigger, magazine and aim; pistols go from hand to
   hand. With both hands full a gun that touches the belt is loaded. `VRSecondGun 0` turns this off.

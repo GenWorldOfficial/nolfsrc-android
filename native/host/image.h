@@ -30,5 +30,6 @@ void image_AddImports(const Import* p);
 int  image_RunLow(int (*pFn)(void*), void* pArg);
 
 void image_CatchCrashes();
+void image_Ending();                    // the game was told to end: it will, whatever holds it up
 
 #endif
