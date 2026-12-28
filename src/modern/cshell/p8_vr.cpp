@@ -63,7 +63,7 @@ extern "C" int  plat_VRHead(float* p, int* pRecentred);
 extern "C" int  plat_VRKick();
 extern "C" void plat_VRScene(const float* p);
 extern "C" void plat_VRFade(float f);
-extern "C" void plat_VRLock(int b);
+extern "C" void plat_VRRoom(int b);
 extern "C" int  plat_VRHands(void* p);
 extern "C" void plat_VRWatch(int bOn, float fSize);
 extern "C" void plat_VRGun(const void* p, int bLeftGrip);
@@ -92,15 +92,25 @@ namespace
 	float Var(VarTrack& vt, float fDefault) { return vt.IsInitted() ? vt.GetFloat() : fDefault; }
 
 	// Whether she sees with her own eyes
-	bool OwnEyes()
+	// (a text to read or an answer to give, while she stands there, too)
+	bool FirstPerson()
 	{
 		if (!g_pGameClientShell || !g_pInterfaceMgr || !g_pGameClientShell->IsPlayerInWorld() ||
-			g_pInterfaceMgr->GetGameState() != GS_PLAYING || g_pGameClientShell->IsUsingExternalCamera() ||
+			g_pGameClientShell->IsUsingExternalCamera() ||
 			g_pGameClientShell->IsPlayerDead() || !g_pGameClientShell->IsFirstPerson())
 			return false;
-
-		CMoveMgr* pMove = g_pGameClientShell->GetMoveMgr();
-		return pMove && pMove->GetObject() && !(pMove->GetVehicleMgr() && pMove->GetVehicleMgr()->IsVehiclePhysics());
+		GameState e = g_pInterfaceMgr->GetGameState();
+		return e == GS_PLAYING || e == GS_POPUP || e == GS_DIALOGUE || e == GS_MENU;
+	}
+	bool Rides()
+	{
+		CMoveMgr* pMove = g_pGameClientShell ? g_pGameClientShell->GetMoveMgr() : LTNULL;
+		return pMove && pMove->GetVehicleMgr() && pMove->GetVehicleMgr()->IsVehiclePhysics();
+	}
+	bool OwnEyes()
+	{
+		CMoveMgr* pMove = FirstPerson() ? g_pGameClientShell->GetMoveMgr() : LTNULL;
+		return pMove && pMove->GetObject() && !Rides();
 	}
 }
 
@@ -1325,8 +1335,17 @@ void P8VR_Fired()
 		s_fKick = s_fKick * 0.6f + Var(s_vtRecoil, 1.0f);
 }
 
+// (M-P8-17, below)
+static bool s_bAsked, s_bShot;
+static int  s_nShot;
+static VRGun s_LastGun;
+static HOBJECT s_hRide;
+
 void P8VR_Reset()
 {
+	s_bAsked = s_bShot = false;
+	s_nShot = 0;
+	s_LastGun.bOn = 0;
 	P8Drop_End(true);
 	P8Litter_End();
 	P8Second_End();
@@ -1781,6 +1800,221 @@ void P8VR_Init()
 bool P8VR_On()		{ return plat_VROn() != 0; }
 bool P8VR_View()	{ return s_bView; }
 
+// ----------------------------------------------------------------------- //
+//
+//	M-P8-17: what she does not see with her own eyes
+//
+//	Cut-scenes, vehicles, her death, the view from behind: the game has a
+//	camera for each, and the player's head is where that is.  It is carried
+//	and turned as the camera is, but never tilted: the horizon stays level.
+//	At a cut what the new shot looks at is before the player, wherever he
+//	happens to look then.  Behind menus the world stands as it was last.
+//
+// ----------------------------------------------------------------------- //
+
+namespace
+{
+	enum { SHOT_NONE, SHOT_OWN, SHOT_RIDE, SHOT_FILM, SHOT_DEAD };
+	int			s_nShotCentred;
+	// s_bShot: this scene is one; s_bAsked: the world was seen at all
+	bool		s_bBehind;				// the scene is behind a menu
+	LTVector	s_vShot;
+	float		s_fShot;				// the camera's turn
+	float		s_fShotHead;			// the head's at the cut, and its place
+	float		s_aShotHead[3];
+	float		s_fShotRoom;			// how the room is turned in the world
+	float		s_aAsk[9];
+	VRGun		s_Other;
+
+	float Turn(float f)
+	{
+		while (f > MATH_PI)
+			f -= MATH_CIRCLE;
+		while (f < -MATH_PI)
+			f += MATH_CIRCLE;
+		return f;
+	}
+
+	void Ask(const LTVector& vAt, const float* pHead, float fRoom)
+	{
+		GameState e = g_pInterfaceMgr->GetGameState();
+		float a[9] = { vAt.x, vAt.y, vAt.z, pHead[0], pHead[1], pHead[2], fRoom, Var(s_vtScale, 59.0f), e == GS_PLAYING ? 0.0f : 1.0f };
+		memcpy(s_aAsk, a, sizeof(a));
+		s_bAsked = true;
+		plat_VRScene(s_aAsk);
+	}
+
+	// The space before the camera where it is in the world, as large as life
+	void Before(VRGun& g, const LTVector& vAt, LTRotation& rRot, float fScale)
+	{
+		LTVector vU, vR, vF;
+		g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
+		memset(&g, 0, sizeof(g));
+		const LTVector* aAxes[3] = { &vR, &vU, &vF };
+		for (int i = 0; i < 3; i++)
+		{
+			g.Hand[i] = aAxes[i]->x * fScale;
+			g.Hand[4 + i] = aAxes[i]->y * fScale;
+			g.Hand[8 + i] = aAxes[i]->z * fScale;
+		}
+		g.Hand[3] = vAt.x;
+		g.Hand[7] = vAt.y;
+		g.Hand[11] = vAt.z;
+		g.bOn = 1;
+		g.fScale = fScale;
+		g.fFlash = 1.0f;
+		for (int j = 0; j < 5; j++)
+			g.nLeft[j] = g.nRight[j] = -1;
+		g.nSecond[0] = g.nSecond[1] = -1;
+		g.nTip = 2;
+	}
+
+	void Shot(HLOCALOBJ hCamera)
+	{
+		float    p[7];
+		int      nCentred;
+		LTVector vPos, vU, vR, vF;
+		LTRotation rRot;
+
+		plat_VRKick();					// (not afterwards)
+		if (!plat_VRHead(p, &nCentred))
+			return;
+		g_pLTClient->GetObjectPos(hCamera, &vPos);
+		g_pLTClient->GetObjectRotation(hCamera, &rRot);
+		g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
+		// (straight down or up, the way its upper edge is)
+		LTVector v = vF.y < -0.96f ? vU : vF.y > 0.96f ? vU * -1.0f : vF;
+		float fTurn = (float)atan2(v.x, v.z);
+
+		int nShot = OwnEyes() ? SHOT_OWN : FirstPerson() ? SHOT_RIDE :
+			g_pGameClientShell->IsPlayerDead() && !g_pGameClientShell->IsUsingExternalCamera() ? SHOT_DEAD : SHOT_FILM;
+		if (nShot == SHOT_RIDE)
+			fTurn = g_pGameClientShell->GetYaw();
+
+		float fFar = 100.0f + 4000.0f * g_pGameClientShell->GetFrameTime();
+		bool  bCut = nShot != s_nShot || nCentred != s_nShotCentred ||
+			(nShot == SHOT_FILM && ((vPos - s_vShot).Mag() > fFar || fabs(Turn(fTurn - s_fShot)) > 0.6f));
+		if (bCut)
+		{
+			memcpy(s_aShotHead, p, sizeof(s_aShotHead));
+			s_fShotHead = p[3];
+			// (she falls as she stood)
+			if (nShot == SHOT_DEAD)
+				s_fShotRoom = s_nShot == SHOT_NONE && s_bAsked ? s_aAsk[6] : fTurn - p[3];
+		}
+		s_nShot = nShot;
+		s_nShotCentred = nCentred;
+		s_vShot = vPos;
+		s_fShot = fTurn;
+		if (nShot != SHOT_DEAD)
+			s_fShotRoom = Turn(fTurn - s_fShotHead);
+		Ask(vPos, s_aShotHead, s_fShotRoom);
+		s_bShot = true;
+
+		if (nShot == SHOT_RIDE)
+		{
+			// the handlebars with her hands on them, and how it leans
+			LTRotation rRide;
+			g_pLTClient->SetupEuler(&rRide, 0.0f, fTurn, g_pGameClientShell->GetRoll());
+			Before(s_Other, vPos, rRide, c_fLife);
+			// (its own bars, and what holds them; the windshield)
+			static const char* const s_aBars[3][3] = { { "Handle", "cyl8", 0 }, { "cyl97", "cube23", 0 }, { "cyl104", 0, 0 } };
+			s_Other.hRide = (unsigned int)(size_t)s_hRide;
+			for (int i = 0; i < 3; i++)
+				s_Other.nRide[i] = s_hRide ? Node(s_hRide, s_aBars[i]) : -1;
+			s_hRide = LTNULL;		// (told anew every frame)
+			plat_VRGun(&s_Other, 0);
+			s_LastGun = s_Other;
+		}
+	}
+
+	// What the glasses or a weapon without a scope of its own enlarge: a round
+	// glass before the eyes, with the world around it
+	void Glass(HLOCALOBJ hCamera, const LTVector& vPos)
+	{
+		LTVector   vU, vR, vF;
+		LTRotation rRot;
+		float      fX = 0.0f, fY = 0.0f;
+
+		g_pLTClient->GetObjectRotation(hCamera, &rRot);
+		g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
+		g_pLTClient->GetCameraFOV(hCamera, &fX, &fY);
+		if (s_Gun.bOn)
+			s_Other = s_Gun;
+		else
+			Before(s_Other, vPos, rRot, 1.0f);
+		VRGun& g = s_Other;
+		float  fScale = Var(s_vtScale, 59.0f);
+		LTVector vAt = vPos + vF * (0.36f * fScale);
+		const LTVector* aRows[4] = { &vAt, &vR, &vU, &vF };
+		for (int i = 0; i < 4; i++)
+		{
+			g.Lens[i * 3] = aRows[i]->x;
+			g.Lens[i * 3 + 1] = aRows[i]->y;
+			g.Lens[i * 3 + 2] = aRows[i]->z;
+		}
+		memcpy(g.From, g.Lens, sizeof(g.From));
+		g.From[0] = vPos.x;
+		g.From[1] = vPos.y;
+		g.From[2] = vPos.z;
+		g.bScope = 2;
+		g.bEmpty = 0;
+		g.fLens = 0.15f * fScale;
+		g.fTube = g.fLens * 1.04f;
+		g.fCup = 0.015f * fScale;
+		g.fParallax = 0.0f;
+		g.fField = 0.47f;
+		// (as much as the flat picture's: that is 90 degrees wide)
+		g.fZoom = fY > 0.02f ? 0.75f / (float)tan(fY * 0.5f) : 1.0f;
+		g.fZoom = g.fZoom < 1.0f ? 1.0f : g.fZoom > 20.0f ? 20.0f : g.fZoom;
+		plat_VRGun(&g, 0);
+	}
+}
+
+bool P8VR_Scene()	{ return s_bView || s_bShot; }
+bool P8VR_Rides()	{ return P8VR_On() && Rides(); }
+
+// The handlebars before her are all that the game has for her own eyes: below
+// them is the one that others see her on
+bool P8VR_Vehicle(HOBJECT hObj)
+{
+	// (what else hangs on her is hers: no larger than she is)
+	LTVector vDims(0.0f, 0.0f, 0.0f);
+	if (!P8VR_Rides() || !FirstPerson())
+		return false;
+	g_pLTClient->Physics()->GetObjectDims(hObj, &vDims);
+	if (vDims.Mag() < 25.0f)
+		return false;
+	s_hRide = hObj;
+	return true;
+}
+
+void P8VR_Room(int nState)
+{
+	if (P8VR_On())
+		plat_VRRoom(nState != GS_UNDEFINED && nState != GS_MOVIE && nState != GS_SPLASHSCREEN);
+}
+
+void P8VR_Behind(HLOCALOBJ hCamera, bool bFog)
+{
+	if (!P8VR_On() || !hCamera || !s_bAsked || !g_pGameClientShell->IsInWorld())
+		return;
+	// (menus have no fog)
+	if (bFog)
+		WriteConsoleInt("FogEnable", 1);
+	s_aAsk[8] = 2.0f;
+	plat_VRScene(s_aAsk);
+	if (s_LastGun.bOn)
+		plat_VRGun(&s_LastGun, 0);
+	g_pLTClient->Start3D();
+	g_pLTClient->RenderCamera(hCamera);
+	g_pLTClient->End3D();
+	if (bFog)
+		WriteConsoleInt("FogEnable", 0);
+	plat_VRFade(0.5f);					// (it is not what is looked at)
+	s_bBehind = true;
+}
+
 void P8VR_Camera(LTVector& vPos)
 {
 	float p[7], fScale = Var(s_vtScale, 59.0f);
@@ -1908,25 +2142,31 @@ void P8VR_BeginScene(HLOCALOBJ hCamera)
 {
 	bool bZoomed = g_pGameClientShell->IsZoomed() != 0;
 
-	// a scope's picture, which the head aims, goes with the head
-	plat_VRLock(bZoomed && OwnEyes());
-
 	plat_VRWatch(Var(s_vtWatch, 1.0f) != 0.0f, Var(s_vtWatchSize, 34.0f) * 0.01f);		// M-P8-10
-	s_bView = P8VR_On() && s_bHead && s_bBody && !bZoomed && OwnEyes();
+	s_bView = P8VR_On() && s_bHead && s_bBody && OwnEyes();
+	s_bShot = s_bBehind = false;
 	SendGun();			// M-P8-02
-	if (!s_bView)
+	s_LastGun = s_Gun;
+	if (!P8VR_On())
 		return;
+	if (!s_bView)
+	{
+		Shot(hCamera);	// M-P8-17
+		return;
+	}
+	s_nShot = SHOT_NONE;
 
 	LTVector vPos;
 	g_pLTClient->GetObjectPos(hCamera, &vPos);
 
-	float p[8] = { vPos.x, vPos.y, vPos.z, s_aHead[0], s_aHead[1], s_aHead[2], s_fBody, Var(s_vtScale, 59.0f) };
-	plat_VRScene(p);
+	if (bZoomed)
+		Glass(hCamera, vPos);
+	Ask(vPos, s_aHead, s_fBody);
 }
 
 bool P8VR_Fade(LTFLOAT fDark)
 {
-	if (!s_bView)
+	if (!P8VR_Scene() || s_bBehind)
 		return false;
 	plat_VRFade(fDark);
 	return true;

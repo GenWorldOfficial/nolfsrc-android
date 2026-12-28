@@ -1151,6 +1151,7 @@ static void gu_ForgetGL(void)           // someone else has used the context
         n = 0xffffffffu;
 }
 
+static GLuint s_nRoomProgram, s_nRoomVAO;               // M-P8-17
 static GLuint s_nPanelRaw, s_nPanelTex, s_nPanelFBO, s_nPanelGive, s_nPanelColor, s_nPanelProgram, s_nPanelVAO;
 static void gu_StopVR(void)
 {
@@ -1179,6 +1180,12 @@ static void gu_StopVR(void)
     glDeleteVertexArrays(1, &s_nPanelVAO);
     if (s_nPanelProgram)
         glDeleteProgram(s_nPanelProgram);
+    if (s_nRoomProgram)
+    {
+        glDeleteProgram(s_nRoomProgram);
+        glDeleteVertexArrays(1, &s_nRoomVAO);
+    }
+    s_nRoomProgram = s_nRoomVAO = 0;
     s_nPanelRaw = s_nPanelTex = s_nPanelFBO = s_nPanelGive = s_nPanelColor = s_nPanelProgram = s_nPanelVAO = 0;
     s_nScopeFBO = s_nScopeOut = s_nScopeRawFBO = s_nScopeColor = s_nScopeDepth = s_nScopeTex = s_nScopeRaw = 0;
     s_nScope = 0;
@@ -1654,6 +1661,82 @@ void rd_VRTarget(int nEye)
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     s_bNewFrame = false;
 }
+
+// M-P8-17: where there is no world: a round room with a floor, its walls full of
+// large circles as the menus are, around the picture that hangs in it.  Each
+// eye's rays are followed to what they meet, so that it is as deep as it looks.
+static void gu_DrawRoom(void)
+{
+    float Screen[5], p[12 + 2 * 16];
+    if (!s_nEyeFBO || !vr_Room(Screen) || !vr_TakeScene(p))
+        return;
+    if (!s_nRoomProgram)
+    {
+        GLuint vs = gu_Compile(GL_VERTEX_SHADER, "#version 300 es\nout vec2 t;\n"
+                               "void main() { t = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);\n"
+                               "gl_Position = vec4(t * 2.0 - 1.0, 0.0, 1.0); }\n");
+        GLuint fs = gu_Compile(GL_FRAGMENT_SHADER, "#version 300 es\nprecision highp float; in vec2 t; out vec4 c;\n"
+            "uniform vec3 o, r, u, f; uniform vec4 fov; const float R = 7.0, FLOOR = -1.45;\n"
+            "vec3 rings(vec2 p, vec2 m, float s, vec3 base, vec3 a, vec3 b) { float d = distance(p, m) / s, w = fwidth(d) + 0.004;\n"
+            " base = mix(base, a, 1.0 - smoothstep(1.0 - w, 1.0 + w, d)); base = mix(base, b, 1.0 - smoothstep(0.72 - w, 0.72 + w, d));\n"
+            " return mix(base, a * 0.8, 1.0 - smoothstep(0.40 - w, 0.40 + w, d)); }\n"
+            "vec3 wall(vec3 p) { float a = atan(p.x, p.z); vec2 q = vec2(a * R, p.y);\n"
+            " vec3 k = mix(vec3(0.05, 0.13, 0.20), vec3(0.09, 0.24, 0.34), smoothstep(-2.0, 5.0, p.y));\n"
+            " float n = 8.0, step = 6.2831853 * R / n, i = floor(q.x / step + 0.5), x = q.x - i * step, odd = mod(i, 2.0);\n"
+            " k = rings(vec2(x, q.y), vec2(0.0, 1.0 + odd * 1.3), 2.3 - odd * 0.7, k, vec3(0.42, 0.20, 0.03), vec3(0.50, 0.33, 0.06));\n"
+            " return k * (1.0 - 0.75 * smoothstep(3.0, 8.0, p.y)); }\n"
+            "void main() { vec3 d = normalize(r * mix(-fov.x, fov.y, t.x) + u * mix(-fov.w, fov.z, t.y) + f);\n"
+            " float A = max(dot(d.xz, d.xz), 1e-5), B = dot(o.xz, d.xz), C = dot(o.xz, o.xz) - R * R, s = (-B + sqrt(max(B * B - A * C, 0.0))) / A;\n"
+            " vec3 h = o + d * s, k; if (h.y > FLOOR) k = wall(h); else { h = o + d * ((FLOOR - o.y) / d.y); float q = length(h.xz), w = fwidth(q) + 0.004;\n"
+            "  k = mix(vec3(0.03, 0.07, 0.10), vec3(0.05, 0.12, 0.17), smoothstep(w, -w, abs(fract(q * 0.5) - 0.5) - 0.25));\n"
+            "  vec3 e = vec3(d.x, -d.y, d.z); float B2 = dot(h.xz, e.xz), C2 = q * q - R * R, s2 = (-B2 + sqrt(max(B2 * B2 - A * C2, 0.0))) / A;\n"
+            "  k += wall(h + e * s2) * 0.22; k *= 1.0 - 0.35 * smoothstep(3.0, R, q); }\n"
+            " k += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0; c = vec4(k, 1.0); }\n");
+        s_nRoomProgram = glCreateProgram();
+        glAttachShader(s_nRoomProgram, vs);
+        glAttachShader(s_nRoomProgram, fs);
+        glLinkProgram(s_nRoomProgram);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        glGenVertexArrays(1, &s_nRoomVAO);
+    }
+    // the room: its middle is where the player is, its front the picture's
+    float cy = cosf(Screen[3]), sy = sinf(Screen[3]);
+    float m[3] = { Screen[0] - sy * Screen[4], Screen[1], Screen[2] - cy * Screen[4] };
+    auto  In = [&](const float* v, bool bPlace, GLint n) {
+        float a = v[0] - (bPlace ? m[0] : 0), b = v[1] - (bPlace ? m[1] : 0), e = v[2] - (bPlace ? m[2] : 0);
+        glUniform3f(n, a * cy - e * sy, b, a * sy + e * cy);
+    };
+    for (int i = 0; i < 2; i++)
+    {
+        const float* q = p + 12 + i * 16;
+        rd_VRTarget(i);
+        glViewport(0, 0, s_nEyeW, s_nEyeH);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_BLEND);
+        glDisable(GL_STENCIL_TEST);
+        glUseProgram(s_nRoomProgram);
+        const char* const s_aNames[3] = { "r", "u", "f" };
+        for (int k = 0; k < 3; k++)
+        {
+            float v[3] = { q[3 + k], q[6 + k], q[9 + k] };
+            In(v, false, glGetUniformLocation(s_nRoomProgram, s_aNames[k]));
+        }
+        In(q, true, glGetUniformLocation(s_nRoomProgram, "o"));
+        glUniform4f(glGetUniformLocation(s_nRoomProgram, "fov"), q[12], q[13], q[14], q[15]);
+        glBindVertexArray(s_nRoomVAO);
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        gu_ForgetGL();
+    }
+    gu_FinishEye();
+    s_nEye = -1;
+    s_nDrawFBO = s_Flat.nFBO;           // (the flat picture is in it: it is not emptied)
+    s_nWidth = s_Flat.w;
+    s_nHeight = s_Flat.h;
+    s_bNewFrame = true;
+    gu_ForgetGL();
+}
 #else
 int  rd_VREyes(float*, int*, int*) { return 0; }
 void rd_VRTarget(int) {}
@@ -1891,6 +1974,8 @@ void rd_Present(void)
 #ifdef NOLF_SDL
     if (vr_Running())
     {
+        if (!s_bEyes)
+            gu_DrawRoom();              // M-P8-17
         if (GLuint nTex = vr_Acquire(2))
         {
             gu_Give(nTex, nPicture, nPicture == s_nFrontFBO ? s_nFrontColor : s_nDrawColor, s_nWidth, s_nHeight);

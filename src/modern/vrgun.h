@@ -69,6 +69,10 @@ struct VRGun {
     // arms of that model are not drawn
     unsigned int hSecond;
     int   nSecond[2];
+    // M-P8-17: what she drives, in the world, and what of it is before her
+    // already: joints that are not drawn, or -1
+    unsigned int hRide;
+    int   nRide[3];
     // What the right hand touches the panel with: 0 its finger's end; 1 this,
     // from the hand, in its axes, metres; 2 nothing that is near
     int   nTip;

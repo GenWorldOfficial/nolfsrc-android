@@ -1627,6 +1627,9 @@ void CGameClientShell::OnEnterWorld()
 
 void CGameClientShell::OnExitWorld()
 {
+#ifdef NOLF_NATIVE
+	P8VR_Reset();		// M-P8-17: there is nothing behind a menu any more
+#endif
     g_pLTClient->PauseSounds();
 
     m_bInWorld      = LTFALSE;
@@ -4549,7 +4552,7 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{
 #ifdef NOLF_NATIVE
-			if (P8VR_Scope()) break;	// M-P8-08: it is looked through as it is
+			if (P8VR_Scope() || P8VR_Rides()) break;	// M-P8-08: it is looked through as it is
 			if (P5Zoom_Press()) break;	// M-P5-40
 			if (P5Third_Zoom(COMMAND_ID_TOGGLE_ZOOM)) break;	// M-P5-34
 #endif
@@ -7465,7 +7468,11 @@ void CGameClientShell::HideShowAttachments(HOBJECT hObj)
 		{
             uint32 dwFlags = g_pLTClient->GetObjectFlags(attachList[i]);
 
+#ifdef NOLF_NATIVE
+			if (m_PlayerCamera.IsFirstPerson() && !P8VR_Vehicle(attachList[i]))	// M-P8-17
+#else
 			if (m_PlayerCamera.IsFirstPerson())
+#endif
 			{
 				if (dwFlags & FLAG_VISIBLE)
 				{

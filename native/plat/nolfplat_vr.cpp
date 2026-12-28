@@ -102,9 +102,11 @@ static XrPosef     s_Head;              // in s_Local, at the frame's beginning
 static bool        s_bHead;
 
 // what the game last asked for
-static struct { bool bAsked; float At[3], From[3], fYaw, fScale; } s_Ask;
+static struct { bool bAsked; float At[3], From[3], fYaw, fScale; int nMenu; } s_Ask;   // (nMenu: plat_VRScene)
 static float       s_fFade, s_fNextFade;    // (it is told after the scene is drawn: the next has it)
-static int         s_nLocked;           // the flat picture goes with the head
+static bool        s_bRoom;             // M-P8-17: there is something around the flat picture
+static Uint32      s_nLastScene;        // when there was a scene last
+static bool        s_bLasting;          // that one is shown still
 
 struct Hand { XrSpace Aim, Grip; XrPosef AimPose, GripPose; bool bAim, bGrip; };
 static Hand        s_Hands[2];
@@ -1118,10 +1120,10 @@ bool vr_PanelCursor(float* pX, float* pY, bool* pDown)
     *pX = s_Panel.x, *pY = s_Panel.y, *pDown = s_Panel.bDown;
     return s_Panel.bAt;
 }
-bool vr_PanelFlat() { return vr_Running() && s_bFrame && !s_bScene && s_Panel.bSet && s_Panel.fGrown > 0; }
+bool vr_PanelFlat() { return vr_Running() && s_bFrame && (!s_bScene || s_Ask.nMenu) && s_Panel.bSet && s_Panel.fGrown > 0; }
 bool vr_Panel(float* p)
 {
-    if (!s_bScene || !s_Panel.bSet || s_Panel.fGrown <= 0)
+    if (!s_bScene || s_Ask.nMenu || !s_Panel.bSet || s_Panel.fGrown <= 0)
         return false;
     // from the wrist it grows
     float g = s_Panel.fGrown * (2 - s_Panel.fGrown), fH = s_Panel.fSize * WATCH_H / WATCH_W, c = cosf(s_Ask.fYaw), s = sinf(s_Ask.fYaw);
@@ -1304,13 +1306,43 @@ bool vr_TakeScene(float* p)
     return s_bScene = true;
 }
 
+// M-P8-17: no scene this frame, but not a film either: the room is drawn into
+// the eyes (vr_TakeScene has them, in metres), with the flat picture in it.
+// pScreen: where that is, how it is turned, how wide.  A world that is gone
+// for a moment stands meanwhile
+bool vr_Room(float* pScreen)
+{
+    s_bLasting = false;
+    if (!s_bFrame || s_bScene || !s_bRoom || !s_bHead)
+        return false;
+    if (s_nLastScene && SDL_GetTicks() - s_nLastScene < 350)
+    {
+        s_bLasting = true;
+        return false;
+    }
+    PlaceScreen(false);
+    memset(&s_Ask, 0, sizeof(s_Ask));
+    s_Ask.bAsked = true;
+    s_Ask.fScale = 1;
+    s_Ask.nMenu = 2;
+    pScreen[0] = s_Screen.x;
+    pScreen[1] = s_Screen.y;
+    pScreen[2] = s_Screen.z;
+    pScreen[3] = s_Screen.fYaw;
+    pScreen[4] = SCREEN_FAR;
+    return true;
+}
+
 void vr_EndFrame()
 {
     if (!s_bFrame)
         return;
     s_bFrame = false;
-    static bool s_bWasScene = true;
-    bool bScene = s_bScene && s_Chain[0].bDrawn && s_Chain[1].bDrawn;
+    static bool s_bWasFixed;
+    bool bScene = (s_bScene || s_bLasting) && s_Chain[0].bDrawn && s_Chain[1].bDrawn;
+    bool bOver = bScene && !s_Ask.nMenu;    // the flat picture lies over the view, and goes with it
+    if (s_bScene && !(s_Ask.nMenu == 2 && s_Ask.fScale == 1))
+        s_nLastScene = SDL_GetTicks();
     XrCompositionLayerProjectionView pv[2];
     XrCompositionLayerProjection proj = { XR_TYPE_COMPOSITION_LAYER_PROJECTION };
     XrCompositionLayerQuad quad = { XR_TYPE_COMPOSITION_LAYER_QUAD };
@@ -1333,33 +1365,41 @@ void vr_EndFrame()
         Layers[ei.layerCount++] = (const XrCompositionLayerBaseHeader*)&proj;
     }
     // (the panel has all that this shows in play, and would be behind it)
-    if (s_Chain[2].bDrawn && !(bScene && s_Panel.bSet && s_Panel.fGrown > 0.3f))
+    if (s_Chain[2].bDrawn && !s_bLasting && !(bOver && s_Panel.bSet && s_Panel.fGrown > 0.3f))
     {
         quad.subImage.swapchain = s_Chain[2].h;
         quad.subImage.imageRect.extent = { s_Chain[2].w, s_Chain[2].h_ };
         quad.pose.orientation.w = 1;
         float fAspect = (float)s_Chain[2].h_ / s_Chain[2].w, fWide = SCREEN_WIDE;
-        if (bScene || s_nLocked)
+        if (bOver)
         {
             // over the view, far enough for the eyes to have it and what is aimed at together
             float fFar = 5;
-            fWide = fFar * (bScene ? 0.95f : 1.15f);
+            fWide = fFar * 0.95f;
             quad.space = s_View;
             quad.pose.position = { 0, 0, -fFar };
-            if (bScene)
-                quad.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+            quad.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
         }
         else
         {
-            PlaceScreen(s_bWasScene);
+            PlaceScreen(!s_bWasFixed);
+            if (bScene && s_Ask.nMenu == 1)
+                quad.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+            int n = s_Chain[2].h_ * 4 / 3;
+            if (bScene && s_Ask.nMenu == 2 && n < s_Chain[2].w)
+            {
+                // a menu's page is 4:3: not the black beside it
+                quad.subImage.imageRect.offset.x = (s_Chain[2].w - n) / 2;
+                quad.subImage.imageRect.extent.width = n;
+            }
             quad.space = s_Local;
             quad.pose.position = { s_Screen.x, s_Screen.y, -s_Screen.z };
             quad.pose.orientation = { 0, -sinf(s_Screen.fYaw / 2), 0, cosf(s_Screen.fYaw / 2) };
         }
-        quad.size = { fWide, fWide * fAspect };
+        quad.size = { fWide * quad.subImage.imageRect.extent.width / s_Chain[2].w, fWide * fAspect };
         Layers[ei.layerCount++] = (const XrCompositionLayerBaseHeader*)&quad;
     }
-    if (!bScene && s_Panel.bSet && s_Panel.fGrown > 0 && s_Chain[3].bDrawn)
+    if (!bOver && !s_bLasting && s_Panel.bSet && s_Panel.fGrown > 0 && s_Chain[3].bDrawn)
     {
         float g = s_Panel.fGrown * (2 - s_Panel.fGrown), fH = s_Panel.fSize * WATCH_H / WATCH_W;
         panel.subImage.swapchain = s_Chain[3].h;
@@ -1381,7 +1421,8 @@ void vr_EndFrame()
     if (!s_bRender)
         ei.layerCount = 0;
     Ok(EndFrame_(s_Session, &ei), "xrEndFrame");
-    s_bWasScene = bScene || s_nLocked;
+    if (!s_bLasting)
+        s_bWasFixed = !bOver;
     if (bScene)
         s_fFade = s_fNextFade, s_fNextFade = 0;
     else
@@ -1438,6 +1479,8 @@ extern "C" int plat_VRKick()
 
 // The next scene is the player's own view: the camera is at p[0..2] when the
 // head is at p[3..5] of the room, which is turned by p[6]; p[7] units a metre.
+// p[8]: what is flat lies over the view (0), or stands in the room and is seen
+// through (1), or not (2).
 extern "C" void plat_VRScene(const float* p)
 {
     s_Ask.bAsked = true;
@@ -1445,10 +1488,11 @@ extern "C" void plat_VRScene(const float* p)
     memcpy(s_Ask.From, p + 3, 12);
     s_Ask.fYaw = p[6];
     s_Ask.fScale = p[7];
+    s_Ask.nMenu = (int)p[8];
 }
-// How dark it is, 0 to 1, for this frame; and whether a flat picture goes with the head
+// How dark it is, 0 to 1, for this frame; and whether there is something around a flat picture
 extern "C" void plat_VRFade(float f) { s_fNextFade = f; }
-extern "C" void plat_VRLock(int b) { s_nLocked = b; }
+extern "C" void plat_VRRoom(int b) { s_bRoom = b != 0; }
 
 // M-P8-02: the hands, in the head's room (vrgun.h). 0: not in a headset
 extern "C" int plat_VRHands(void* pOut)
@@ -1544,7 +1588,8 @@ extern "C" int plat_VRHead(float*, int*) { return 0; }
 extern "C" int plat_VRKick() { return 0; }
 extern "C" void plat_VRScene(const float*) {}
 extern "C" void plat_VRFade(float) {}
-extern "C" void plat_VRLock(int) {}
+extern "C" void plat_VRRoom(int) {}
+bool vr_Room(float*) { return false; }
 extern "C" int plat_VRHands(void*) { return 0; }
 extern "C" void plat_VRGun(const void*, int) {}
 extern "C" void plat_VRBuzz(int, int, int) {}

@@ -55,6 +55,7 @@
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_third.h"
 #include "cshell/p6_tactical.h"
+#include "cshell/p8_vr.h"
 #include "engine/p7_padread.h"
 
 #include <math.h>
@@ -701,6 +702,19 @@ void P7Pad_VehicleFlags(uint32* pdwFlags)
 {
 	const float c_fOctant = 0.3827f;		// sin(22.5 degrees)
 
+#ifdef NOLF_NATIVE
+	// M-P8-17: in a headset the triggers are the throttle and the brake
+	if (P8VR_On() && InPlay())
+	{
+		if (s_Pad.bRightTrigger > 80)
+			*pdwFlags |= BC_CFLG_FORWARD;
+		if (s_Pad.bLeftTrigger > 80)
+		{
+			*pdwFlags |= BC_CFLG_REVERSE;
+			*pdwFlags &= ~BC_CFLG_FORWARD;
+		}
+	}
+#endif
 	if (s_fMoveMag <= 0.0f)
 		return;
 

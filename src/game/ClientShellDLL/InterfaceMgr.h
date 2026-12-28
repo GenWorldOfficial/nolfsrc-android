@@ -420,6 +420,7 @@ class CInterfaceMgr
 #ifdef NOLF_NATIVE
 	public :
 		// M-P8-02: the masks before her eyes
+		void		P8VR_World(LTBOOL bFog);	// M-P8-17
 		void		P8VR_Overlays(unsigned int* p, int n)
 		{
 			for (int i = 0; i < n; i++)

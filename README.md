@@ -209,11 +209,13 @@ slowly. `nolf.log` says what each eye has.
 | Bullet time | press the left stick |
 | Menu on the watch: weapons, objectives, keyboard, quick save | Y |
 | Let go of a long gun with the right hand | open it while the left one holds the front |
+| Ride a motorcycle or snowmobile | right trigger or left stick forward to go, left trigger to brake, either stick left and right to steer, X to get on and off |
 | Menu | the menu button |
 | In menus | point and pull the trigger; B goes back |
 | Skip an intro movie | A |
 
-Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
+Cut-scenes, motorcycles and snowmobiles are all around you in 3D. Menus hang in the world, and only the
+opening movies are on a flat screen. VR keeps
 its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
 and holding the gun were played on a Quest 3; reloading by hand, punches, taking hold of
 bodies and enemies, and the guns you wear were too; holding a long gun with the left hand alone and

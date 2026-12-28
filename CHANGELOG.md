@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- In VR, cut-scenes, motorcycles, snowmobiles, death and zoomed glasses are in full
+  3D around you, and menus and loading screens stand in the world or in a room. Only the
+  opening films are a screen. On a vehicle the triggers are throttle and brake (M-P8-17).
 - In VR, every magazine you drop stays on the ground, for two minutes or as
   long as you choose under Options, Game, VR magazine cleanup (M-P8-16).
 - **The gun in your hand** in a headset (Windows, `nolf -vr`): in the right one, at its

@@ -1087,6 +1087,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         vPos.y += 4.0f;
     }
 #define LITTER_NOT(v) (bLitter && !((v).m_nWeights && (v).m_Weights[0].m_iNode < 256 && s_aLitter[(v).m_Weights[0].m_iNode]))
+    // M-P8-17: the vehicle's own handlebars, when she has others before her
+    const bool bRide = g_Frame.m_bHand && g_VRGun.hRide && g_VRGun.hRide == (uint32_t)(uintptr_t)pInst;
+#define RIDE_NOT(v) (bRide && (v).m_nWeights && ((int)(v).m_Weights[0].m_iNode == g_VRGun.nRide[0] || \
+                     (int)(v).m_Weights[0].m_iNode == g_VRGun.nRide[1] || (int)(v).m_Weights[0].m_iNode == g_VRGun.nRide[2]))
 #endif
 
     // Lighting, LOD. A model with a NormalRef node is lit (and chromed) in
@@ -1241,7 +1245,8 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
             {
                 const ModelTri& tri = pLOD->m_Tris[t];
 #ifdef NOLF_NATIVE
-                if (bLitter && (tri.m_Indices[0] >= pLOD->m_nVerts || LITTER_NOT(pLOD->m_Verts[tri.m_Indices[0]])))
+                if ((bLitter || bRide) && (tri.m_Indices[0] >= pLOD->m_nVerts || LITTER_NOT(pLOD->m_Verts[tri.m_Indices[0]]) ||
+                                           RIDE_NOT(pLOD->m_Verts[tri.m_Indices[0]])))
                     continue;
 #endif
                 for (int k = 0; k < 3; k++)
@@ -1267,7 +1272,8 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         {
             const ModelTri& tri = pLOD->m_Tris[t];
 #ifdef NOLF_NATIVE
-            if (bLitter && (tri.m_Indices[0] >= pLOD->m_nVerts || LITTER_NOT(pLOD->m_Verts[tri.m_Indices[0]])))
+            if ((bLitter || bRide) && (tri.m_Indices[0] >= pLOD->m_nVerts || LITTER_NOT(pLOD->m_Verts[tri.m_Indices[0]]) ||
+                                           RIDE_NOT(pLOD->m_Verts[tri.m_Indices[0]])))
                 continue;
 #endif
             for (int k = 0; k < 3; k++)

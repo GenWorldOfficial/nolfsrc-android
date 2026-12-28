@@ -723,6 +723,9 @@ LTBOOL CInterfaceMgr::Update()
 {
 	// Update based on the game state...
     LTBOOL bHandled = LTFALSE;
+#ifdef NOLF_NATIVE
+	P8VR_Room(m_eGameState);		// M-P8-17
+#endif
 	switch (m_eGameState)
 	{
 		case GS_PLAYING:
@@ -909,10 +912,40 @@ LTBOOL CInterfaceMgr::DrawSFX()
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef NOLF_NATIVE
+// M-P8-17: the world behind a menu.  What the menu is made of is in it too, at
+// its origin: not now
+void CInterfaceMgr::P8VR_World(LTBOOL bFog)
+{
+	if (!P8VR_On())
+		return;
+	HLOCALOBJ aHidden[MAX_INTERFACE_SFX + 2];
+	int       n = 0;
+	for (int i = -1; i < (int)m_InterfaceSFX.GetSize() && n < MAX_INTERFACE_SFX + 2; i++)
+	{
+		HLOCALOBJ hObj = i < 0 ? m_BackSprite.GetObject() : m_InterfaceSFX[i]->GetObject();
+		uint32    dwFlags = hObj ? g_pLTClient->GetObjectFlags(hObj) : 0;
+		if (!(dwFlags & FLAG_VISIBLE))
+			continue;
+		g_pLTClient->SetObjectFlags(hObj, dwFlags & ~FLAG_VISIBLE);
+		aHidden[n++] = hObj;
+	}
+	P8VR_Behind(g_pGameClientShell->GetCamera(), bFog != 0);
+	while (n > 0)
+	{
+		n--;
+		g_pLTClient->SetObjectFlags(aHidden[n], g_pLTClient->GetObjectFlags(aHidden[n]) | FLAG_VISIBLE);
+	}
+}
+#endif
+
 void CInterfaceMgr::UpdateFolderState()
 {
 	if (m_FolderMgr.GetCurrentFolderID() == FOLDER_ID_NONE)
 		SwitchToFolder(FOLDER_ID_MAIN);
+#ifdef NOLF_NATIVE
+	P8VR_World(g_bInGameFogEnabled != 0);		// M-P8-17
+#endif
 	m_FolderMgr.UpdateInterfaceSFX();
     g_pLTClient->Start3D();
 
@@ -1159,6 +1192,9 @@ void CInterfaceMgr::SetLoadLevelPhoto(char *pszPhoto)
 
 void CInterfaceMgr::UpdatePausedState()
 {
+#ifdef NOLF_NATIVE
+	P8VR_World(LTFALSE);		// M-P8-17
+#endif
     g_pLTClient->Start3D();
 
 	UpdateInterfaceSFX();
@@ -1336,6 +1372,9 @@ void CInterfaceMgr::UpdateDemoScreenState()
 void CInterfaceMgr::UpdateFailureState()
 {
     g_fFailScreenDuration += g_pGameClientShell->GetFrameTime();
+#ifdef NOLF_NATIVE
+	P8VR_World(LTFALSE);		// M-P8-17
+#endif
     HSURFACE hScreen = g_pLTClient->GetScreenSurface();
     uint32 nScrnWidth = g_pInterfaceResMgr->GetScreenWidth();
     uint32 nScrnHeight = g_pInterfaceResMgr->GetScreenHeight();
@@ -3746,6 +3785,9 @@ LTBOOL CInterfaceMgr::ChangeState(GameState eNewState)
 			if (g_pGameClientShell->PostChangeGameState(eCurState))
 			{
 				// State changed successfully...
+#ifdef NOLF_NATIVE
+				P8VR_Room(eNewState);		// M-P8-17
+#endif
 
                 return LTTRUE;
 			}
@@ -4534,6 +4576,10 @@ void CInterfaceMgr::CreateOverlay(eOverlayMask eMask)
 	HOBJECT hCamera = g_pGameClientShell->GetCamera();
 	if (!hCamera) return;
 
+#ifdef NOLF_NATIVE
+	// M-P8-17: what is enlarged is in a round glass there
+	if (P8VR_On() && eMask != OVM_SUNGLASS && eMask != OVM_SCUBA && eMask != OVM_SPACE) return;
+#endif
 	// Already created this mask
 	if (m_hOverlays[eMask]) return;
 
@@ -4855,6 +4901,16 @@ void CInterfaceMgr::UpdateScreenFade()
 
 void CInterfaceMgr::UpdateLetterBox()
 {
+#ifdef NOLF_NATIVE
+	// M-P8-17: there are no bars around a player who is in it
+	if (P8VR_Scene())
+	{
+		m_bWasLetterBox = LTFALSE;
+		m_fLetterBoxAlpha = 0.0f;
+		m_fLetterBoxFadeEndTime = 0.0f;
+		return;
+	}
+#endif
 	LTBOOL bOn = (m_bLetterBox || g_vtLetterBox.GetFloat());
 
 	LTFLOAT fTime = g_pLTClient->GetTime();
