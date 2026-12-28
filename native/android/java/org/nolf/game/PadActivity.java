@@ -43,7 +43,7 @@ public class PadActivity extends Activity {
             else if (e.getX() < v.getWidth() / 2f)
                 sticks.choose(this, (sticks.chosen() + 1) % CHOICES.length);
             else
-                getSharedPreferences("nolf", MODE_PRIVATE).edit().putInt("numbers", (numbers() + 1) % NUMBERS.length).commit();
+                getSharedPreferences("nolf", MODE_PRIVATE).edit().putInt("readout", (numbers() + 1) % NUMBERS.length).commit();
             screen.invalidate();
             return true;
         });
@@ -61,7 +61,7 @@ public class PadActivity extends Activity {
     /** What is written over the game: nothing, its speed, that and the controller. */
     private static final String[] NUMBERS = { "off", "speed", "speed and controller" };
     private int numbers() {
-        return getSharedPreferences("nolf", MODE_PRIVATE).getInt("numbers", 1);
+        return getSharedPreferences("nolf", MODE_PRIVATE).getInt("readout", 0);
     }
 
     /** Weapons, objectives and messages on the second screen (Panel), or not. */

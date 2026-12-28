@@ -34,6 +34,9 @@ BEGIN_CLASS(KeyPad)
     ADD_BOOLPROP_FLAG(CanDamage, LTFALSE, PF_GROUP1)
     ADD_BOOLPROP_FLAG(NeverDestroy, LTTRUE, PF_GROUP1)
     ADD_BOOLPROP_FLAG(SpaceCodeBreaker, LTFALSE, 0)
+#ifdef NOLF_NATIVE
+    ADD_BOOLPROP_FLAG(ThiefCodeBreaker, LTFALSE, 0)
+#endif
 	ADD_REALPROP_FLAG(MinPickTime, 5.0f, 0)
 	ADD_REALPROP_FLAG(MaxPickTime, 10.0f, 0)
 	ADD_STRINGPROP(DisabledCmd, "")
@@ -59,6 +62,9 @@ KeyPad::KeyPad() : Prop()
 	m_fMinPickTime			= 0.0f;
 	m_fMaxPickTime			= 0.0f;
 	m_bSpaceCodeBreaker		= LTFALSE;
+#ifdef NOLF_NATIVE
+	m_bP9Thief				= LTFALSE;
+#endif
 
 	m_pDebrisOverride = "Metal small";
 }
@@ -261,6 +267,13 @@ LTBOOL KeyPad::ReadProp(ObjectCreateStruct *pInfo)
 		m_fPickSoundRadius = genProp.m_Float;
 	}
 
+#ifdef NOLF_NATIVE
+    if (g_pLTServer->GetPropGeneric("ThiefCodeBreaker", &genProp) == LT_OK)
+	{
+		m_bP9Thief = genProp.m_Bool;
+	}
+
+#endif
     if (g_pLTServer->GetPropGeneric("SpaceCodeBreaker", &genProp) == LT_OK)
 	{
 		m_bSpaceCodeBreaker = genProp.m_Bool;
@@ -316,6 +329,13 @@ void KeyPad::SetupDisabledState()
 	theStruct.m_Pos = vPos;
 	SAFE_STRCPY(theStruct.m_Filename, "Guns\\Models_HH\\Codedec_hh.abc");
 	SAFE_STRCPY(theStruct.m_SkinName, "Guns\\Skins_HH\\Codedec_hh.dtx");
+#ifdef NOLF_NATIVE
+	if (m_bP9Thief)
+	{
+		SAFE_STRCPY(theStruct.m_Filename, "Guns\\Models_HH\\PS2SafeCracker_HH.abc");
+		SAFE_STRCPY(theStruct.m_SkinName, "Guns\\Skins_PV\\PS2SafeCracker_PV.dtx");
+	}
+#endif
 
 	theStruct.m_Flags = FLAG_VISIBLE | FLAG_GOTHRUWORLD;
 	theStruct.m_ObjectType  = OT_MODEL;
@@ -461,6 +481,9 @@ void KeyPad::SpawnGadget()
 
             const char* pGadgetName = m_bSpaceCodeBreaker ? "Space Code Breaker" : "Code Breaker";
 
+#ifdef NOLF_NATIVE
+			if (m_bP9Thief) pGadgetName = "Thief Safe Cracker";
+#endif
             WEAPON* pWeapon = g_pWeaponMgr->GetWeapon((char*)pGadgetName);
 			if (pWeapon)
 			{
@@ -493,7 +516,11 @@ void KeyPad::Save(HMESSAGEWRITE hWrite)
     g_pLTServer->WriteToMessageFloat(hWrite, m_fMinPickTime);
     g_pLTServer->WriteToMessageFloat(hWrite, m_fMaxPickTime);
     g_pLTServer->WriteToMessageFloat(hWrite, m_fPickSoundRadius);
+#ifdef NOLF_NATIVE
+    g_pLTServer->WriteToMessageByte(hWrite, m_bP9Thief ? 2 : !!m_bSpaceCodeBreaker);
+#else
     g_pLTServer->WriteToMessageByte(hWrite, m_bSpaceCodeBreaker);
+#endif
     g_pLTServer->WriteToMessageByte(hWrite, !!(m_hPickSound));
 }
 
@@ -519,6 +546,10 @@ void KeyPad::Load(HMESSAGEREAD hRead)
     m_fMaxPickTime          = g_pLTServer->ReadFromMessageFloat(hRead);
     m_fPickSoundRadius      = g_pLTServer->ReadFromMessageFloat(hRead);
 	m_bSpaceCodeBreaker     = (LTBOOL) g_pLTServer->ReadFromMessageByte(hRead);
+#ifdef NOLF_NATIVE
+	m_bP9Thief              = (m_bSpaceCodeBreaker == 2);
+	if (m_bP9Thief) m_bSpaceCodeBreaker = LTFALSE;
+#endif
 	LTBOOL bPlayingSound    = (LTBOOL) g_pLTServer->ReadFromMessageByte(hRead);
 
 

@@ -45,6 +45,16 @@ LTBOOL CFolderCustomLevel::Build()
 
     FileEntry* pFiles = g_pLTClient->GetFileList("\\");
 	m_nFiles = CountDatFiles(pFiles);
+#ifdef NOLF_NATIVE
+	// M-P9-01: the Thief mod's three are here too, to be played by themselves
+	int nThief = 0;
+	FileEntry* pWorlds = g_pLTClient->GetFileList("worlds");
+	for (FileEntry* pW = pWorlds; pW; pW = pW->m_pNext)
+		if (pW->m_Type == TYPE_FILE && strnicmp(pW->m_pBaseFilename, "thiefmission", 12) == 0) nThief++;
+	if (pWorlds) g_pLTClient->FreeFileList(pWorlds);
+	if (nThief > 9) nThief = 9;
+	m_nFiles += nThief;
+#endif
 
 #ifndef _DEMO
 #ifndef _FINAL
@@ -124,6 +134,14 @@ LTBOOL CFolderCustomLevel::Build()
 #endif
 #endif
 
+#ifdef NOLF_NATIVE
+	for (int iThief = 1; iThief <= nThief; iThief++)
+	{
+		m_pFilenames[nIndex] = debug_newa(char, 32);
+		sprintf(m_pFilenames[nIndex++], "worlds\\ThiefMission%d", iThief);
+	}
+#endif
+
 	// now sort the array (shellsort)
 
 	int i; for (i = nIndex / 2; i > 0; i = (i == 2) ? 1 : (int) (i / 2.2))
@@ -145,6 +163,16 @@ LTBOOL CFolderCustomLevel::Build()
 
 	for (i = 0; i < m_nFiles; ++i)
 	{
+#ifdef NOLF_NATIVE
+		if (!m_pFilenames[i]) continue;
+		if (strnicmp(m_pFilenames[i], "worlds\\ThiefMission", 19) == 0)
+		{
+			char szThief[32];
+			sprintf(szThief, "Thief, scene %s", m_pFilenames[i] + 19);
+			pItem = AddTextItem(szThief, FOLDER_CMD_CUSTOM+i, IDS_HELP_CUSTOMLEVEL, LTFALSE, GetSmallFont());
+			continue;
+		}
+#endif
 		pItem = AddTextItem(m_pFilenames[i], FOLDER_CMD_CUSTOM+i, IDS_HELP_CUSTOMLEVEL, LTFALSE, GetSmallFont());
 	}
 

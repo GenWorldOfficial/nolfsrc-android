@@ -487,5 +487,20 @@ int LoadString(HINSTANCE h, UINT nID, char* pBuf, int nMax)
         pBuf[k] = (char)(c < 256 ? c : '?');
     }
     pBuf[k] = 0;
+    // The Thief mod's CRes.dll is the Modernizer's, whose menus differ: some
+    // of its words are wrong for these.
+    static const struct { UINT nID; const char* pTheirs; const char* pText; } s_Back[] = {
+        { 24, "Extras", "Custom level" },
+        { 137, "View some extras included with NOLF Modernizer!", "Load a custom level." },
+        { 177, "Load the highlighted extra.", "Load the highlighted custom level." },
+        { 187, "Adjusts how responsive the mouse wheel is.", "Sets how much the mouse movement is smoothed." },
+        { 439, "Mouse wheel smoothing", "Mouse smoothing" },
+    };
+    for (const auto& b : s_Back)
+        if (b.nID == nID && !strcmp(pBuf, b.pTheirs))
+        {
+            snprintf(pBuf, nMax, "%s", b.pText);
+            return (int)strlen(pBuf);
+        }
     return k;
 }

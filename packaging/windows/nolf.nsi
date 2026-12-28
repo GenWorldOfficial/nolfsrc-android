@@ -135,6 +135,14 @@ Section
   File "${PROGRAM}\libnolf_render.so"
   File "..\NOTICE.txt"
   WriteUninstaller "$INSTDIR\uninstall.exe"
+  ; the Thief mod, if it lies beside this installer or in the game's folder
+  ${If} ${FileExists} "$EXEDIR\Thief*.rez"
+    DetailPrint "The Thief levels..."
+    CopyFiles /SILENT "$EXEDIR\Thief*.rez" "$INSTDIR" 360000
+  ${ElseIf} ${FileExists} "$Game\Thief*.rez"
+  ${AndIfNot} ${FileExists} "$INSTDIR\Thief*.rez"
+    CopyFiles /SILENT "$Game\Thief*.rez" "$INSTDIR" 360000
+  ${EndIf}
   CreateShortCut "$SMPROGRAMS\No One Lives Forever (unofficial).lnk" "$INSTDIR\nolf.exe"
   CreateShortCut "$DESKTOP\No One Lives Forever (unofficial).lnk" "$INSTDIR\nolf.exe"
   ; (nolf.exe asks: on the monitor or in VR; before 1.0.48 VR had these)

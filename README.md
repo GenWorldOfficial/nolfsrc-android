@@ -55,8 +55,8 @@ First find **your game folder**: the one your copy of the game is installed in, 
 To update, install the new APK over the old one. Saves stay in the `NOLF` folder.
 
 A second icon, **NOLF Controller**, shows what your controller sends, lets you choose
-the right stick by hand, and turns the frame-rate numbers and the second screen on
-and off.
+the right stick by hand, turns the second screen on and off, and can write the frame
+rate over the game (off, unless you turn it on there).
 Some launchers show only one icon for each app: then install
 `NOLF-Controller.apk` as well, which opens the same screen.
 
@@ -220,6 +220,19 @@ bash NOLF-Linux-Installer.run --game "/path/to/your/NOLF folder"
 
 It needs a system from 2022 or newer (glibc 2.35: SteamOS 3.5, Ubuntu 22.04, Fedora 36,
 Debian 12 and up).
+
+### The PlayStation 2 levels
+
+The PlayStation 2 game had levels that the PC never got: three flashbacks to Cate's days as
+a thief. StenApp's **Thief** mod brings them to the PC, and every version here plays them.
+
+1. Get `ThiefV1_0.rez` from [ModDB](https://www.moddb.com/mods/thief-mod).
+2. Put it into the folder with `NOLF.REZ`: the `NOLF` folder on your Android device or Quest,
+   or the folder this game was installed to on Windows and Linux. (On Windows it can also lie
+   beside the installer when you run it.)
+
+That is all. The flashbacks come up in three of the missions, and Single player > Custom level
+starts them by themselves. Take the file away to play without them.
 
 ## Movement
 

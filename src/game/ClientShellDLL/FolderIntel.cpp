@@ -12,7 +12,11 @@
 extern CGameClientShell* g_pGameClientShell;
 namespace
 {
+#ifdef NOLF_NATIVE
+	const int kNumSFXTypes = 19;	// the last five: the Thief mod's (M-P9-01)
+#else
 	const int kNumSFXTypes = 14;
+#endif
 	int nSFXIDs[kNumSFXTypes] =
 	{
 		171,
@@ -29,6 +33,9 @@ namespace
 		196,
 		197,
 		198,
+#ifdef NOLF_NATIVE
+		250, 251, 252, 253, 254,
+#endif
 	};
 	int nSFXNameIDs[kNumSFXTypes] =
 	{
@@ -46,6 +53,9 @@ namespace
 		IDS_INTEL_MANIFEST,
 		IDS_INTEL_LOG,
 		IDS_INTEL_ROSTER,
+#ifdef NOLF_NATIVE
+		692, 691, 689, 688, 690,		// (in its CRes.dll: diamond, wages, handbag, moneybag, paper money)
+#endif
 	};
 	int nSFXCounts[kNumSFXTypes];
 }

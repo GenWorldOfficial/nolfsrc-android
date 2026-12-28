@@ -6465,6 +6465,17 @@ LTBOOL CGameClientShell::DoLoadWorld(char* pWorldFile, char* pCurWorldSaveFile,
 				g_pInterfaceMgr->SetLoadLevelPhoto("interface\\photo\\missions\\default.pcx");
 			}
 			g_pLTClient->FreeString(hTxt);
+#ifdef NOLF_NATIVE
+			// M-P9-01: the Thief levels lie within a mission, years before it
+			const char* pName = strrchr(pWorldFile, '\\') ? strrchr(pWorldFile, '\\') + 1 : pWorldFile;
+			if (_strnicmp(pName, "thiefmission", 12) == 0)
+			{
+				HSTRING hTitle = g_pLTClient->FormatString(959);	// "Nine years ago..."
+				g_pInterfaceMgr->SetLoadLevelString(hTitle);
+				g_pLTClient->FreeString(hTitle);
+				g_pInterfaceMgr->SetLoadLevelPhoto("interface\\photos\\missions\\thief.pcx");
+			}
+#endif
 
 		}
 

@@ -48,6 +48,9 @@ class KeyPad : public Prop
         LTFLOAT     m_fPickSoundRadius;
 
 		LTBOOL		m_bSpaceCodeBreaker;
+#ifdef NOLF_NATIVE
+		LTBOOL		m_bP9Thief;				// M-P9-01: opened with the Thief levels' safe cracker
+#endif
 
 		CTimer		m_DecipherTimer;
 

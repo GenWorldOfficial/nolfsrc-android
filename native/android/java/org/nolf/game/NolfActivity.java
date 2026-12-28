@@ -34,7 +34,7 @@ public class NolfActivity extends SDLActivity {
                 Os.setenv("NOLF_ARGS", args, true);
             Os.setenv("TMPDIR", getCacheDir().getPath(), true);
             Os.setenv("NOLF_KEEPFOCUS", "1", true);     // SDL holds the game while it is away
-            Os.setenv("NOLF_READOUT", "" + getSharedPreferences("nolf", Context.MODE_PRIVATE).getInt("numbers", 1), true);
+            Os.setenv("NOLF_READOUT", "" + getSharedPreferences("nolf", Context.MODE_PRIVATE).getInt("readout", 0), true);
             Os.setenv("NOLF_ABOUT", about(this), true);
             Os.setenv("NOLF_LASTRUN", lastRun(this), true);
         } catch (Exception e) {

@@ -195,8 +195,8 @@ stick has moved the turning and looking commands are not heeded
 A mouse is held (Android's pointer capture) while a level is played, so that
 its motion does not end at the edge of the screen, and let go in the menus.
 
-Over the picture the app writes what a frame took. "NOLF Controller" turns that
-off, or adds what the game reads: the sticks, the mouse, the turning keys, the
+"NOLF Controller" can have the app write over the picture what a frame takes
+(off until it is turned on there), and what the game reads as well: the sticks, the mouse, the turning keys, the
 last key and the device it came from. On a PC it is `NOLF_READOUT=1`, or 2.
 
 ### The second screen

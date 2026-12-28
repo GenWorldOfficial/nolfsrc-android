@@ -35,6 +35,7 @@
 #include "windows/winsys.h"
 #endif
 #include <stdlib.h>
+#include <dirent.h>
 #include <string>
 #include <unistd.h>
 
@@ -126,6 +127,36 @@ static std::string Archives()
         if (access(plat_Path(p).c_str(), R_OK) == 0)
             s += std::string(s.empty() ? "" : " ") + "-rez " + p;
     return access(plat_Path("nolf.rez").c_str(), R_OK) == 0 ? s : "";
+}
+
+// StenApp's "Thief" mod, the levels that only the PlayStation 2 game had
+// (ThiefV1_0.rez, moddb.com/mods/thief-mod): loaded if it lies in the game's
+// folder or in its custom folder. Its program files are left alone; what they
+// do is in ours (M-P9-01). Last, as what it has replaces the game's.
+static std::string Thief(const std::string& cmd)
+{
+    if (getenv("NOLF_NO_THIEF"))
+        return "";
+    for (const char* dir : { ".", "custom" })
+        if (DIR* d = opendir(plat_Path(dir).c_str()))
+        {
+            std::string got;
+            while (dirent* e = readdir(d))
+            {
+                std::string n = e->d_name;
+                if (n.size() > 9 && !strncasecmp(n.c_str(), "thief", 5) && !strcasecmp(n.c_str() + n.size() - 4, ".rez") && n > got)
+                    got = n;
+            }
+            closedir(d);
+            if (!got.empty() && SDL_strcasestr(cmd.c_str(), got.c_str()))
+                return "";                      // (the player's own list has it)
+            if (!got.empty())
+            {
+                plat_Log("nolf: with the Thief levels, %s", got.c_str());
+                return " -rez \"" + (strcmp(dir, ".") ? std::string(dir) + "/" : std::string()) + got + "\"";
+            }
+        }
+    return "";
 }
 
 static bool FirstRun() { return access(plat_Path("autoexec.cfg.before-native").c_str(), F_OK) != 0; }
@@ -355,6 +386,7 @@ int main(int argc, char** argv)
     KeepSettings();
     if (bVR && !StartVR())
         return 1;
+    cmd += Thief(cmd);
     std::string data = DataDir();
     if (!data.empty())
         cmd += " -rez \"" + data + "\"";

@@ -234,7 +234,11 @@ void CFolderStats::UpdateData()
         pCtrl = AddTextItem(IDS_STAT_INTEL,LTNULL,0, LTTRUE, GetLargeFont());
         pCtrl->Enable(LTFALSE);
 		
-        hTxt=g_pLTClient->FormatString(IDS_STAT_FOUND,cur);
+        hTxt=g_pLTClient->FormatString(IDS_STAT_FOUND,cur
+#ifdef NOLF_NATIVE
+			,pMSummary->m_nMissionTotalIntel	// (the Thief mod's "%1 of %2", M-P9-01)
+#endif
+			);
         pCtrl= AddTextItem(hTxt,LTNULL,0, LTTRUE, GetSmallFont());
         pCtrl->Enable(LTFALSE);
 	}
