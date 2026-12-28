@@ -64,6 +64,7 @@ SDL_Window* plat_SDLWindow();           // native/plat
 void plat_Log(const char* pFormat, ...);
 #include "../../../../native/plat/nolfplat_pad.h"
 #include "../../../../native/plat/nolfplat_vr.h"
+#include "../../../../native/plat/nolfplat_watch.h"
 static SDL_GLContext s_SDLContext;
 #endif
 #include <math.h>
@@ -1123,6 +1124,24 @@ static int    s_nEye = -1;                              // the one being drawn
 static bool   s_bEyes;                                  // this frame has them
 static struct { GLuint nFBO; int w, h; } s_Flat;        // the draw target, meanwhile
 
+// On the headset itself an eye is drawn right into the runtime's image: a
+// phone's GPU puts the samples together in its own memory, and nothing is
+// copied. (NOLF_VR_DIRECT=1 for tests elsewhere.)
+typedef void (GL_APIENTRY *GUTexSamples)(GLenum, GLenum, GLenum, GLuint, GLint, GLsizei);
+typedef void (GL_APIENTRY *GURbSamples)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+static GUTexSamples s_pTexSamples;
+static bool   s_bDirect;
+static int    s_nEyeSamples;
+static GLuint s_nSpare;                                 // when the runtime has none to give
+static bool   s_bHasImage;
+
+// M-P8-08: a scope's picture: drawn into samples, put together in a texture
+static GLuint s_nScopeFBO, s_nScopeColor, s_nScopeDepth, s_nScopeOut, s_nScopeTex, s_nScopeRaw, s_nScopeRawFBO;
+static GLuint s_nNightProgram, s_nNightVAO;
+static int    s_nScope;                                 // how large it is
+static bool   s_bScope;                                 // it is being drawn
+static struct { GLuint nFBO; int w, h; } s_NotScope;    // the draw target, meanwhile
+
 static void gu_ForgetGL(void)           // someone else has used the context
 {
     s_A.bValid = false;
@@ -1132,6 +1151,7 @@ static void gu_ForgetGL(void)           // someone else has used the context
         n = 0xffffffffu;
 }
 
+static GLuint s_nPanelRaw, s_nPanelTex, s_nPanelFBO, s_nPanelGive, s_nPanelColor, s_nPanelProgram, s_nPanelVAO;
 static void gu_StopVR(void)
 {
     vr_Stop();
@@ -1140,6 +1160,29 @@ static void gu_StopVR(void)
     glDeleteFramebuffers(4, fbos);
     glDeleteRenderbuffers(4, rbs);
     s_nEyeFBO = s_nGiveFBO = s_nMirrorFBO = s_nPlainFBO = s_nEyeColor = s_nEyeDepth = s_nMirrorColor = s_nPlainColor = 0;
+    if (s_nSpare)
+        glDeleteTextures(1, &s_nSpare);
+    s_nSpare = 0;
+    s_bDirect = s_bHasImage = false;
+    GLuint sfbos[3] = { s_nScopeFBO, s_nScopeOut, s_nScopeRawFBO };
+    GLuint srbs[2] = { s_nScopeColor, s_nScopeDepth };
+    glDeleteFramebuffers(3, sfbos);
+    glDeleteRenderbuffers(2, srbs);
+    if (s_nScopeTex)
+        rd_DeleteTexture(s_nScopeTex);
+    if (s_nScopeRaw)
+        rd_DeleteTexture(s_nScopeRaw);
+    GLuint ptex[2] = { s_nPanelRaw, s_nPanelTex }, pfbo[2] = { s_nPanelFBO, s_nPanelGive };
+    glDeleteTextures(2, ptex);
+    glDeleteFramebuffers(2, pfbo);
+    glDeleteRenderbuffers(1, &s_nPanelColor);
+    glDeleteVertexArrays(1, &s_nPanelVAO);
+    if (s_nPanelProgram)
+        glDeleteProgram(s_nPanelProgram);
+    s_nPanelRaw = s_nPanelTex = s_nPanelFBO = s_nPanelGive = s_nPanelColor = s_nPanelProgram = s_nPanelVAO = 0;
+    s_nScopeFBO = s_nScopeOut = s_nScopeRawFBO = s_nScopeColor = s_nScopeDepth = s_nScopeTex = s_nScopeRaw = 0;
+    s_nScope = 0;
+    s_bScope = false;
     s_nEye = -1;
     s_bEyes = s_bLayer = false;
 }
@@ -1187,6 +1230,58 @@ static void gu_Give(GLuint nTex, GLuint nFBO, GLuint nColor, int w, int h)
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
 }
 
+// (Android has an address for every name it knows, and what is there may do
+// nothing at all and say so to nobody but the log)
+static bool gu_HasCopyImage(const char* pName)
+{
+    const char* p = (const char*)glGetString(GL_VERSION);
+    GLint nMajor = 0, nMinor = 0;
+    glGetIntegerv(GL_MAJOR_VERSION, &nMajor);
+    glGetIntegerv(GL_MINOR_VERSION, &nMinor);
+    if (strstr(pName, "EXT"))
+        return gu_HasExt("GL_EXT_copy_image");
+    if (strstr(pName, "OES"))
+        return gu_HasExt("GL_OES_copy_image");
+    return nMajor * 10 + nMinor >= (p && strstr(p, "OpenGL ES") ? 32 : 43) || gu_HasExt("GL_ARB_copy_image");
+}
+
+static bool gu_StartDirect(int nSamples)
+{
+#ifndef NOLF_QUEST
+    if (!getenv("NOLF_VR_DIRECT"))
+        return false;
+#endif
+    s_pTexSamples = (GUTexSamples)SDL_GL_GetProcAddress("glFramebufferTexture2DMultisampleEXT");
+    GURbSamples pRb = (GURbSamples)SDL_GL_GetProcAddress("glRenderbufferStorageMultisampleEXT");
+    if (!gu_HasExt("GL_EXT_multisampled_render_to_texture") || !gu_HasExt("GL_EXT_sRGB_write_control") || !s_pTexSamples || !pRb)
+    {
+        gu_Log("gles.ren: VR: the eyes cannot be drawn in place");
+        return false;
+    }
+    glDisable(0x8DB9);                  // GL_FRAMEBUFFER_SRGB_EXT: the colours are sRGB already (gu_Give)
+    glGenFramebuffers(1, &s_nEyeFBO);
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
+    glGenRenderbuffers(1, &s_nEyeDepth);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nEyeDepth);
+    pRb(GL_RENDERBUFFER, nSamples, GL_DEPTH24_STENCIL8, s_nEyeW, s_nEyeH);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, s_nEyeDepth);
+    glGenTextures(1, &s_nSpare);
+    glBindTexture(GL_TEXTURE_2D, s_nSpare);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, s_nEyeW, s_nEyeH);
+    s_pTexSamples(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s_nSpare, 0, nSamples);
+    GLenum n = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (n == GL_FRAMEBUFFER_COMPLETE)
+        return true;
+    gu_Log("gles.ren: VR: the eyes cannot be drawn in place (0x%x)", n);
+    glDeleteFramebuffers(1, &s_nEyeFBO);
+    glDeleteRenderbuffers(1, &s_nEyeDepth);
+    glDeleteTextures(1, &s_nSpare);
+    s_nEyeFBO = s_nEyeDepth = s_nSpare = 0;
+    return false;
+}
+
 static void gu_StartVR(void)
 {
     if (!vr_Wanted())
@@ -1199,15 +1294,24 @@ static void gu_StartVR(void)
     vr_EyeSize(&s_nEyeW, &s_nEyeH);
     s_bCopyImage = false;
     for (const char* p : { "glCopyImageSubData", "glCopyImageSubDataEXT", "glCopyImageSubDataOES" })
-        if (!s_bCopyImage && (s_pCopyImage = (GUCopyImage)SDL_GL_GetProcAddress(p)) != NULL)
+        if (!s_bCopyImage && gu_HasCopyImage(p) && (s_pCopyImage = (GUCopyImage)SDL_GL_GetProcAddress(p)) != NULL)
             s_bCopyImage = true;
     GLint nMax = 1;
     glGetIntegerv(GL_MAX_SAMPLES, &nMax);
     int nSamples = s_nSamples > 4 ? s_nSamples : 4;
     if (nSamples > nMax)
         nSamples = nMax;
-    glGenFramebuffers(1, &s_nEyeFBO);
     glGenFramebuffers(1, &s_nGiveFBO);
+    s_nEyeSamples = nSamples;
+    s_bDirect = gu_StartDirect(nSamples);
+    if (s_bDirect)
+    {
+        plat_Log("nolf: VR: %d samples, in place", nSamples);
+        vr_BeginFrame();
+        gu_ForgetGL();
+        return;
+    }
+    glGenFramebuffers(1, &s_nEyeFBO);
     glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
     glGenRenderbuffers(1, &s_nEyeColor);
     glBindRenderbuffer(GL_RENDERBUFFER, s_nEyeColor);
@@ -1250,6 +1354,18 @@ static void gu_FinishEye(void)
         glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
         gu_DrawDark(vr_Fade());
     }
+    if (s_bDirect)
+    {
+        static const GLenum s_Depth[] = { GL_DEPTH_STENCIL_ATTACHMENT };
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, s_Depth);
+        glFlush();
+        if (s_bHasImage)
+            vr_Release(s_nEye);
+        s_bHasImage = false;
+        gu_ForgetGL();
+        return;
+    }
     if (GLuint nTex = vr_Acquire(s_nEye))
     {
         glDisable(GL_SCISSOR_TEST);
@@ -1270,14 +1386,233 @@ static void gu_FinishEye(void)
     }
 }
 
+// M-P8-10: the panel over the watch, with where it is pointed at, as a texture;
+// and the same for the headset itself where there is no scene.
+static void gu_PanelPicture(void)
+{
+#ifndef NOLF_PHONE
+    s_A.bValid = false;                 // (what is set here is not what the next draw has set)
+    static std::vector<unsigned char> s_Pixels((size_t)WATCH_W * WATCH_H * 4);
+    glActiveTexture(GL_TEXTURE0);
+    if (!s_nPanelTex)
+    {
+        GLuint t[2];
+        glGenTextures(2, t);
+        s_nPanelRaw = t[0];
+        s_nPanelTex = t[1];
+        for (int i = 0; i < 2; i++)
+        {
+            glBindTexture(GL_TEXTURE_2D, t[i]);
+            glTexStorage2D(GL_TEXTURE_2D, i ? 5 : 1, GL_RGBA8, WATCH_W, WATCH_H);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, i ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, i ? GL_LINEAR : GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        }
+        if (g_RDCaps.bAniso)
+            glTexParameterf(GL_TEXTURE_2D, 0x84FE, g_RDCaps.fMaxAniso < 8 ? g_RDCaps.fMaxAniso : 8);
+        glBindTexture(GL_TEXTURE_2D, s_nPanelRaw);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WATCH_W, WATCH_H, GL_RGBA, GL_UNSIGNED_BYTE, s_Pixels.data());
+        glGenFramebuffers(1, &s_nPanelFBO);
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nPanelFBO);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, s_nPanelTex, 0);
+        glGenFramebuffers(1, &s_nPanelGive);
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nPanelGive);
+        glGenRenderbuffers(1, &s_nPanelColor);
+        glBindRenderbuffer(GL_RENDERBUFFER, s_nPanelColor);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, WATCH_W, WATCH_H);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, s_nPanelColor);
+        GLuint vs = gu_Compile(GL_VERTEX_SHADER, "#version 300 es\nout vec2 t;\n"
+                               "void main() { t = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);\n"
+                               "gl_Position = vec4(t * 2.0 - 1.0, 0.0, 1.0); }\n");
+        GLuint fs = gu_Compile(GL_FRAGMENT_SHADER, "#version 300 es\nprecision highp float; in vec2 t; uniform sampler2D s; uniform vec4 at;\n"
+                               "out vec4 c; void main() { vec2 p = vec2(t.x, 1.0 - t.y); c = texture(s, p); float d = distance(p * vec2(1240.0, 1080.0), at.xy);\n"
+                               "float r = at.w > 0.5 ? 9.0 : 13.0, g = clamp(r + 7.0 - d, 0.0, 1.0) * 0.55 * at.z, w = clamp(r - d, 0.0, 1.0) * at.z;\n"
+                               "c = c * (1.0 - g) + vec4(0.0, 0.05, 0.1, 1.0) * g; c = c * (1.0 - w) + vec4(1.0, 1.0, 1.0, 1.0) * w; }\n");
+        s_nPanelProgram = glCreateProgram();
+        glAttachShader(s_nPanelProgram, vs);
+        glAttachShader(s_nPanelProgram, fs);
+        glLinkProgram(s_nPanelProgram);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        glGenVertexArrays(1, &s_nPanelVAO);
+    }
+    float x, y;
+    bool  bDown, bAt = vr_PanelCursor(&x, &y, &bDown);
+    glBindTexture(GL_TEXTURE_2D, s_nPanelRaw);
+    static float s_xWas, s_yWas;
+    static int   s_nWas = -1;
+    bool bNew = watch_Pixels(s_Pixels.data());
+    if (bNew)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WATCH_W, WATCH_H, GL_RGBA, GL_UNSIGNED_BYTE, s_Pixels.data());
+    int nIs = bAt ? bDown ? 2 : 1 : 0;
+    if (!bNew && nIs == s_nWas && (!bAt || (fabsf(x - s_xWas) < 0.5f && fabsf(y - s_yWas) < 0.5f)))
+        return;                         // as it was
+    s_xWas = x, s_yWas = y, s_nWas = nIs;
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nPanelFBO);
+    glViewport(0, 0, WATCH_W, WATCH_H);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glUseProgram(s_nPanelProgram);
+    glUniform1i(glGetUniformLocation(s_nPanelProgram, "s"), 0);
+    glUniform4f(glGetUniformLocation(s_nPanelProgram, "at"), x, y, bAt ? 1.0f : 0.0f, bDown ? 1.0f : 0.0f);
+    glBindVertexArray(s_nPanelVAO);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindTexture(GL_TEXTURE_2D, s_nPanelTex);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glBindTexture(GL_TEXTURE_2D, 0);
+#endif
+}
+static bool s_bPanel;
+static float s_Panel[9];
+uint32_t rd_VRPanel(float* p)
+{
+    memcpy(p, s_Panel, sizeof(s_Panel));
+    return s_bPanel ? s_nPanelTex : 0;
+}
+void rd_VRVitals(float* pHealth, float* pArmor)
+{
+    *pHealth = *pArmor = 0;
+#ifndef NOLF_PHONE
+    watch_Vitals(pHealth, pArmor);
+#endif
+}
+
 int rd_VREyes(float* p, int* pW, int* pH)
 {
     if (s_eglContext == EGL_NO_CONTEXT || !vr_Running() || !s_nEyeFBO || !vr_TakeScene(p))
         return 0;
+    s_bPanel = vr_Panel(s_Panel);
+    if (s_bPanel)
+    {
+        gu_Flush();
+        gu_PanelPicture();
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
+        gu_ForgetGL();
+    }
     *pW = s_nEyeW;
     *pH = s_nEyeH;
     return 2;
 }
+
+int rd_VRGun(void* p) { return vr_Gun(p); }
+
+static GLuint gu_ScopeTexture(int nSize, GLuint nFBO)
+{
+    uint32_t n = rd_GenTexture();
+    uint32_t nWas = s_S.Units[s_S.nActive].nTex;
+    rd_BindTexture(n);
+    rd_TexImage(0, RD_FMT_RGBA8, nSize, nSize, RD_PIX_RGBA, NULL);
+    rd_TexFilter(RD_LINEAR, RD_LINEAR);
+    rd_TexWrap(false, false);
+    rd_BindTexture(nWas);
+    glBindFramebuffer(GL_FRAMEBUFFER, nFBO);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, n, 0);
+    return n;
+}
+
+static void gu_StartScope(int nSize)
+{
+    GLint nMax = 1;
+    glGetIntegerv(GL_MAX_SAMPLES, &nMax);
+    int nSamples = nMax < 4 ? nMax : 4;
+    if (!s_nScopeFBO)
+    {
+        glGenFramebuffers(1, &s_nScopeFBO);
+        glGenFramebuffers(1, &s_nScopeOut);
+        glGenFramebuffers(1, &s_nScopeRawFBO);
+        glGenRenderbuffers(1, &s_nScopeColor);
+        glGenRenderbuffers(1, &s_nScopeDepth);
+        s_nScopeTex = gu_ScopeTexture(nSize, s_nScopeOut);
+        s_nScopeRaw = gu_ScopeTexture(nSize, s_nScopeRawFBO);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nScopeFBO);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nScopeColor);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, nSamples, GL_RGBA8, nSize, nSize);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, s_nScopeColor);
+    glBindRenderbuffer(GL_RENDERBUFFER, s_nScopeDepth);
+    glRenderbufferStorageMultisample(GL_RENDERBUFFER, nSamples, GL_DEPTH24_STENCIL8, nSize, nSize);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, s_nScopeDepth);
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        gu_Log("gles.ren: VR: a scope's target is not complete");
+    s_nScope = nSize;
+}
+
+// Green, and bright where there is any light at all
+static void gu_Night(void)
+{
+    if (!s_nNightProgram)
+    {
+        GLuint vs = gu_Compile(GL_VERTEX_SHADER, "#version 300 es\nout vec2 t;\n"
+                               "void main() { t = vec2(gl_VertexID == 1 ? 2.0 : 0.0, gl_VertexID == 2 ? 2.0 : 0.0);\n"
+                               "gl_Position = vec4(t * 2.0 - 1.0, 0.0, 1.0); }\n");
+        GLuint fs = gu_Compile(GL_FRAGMENT_SHADER, "#version 300 es\nprecision mediump float; in vec2 t; uniform sampler2D s;\n"
+                               "out vec4 c; void main() { float l = dot(texture(s, t).rgb, vec3(0.30, 0.45, 0.35));\n"
+                               "l = min(1.0, 0.03 + 1.25 * pow(l, 0.55)); l *= 0.8; c = vec4(l * l * 0.28, l, l * l * 0.25, 1.0); }\n");
+        s_nNightProgram = glCreateProgram();
+        glAttachShader(s_nNightProgram, vs);
+        glAttachShader(s_nNightProgram, fs);
+        glLinkProgram(s_nNightProgram);
+        glDeleteShader(vs);
+        glDeleteShader(fs);
+        glGenVertexArrays(1, &s_nNightVAO);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nScopeOut);
+    glViewport(0, 0, s_nScope, s_nScope);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glUseProgram(s_nNightProgram);
+    glBindVertexArray(s_nNightVAO);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, s_nScopeRaw);
+    glUniform1i(glGetUniformLocation(s_nNightProgram, "s"), 0);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+void rd_VRScope(int nSize, bool bNight)
+{
+    gu_Flush();
+    if (nSize > 0)
+    {
+        s_NotScope = { s_nDrawFBO, s_nWidth, s_nHeight };
+        if (s_nScope != nSize)
+            gu_StartScope(nSize);
+        gu_ForgetGL();
+        s_bScope = true;
+        s_nDrawFBO = s_nScopeFBO;
+        s_nWidth = s_nHeight = nSize;
+        glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
+        glDisable(GL_SCISSOR_TEST);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glDepthMask(GL_TRUE);
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
+        s_bNewFrame = false;
+        return;
+    }
+    if (!s_bScope)
+        return;
+    s_bScope = false;
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nScopeFBO);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, bNight ? s_nScopeRawFBO : s_nScopeOut);
+    glBlitFramebuffer(0, 0, s_nScope, s_nScope, 0, 0, s_nScope, s_nScope, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (bNight)
+        gu_Night();
+    s_nDrawFBO = s_NotScope.nFBO;
+    s_nWidth = s_NotScope.w;
+    s_nHeight = s_NotScope.h;
+    glBindFramebuffer(GL_FRAMEBUFFER, s_nDrawFBO);
+    gu_ForgetGL();
+}
+uint32_t rd_VRScopeTexture(void) { return s_nScopeTex; }
 
 void rd_VRTarget(int nEye)
 {
@@ -1292,6 +1627,13 @@ void rd_VRTarget(int nEye)
     if (nEye >= 0)
     {
         s_nDrawFBO = s_nEyeFBO;
+        if (s_bDirect)
+        {
+            GLuint nTex = vr_Acquire(nEye);
+            s_bHasImage = nTex != 0;
+            glBindFramebuffer(GL_FRAMEBUFFER, s_nEyeFBO);
+            s_pTexSamples(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, nTex ? nTex : s_nSpare, 0, s_nEyeSamples);
+        }
         s_nWidth = s_nEyeW;
         s_nHeight = s_nEyeH;
     }
@@ -1314,6 +1656,11 @@ void rd_VRTarget(int nEye)
 #else
 int  rd_VREyes(float*, int*, int*) { return 0; }
 void rd_VRTarget(int) {}
+int  rd_VRGun(void*) { return 0; }
+void rd_VRScope(int, bool) {}
+uint32_t rd_VRScopeTexture(void) { return 0; }
+uint32_t rd_VRPanel(float*) { return 0; }
+void rd_VRVitals(float* a, float* b) { *a = *b = 0; }
 #endif
 
 bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindowed, int nSwapInterval,
@@ -1548,10 +1895,24 @@ void rd_Present(void)
             glFlush();
             vr_Release(2);
         }
+        if (vr_PanelFlat())
+        {
+            gu_PanelPicture();
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, s_nPanelFBO);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, s_nPanelGive);
+            glBlitFramebuffer(0, 0, WATCH_W, WATCH_H, 0, 0, WATCH_W, WATCH_H, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            if (GLuint nTex = vr_Acquire(3))
+            {
+                gu_Give(nTex, s_nPanelGive, s_nPanelColor, WATCH_W, WATCH_H);
+                glFlush();
+                vr_Release(3);
+            }
+        }
         vr_EndFrame();
         gu_ForgetGL();
     }
 #endif
+#ifndef NOLF_QUEST                      // (nobody sees the window there)
     int nW = nWinW, nH = (int)((int64_t)nWinW * s_nHeight / s_nWidth);
     if (nH > nWinH)
     {
@@ -1577,10 +1938,15 @@ void rd_Present(void)
 #endif
     glBlitFramebuffer(0, 0, s_nWidth, s_nHeight, x, y, x + nW, y + nH, GL_COLOR_BUFFER_BIT,
                       nW == s_nWidth && nH == s_nHeight ? GL_NEAREST : GL_LINEAR);
+#endif
 #ifdef NOLF_SDL
+#ifndef NOLF_QUEST
     gu_DrawOverlay(nWinW, nWinH);
+#endif
     uint64_t nSwap = gu_Now();
+#ifndef NOLF_QUEST
     SDL_GL_SwapWindow(plat_SDLWindow());
+#endif
     s_bEyes = s_bLayer = false;
     if (vr_Wanted())
     {
@@ -2190,8 +2556,7 @@ static void gu_Flush(void)
     for (const GUDraw& D : s_List)
         if (!D.eMode)
         {
-            gu_ApplyClearState(D.S);
-            s_A.bValid = true;
+            gu_ApplyClearState(D.S);    // (not all a draw needs: bValid is the draw's to set)
             glClearColor(D.S.ClearColor[0], D.S.ClearColor[1], D.S.ClearColor[2], D.S.ClearColor[3]);
             glClear(D.nClear);
         }

@@ -271,7 +271,7 @@ LTBOOL CFolderBot::Build()
 
 	CreateTitle(IDS_P6_TITLE_BOT);
 
-	CCycleCtrl* pCycle = AddCycleItem(IDS_P6_BOT_WHICH, IDS_P6_HELP_BOT_WHICH, nGap, 25, &m_nPick);
+	CCycleCtrl* pCycle = AddCycleItem(IDS_P6_BOT_WHICH, IDS_P6_HELP_BOT_WHICH, nGap - 25, 25, &m_nPick);
 	for (int i = 0; i < P6BOTS_MOST; i++)
 	{
 		char szNumber[24];
@@ -291,15 +291,15 @@ LTBOOL CFolderBot::Build()
 	offset.x = nGap;
 	pGroup->AddControl(m_pEdit, offset, LTFALSE);
 
-	m_pFigureCtrl = AddCycleItem(IDS_PLAYER_MODEL, IDS_P6_HELP_BOT_FIGURE, nGap, 25, &m_nFigure);
+	m_pFigureCtrl = AddCycleItem(IDS_PLAYER_MODEL, IDS_P6_HELP_BOT_FIGURE, nGap - 25, 25, &m_nFigure);
 	m_pFigureCtrl->NotifyOnChange(CMD_FIGURE, this);
 
-	pCycle = AddCycleItem(IDS_PLAYER_TEAM, IDS_P6_HELP_BOT_TEAM, nGap, 25, &m_nTeam);
+	pCycle = AddCycleItem(IDS_PLAYER_TEAM, IDS_P6_HELP_BOT_TEAM, nGap - 25, 25, &m_nTeam);
 	pCycle->AddString(IDS_PLAYER_EITHER);
 	pCycle->AddString(IDS_PLAYER_UNITY);
 	pCycle->AddString(IDS_PLAYER_HARM);
 
-	m_pWeaponCtrl = AddCycleItem(IDS_P6_BOT_WEAPON, IDS_P6_HELP_BOT_WEAPON, nGap, 25, &m_nWeapon);
+	m_pWeaponCtrl = AddCycleItem(IDS_P6_BOT_WEAPON, IDS_P6_HELP_BOT_WEAPON, nGap - 25, 25, &m_nWeapon);
 
 	if (!CBaseFolder::Build()) return LTFALSE;
 	UseBack(LTTRUE, LTTRUE);

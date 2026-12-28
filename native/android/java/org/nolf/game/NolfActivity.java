@@ -35,24 +35,24 @@ public class NolfActivity extends SDLActivity {
             Os.setenv("TMPDIR", getCacheDir().getPath(), true);
             Os.setenv("NOLF_KEEPFOCUS", "1", true);     // SDL holds the game while it is away
             Os.setenv("NOLF_READOUT", "" + getSharedPreferences("nolf", Context.MODE_PRIVATE).getInt("numbers", 1), true);
-            Os.setenv("NOLF_ABOUT", about(), true);
-            Os.setenv("NOLF_LASTRUN", lastRun(), true);
+            Os.setenv("NOLF_ABOUT", about(this), true);
+            Os.setenv("NOLF_LASTRUN", lastRun(this), true);
         } catch (Exception e) {
             android.util.Log.e("nolf", "setenv", e);
         }
         super.onCreate(state);
     }
 
-    private String about() throws Exception {
-        return "version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName + " on "
+    static String about(Context c) throws Exception {
+        return "version " + c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName + " on "
             + Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.HARDWARE + "), Android " + Build.VERSION.RELEASE
             + ", " + new Date();
     }
 
     /** How the game's last run ended, as Android has it: a crash, no memory, closed by hand... */
-    private String lastRun() {
-        ActivityManager am = getSystemService(ActivityManager.class);
-        for (ApplicationExitInfo i : am.getHistoricalProcessExitReasons(getPackageName(), 0, 0)) {
+    static String lastRun(Context c) {
+        ActivityManager am = c.getSystemService(ActivityManager.class);
+        for (ApplicationExitInfo i : am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 0)) {
             if (!i.getProcessName().endsWith(":game"))
                 continue;
             String[] why = { "unknown", "it left by itself", "signal", "low memory", "crash (Java)", "crash (native)",

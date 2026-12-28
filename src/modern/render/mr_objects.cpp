@@ -112,6 +112,10 @@ void mr_BeginObjects(void)
 // The per-type Process functions (the Mac handler table, docs/objects.md 2.3).
 void mr_QueueObject(LTObject* pObj)
 {
+#ifdef NOLF_NATIVE
+    if (g_Frame.m_fScope > 0.0f && (pObj->m_Flags & FLAG_REALLYCLOSE))
+        return;                         // (the weapon it is on, and masks)
+#endif
     switch (pObj->m_ObjectType)
     {
     case OT_WORLDMODEL:
@@ -202,6 +206,9 @@ void mr_FlushObjects(void)
         mr_DrawTranslucentRange(0, nFar);
     }
 
+#ifdef NOLF_NATIVE
+    mr_DrawPanel();                     // M-P8-10: before the hands, over all else
+#endif
     // Really-close objects (the player's weapon, the menus' 3D parts), in
     // camera space, in the scene's own depth buffer as d3d.ren draws them
     // (it never clears depth for them): solid ones first.

@@ -68,8 +68,13 @@ void CInterfaceTimer::Draw(HSURFACE hScreen)
 
 		CLTGUIFont* pFont = g_pInterfaceResMgr->GetTitleFont();
         LTIntPt size = pFont->GetTextExtents(hStr);
+#ifdef NOLFSRC_MODERN
+		if (P3_ShowHUD())		// M-P3-24 (it runs all the same)
+#endif
+		{
 		pFont->Draw(hStr, hScreen, x - (size.x/2)+2, y - (size.y/2)+2, LTF_JUSTIFY_LEFT,kBlack);
 		pFont->Draw(hStr, hScreen, x - (size.x/2), y - (size.y/2), LTF_JUSTIFY_LEFT,kWhite);
+		}
 
         g_pLTClient->FreeString(hStr);
 	}

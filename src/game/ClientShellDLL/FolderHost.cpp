@@ -125,7 +125,7 @@ LTBOOL CFolderHost::Build()
     m_pNameGroup->AddControl(m_pLabel,offset,LTTRUE);
 #ifdef NOLFSRC_MODERN
 	// M-P3-03: the columns scale with the menu page
-	offset.x = P3_MenuLen(200);
+	offset.x = P3_MenuLen(250)-25;
 #else
 	offset.x = 200;
 #endif
@@ -134,7 +134,7 @@ LTBOOL CFolderHost::Build()
 
 #ifdef NOLFSRC_MODERN
 	// M-P3-03: the columns scale with the menu page
-	m_pTypeCtrl = AddCycleItem(IDS_GAME_TYPE,IDS_HELP_GAME_TYPE,P3_MenuLen(200),25,&m_nGameType);
+	m_pTypeCtrl = AddCycleItem(IDS_GAME_TYPE,IDS_HELP_GAME_TYPE,P3_MenuLen(250)-25,25,&m_nGameType);
 #else
 	m_pTypeCtrl = AddCycleItem(IDS_GAME_TYPE,IDS_HELP_GAME_TYPE,200,25,&m_nGameType);
 #endif
@@ -158,7 +158,7 @@ LTBOOL CFolderHost::Build()
 
 #ifdef NOLFSRC_MODERN
 	// M-P3-03: the columns scale with the menu page
-	m_pPassToggle = AddToggle(IDS_USE_PASSWORD,IDS_HELP_PASSWORD,P3_MenuLen(225),&m_bUsePassword);
+	m_pPassToggle = AddToggle(IDS_USE_PASSWORD,IDS_HELP_PASSWORD,P3_MenuLen(250),&m_bUsePassword);
 #else
 	m_pPassToggle = AddToggle(IDS_USE_PASSWORD,IDS_HELP_PASSWORD,225,&m_bUsePassword);
 #endif
@@ -179,7 +179,7 @@ LTBOOL CFolderHost::Build()
     m_pPassGroup->AddControl(m_pPassLabel,offset,LTTRUE);
 #ifdef NOLFSRC_MODERN
 	// M-P3-03: the columns scale with the menu page
-	offset.x = P3_MenuLen(200);
+	offset.x = P3_MenuLen(250)-25;
 #else
 	offset.x = 200;
 #endif
@@ -197,7 +197,7 @@ LTBOOL CFolderHost::Build()
     m_pPortGroup->AddControl(m_pPortLabel,offset,LTTRUE);
 #ifdef NOLFSRC_MODERN
 	// M-P3-03: the columns scale with the menu page
-	offset.x = P3_MenuLen(200);
+	offset.x = P3_MenuLen(250)-25;
 #else
 	offset.x = 200;
 #endif
@@ -211,7 +211,7 @@ LTBOOL CFolderHost::Build()
 
 #ifdef NOLFSRC_MODERN
 	// M-P3-03: the columns scale with the menu page
-	m_pBandwidthCycle = AddCycleItem(IDS_BANDWIDTH_CYCLE,IDS_HELP_BANDWIDTH_CYCLE,P3_MenuLen(200),25,&m_nBandwidth);
+	m_pBandwidthCycle = AddCycleItem(IDS_BANDWIDTH_CYCLE,IDS_HELP_BANDWIDTH_CYCLE,P3_MenuLen(250)-25,25,&m_nBandwidth);
 #else
 	m_pBandwidthCycle = AddCycleItem(IDS_BANDWIDTH_CYCLE,IDS_HELP_BANDWIDTH_CYCLE,200,25,&m_nBandwidth);
 #endif
@@ -234,7 +234,7 @@ LTBOOL CFolderHost::Build()
     m_pBandwidthGroup->AddControl(m_pBandwidthLabel,offset,LTTRUE);
 #ifdef NOLFSRC_MODERN
 	// M-P3-03: the columns scale with the menu page
-	offset.x = P3_MenuLen(200);
+	offset.x = P3_MenuLen(250)-25;
 #else
 	offset.x = 200;
 #endif

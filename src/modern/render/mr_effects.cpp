@@ -79,7 +79,7 @@ struct MREffectState {
         rd_MatrixMode(RD_MODELVIEW);
         rd_PushMatrix();
         if (m_bClose)
-            rd_LoadIdentity();
+            mr_LoadClose(pObj);
     }
     ~MREffectState()
     {
@@ -124,7 +124,14 @@ void mr_DrawParticleSystem(LTObject* pObj)
     float fAspect = (fW / fH) * (cam.m_fTanY / cam.m_fTanX);   // a square on screen
     float fR = pObj->m_ColorR / 255.0f, fG = pObj->m_ColorG / 255.0f, fB = pObj->m_ColorB / 255.0f;
     float fA = pObj->m_ColorA;
-    bool bClose = state.m_bClose;
+    bool bClose = state.m_bClose, bHand = mr_InHand(pObj);
+    float fHand = bHand ? mr_HandSize() : 1.0f;
+#ifdef NOLF_NATIVE
+    if (bHand)
+        for (int r = 0; r < 3; r++)
+            for (int k = 0; k < 3; k++)
+                M.m[r][k] *= g_VRGun.fFlash;
+#endif
 
     rd_LoadIdentity();
     rd_Begin(RD_QUADS);
@@ -137,7 +144,11 @@ void mr_DrawParticleSystem(LTObject* pObj)
                        M.m[2][0] * lp.x + M.m[2][1] * lp.y + M.m[2][2] * lp.z + M.m[2][3] };
         LTVector c;
         if (bClose)
+        {
             c = w;
+            if (bHand)
+                mr_HandPoint(&c);
+        }
         else
         {
             LTVector d = { w.x - cam.m_Pos.x, w.y - cam.m_Pos.y, w.z - cam.m_Pos.z };
@@ -147,7 +158,7 @@ void mr_DrawParticleSystem(LTObject* pObj)
         }
         if (c.z <= (bClose ? 0.01f : cam.m_fNear))
             continue;
-        float fSize = rd<float>(q, 0x1c) * 2.0f;
+        float fSize = rd<float>(q, 0x1c) * 2.0f * fHand;
         float hx = fSize, hy = fSize * fAspect;
         LTVector col = rd<LTVector>(q, 0x0c);
         float a = rd<float>(q, 0x18) * fA;
@@ -452,6 +463,8 @@ typedef void (*CanvasDrawFn)(MRCustomDraw* pDraw, LTObject* hObj, void* pUser);
 
 // CanvasDrawMgr::DrawCanvas: the default states (InitStates), the game's
 // function, then everything put back.
+bool mr_CanvasIsSolid(LTObject* pObj);
+
 void mr_DrawCanvas(LTObject* pObj)
 {
     if (!cvi(CV_DrawCanvases))
@@ -465,11 +478,19 @@ void mr_DrawCanvas(LTObject* pObj)
     draw.m_pTex = NULL;
     static const uint32_t def[LTRS_COUNT] = { 0, 1, 1, 5, 6, 1, 3, 2 };
     memcpy(draw.m_States, def, sizeof(def));
+#ifdef NOLF_NATIVE
+    // (nor within one that is seen through, unless it asks for it: sparks and
+    // bits are pictures with empty corners)
+    if (!mr_CanvasIsSolid(pObj))
+        draw.m_States[LTRS_ZWRITE] = 0;
+#endif
     mr_ForgetBindings();
     mr_SetBaseTexture(NULL);
+    // (kept first: what comes after a canvas is not to write depth as it does,
+    // or a sprite's empty corners cut squares out of all that is drawn later)
+    rd_PushAttrib(RD_ATTR_DEPTH);
     for (uint32_t i = 0; i < LTRS_COUNT; i++)
         mr_ApplyCanvasState(&draw, i);
-    rd_PushAttrib(RD_ATTR_DEPTH);
     fn(&draw, pObj, rd<void*>(pObj, 0x1ac));
     rd_PopAttrib();
 }

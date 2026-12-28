@@ -44,8 +44,8 @@ the modern build.
 |---|---|---|
 | `FramerateLimit` | 240 | The most frames a second in single player; 0 is no limit. Multiplayer is always held at 60, and loading is never limited. Interface options: "Frame rate limit" (60, 120, 144, 240, unlimited). |
 | `ShowFramerate` | 0 | 1 draws a frame-rate counter at the bottom left. Interface options. |
-| `UIScale` | 0.5 | HUD size, times the screen's height ratio (never smaller than retail, at most 4). Interface options: "HUD size". |
-| `UITextScale` | 0 (native port: 1.0) | Text size, times the screen's height ratio (never smaller than retail, at most 4). 0: the retail letters, pixel for pixel. |
+| `UIScale` | 0.5 (native port: 0.75, on a handheld and in a headset 1) | HUD size, times the screen's height ratio (never smaller than retail, at most 4). Interface options: "HUD size". |
+| `UITextScale` | 0 (native port: 0.75, on a handheld and in a headset 1) | Text size, times the screen's height ratio (never smaller than retail, at most 4). Read when the game starts. Interface options: "Text size". 0: the retail letters, pixel for pixel. |
 | `RestrictCinematicsTo4x3` | 0 | 1 puts black bars beside cinematics on screens wider than 4:3. Interface options. |
 | `UseGotyMenu` | 1 | Main-menu art: 1 Game of the Year, 0 the original release's. Interface options. |
 | `NoFunMenus` | 0 | 1 always shows the plain main menu. Otherwise it has a winter Cate from 15 to 31 December and a casual Cate on Fridays. |
@@ -60,12 +60,38 @@ the modern build.
 | `PanelTimeSpeed` | 0.7 | Android, one screen: how fast the game goes on while the panel is open over it, in single player. 1: no slower. |
 | `ReloadKicks`, `KickTime` | 1, 0.8 | Whether Reload kicks when the weapon is full (0: no), and the least seconds between two kicks. |
 | `VRScale` | 59 | In a headset: how many of the game's units a metre is. More makes the world look smaller. |
-| `VRSnapTurn`, `VRTurnSpeed` | 45, 140 | In a headset: how many degrees a push of the right stick turns, or 0 to turn smoothly, at so many degrees a second. |
+| `VRGunSize` | 1 | In a headset: how large the weapon and the hands are, times life. |
+| `VRGunPitch`, `VRGunYaw` | 0, 0 | In a headset: degrees the weapon points higher, and farther right, than a real one would in that hand (Controller options: Gun tilt). |
+| `VRSteady`, `VRRecoil` | 1, 1 | In a headset: how much of the hand's trembling is taken out of the aim (0: none; Controller options: Steady aim), and how much a shot kicks. The kick is only seen. |
+| `VRDropGun`, `VRGripToggle` | 1, 0 | In a headset: 0 and the weapon stays in the hand without the grip. 1 and each squeeze drops it or takes it; 0: it is held while the grip is (Controller options: Grip toggles). |
+| `VRGunRight`, `VRGunUp`, `VRGunForward` | 0, 0, 0 | In a headset: centimetres the weapon is moved in the hand. |
+| `VRAimDot` | 0 | In a headset: how large a dot is shown where the weapon points; 0 for none. The crosshair's switch turns it off too. |
+| `VRManualReload` | 1 | In a headset: 0 and the reload button does it all, with the animation (Controller options: Reload by hand). |
+| `VRPunch`, `VRPunchSpeed` | 1, 1.6 | In a headset: how hard fists hit (0: not at all), and from how many metres a second on a swing is a punch. |
+| `VRGrab` | 1 | In a headset: 0 and hands take no hold of bodies. |
+| `VRGrabLive`, `VRPull` | 1, 1 | In a headset: 0 and hands take hold of bodies only, not of enemies who live; and how far and how fast one must be pulled to fall (0.5: half as much). |
+| `VRHolsters`, `VRHolsterReach` | 1, 1 | In a headset: 0 and no weapons hang over the shoulder and at the hip; and how near a hand must come to them (2: twice as far). |
+| `VRHipDown`, `VRHipRight` | 0, 0 | In a headset: how many centimetres lower, and farther to the right, the weapon at the hip hangs. |
+| `VRManualBolt` | 1 | In a headset: 0 and the bolt-action rifle works its own bolt after each shot. |
+| `VRScope` | 1 | In a headset: 0 and a scope fills the view when it is zoomed, as on a screen. |
+| `VRScopeSize` | 1.5 | In a headset: how large a scope's glass is, 1 being as the weapon has it (to 2.5). |
+| `VRScopeZoom`, `VRScopeZoomMost` | 2.5, 0 | In a headset: how much a scope enlarges before the left trigger is pulled, and with it pulled all the way (0: as good as that scope is, 5, 8 or 12). |
+| `VRScopeParallax` | 0.35 | In a headset: how exactly the eye must be behind a scope: 1 as with a real one, 0 not at all. |
+| `VRLeftHolds` | 1 | In a headset: 0 and a long weapon falls when the right hand lets go, also if the left one is on it. |
+| `VRWatch`, `VRWatchSize` | 1, 34 | In a headset: 0 and there is no watch and no menu over it; and how wide that menu is, in centimetres. |
+| `VRTakeReach` | 3 | In a headset: how many metres away the left hand can take what it points at (X). 0: X goes by where you look. |
+| `VRTakeDot` | 0 | In a headset: how large a dot is shown on what the left hand would take; 0 for none. |
+| `VRSpread` | 0 | In a headset: how much of a weapon's own spread there is, 0 to 1. At 0 shots go exactly where the barrel points. |
+| `VRTwoHands` | 1 | In a headset: 0 and the left grip never takes hold of the weapon. |
+| `VRMuzzleFlash` | 0.35 | In a headset: how large muzzle flashes are; 1 is what the monitor's would be. |
+| `VRCuff` | 0.12 | In a headset: how much of her forearms is seen, up to 1. |
+| `VRSnapTurn`, `VRTurnSpeed` | 0, 120 | In a headset: how many degrees a push of the right stick turns, or 0 to turn smoothly, at so many degrees a second (Controller options: Smooth turning, Turning speed). |
 | `Ragdolls`, `RagdollForce` | 1, 1 | Bodies fall as they are pushed (0: the original death animations), and how hard. |
 | `RagdollMuscles`, `RagdollWeight` | 1, 1 | How long the dying stagger and hold their wounds (0: they drop at once), and how heavy bodies are. |
 | `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |
 | `RagdollSpine` | 1 | How firmly a body's hips, stomach and chest hold together (0: loose, as before 1.0.15; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
+| `PistolGore` | 0 | 1: pistols tear bodies up as other guns do. 0: small holes, and nothing comes off. |
 | `GoreChunks` | 1 | How many bits bullets tear out (0: none; at most 3). |
 | `ProjectileBullets` | 1 | Bullets fly (0: they are there at once, as in the original); single player. |
 | `BulletSpeed` | 12000 | How fast the player's go, units a second (a person is about 100 units tall). |
@@ -74,6 +100,7 @@ the modern build.
 | `BulletTimeBullets` | 0.4 | How fast bullets go in bullet time, times: besides the game's own slower pace. |
 | `EnemyBulletLead` | 0.8 | How well enemies aim ahead of who runs (0: at where she is, 1: at where she will be). |
 | `EnemyBulletSize` | 5 | How much wider than her body a standing player is to bullets, units. |
+| `BulletSize` | 0.6 | How large bullets are, and how thick their streaks and wakes (0.2 to 3). |
 | `BulletTrails` | 1 | How bright streaks and wakes are (0: none; at most 2). |
 | `DebrisAmount` | 1 | How much bullets break off walls and things (0: the original's; at most 3). |
 | `DebrisTime` | 10 | How many seconds pieces lie there. |
@@ -191,11 +218,12 @@ the modern build.
 | `Gore` | 1 | Blood and gore. Game options. |
 | `FadeBodies` | 0 | Bodies fade away. Game options. |
 | `HeadBob`, `WeaponSway` | 1, 1 | Head bob and weapon sway, 0-1. Game options. |
-| `HUDLayout` | 0 | HUD layout. Game options. |
+| `HUDLayout` | 0 | HUD layout. Interface options. |
 | `PickupMessageDuration` | 5 | Seconds a pickup message stays. Game options. |
 | `ObjectiveMessages` | 1 | Show a message when the objectives change. Game options. |
 | `MaxNumMessages` | 5 | Message lines kept on screen. |
 | `CrosshairStyle`, `CrosshairColorR/G/B`, `CrosshairAlpha`, `CrosshairDynamic` | | The crosshair. Crosshair options. |
+| `ShowHUD`, `VRShowHUD` | 1, 0 | The HUD: health, ammunition, crosshair, messages, timers; the second is for a headset. Subtitles, menus and what a scope or a mask covers stay. Interface options, and the menu on the watch. |
 | `DrawInterface` | 1 | 0 hides the whole HUD (for screenshots). |
 | `SkipTitle` | 0 | 1 goes straight to the main menu. |
 | `Tracers`, `ShellCasings`, `MuzzleLight`, `EnableWeatherFX` | 1 | Effects on or off. Effects options. |

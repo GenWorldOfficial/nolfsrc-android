@@ -13,6 +13,7 @@
 #include "nolfplat.h"
 #include "nolfplat_pad.h"
 #include "nolfplat_vr.h"
+#include "nolfplat_watch.h"
 
 #include <SDL.h>
 #include <deque>
@@ -166,7 +167,7 @@ HWND CreateWindowEx(DWORD, LPCSTR pClass, LPCSTR pTitle, DWORD dwStyle, int x, i
     return (HWND)pw;
 }
 
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
 #include <jni.h>
 bool plat_PanelTyping(bool bOn, bool bInPlay);      // nolfplat_panel.cpp
 
@@ -189,7 +190,7 @@ extern "C" JNIEXPORT void JNICALL Java_org_nolf_game_NolfActivity_nativeTyped(JN
 // panel's, or the screen's
 extern "C" void plat_Typing(int bTyping)
 {
-#ifdef __ANDROID__
+#ifdef NOLF_PHONE
     static bool s_bTyping;
     if (s_bTyping == (bTyping != 0))
         return;
@@ -206,7 +207,10 @@ extern "C" void plat_Typing(int bTyping)
     else
         SDL_StopTextInput();
 #else
-    (void)bTyping;
+    static bool s_bTyping;              // M-P8-10: in a headset, on the watch's
+    if (s_bTyping != (bTyping != 0) && vr_Running())
+        watch_Typing(bTyping != 0);
+    s_bTyping = bTyping != 0;
 #endif
 }
 
@@ -816,6 +820,9 @@ SHORT GetAsyncKeyState(int vk)
         int sc = vk >= 0 && vk < 256 ? s_Cache[vk] : -1;
         const Uint8* keys = SDL_GetKeyboardState(NULL);
         bDown = sc >= 0 && keys[sc];
+#ifndef NOLF_PHONE
+        bDown = bDown || watch_KeyDown(sc);
+#endif
         break;
     }
     }
@@ -1336,3 +1343,18 @@ BOOL BitBlt(HDC, int, int, int, int, HDC, int, int, DWORD) { return TRUE; }
 BOOL Rectangle(HDC, int, int, int, int) { return TRUE; }
 int  GetDeviceCaps(HDC, int nIndex) { return nIndex == LOGPIXELSX || nIndex == LOGPIXELSY ? 96 : 0; }
 BOOL GdiFlush(void) { return TRUE; }
+
+// Whether this is a monitor or a television, whose picture can be finer than
+// large: not a handheld (Android's, the Steam Deck) and nothing as coarse as one.
+extern "C" int plat_BigScreen()
+{
+#ifdef __ANDROID__
+    return 0;
+#else
+    SDL_DisplayMode m;
+    const char* pDeck = getenv("SteamDeck");
+    if (pDeck && *pDeck == '1')
+        return 0;
+    return SDL_GetDesktopDisplayMode(0, &m) == 0 && std::min(m.w, m.h) > 800;
+#endif
+}

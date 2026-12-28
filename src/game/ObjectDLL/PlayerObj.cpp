@@ -45,6 +45,7 @@
 #include "object/p6_botstance.h"
 #include "object/p6_bots.h"
 #include "object/p5_kick.h"
+#include "object/p8_hold.h"
 #endif
 
 extern CGameServerShell* g_pGameServerShell;
@@ -4943,6 +4944,39 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 				m_fP6Kick = g_pLTServer->GetTime();
 				P5Kick_Do(this, vDir);
 			}
+		}
+		break;
+
+		case CP_PUNCH :		// M-P8-04
+		{
+			LTVector vAt, vHow;
+			g_pLTServer->ReadFromMessageVector(hRead, &vAt);
+			g_pLTServer->ReadFromMessageVector(hRead, &vHow);
+			uint8 nFlags = g_pLTServer->ReadFromMessageByte(hRead);
+
+			if (g_pGameServerShell->GetGameType() == SINGLE)
+				P8Punch_Do(this, vAt, vHow, nFlags);
+		}
+		break;
+
+		case CP_GRAB :		// M-P8-07
+		{
+			LTVector vPull;
+			uint8   nWhat = g_pLTServer->ReadFromMessageByte(hRead);
+			HOBJECT hObj = g_pLTServer->ReadFromMessageObject(hRead);
+			g_pLTServer->ReadFromMessageVector(hRead, &vPull);
+
+			if (g_pGameServerShell->GetGameType() == SINGLE)
+				P8Hold_Do(this, nWhat, hObj, vPull);
+		}
+		break;
+
+		case CP_TAKE :		// M-P8-12
+		{
+			HOBJECT hObj = g_pLTServer->ReadFromMessageObject(hRead);
+
+			if (g_pGameServerShell->GetGameType() == SINGLE)
+				P8Take_Do(this, hObj);
 		}
 		break;
 

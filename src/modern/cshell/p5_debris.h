@@ -26,7 +26,7 @@ class P5Drawing
 		void Solid();								// hides what is behind it
 		void Texture(const char* pName);			// (LTNULL: none)
 		void Tri(const LTVector& a, const LTVector& b, const LTVector& c, const LTVector& vColor, float fAlpha);
-		void Streak(const LTVector& vTail, const LTVector& vHead, float fHalf, const LTVector& vColor, float fTail, float fAlpha);	// as wide as that to her, or a pixel
+		void Streak(const LTVector& vTail, const LTVector& vHead, float fHalf, const LTVector& vColor, float fTail, float fAlpha, float fLeast = 1.0f);	// as wide as that to her, or a pixel (or so much of one)
 		void Ring(const LTVector& vAt, const LTVector& vAxis, float fRadius, float fWide, const LTVector& vColor, float fAlpha);
 		void Slug(const LTVector& vTip, const LTVector& vDir, float fRadius, float fLong, const LTVector& vColor);
 		void Puff(const LTVector& vAt, float fHalf, float fTurn, const LTVector& vColor, float fAlpha);

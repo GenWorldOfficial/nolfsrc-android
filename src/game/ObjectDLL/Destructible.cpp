@@ -23,6 +23,9 @@
 #include "ObjectMsgs.h"
 #include "iltphysics.h"
 #include "Camera.h"
+#ifdef NOLF_NATIVE
+extern bool g_bP5Pistol;		// Projectile.cpp
+#endif
 
 #define TRIGGER_MSG_DESTROY	"DESTROY"
 #define TRIGGER_MSG_RESET	"RESET"
@@ -112,6 +115,9 @@ CDestructible::CDestructible() : IAggregate()
 	m_fArmorPoints				= 0.0f;
 	m_fMaxArmorPoints			= 1.0f;
 	m_fDeathDamage				= 0.0f;
+#ifdef NOLF_NATIVE
+	m_bP5Pistol					= false;
+#endif
 	m_fLastDamage				= 0.0f;
 	m_fLastArmorAbsorb			= 0.0f;
 	m_dwCantDamageTypes			= DamageTypeToFlag(DT_GADGET_DECAYPOWDER);
@@ -1175,6 +1181,9 @@ void CDestructible::DoDamage(DamageStruct & damage)
 	{
 		m_fHitPoints	= 0.0f;
 		m_fDeathDamage	= fDamage;
+#ifdef NOLF_NATIVE
+		m_bP5Pistol		= g_bP5Pistol;		// M-P5-33
+#endif
 		m_eDeathType	= eType;
 		m_vDeathDir		= vDir;
 

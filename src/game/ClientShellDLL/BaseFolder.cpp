@@ -168,8 +168,8 @@ LTBOOL CBaseFolder::Init(int nFolderID)
 
 #ifdef NOLFSRC_MODERN
 	// M-P3-23: the help text's size (UpdateHelpText makes the surface)
-	int nWidth = P3_TextLen(m_HelpRect.right - m_HelpRect.left);
-	int nHeight = P3_TextLen(m_HelpRect.bottom - m_HelpRect.top);
+	int nWidth = P3_MenuLen(m_HelpRect.right - m_HelpRect.left);
+	int nHeight = P3_MenuLen(m_HelpRect.bottom - m_HelpRect.top);
 	if (!m_hHelpSurf)
 #else
 	int nWidth = m_HelpRect.right - m_HelpRect.left;
@@ -831,6 +831,11 @@ CLTGUIFont* CBaseFolder::GetDefaultFont()
 {
 	CLTGUIFont *pFont = GetLargeFont();
 
+#ifdef NOLF_NATIVE
+	// M-P3-25: "Intelligence gallery" is wider than its panel in the large letters
+	if (m_nFolderID == FOLDER_ID_SINGLE && P3_TextSize() > 0.85f)
+		return GetMediumFont();
+#endif
 	if (g_pLayoutMgr->HasCustomValue((eFolderID)m_nFolderID, "FontSize"))
 	{
 		if (g_pLayoutMgr->GetFolderCustomInt((eFolderID)m_nFolderID, "FontSize") == 0)
@@ -2601,8 +2606,8 @@ void CBaseFolder::UpdateHelpText()
 
 #ifdef NOLFSRC_MODERN
 		// M-P3-23: the help text's size, which changes with the screen's
-		int nWidth = P3_TextLen(m_HelpRect.right - m_HelpRect.left);
-		int nHeight = P3_TextLen(m_HelpRect.bottom - m_HelpRect.top);
+		int nWidth = P3_MenuLen(m_HelpRect.right - m_HelpRect.left);
+		int nHeight = P3_MenuLen(m_HelpRect.bottom - m_HelpRect.top);
 		uint32 nHaveWidth = 0, nHaveHeight = 0;
 		if (m_hHelpSurf)
 			g_pLTClient->GetSurfaceDims(m_hHelpSurf, &nHaveWidth, &nHaveHeight);

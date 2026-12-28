@@ -11,26 +11,40 @@
 #include "cshell/p3_ui.h"
 #include "cshell/p8_vr.h"
 
+#ifdef NOLF_NATIVE
+extern "C" int plat_BigScreen();		// native/plat/nolfplat_window.cpp
+
+// M-P3-25: on a monitor the 640x480 page's letters are much larger than they
+// need to be; on a handheld and in a headset they are not
+static LTFLOAT SizeByScreen()
+{
+	return (plat_BigScreen() && !P8VR_On()) ? 0.75f : 1.0f;
+}
+#endif
+
 VarTrack g_vtP3UIScale;
 VarTrack g_vtP3ShowFramerate;
 VarTrack g_vtP3NoFunMenus;
 VarTrack g_vtP3Cinematics4x3;
 VarTrack g_vtP3UseGotyMenu;
 VarTrack g_vtP3TextScale;
+static VarTrack s_vtShowHUD, s_vtVRShowHUD;
 
 void P3_InitVars()
 {
 	if (g_vtP3UIScale.IsInitted()) return;
 
 #ifdef NOLF_NATIVE
-	// full size: these screens are small (a handheld's) or far (a television's)
-	g_vtP3UIScale.Init(g_pLTClient, "UIScale", LTNULL, 1.0f);
-	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, 1.0f);
+	// full size where the screen is small (a handheld's)
+	g_vtP3UIScale.Init(g_pLTClient, "UIScale", LTNULL, SizeByScreen());
+	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, SizeByScreen());
 #else
 	g_vtP3UIScale.Init(g_pLTClient, "UIScale", LTNULL, 0.5f);
 	g_vtP3TextScale.Init(g_pLTClient, "UITextScale", LTNULL, 0.0f);
 #endif
 	g_vtP3ShowFramerate.Init(g_pLTClient, "ShowFramerate", LTNULL, 0.0f);
+	s_vtShowHUD.Init(g_pLTClient, "ShowHUD", LTNULL, 1.0f);
+	s_vtVRShowHUD.Init(g_pLTClient, "VRShowHUD", LTNULL, 0.0f);
 	g_vtP3NoFunMenus.Init(g_pLTClient, "NoFunMenus", LTNULL, 0.0f);
 	g_vtP3Cinematics4x3.Init(g_pLTClient, "RestrictCinematicsTo4x3", LTNULL, 0.0f);
 	g_vtP3UseGotyMenu.Init(g_pLTClient, "UseGotyMenu", LTNULL, 1.0f);
@@ -293,10 +307,18 @@ int P3_MainFolder(int nFolderID)
 
 float P3_TextScale()
 {
-	float fScale = g_vtP3TextScale.GetFloat(0.0f);
+	// M-P3-25: as it was when the game started: the menus are made once
+	static float s_fScale = g_vtP3TextScale.GetFloat(0.0f);
+	float fScale = s_fScale;
 	if (fScale > 4.0f) fScale = 4.0f;
 	fScale *= g_pInterfaceResMgr->GetYRatio();
 	return (fScale < 1.0f) ? 1.0f : fScale;
+}
+
+float P3_TextSize()
+{
+	float f = P3_MenuScale();
+	return f > 0.0f ? P3_TextScale() / f : 1.0f;
 }
 
 int P3_TextLen(int n)
@@ -363,6 +385,22 @@ namespace
 	float		s_fFrameTimeSum = 0.0f;
 	int			s_nFrameSamples = 0;
 	float		s_fFramerate = 0.0f;
+}
+
+// M-P3-24: the HUD can be off altogether. In a headset it is, unless asked for:
+// the watch on the left wrist has what it said.
+const char* P3_HUDVar()
+{
+#ifdef NOLF_NATIVE
+	if (P8VR_On()) return "VRShowHUD";
+#endif
+	return "ShowHUD";
+}
+
+LTBOOL P3_ShowHUD()
+{
+	VarTrack& vt = strcmp(P3_HUDVar(), "ShowHUD") ? s_vtVRShowHUD : s_vtShowHUD;
+	return !vt.IsInitted() || vt.GetFloat() != 0.0f;
 }
 
 void P3_DrawFramerate(HSURFACE hScreen)

@@ -2877,6 +2877,9 @@ LTBOOL CInterfaceMgr::Draw()
 		{
 			m_stats.Draw(m_bDrawPlayerStats);
 		}
+#ifdef NOLFSRC_MODERN
+		if (P3_ShowHUD())			// M-P3-24
+#endif
 		m_MissionText.Draw();
 
 		if (GetGameState() == GS_PLAYING || GetGameState() == GS_POPUP)
@@ -2898,6 +2901,9 @@ LTBOOL CInterfaceMgr::Draw()
 				m_InterfaceTimer.Draw(g_pLTClient->GetScreenSurface());
 			}
 
+#ifdef NOLFSRC_MODERN
+			if (P3_ShowHUD())		// M-P3-24
+#endif
 			if (m_InterfaceMeter.GetValue() > 0)
 			{
 				m_InterfaceMeter.Draw(g_pLTClient->GetScreenSurface());
@@ -2936,7 +2942,12 @@ LTBOOL CInterfaceMgr::Draw()
 		}
 
 		// Draw any frag counts (ours only and maybe all) if appropriate
+#ifdef NOLFSRC_MODERN
+		// M-P3-24: (the table is there when it is asked for)
+		m_ClientInfo.Draw(m_bDrawInterface && P3_ShowHUD(), m_bDrawFragCount || (ePlayerState == PS_DEAD && bMultiplayer ));
+#else
 		m_ClientInfo.Draw(m_bDrawInterface, m_bDrawFragCount || (ePlayerState == PS_DEAD && bMultiplayer ));
+#endif
 		// Handle message editing...
 
 		m_messageMgr.Draw();
@@ -4146,6 +4157,11 @@ void CInterfaceMgr::OnLButtonDown(int x, int y)
 		m_MessageBox.OnLButtonDown(x,y);
 		return;
 	}
+#ifdef NOLF_NATIVE
+	// (a headset's trigger is the mouse in menus: it does not skip a film)
+	if (P8VR_On() && (m_eGameState == GS_MOVIE || m_eGameState == GS_SPLASHSCREEN))
+		return;
+#endif
 	switch (m_eGameState)
 	{
 	case GS_FOLDER:

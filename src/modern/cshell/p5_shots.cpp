@@ -28,6 +28,7 @@
 #include "cshell/p5_lean.h"
 #include "cshell/p5_ragdoll.h"
 #include "cshell/p5_stance.h"
+#include "cshell/p8_vr.h"
 
 extern CGameClientShell* g_pGameClientShell;
 extern "C" int plat_TimeScale();		// native/plat/nolfplat_system.cpp
@@ -45,7 +46,7 @@ namespace
 
 	Seen     s_aSeen[c_nShots];
 	float    s_fSlow;					// 0 full speed .. 1 bullet time
-	VarTrack s_vtOn, s_vtMine, s_vtTheirs, s_vtRifles, s_vtSlow, s_vtLead, s_vtThick, s_vtTrail;
+	VarTrack s_vtOn, s_vtMine, s_vtTheirs, s_vtRifles, s_vtSlow, s_vtLead, s_vtThick, s_vtTrail, s_vtSize;
 
 	LTVector V(const float* p) { return LTVector(p[0], p[1], p[2]); }
 
@@ -76,11 +77,18 @@ void P5Shots_Init()
 	s_vtLead.Init(g_pLTClient, "EnemyBulletLead", LTNULL, 0.8f);
 	s_vtThick.Init(g_pLTClient, "EnemyBulletSize", LTNULL, 5.0f);
 	s_vtTrail.Init(g_pLTClient, "BulletTrails", LTNULL, 1.0f);
+	s_vtSize.Init(g_pLTClient, "BulletSize", LTNULL, 0.6f);
 }
 
 bool P5Shots_Fly()
 {
 	return s_vtOn.IsInitted() && s_vtOn.GetFloat() != 0.0f && g_pGameClientShell && g_pGameClientShell->GetGameType() == SINGLE;
+}
+
+bool P5Shots_Light(int nWeapon)
+{
+	WEAPON* p = g_pWeaponMgr ? g_pWeaponMgr->GetWeapon(nWeapon) : LTNULL;
+	return p && P5_IsPistol(p->szPVModel) && GetConsoleInt("PistolGore", 0) == 0;
 }
 
 bool P5Shots_InBody(const LTVector& vAt)
@@ -105,6 +113,8 @@ void P5Shots_Update(float fTime)
 
 	memset(&rules, 0, sizeof(rules));
 	rules.bOn = P5Shots_Fly();
+	rules.bHand = P8VR_Hands();			// M-P8-11
+	rules.fSpread = P8VR_Spread();
 	if (rules.bOn)
 	{
 		rules.fMine = s_vtMine.GetFloat();
@@ -167,7 +177,7 @@ void P5Shots_Update(float fTime)
 
 		AMMO* pAmmo = g_pWeaponMgr->GetAmmo(n.nAmmo);
 		if (n.bMine && pAmmo)			// M-P5-23
-			P5Ragdoll_Shot(s.vWas, vDir, fStep + (nState == SHOT_IN_BODY ? 150.0f : 0.0f), (float)pAmmo->nInstDamage);
+			P5Ragdoll_Shot(s.vWas, vDir, fStep + (nState == SHOT_IN_BODY ? 150.0f : 0.0f), (float)pAmmo->nInstDamage, P5Shots_Light(n.nWeapon));
 
 		// past her ear
 		if (!n.bMine && !s.bPassed)
@@ -192,6 +202,9 @@ void P5Shots_Draw(P5Drawing& d)
 	if (fTrails <= 0.0f)
 		return;
 	fTrails = fTrails > 2.0f ? 2.0f : fTrails;
+	float fSize = s_vtSize.GetFloat(0.6f);
+	fSize = fSize < 0.2f ? 0.2f : fSize > 3.0f ? 3.0f : fSize;
+	float fLine = 0.4f + 0.6f * fSize;			// (what the air does, less so)
 
 	for (i = 0; i < c_nShots; i++)
 	{
@@ -209,10 +222,10 @@ void P5Shots_Draw(P5Drawing& d)
 			float fLong = 130.0f * fFast + 26.0f * s_fSlow;
 			fLong = fLong > s.fGone ? s.fGone : fLong;
 			LTVector vTail = Shown(s, s.vAt - vDir * fLong, s.fGone - fLong);
-			float    fThin = 0.55f - 0.2f * s_fSlow;
+			float    fThin = (0.55f - 0.2f * s_fSlow) * fSize;
 			d.Additive();
-			d.Streak(vTail, vHead, fThin * 2.6f, vColor, 0.0f, 0.34f * fTrails * (0.35f + 0.65f * fFast));
-			d.Streak(vTail + (vHead - vTail) * 0.4f, vHead, fThin, LTVector(255, 246, 220), 0.0f, 0.95f * (fTrails < 1.0f ? fTrails : 1.0f) * (0.3f + 0.7f * fFast));
+			d.Streak(vTail, vHead, fThin * 2.6f, vColor, 0.0f, 0.34f * fTrails * (0.35f + 0.65f * fFast), fSize * 1.5f);
+			d.Streak(vTail + (vHead - vTail) * 0.4f, vHead, fThin, LTVector(255, 246, 220), 0.0f, 0.95f * (fTrails < 1.0f ? fTrails : 1.0f) * (0.3f + 0.7f * fFast), fSize);
 		}
 
 		if (s_fSlow <= 0.05f)
@@ -227,17 +240,17 @@ void P5Shots_Draw(P5Drawing& d)
 		{
 			float a = fWake * k / c_nParts, b = fWake * (k + 1) / c_nParts;
 			LTVector vA = Shown(s, s.vAt - vDir * a, s.fGone - a), vB = Shown(s, s.vAt - vDir * b, s.fGone - b);
-			d.Streak(vB, vA, 0.5f + 1.5f * a / 340.0f, LTVector(225, 235, 245), 0.30f * (1.0f - b / fWake) * fFade, 0.30f * (1.0f - a / fWake) * fFade);
+			d.Streak(vB, vA, (0.5f + 1.5f * a / 340.0f) * fLine, LTVector(225, 235, 245), 0.30f * (1.0f - b / fWake) * fFade, 0.30f * (1.0f - a / fWake) * fFade, fLine);
 		}
 		for (float f = 26.0f - (float)fmod(s.fGone, 26.0f); f < fWake; f += 26.0f)
 		{
 			float fOld = f / 340.0f;
-			d.Ring(Shown(s, s.vAt - vDir * f, s.fGone - f), vDir, 1.0f + 6.0f * (float)sqrt(fOld), 0.7f, LTVector(235, 242, 250), 0.24f * (1.0f - fOld) * (1.0f - f / fWake) * fFade);
+			d.Ring(Shown(s, s.vAt - vDir * f, s.fGone - f), vDir, 1.0f + 6.0f * (float)sqrt(fOld), 0.7f * fLine, LTVector(235, 242, 250), 0.24f * (1.0f - fOld) * (1.0f - f / fWake) * fFade);
 		}
 
 		// and the slug
 		if (s.bFlies)
-			d.Slug(vHead, vDir, 0.55f, 3.4f, LTVector(214, 140, 78));
+			d.Slug(vHead, vDir, 0.55f * fSize, 3.4f * fSize, LTVector(214, 140, 78));
 	}
 }
 

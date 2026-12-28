@@ -198,6 +198,11 @@ enum HitLocation
 
 #define USRFLG_GAMEBASE_ACTIVE			(1<<23)
 
+#ifdef NOLFSRC_MODERN
+// M-P8-12: something that is picked up (PickupItem), for the left hand in a headset
+#define USRFLG_PICKUP					(1<<24)
+#endif
+
 // ALL USRFLG's available!!!!
 
 

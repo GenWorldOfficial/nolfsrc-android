@@ -43,6 +43,8 @@
 #include "GameClientShell.h"
 #include "InterfaceMgr.h"
 #include "CommandIDs.h"
+#include "ClientUtilities.h"
+#include "cshell/p3_ui.h"
 #include "WeaponMgr.h"
 
 #include <stdarg.h>
@@ -331,6 +333,7 @@ namespace
 		if (strcmp(pMode, "menu") && pStats && pModel && g_pWeaponMgr)
 		{
 			Put("title\t%s\n", s_szTitle);
+			Put("hud\t%d\n", P3_ShowHUD() ? 1 : 0);
 
 			const char* pTyped = g_pInterfaceMgr->GetMessageMgr()->P7Typed();
 			if (pTyped)
@@ -421,6 +424,11 @@ namespace
 		{
 			if (bPlay && pModel && n >= 1 && n <= c_nKeys && g_pWeaponMgr->IsValidWeapon(pModel->GetWeaponId()))
 				SetKey(n, pModel->GetWeaponId());
+		}
+		else if (!strcmp(pCommand, "hud"))		// M-P3-24
+		{
+			WriteConsoleInt((char*)P3_HUDVar(), P3_ShowHUD() ? 0 : 1);
+			g_pLTClient->WriteConfigFile("autoexec.cfg");
 		}
 		else if (!strcmp(pCommand, "save"))
 		{

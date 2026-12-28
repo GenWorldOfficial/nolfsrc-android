@@ -120,7 +120,7 @@ LTBOOL CFolderDisplay::Build()
 
 	// Add the "renderer" option
 #ifdef NOLFSRC_MODERN
-    m_pRendererCtrl = AddCycleItem(IDS_DISPLAY_RENDERER,IDS_HELP_RENDERER,P3_TextLen(100),P3_TextLen(25),LTNULL);
+    m_pRendererCtrl = AddCycleItem(IDS_DISPLAY_RENDERER,IDS_HELP_RENDERER,P3_MenuLen(175)-25,25,LTNULL);
 #else
     m_pRendererCtrl = AddCycleItem(IDS_DISPLAY_RENDERER,IDS_HELP_RENDERER,100,25,LTNULL);
 #endif
@@ -142,7 +142,7 @@ LTBOOL CFolderDisplay::Build()
 
 	// Add the "resolution" control
 #ifdef NOLFSRC_MODERN
-    m_pResolutionCtrl = AddCycleItem(IDS_DISPLAY_RESOLUTION,IDS_HELP_RESOLUTION,P3_TextLen(150),P3_TextLen(25),LTNULL, LTFALSE);
+    m_pResolutionCtrl = AddCycleItem(IDS_DISPLAY_RESOLUTION,IDS_HELP_RESOLUTION,P3_MenuLen(175)-25,25,LTNULL, LTFALSE);
 #else
     m_pResolutionCtrl = AddCycleItem(IDS_DISPLAY_RESOLUTION,IDS_HELP_RESOLUTION,150,25,LTNULL, LTFALSE);
 #endif
@@ -155,7 +155,7 @@ LTBOOL CFolderDisplay::Build()
 	// borderless window (at the desktop's resolution, so the resolution
 	// list is greyed out for it)
 #ifdef NOLFSRC_MODERN
-	m_pP1WindowModeCtrl = AddCycleItem(IDS_P1_WINDOWMODE,IDS_P1_HELP_WINDOWMODE,P3_TextLen(175),P3_TextLen(25),&m_nP1WindowMode);
+	m_pP1WindowModeCtrl = AddCycleItem(IDS_P1_WINDOWMODE,IDS_P1_HELP_WINDOWMODE,P3_MenuLen(175)-25,25,&m_nP1WindowMode);
 #else
 	m_pP1WindowModeCtrl = AddCycleItem(IDS_P1_WINDOWMODE,IDS_P1_HELP_WINDOWMODE,175,25,&m_nP1WindowMode);
 #endif
@@ -165,7 +165,7 @@ LTBOOL CFolderDisplay::Build()
 	m_pP1WindowModeCtrl->NotifyOnChange(FOLDER_CMD_UPDATE,this);
 #endif
 #ifdef NOLFSRC_MODERN
-	CToggleCtrl *pToggle = AddToggle(IDS_DISPLAY_TEXTURE,IDS_HELP_TEXTUREDEPTH,P3_TextLen(175),&m_bTexture32);
+	CToggleCtrl *pToggle = AddToggle(IDS_DISPLAY_TEXTURE,IDS_HELP_TEXTUREDEPTH,P3_MenuLen(175),&m_bTexture32);
 #else
 	CToggleCtrl *pToggle = AddToggle(IDS_DISPLAY_TEXTURE,IDS_HELP_TEXTUREDEPTH,175,&m_bTexture32);
 #endif
@@ -173,7 +173,7 @@ LTBOOL CFolderDisplay::Build()
 	pToggle->SetOffString(IDS_DISPLAY_16BIT);
 
 #ifdef NOLFSRC_MODERN
-	m_pHardwareCursor = AddToggle(IDS_HARDWARE_CURSOR,IDS_HELP_HARDWARE_CURSOR,P3_TextLen(175),&m_bHardwareCursor);
+	m_pHardwareCursor = AddToggle(IDS_HARDWARE_CURSOR,IDS_HELP_HARDWARE_CURSOR,P3_MenuLen(175),&m_bHardwareCursor);
 #else
 	m_pHardwareCursor = AddToggle(IDS_HARDWARE_CURSOR,IDS_HELP_HARDWARE_CURSOR,175,&m_bHardwareCursor);
 #endif
@@ -183,7 +183,7 @@ LTBOOL CFolderDisplay::Build()
 #ifdef NOLFSRC_MODERN
 	// M-P1-10: Intel graphics fix, for d3d7.ren only (P1UpdateIntelFix)
 #ifdef NOLFSRC_MODERN
-	m_pP1IntelFixCtrl = AddToggle(IDS_P1_INTELFIX,IDS_P1_HELP_INTELFIX,P3_TextLen(175),&m_bP1IntelFix);
+	m_pP1IntelFixCtrl = AddToggle(IDS_P1_INTELFIX,IDS_P1_HELP_INTELFIX,P3_MenuLen(175),&m_bP1IntelFix);
 #else
 	m_pP1IntelFixCtrl = AddToggle(IDS_P1_INTELFIX,IDS_P1_HELP_INTELFIX,175,&m_bP1IntelFix);
 #endif

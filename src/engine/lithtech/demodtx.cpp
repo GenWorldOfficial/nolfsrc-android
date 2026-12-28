@@ -86,6 +86,7 @@ void dsi_ServerErrorQ42C(char* pFormat, ...);            // 0x0042e6f0
 void ci_DebugOutQ42C(char* pMsg, ...);                   // 0x004297d0
 #ifdef NOLFSRC_MODERN
 void ModernApplyCommandToggles(uint8* pActions);         // M-P5-19, clientconsole.cpp
+void ModernHoldCommandToggles();
 #endif
 
 
@@ -525,6 +526,9 @@ LTRESULT CDemoMgrQ42C::GatherInput(int* pChanged, int* pnChanged, int* pOn,
 		// memset, not three 0.0f stores: shipped takes the address once
 		// and stores one zero register three times (0x0042c4e4).
 		memset(m_pClientMgr->m_fAxisOffsets, 0, sizeof(m_pClientMgr->m_fAxisOffsets));
+#ifdef NOLFSRC_MODERN
+		ModernHoldCommandToggles();
+#endif
 	}
 #ifdef NOLFSRC_MODERN
 	// M-P5-19: toggled commands (clientconsole.cpp), on live input only

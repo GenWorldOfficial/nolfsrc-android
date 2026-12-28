@@ -12,6 +12,58 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The gun in your hand** in a headset (Windows, `nolf -vr`): in the right one, at its
+  real size, its handle where the controller's is. Shots go where its sights point. The
+  right grip holds it; let go and it falls, squeeze and it is back. The left grip steadies
+  it, and what the hands touch is felt in the controllers. Weapons are chosen with the left
+  thumb on its rest and the right stick. `VRGunSize`, `VRGunPitch` and others adjust it.
+  (M-P8-02, M-P8-06)
+- **Punches, and bodies to take hold of** in a headset: a fist or a gun that is swung at
+  somebody hits him as hard as it was swung, and a free hand's grip takes hold of a body, to
+  drag, lift and throw it. `VRPunch`, `VRPunchSpeed`, `VRGrab`. (M-P8-04)
+- **Bodies that fell from balconies** could freeze in the fall and slide along the ground. They
+  land, lie still, and can be shot and moved like the others. (M-P5-26)
+- **Walking on glass** in third person: her legs stopped as if she were falling. (M-P5-34)
+- **Guns you wear** in a headset: a rifle over the right shoulder, a pistol at the right hip. The
+  right grip draws them and puts them away. Pulling the right stick down crouches, pressing it
+  kicks. `VRHolsters`, `VRHolsterReach`. (M-P8-07)
+- **Smoother reloading** in a headset. A magazine slides out of the weapon and into it; it comes
+  down in the left hand if that is on the pistol or the magazine, and one that is dropped lands on
+  the ground. The revolver takes a speed loader and is flicked shut to the right. A bolt-action
+  rifle wants its bolt worked by hand after each shot (`VRManualBolt`). The left hand holds every
+  pistol, and is seen to. (M-P8-02, M-P8-03)
+- **The left hand holds a long gun alone** in a headset: open the right one and the gun stays, to
+  be reloaded with it. `VRLeftHolds`. (M-P8-09)
+- **Smaller text on monitors**, which 4K made very large, and a **Text size** in **Options >
+  Interface**. Every menu page's text is on its panel and in line. The HUD's switch and style are in
+  **Interface** too now. `UITextScale`, `UIScale`. (M-P3-25)
+- **A Quest 3 app**, for the headset by itself (`NOLF-Quest-VR.apk`). Not yet tried on a real one.
+  (M-P8-13)
+- **Pick things up with the left hand** in a headset: point it at them, roughly, and press X.
+  Intelligence, weapons, ammunition; doors and switches too. `VRTakeReach`, `VRTakeDot`. (M-P8-12)
+- **The HUD can be turned off** altogether, and is in a headset. **Options > Interface**, or the menu on the
+  watch. `ShowHUD`, `VRShowHUD`. (M-P3-24)
+- **Point-blank shots hit** in a headset: a gun held to somebody shot through him. And no gun has
+  a spread of its own there: shots go where the barrel points. `VRSpread`. (M-P8-11)
+- **Pistols make small holes** and tear nothing off (`PistolGore 1`: as before). Bullets are smaller
+  and their trails thinner (`BulletSize`). (M-P5-33, M-P5-38)
+- **Squares around blood and sparks** are gone: they cut pieces out of what was drawn after them,
+  such as the hands in a headset. (M-P5-24)
+- **A menu on the watch** in a headset: Y opens what a handheld has on its second screen over the
+  left wrist, keyboard and all, to touch or point at. The watch shows health and armor. Y no
+  longer shows the objectives; they are a page there. `VRWatch`, `VRWatchSize`. (M-P8-10)
+- **Scopes you look through** in a headset: a scope shows what is in front of it, larger, on its
+  own glass, and its cross is where the shot goes. The left trigger zooms it in, and the view
+  around it stays as it is. `VRScope`, `VRScopeSize`, `VRScopeZoom`. (M-P8-08)
+- **Taking hold of the living** in a headset: the grip of a free hand takes an enemy by the wrist
+  or by his gun, and a sharp pull brings him down. One who does not know you are there falls when
+  you pull his leg away. He cannot shoot while you hold him, and tears himself loose after a few
+  seconds. `VRGrabLive`, `VRPull`. (M-P8-07)
+- **Smooth turning** in a headset, 120 degrees a second; steps of 45 degrees and the speed are
+  in Options > Controls > Controller. With a controller only A skips the intro movies. (M-P8-01)
+- **Reloading by hand** in a headset: the reload button drops the magazine, the left hand
+  takes a new one at the waist and puts it in, and an empty gun wants its slide pulled.
+  Every gun has its own way. B reloads. `VRManualReload 0` leaves it to the button. (M-P8-03)
 - **Bots in multiplayer**, the first of them: up to 15 in a game you host. They
   walk about, look for weapons, shoot whom they see, reload, die and come back,
   and count on the score list. Host > Bots sets them up, and Escape > Bots during
@@ -30,9 +82,6 @@ Since the first public release:
   scopes; next and previous weapon change a scope's step meanwhile. Options > Controls >
   Controller has the old way, a step for each press (`ZoomHold` 0). (M-P5-40)
 - **The kick** is 10% stronger. (M-P5-27)
-- **Bodies that fell from balconies** could freeze in the fall and slide along the ground. They
-  land, lie still, and can be shot and moved like the others. (M-P5-26)
-- **Walking on glass** in third person: her legs stopped as if she were falling. (M-P5-34)
 - **Rounds** in a tactical game no longer begin for somebody who is still coming
   in, which could end the game with a crash.
 - A shot in the moment a multiplayer level loads could end the game with a crash. Fixed.

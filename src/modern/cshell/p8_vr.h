@@ -6,6 +6,8 @@
 
 #ifdef NOLF_NATIVE
 
+struct WEAPON;
+
 void P8VR_Init();							// console variables (P5_OnEngineInitialized)
 bool P8VR_On();								// the program was started for a headset, and has one
 bool P8VR_View();							// the player's view is the headset's now
@@ -14,6 +16,26 @@ bool P8VR_View();							// the player's view is the headset's now
 void P8VR_Camera(LTVector& vPos);
 bool P8VR_Look(LTFLOAT* pYaw, LTFLOAT* pPitch, float* pOffsets);
 void P8VR_BeginScene(HLOCALOBJ hCamera);	// before RenderCamera
+
+// M-P8-02: the weapon in the right hand.  P8VR_Hold puts it there, once it is
+// placed for this frame, and says where the camera would be that sees it as
+// the game thinks of it; false: it is before the eyes.  Then P8VR_Aim is where
+// shots start and go, P8VR_ToWorld a place in the weapon's space.
+bool P8VR_Hands();
+void P8VR_Mounted(HOBJECT hSilencer, HOBJECT hLaser, HOBJECT hScope);
+bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bReload, LTVector& vCam, LTRotation& rCam,
+			   LTVector& vFlashOffset, LTVector& vFlash);
+bool P8VR_Aim(LTVector& vFrom, LTRotation& rRot);
+LTVector P8VR_ToWorld(const LTVector& v);
+bool P8VR_AimAngles(LTVector& vPitchYaw);
+bool P8VR_Scope();							// M-P8-08: it has one that is looked through as it is
+void P8VR_Fired();							// it kicks
+// M-P8-06: she let go of it; nothing can be done with it until she has it again
+float P8VR_Spread();								// how much of a weapon's own spread there is
+void P8VR_Silencer(LTVector& vPos, LTRotation& rRot);	// where it is put on the weapon
+bool P8VR_LeftHas();							// the left hand holds it, the right one is off it
+bool P8VR_Empty();
+void P8VR_Reset();							// another world
 
 // A fade over the whole view, 0 to 1; false: draw it flat
 bool P8VR_Fade(LTFLOAT fDark);

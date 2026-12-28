@@ -750,12 +750,12 @@ void CAIHumanStateUnconscious::Constructor()
 
 #ifdef NOLF_NATIVE
 // M-P5-27: he falls as those do who are shot, and lies there a moment
-void CAIHumanStateUnconscious::SetKicked(LTBOOL bFront)
+void CAIHumanStateUnconscious::SetKicked(LTBOOL bFront, LTFLOAT fDown)
 {
 	const LTFLOAT fPace = 1.7f, fFall = (bFront ? 2.5f : 1.93f) / fPace;
 
 	m_bAware = bFront ? kKicked : kKickedFromBehind;
-	m_fUnconsciousTime = fFall + c_fP5KickDown;
+	m_fUnconsciousTime = fFall + (fDown < 0.0f ? c_fP5KickDown : fDown);
 	m_fRegainConsciousnessTime = g_pLTServer->GetTime() + m_fUnconsciousTime;
 	GetAI()->SetBlinking(LTTRUE);
 	GetAI()->PlayKicked(bFront ? "DT" : "DTB", fPace, fFall, LTTRUE);

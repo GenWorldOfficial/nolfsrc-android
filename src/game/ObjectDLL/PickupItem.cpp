@@ -206,6 +206,12 @@ uint32 PickupItem::EngineMessageFn(uint32 messageID, void *pData, LTFLOAT fData)
 			{
 				InitialUpdate();
 			}
+#ifdef NOLFSRC_MODERN
+			else		// M-P8-12: older saved games do not know of it
+			{
+				g_pLTServer->SetObjectUserFlags(m_hObject, g_pLTServer->GetObjectUserFlags(m_hObject) | USRFLG_PICKUP);
+			}
+#endif
 
 			CacheFiles();
 		}
@@ -412,6 +418,9 @@ LTBOOL PickupItem::InitialUpdate()
 
     uint32 dwUserFlags = g_pLTServer->GetObjectUserFlags(m_hObject);
 	dwUserFlags |= USRFLG_NIGHT_INFRARED;
+#ifdef NOLFSRC_MODERN
+	dwUserFlags |= USRFLG_PICKUP;		// M-P8-12
+#endif
 
 	// If item rotates or bounces (or is multiplayer and thus respawns), set
 	// a special fx message to do these things on the client...

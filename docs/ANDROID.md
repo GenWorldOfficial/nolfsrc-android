@@ -286,6 +286,16 @@ For arm64 (a compile check until the Android build exists):
     sudo apt install g++-aarch64-linux-gnu libgles-dev libegl-dev
     aarch64-linux-gnu-g++ -std=c++17 -fPIC -c src/modern/render/gles/gles_device.cpp
 
+## A Quest headset by itself
+
+`dev/build.sh quest` (`native/android/build.sh quest`) makes the headset's app from the same sources,
+with `NOLF_QUEST` instead of `NOLF_PHONE` and Khronos' OpenXR loader in it. `StartActivity` is a
+window in the headset's home that looks for the game; `VrActivity` is the game, an immersive
+activity in a task and a process of its own. For a test without a headset, a debuggable build
+(`NOLF_DEBUGGABLE=1 native/android/build.sh quest x86_64`) takes another runtime's json from its
+intent (`--es runtime`), and `NOLF_VR_DIRECT=1` has the PC's program draw the eyes in place as the
+headset does, where OpenGL ES has EXT_multisampled_render_to_texture (ANGLE).
+
 ## Windows and Linux
 
 The same native game runs on PCs, with its installers in `packaging/`:
@@ -303,7 +313,8 @@ The same native game runs on PCs, with its installers in `packaging/`:
   Played on a Windows PC.
 - **VR** (`nolf -vr`, Windows): `native/plat/nolfplat_vr.cpp` loads the OpenXR
   runtime itself and has the session, the pictures and the controllers;
-  `src/modern/cshell/p8_vr.cpp` is the player's camera. `NOLF_VR_SCALE=0.8` draws the
+  `src/modern/cshell/p8_vr.cpp` is the player's camera, and what puts the weapon in the
+  hand: the space that the game draws it in is moved there as a whole (`src/modern/vrgun.h`). `NOLF_VR_SCALE=0.8` draws the
   eyes smaller. The Linux program has the code, but no way yet to give a runtime its
   window's OpenGL.
 

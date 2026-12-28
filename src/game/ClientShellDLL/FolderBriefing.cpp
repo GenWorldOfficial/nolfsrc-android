@@ -46,7 +46,7 @@ LTBOOL CFolderBriefing::Build()
     m_pMissionCtrl=AddTextItem(IDS_SPACER,LTNULL,0,LTTRUE,GetMediumFont());
 #ifdef NOLFSRC_MODERN
 	// M-P3-23
-	m_pMissionCtrl->SetFixedWidth(P3_TextLen(480));
+	m_pMissionCtrl->SetFixedWidth(P3_MenuLen(480));
 #else
 	m_pMissionCtrl->SetFixedWidth(480);
 #endif
@@ -58,7 +58,7 @@ LTBOOL CFolderBriefing::Build()
     pCtrl->Enable(LTFALSE);
 
 #ifdef NOLFSRC_MODERN
-    m_pBriefTextCtrl = AddStaticTextItem(IDS_SPACER,LTNULL,LTNULL,P3_TextLen(480),0,LTTRUE,GetSmallFont());
+    m_pBriefTextCtrl = AddStaticTextItem(IDS_SPACER,LTNULL,LTNULL,P3_MenuLen(480),0,LTTRUE,GetSmallFont());
 #else
     m_pBriefTextCtrl = AddStaticTextItem(IDS_SPACER,LTNULL,LTNULL,480,0,LTTRUE,GetSmallFont());
 #endif

@@ -6,10 +6,11 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 : "${NOLF_WORK:=$HOME/nolf-dev}"                    # sources, test folders, recordings
 : "${SDL2_SOURCE:=$NOLF_WORK/src/SDL2-2.30.9}"
 : "${FFMPEG_SOURCE:=$NOLF_WORK/src/ffmpeg}"
+: "${OPENXR_SOURCE:=$NOLF_WORK/src/OpenXR-SDK}"          # for the Quest app
 : "${ANDROID_NDK:=$NOLF_WORK/android/android-ndk-r27c}"
 : "${ANDROID_PLATFORM_DIR:=$NOLF_WORK/android/android-35}"
 : "${ANDROID_BUILD_TOOLS:=$NOLF_WORK/android/android-15}"
-export NOLF_WORK SDL2_SOURCE FFMPEG_SOURCE ANDROID_NDK ANDROID_PLATFORM_DIR ANDROID_BUILD_TOOLS
+export NOLF_WORK SDL2_SOURCE FFMPEG_SOURCE OPENXR_SOURCE ANDROID_NDK ANDROID_PLATFORM_DIR ANDROID_BUILD_TOOLS
 export NOLF_KEYSTORE NOLF_KEYSTORE_PASS NOLF_KEY_LINEAGE
 mkdir -p "$NOLF_WORK"
 BUILD=$ROOT/out/linux/build

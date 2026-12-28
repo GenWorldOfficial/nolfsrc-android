@@ -196,6 +196,22 @@
 #define CP_KICK						21
 // M-P6-18: how a player holds himself (p6_mode.h): a byte, and his lean in hundredths
 #define CP_BODY						22
+// M-P8-04: a fist, or a weapon swung, in a headset: where, which way (its length
+// how hard, 0 to 1: vectors), a byte: 1 a weapon, 2 at the head; single player
+#define CP_PUNCH					23
+// M-P8-07: a hand takes hold of somebody, pulls him, lets go: a byte (what it
+// does, and by what it has him), the object, the pull (a vector, its length how
+// hard, 0 to 1); single player
+#define CP_GRAB						24
+#define CPG_LET						0
+#define CPG_TAKE					16
+#define CPG_PULL					32
+#define CPG_DO						48
+#define CPG_ARM						0
+#define CPG_GUN						1
+#define CPG_LEG						2
+// M-P8-12: the left hand takes what it points at (the object); single player
+#define CP_TAKE						25
 // ..and everybody, to everybody: how many; each: object, that byte, lean, pitch
 #define MID_P6_BODIES				246
 #endif

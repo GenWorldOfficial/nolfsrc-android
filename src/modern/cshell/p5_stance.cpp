@@ -30,6 +30,7 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#include "cshell/p8_vr.h"
 #include "cshell/p5_stance.h"
 
 #ifdef NOLF_NATIVE
@@ -57,6 +58,7 @@ namespace
 	const float c_fSlides   = 0.85f;		// seconds
 	const float c_fSkids    = 0.35f;		// ..on her belly after a dive
 	const DWORD c_dwTwice   = 320;			// milliseconds between two presses that are one
+	const DWORD c_dwTwicePulled = 520;		// ..and in a headset, where it is a stick
 	const float c_fAtARun   = 190.0f;		// units a second
 
 	VarTrack s_vtOn, s_vtSlide, s_vtDive, s_vtCrawl;
@@ -247,7 +249,7 @@ namespace
 	void Press()			// Duck, however it is set to work
 	{
 		DWORD dwNow = GetTickCount();
-		bool  bTwice = s_bPressed && dwNow - s_dwPressed < c_dwTwice;
+		bool  bTwice = s_bPressed && dwNow - s_dwPressed < (P8VR_On() ? c_dwTwicePulled : c_dwTwice);
 
 		s_dwPressed = dwNow;
 		s_bPressed = !bTwice;

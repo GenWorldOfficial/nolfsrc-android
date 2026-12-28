@@ -71,11 +71,90 @@ Some launchers show only one icon for each app: then install
 It needs a graphics driver with OpenGL ES 3 or OpenGL 4.3, which those for any
 graphics card of the last ten years or so have.
 
+### Quest 3 by itself (early test)
+
+`NOLF-Quest-VR.apk` is the VR version below, running on the headset: no PC while you play. **It has
+never run on a real headset yet**, only in an emulator with a simulated one.
+
+1. Turn on **developer mode** for the headset (in the Meta Horizon app on your phone; it asks for a
+   free developer account), and connect it to the PC with a USB cable. Allow the PC in the headset.
+2. Install `NOLF-Quest-VR.apk` with [SideQuest](https://sidequestvr.com) (**Install APK file from
+   folder**), or with `adb install -r NOLF-Quest-VR.apk`.
+3. Start **No One Lives Forever VR** once (App library, **Unknown sources**). It says that the
+   game's files are missing. Close it.
+4. On the PC, open the headset's storage and copy your whole game folder, named `NOLF`, into
+   `Android/data/org.nolf.vr/files`.
+5. Start it again. From then on it goes straight into the game.
+
+Uninstalling the app deletes that folder, **saves too**. If you would rather keep the game at the top
+of the headset's storage, put `NOLF` there; the app then asks once for access to files.
+
+It aims at 72 pictures a second. If it is too slow, or you want it sharper, make a text file
+`quest.txt` in the `NOLF` folder on the headset: `scale 0.8` draws fewer pixels (1 is what the headset
+recommends), `hz 90` asks for 90 pictures a second.
+
+If it does not start or stops, send the file `nolf.log` from that folder.
+
 ### VR (Windows, early test)
 
-The first of five steps: the game around you in 3D, with your head to look and the
-controllers used as a gamepad. The gun still follows your head. Holding it in your
-hands, and reloading by hand, come next.
+The first three of five steps: the game around you in 3D, and the gun in your right hand at its
+real size. Its handle lies where the controller's handle is, so aim with its sights, as with a
+real one. The right grip holds it: let go and it falls to the floor, squeeze again and it is back
+in your hand (ammunition and all). Squeeze the left grip at the front of a long gun, or under a
+pistol, to steady it with both hands.
+
+**You fight with your hands:** a punch lands where your fist does and is as hard as you swing it. A
+good one makes him stumble, and a hard one while he is still off balance puts him down. Bodies can
+be taken by whatever you get hold of, dragged, lifted (better with two hands) and thrown.
+
+**You can pull them down alive:** take an enemy by the wrist or by his gun and pull sharply. He
+cannot shoot while you hold him, but after about three seconds he tears himself loose. If he has not
+noticed you, sneak up behind him, crouch, and pull his leg away.
+
+**You wear your guns:** a rifle over your right shoulder and a pistol at your right hip. Reach
+there with an empty hand and squeeze the grip to draw; let go of a gun there to put it away. At
+first the shoulder has the gun of key 0 (or the nearest rifle you carry) and the hip your first
+pistol. After that each keeps the gun you last put there. Anywhere else a gun you let go of falls.
+
+**Your left hand can hold a long gun alone.** With both hands on a rifle, a submachine gun, a sniper
+rifle, the grenade launcher, the crossbow or the spear gun, open your right hand: the gun stays in
+your left and goes where it goes. Your right hand is free to pull the magazine out, fetch a new one
+at your waist, push it in and work the bolt. Squeeze the right grip at the handle to take it back:
+the gun stays exactly where it is.
+It does not fire until you do, and it falls when both hands are off. (Pistols stay in the right hand.)
+
+**The menu is on your watch.** Press **Y** and it opens over the watch on your left hand: weapons,
+ammunition, objectives, messages, a keyboard, quick save and load. Touch it with the finger of your
+right hand, or point at it and pull the trigger; the right stick scrolls. The game slows down
+meanwhile. Y or the ✕ closes it. The watch itself shows your health and armor.
+
+**You pick things up with your left hand.** Point it at intelligence, a weapon, ammunition or whatever
+else lies about, up to three metres away, and press **X**. You need not look, and roughly is good
+enough: the controller ticks when there is something. Keep X down and sweep the hand to take one thing
+after the other. Doors, switches and people work the same way, if you point right at them. If your
+hand points at nothing, X uses what you look at, as before. `VRTakeDot 1` marks what you would take
+with a small dot.
+
+**There is no HUD.** Your watch shows health and armor, and the menu on it the ammunition. If you want
+the HUD back, press **HUD is off** at the bottom of that menu, or see **Options > Interface**.
+
+**You reload by hand:**
+
+1. Press **B**: the magazine slides out and falls. If your left hand is squeezing the pistol, or
+   the magazine itself, it comes down in that hand. (The revolver, the grenade launcher and
+   the single-shot pistol open instead. The crossbow and the spear gun skip this step.)
+2. Put your left hand at your waist and squeeze its grip: there is the new one.
+3. Push it into the gun, still squeezing. It slides in and clicks.
+4. If the gun was empty, take its slide or bolt with the left grip, pull it back and let go.
+   Or press **B** again.
+
+**The revolver** takes a speed loader. Then flick your right hand to the right to shut it (or press **B**).
+
+**The bolt-action rifle** (De Lisle) wants its bolt worked after every shot: take its handle with
+the left grip, lift, pull back, push forward, down. Just pulling and pushing will do.
+
+A round in the barrel stays there, so a gun you reload in time needs no step 4. Rounds left in
+a magazine you drop are not lost. The lasers need no reloading.
 
 1. Connect the headset to the PC with Virtual Desktop (its OpenXR runtime set to
    VDXR) or SteamVR.
@@ -84,18 +163,40 @@ hands, and reloading by hand, come next.
 | | Touch controllers |
 |---|---|
 | Move, turn | left stick, right stick |
-| Fire, zoom | right trigger, left trigger |
-| Jump, duck | A, B |
-| Use, reload or kick | X, Y |
-| Next, previous weapon | right grip, left grip |
-| Other ammunition, holster | right stick up, down |
-| Bullet time, objectives | press the left stick, the right stick |
+| Fire | right trigger |
+| Zoom a scope in | look through it, and pull the left trigger as far as you like |
+| Jump | A |
+| Pick up, open, talk | point the left hand at it and press X |
+| Reload | B |
+| Kick | press the right stick |
+| Crouch, and up again | pull the right stick down; twice quickly to lie down |
+| Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
+| Hold the gun, drop it, take it back | squeeze the right grip, let go, squeeze again |
+| Hold the gun with both hands | left grip, with the left hand at the front of the gun, or on the right hand for a pistol (you feel a tick there) |
+| Draw a gun, put it away | squeeze the right grip over your right shoulder or at your right hip; let go there |
+| Other ammunition | right stick up |
+| Punch | swing a fist at him; with a gun in it, hit him with that |
+| Pull an enemy down | squeeze the grip of a free hand on his wrist or gun, or on his leg if he has not noticed you, and pull |
+| Take hold of a body, and throw it | squeeze the grip of a free hand on it, and let go in a swing |
+| Bullet time | press the left stick |
+| Menu on the watch: weapons, objectives, keyboard, quick save | Y |
+| Let go of a long gun with the right hand | open it while the left one holds the front |
 | Menu | the menu button |
 | In menus | point and pull the trigger; B goes back |
+| Skip an intro movie | A |
 
 Menus, cut-scenes, scopes and vehicles are on a flat screen in front of you. VR keeps
-its own settings (`autoexec-vr.cfg`); the normal game's are not touched. It has been
-tested with a simulated headset only so far.
+its own settings (`autoexec-vr.cfg`); the normal game's are not touched. The first step
+and holding the gun were played on a Quest 3; reloading by hand, punches, taking hold of
+bodies and enemies, and the guns you wear were too; holding a long gun with the left hand alone and
+the menu on the watch were too. Picking things up with the left hand has been tested with a
+simulated headset only so far.
+
+**Options > Controls > Controller** has **Smooth turning** (No: 45 degrees at each push) and
+**Turning speed**, **Grip toggles** (squeeze once to drop, once to take),
+**Reload by hand** (No: B does it all),
+**Gun tilt**, if the barrel sits too high or low in your hand, and **Steady aim**. If you like
+the red dot, `VRAimDot 1` brings it back.
 
 ### Steam Deck and Linux
 
@@ -307,7 +408,8 @@ Any of it can be turned off or tuned:
 | **Steam Deck** | **Not yet: to be tested soon.** |
 | Linux | Played on a PC. |
 | Multiplayer | Two and three games on one Linux PC. **Not yet between devices.** |
-| VR | **Not yet in a headset**: only with a simulated one. |
+| VR on Windows | Played on a Quest 3 connected to the PC. Picking things up with the left hand: only with a simulated headset so far. |
+| VR on a Quest 3 by itself | **Not yet.** It starts and draws in Android's emulator with a simulated headset. |
 
 **Bots:** 15 of them in several kinds of games, at a steady 60 frames a second on the Odin 3. Not measured
 on the Thor yet.
@@ -344,7 +446,8 @@ The scripts are `native/android/build.sh`, `native/linux/build.sh` and
   section IV.
 - The engine is the reconstruction by [nolffan/nolfsrc](https://github.com/nolffan/nolfsrc),
   which this is a fork of. Thank you to everyone who worked on it.
-- SDL 2 (zlib licence), FFmpeg's Bink, VP9 and Vorbis decoders (LGPL 2.1 or later), minimp3 (CC0) and zlib
+- SDL 2 (zlib licence), FFmpeg's Bink, VP9 and Vorbis decoders (LGPL 2.1 or later), minimp3 (CC0), zlib,
+  stb_truetype (MIT or public domain) and the Roboto typeface (SIL Open Font License 1.1)
   belong to their authors.
 - All other names and trademarks belong to their owners, and are used only to say what this
   works with.

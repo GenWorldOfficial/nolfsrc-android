@@ -1,0 +1,311 @@
+// ----------------------------------------------------------------------- //
+//
+// MODULE  : p8_fist.cpp
+//
+// PURPOSE : Package P8 (MODERN.md), M-P8-04: fists in a headset, and hands
+//           that take hold of bodies.
+//
+//           A hand that is swung at somebody hits him where it meets him, as
+//           hard as it was swung: his head or chest gives, a good one makes
+//           him stumble, a hard one after that sends him down.  A weapon does
+//           the same, harder, with its barrel or its butt.  What it does to
+//           him is the kick's (object/p5_kick.cpp).  Windows and crates break.
+//
+//           The grip of a free hand takes hold of a body near it, where it is
+//           (p5_ragdoll.cpp): it is dragged, lifted with some trouble, and
+//           thrown.  Or of somebody who lives: p8_hold.cpp.
+//
+//           VRPunch: how hard, 0 for not at all.  VRPunchSpeed: metres a
+//           second from which on it is a punch.  VRGrab 0: hands stay empty.
+//
+//           Single player and the native port only (NOLF_NATIVE).
+//
+// ----------------------------------------------------------------------- //
+
+#include "stdafx.h"
+#include "cshell/p8_fist.h"
+
+#ifdef NOLF_NATIVE
+
+#include "GameClientShell.h"
+#include "CharacterFX.h"
+#include "CommonUtilities.h"
+#include "ModelButeMgr.h"
+#include "MsgIDs.h"
+#include "SFXMgr.h"
+#include "SFXMsgIds.h"
+#include "VarTrack.h"
+#include "cshell/p5_ragdoll.h"
+#include "cshell/p7_rumble.h"
+#include "cshell/p8_hold.h"
+
+#include <math.h>
+
+extern CGameClientShell* g_pGameClientShell;
+
+namespace
+{
+	VarTrack	s_vtPunch, s_vtSpeed, s_vtGrab;
+
+	struct State
+	{
+		float fWait;			// until it can hit again
+		bool  bOut;				// it was drawn back, or slowed down, since it last did
+		bool  bSqueezed, bHolds, bNear;
+		bool  bLives;			// ..and he whom it holds
+		float fAfter;			// he died in that hand: until when his body is taken
+	};
+	State	s_aHands[2];
+
+	// The parts of him that a fist meets: between two nodes, how thick, and
+	// which gives
+	const struct { const char *pFrom, *pTo, *pGives; float fThick; bool bHead; } c_aParts[] =
+	{
+		{ "Neck_node", "Head_node", "Head_node", 7.5f, true },
+		{ "Torso_node", "Neck_node", "Torso_u_node", 10.5f, false },
+		{ "Left_armu_node", "Right_armu_node", "Torso_u_node", 7.5f, false },
+		{ "Left_armu_node", "Left_arml_node", "Left_armu_node", 5.0f, false },
+		{ "Left_arml_node", "Left_arml_hand_node", "Left_arml_node", 5.0f, false },
+		{ "Right_armu_node", "Right_arml_node", "Right_armu_node", 5.0f, false },
+		{ "Right_arml_node", "Right_arml_hand_node", "Right_arml_node", 5.0f, false },
+		{ "Left_legu_node", "Left_legl_node", "Torso_node", 6.0f, false },
+		{ "Right_legu_node", "Right_legl_node", "Torso_node", 6.0f, false },
+	};
+
+	bool Node(HOBJECT hObj, const char* pName, LTVector& v)
+	{
+		HMODELNODE h;
+		LTransform tr;
+		if (g_pModelLT->GetNode(hObj, (char*)pName, h) != LT_OK || g_pModelLT->GetNodeTransform(hObj, h, tr, LTTRUE) != LT_OK)
+			return false;
+		v = tr.m_Pos;
+		return true;
+	}
+
+	float Var(VarTrack& vt, float f) { return vt.IsInitted() ? vt.GetFloat() : f; }
+
+	void Drop(int nHand, const LTVector& vVel)
+	{
+		if (s_aHands[nHand].bLives)
+			P8Hold_Let(nHand);
+		else
+			P5Ragdoll_Let(nHand, vVel);
+	}
+
+	// Whom a fist meets on its way from vFrom to vTo; and which part, and where
+	CCharacterFX* Meets(const LTVector& vFrom, const LTVector& vTo, int* pPart, LTVector* pAt)
+	{
+		CSpecialFXList* pList = g_pGameClientShell->GetSFXMgr()->GetFXList(SFX_CHARACTER_ID);
+		CCharacterFX*   pBest = LTNULL;
+		float           fBest = 3.5f;		// (a fist is that thick)
+
+		for (int i = 0; pList && i < pList->GetSize(); i++)
+		{
+			CCharacterFX* pFX = (CCharacterFX*)(*pList)[i];
+			HOBJECT hObj = pFX ? pFX->GetServerObj() : LTNULL;
+			LTVector v;
+			if (!hObj || hObj == g_pLTClient->GetClientObject())
+				continue;
+			g_pLTClient->GetObjectPos(hObj, &v);
+			v -= vTo;
+			if (fabs(v.y) > 80.0f || v.x * v.x + v.z * v.z > 70.0f * 70.0f)
+				continue;
+			for (int k = 0; k < (int)(sizeof(c_aParts) / sizeof(c_aParts[0])); k++)
+			{
+				LTVector a, b;
+				if (!Node(hObj, c_aParts[k].pFrom, a) || !Node(hObj, c_aParts[k].pTo, b))
+					continue;
+				b -= a;
+				if (c_aParts[k].bHead)
+					b *= 1.35f;				// (the head's joint is at the jaw)
+				for (int s = 0; s <= 4; s++)
+				{
+					LTVector p = vFrom + (vTo - vFrom) * (s * 0.25f), w = p - a;
+					float bb = b.Dot(b), t = bb > 0.001f ? w.Dot(b) / bb : 0.0f;
+					t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+					float f = (w - b * t).Mag() - c_aParts[k].fThick;
+					if (f < fBest)
+					{
+						fBest = f;
+						pBest = pFX;
+						*pPart = k;
+						*pAt = a + b * t;
+					}
+				}
+			}
+		}
+		return pBest;
+	}
+
+	void Tell(const LTVector& vAt, const LTVector& vDir, float fHow, bool bGun, bool bHead)
+	{
+		LTVector v = vAt, vHow = vDir * (fHow < 0.02f ? 0.02f : fHow);
+		HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_PLAYER_CLIENTMSG);
+		g_pLTClient->WriteToMessageByte(hMessage, CP_PUNCH);
+		g_pLTClient->WriteToMessageVector(hMessage, &v);
+		g_pLTClient->WriteToMessageVector(hMessage, &vHow);
+		g_pLTClient->WriteToMessageByte(hMessage, (uint8)((bGun ? 1 : 0) | (bHead ? 2 : 0)));
+		g_pLTClient->EndMessage(hMessage);
+	}
+
+	// one point of what is swung; true: it hit something
+	bool Strike(int nHand, const LTVector& vAt, const LTVector& vVel, bool bGun, float fScale, float fTime)
+	{
+		float fSpeed = vVel.Mag() / fScale, fFrom = Var(s_vtSpeed, 1.6f) * (bGun ? 1.3f : 1.0f);
+		if (fSpeed < fFrom || fSpeed > 25.0f)
+			return false;
+
+		float    fHow = (fSpeed - fFrom) / (bGun ? 6.0f : 3.6f) * Var(s_vtPunch, 1.0f);
+		LTVector vDir = vVel * (1.0f / (fSpeed * fScale)), vFrom = vAt - vVel * (fTime < 0.05f ? fTime : 0.05f), vHit;
+		int      nPart = 0;
+		fHow = fHow < 0.0f ? 0.0f : fHow > 1.0f ? 1.0f : fHow;
+
+		CCharacterFX* pFX = Meets(vFrom, vAt, &nPart, &vHit);
+		if (pFX)
+		{
+			Tell(vHit, vDir, fHow, bGun, c_aParts[nPart].bHead);
+			// he gives where he was hit
+			ModelNode eNode = g_pModelButeMgr->GetSkeletonNode(pFX->GetModelSkeleton(), c_aParts[nPart].pGives);
+			if (eNode != eModelNodeInvalid)
+				pFX->P8Recoil(eNode, vDir * (5.0f + 5.0f * fHow));
+		}
+		else if (!P5Ragdoll_Punch(vFrom, vAt, vDir, fHow))
+		{
+			// a window, a wall: for a fist that is meant
+			ClientIntersectQuery query;
+			ClientIntersectInfo  info;
+			if (fSpeed < fFrom * (bGun ? 2.2f : 1.4f))		// (a barrel is quick when one only looks about)
+				return false;
+			query.m_From  = vFrom;
+			query.m_To    = vAt + vDir * 3.0f;
+			query.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
+			if (!g_pLTClient->IntersectSegment(&query, &info) || g_pLTClient->GetObjectType(info.m_hObject) == OT_MODEL && info.m_hObject == g_pLTClient->GetClientObject())
+				return false;
+			Tell(info.m_Point, vDir, fHow, bGun, false);
+		}
+		P7Rumble_Hand(nHand, 0.45f + 0.55f * fHow, 45 + (int)(50 * fHow));
+		return true;
+	}
+}
+
+void P8Fist_Init()
+{
+	s_vtPunch.Init(g_pLTClient, "VRPunch", LTNULL, 1.0f);
+	s_vtSpeed.Init(g_pLTClient, "VRPunchSpeed", LTNULL, 1.6f);
+	P8Hold_Init();
+	s_vtGrab.Init(g_pLTClient, "VRGrab", LTNULL, 1.0f);
+}
+
+bool P8Fist_Holds(int nHand) { return s_aHands[nHand & 1].bHolds; }
+
+bool P8Fist_Take(int nHand, const LTVector& vAt)
+{
+	State& s = s_aHands[nHand & 1];
+	if (s.bHolds || Var(s_vtGrab, 1.0f) == 0.0f)
+		return false;
+	s.bLives = false;
+	if (!P5Ragdoll_Grab(nHand & 1, vAt))
+	{
+		if (!P8Hold_Take(nHand & 1, vAt))
+			return false;
+		s.bLives = true;
+	}
+	s.bHolds = s.bSqueezed = true;
+	P7Rumble_Hand(nHand, 0.7f, 45);
+	return true;
+}
+
+void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
+{
+	if (g_pGameClientShell->GetGameType() != SINGLE)
+		return;
+	for (int i = 0; i < 2; i++)
+	{
+		const P8Fist& h = pHands[i];
+		State&        s = s_aHands[i];
+
+		if (!h.bKnown)
+		{
+			if (s.bHolds)
+				Drop(i, LTVector(0.0f, 0.0f, 0.0f));
+			s.bHolds = s.bSqueezed = false;
+			continue;
+		}
+
+		// taking hold, and letting go
+		bool bWas = s.bSqueezed;
+		s.bSqueezed = h.fGrip > (s.bSqueezed ? 0.3f : 0.55f);
+		if (s.bHolds)
+		{
+			if (!s.bSqueezed)
+			{
+				Drop(i, h.vVel);
+				s.bHolds = false;
+				s.fWait = 0.3f;
+			}
+			else if (s.bLives ? !P8Hold_Pull(i, h.vAt, fScale, fTime) : !P5Ragdoll_Pull(i, h.vAt))
+			{
+				s.bHolds = false;
+				s.fWait = 0.3f;
+				s.fAfter = s.bLives && P8Hold_Died(i) ? 1.0f : 0.0f;
+				P7Rumble_Hand(i, 0.3f, 25);
+			}
+			continue;
+		}
+		if (s.fAfter > 0.0f)
+		{
+			s.fAfter = s.bSqueezed ? s.fAfter - fTime : 0.0f;
+			if (s.fAfter > 0.0f && P5Ragdoll_Keep(i, h.vAt, P8Hold_Limb(i)))
+			{
+				s.bHolds = true;
+				s.bLives = false;
+				s.fAfter = 0.0f;
+				continue;
+			}
+		}
+		bool bNear = h.bTakes && !s.bSqueezed && Var(s_vtGrab, 1.0f) != 0.0f && (P5Ragdoll_Near(h.vAt) || P8Hold_Near(h.vAt));
+		if (bNear && !s.bNear)
+			P7Rumble_Hand(i, 0.15f, 15);
+		if (s.bNear != bNear && !s.bSqueezed)
+			s.bNear = bNear;
+		if (h.bTakes && s.bSqueezed && !bWas && P8Fist_Take(i, h.vAt))
+			continue;
+
+		// striking
+		s.fWait -= fTime;
+		float fSpeed = h.vVel.Mag() / fScale;
+		if (fSpeed < Var(s_vtSpeed, 1.6f) * 0.7f && (!h.bGun || h.vTurn.Mag() < 4.0f))
+			s.bOut = true;
+		if (!h.bStrikes || s.fWait > 0.0f || !s.bOut || Var(s_vtPunch, 1.0f) <= 0.0f || fTime <= 0.0f)
+			continue;
+		bool bHit = Strike(i, h.vAt, h.vVel, h.bGun, fScale, fTime);
+		if (h.bGun && !bHit)
+		{
+			const LTVector aAt[3] = { h.vFront, (h.vFront + h.vAt) * 0.5f, h.vBack };
+			for (int k = 0; k < 3 && !bHit; k++)
+			{
+				LTVector r = aAt[k] - h.vAt, w = h.vTurn;
+				bHit = Strike(i, aAt[k], h.vVel + LTVector(w.y * r.z - w.z * r.y, w.z * r.x - w.x * r.z, w.x * r.y - w.y * r.x), true, fScale, fTime);
+			}
+		}
+		if (bHit)
+		{
+			s.bOut = false;
+			s.fWait = 0.18f;
+		}
+	}
+}
+
+void P8Fist_Reset()
+{
+	for (int i = 0; i < 2; i++)
+	{
+		if (s_aHands[i].bHolds)
+			Drop(i, LTVector(0.0f, 0.0f, 0.0f));
+		s_aHands[i].fAfter = 0.0f;
+		s_aHands[i].bHolds = s_aHands[i].bSqueezed = s_aHands[i].bNear = s_aHands[i].bOut = false;
+		s_aHands[i].fWait = 0.3f;
+	}
+}
+
+#endif // NOLF_NATIVE

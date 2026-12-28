@@ -59,6 +59,7 @@ extern VarTrack	g_vtTestStunFX;
 extern VarTrack	g_vtTestSleepingFX;
 #ifdef NOLF_NATIVE
 #include "cshell/p5_third.h"
+#include "cshell/p8_hold.h"
 #endif
 extern VarTrack	g_vtTestBurnFX;
 extern VarTrack	g_vtTestChokeFX;
@@ -2120,6 +2121,10 @@ LTBOOL CCharacterFX::OnServerMessage(HMESSAGEREAD hMessage)
 		break;
 
 #ifdef NOLF_NATIVE
+		case CFX_LOOSE_MSG:		// M-P8-07
+			P8Hold_Loose(m_hServerObject);
+		break;
+
 		case CFX_PACE_MSG:		// M-P5-27
 		{
 			m_fPace = g_pLTClient->ReadFromMessageFloat(hMessage);

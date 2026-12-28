@@ -10,14 +10,19 @@
 // Khronos' loader and so without API layers: its file is what the system
 // names as the active one.
 //
+// On the headset itself (NOLF_QUEST, native/android/build.sh quest) it is
+// Khronos' loader that finds the runtime, and OpenGL ES that both draw with;
+// the eyes are drawn right into the runtime's images (gles_device.cpp).
+//
 // OpenXR's space is right-handed, metres, -z ahead; the game's left-handed
 // with +z ahead: z changes its sign here, and nothing outside sees the first.
 
 #include "nolfplat.h"
 #include "nolfplat_pad.h"
 #include "nolfplat_vr.h"
+#include "../../src/modern/vrgun.h"
 
-#if !defined(__ANDROID__) && (defined(__LP64__) || defined(_WIN64))
+#if !defined(NOLF_PHONE) && (defined(__LP64__) || defined(_WIN64))
 
 #ifdef _WIN32
 #include "../windows/winsys.h"
@@ -26,6 +31,7 @@
 #endif
 #include <SDL.h>
 #include <algorithm>
+#include "nolfplat_watch.h"
 #include <math.h>
 #include <string>
 #include <vector>
@@ -39,11 +45,24 @@ void  win_GLContext(void** ppDC, void** ppRC);
 }
 #endif
 
+#ifdef NOLF_QUEST
+#include <EGL/egl.h>
+#include <jni.h>
+#include <pthread.h>
+#include <unistd.h>
+#define XR_USE_PLATFORM_ANDROID
+#define XR_USE_GRAPHICS_API_OPENGL_ES
+#endif
 #include <openxr/openxr.h>
+#ifdef NOLF_QUEST
+#include <openxr/openxr_platform.h>
+#endif
 #include <openxr/openxr_loader_negotiation.h>
 
 // openxr_platform.h's, without the system headers it wants
+#ifndef NOLF_QUEST
 #define XR_KHR_opengl_enable_NAME "XR_KHR_opengl_enable"
+#endif
 struct VRBindingWin32 { XrStructureType type; const void* next; void* hDC; void* hGLRC; };
 struct VRImageGL { XrStructureType type; void* next; uint32_t image; };
 struct VRRequirementsGL { XrStructureType type; void* next; XrVersion nMin, nMax; };
@@ -56,7 +75,8 @@ typedef XrResult (XRAPI_PTR *VRGetRequirements)(XrInstance, XrSystemId, VRRequir
     X(AcquireSwapchainImage) X(WaitSwapchainImage) X(ReleaseSwapchainImage) X(CreateReferenceSpace) X(DestroySpace) \
     X(LocateSpace) X(LocateViews) X(WaitFrame) X(BeginFrame) X(EndFrame) X(StringToPath) X(CreateActionSet) \
     X(CreateAction) X(SuggestInteractionProfileBindings) X(AttachSessionActionSets) X(SyncActions) \
-    X(GetActionStateFloat) X(GetActionStateBoolean) X(GetActionStateVector2f) X(CreateActionSpace)
+    X(GetActionStateFloat) X(GetActionStateBoolean) X(GetActionStateVector2f) X(CreateActionSpace) \
+    X(ApplyHapticFeedback)
 #define X(n) static PFN_xr##n n##_;
 VR_FUNCTIONS(X)
 #undef X
@@ -71,7 +91,7 @@ static XrSpace     s_Local, s_View;
 static XrTime      s_nTime;
 static PFN_xrGetInstanceProcAddr s_pGet;
 
-enum { CHAINS = 3 };
+enum { CHAINS = 4 };                    // the eyes, the flat picture, the panel
 static struct { XrSwapchain h; int w, h_; std::vector<uint32_t> Images; bool bDrawn; } s_Chain[CHAINS];
 static int64_t     s_nFormat;
 
@@ -85,10 +105,13 @@ static struct { bool bAsked; float At[3], From[3], fYaw, fScale; } s_Ask;
 static float       s_fFade, s_fNextFade;    // (it is told after the scene is drawn: the next has it)
 static int         s_nLocked;           // the flat picture goes with the head
 
-struct Hand { XrSpace Aim; XrPosef AimPose; bool bAim; };
+struct Hand { XrSpace Aim, Grip; XrPosef AimPose, GripPose; bool bAim, bGrip; };
 static Hand        s_Hands[2];
 static XrActionSet s_Set;
-static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim;
+static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim, s_Hold, s_Rest, s_Buzz;
+static VRGun       s_Gun;               // M-P8-02: this frame's
+static bool        s_bHasRest;          // the left thumb's rest is felt; without one the left grip and the stick do it
+static int         s_nHolds;            // the left grip is for the weapon in the other hand
 static XrPath      s_Side[2];
 
 void vr_Want(bool b) { s_bWanted = b; }
@@ -120,6 +143,58 @@ static bool ReadText(const std::string& path, std::string* pOut)
         pOut->append(b, n);
     fclose(f);
     return true;
+}
+
+#ifdef NOLF_QUEST
+static jobject s_hActivity;
+static JavaVM* s_pVM;
+
+// Khronos' loader, which is in the app
+static bool LoadLoader()
+{
+    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
+    if (!env || env->GetJavaVM(&s_pVM) != 0)
+        return false;
+    if (!s_hActivity)
+    {
+        jobject o = (jobject)SDL_AndroidGetActivity();
+        s_hActivity = o ? env->NewGlobalRef(o) : NULL;
+        if (o)
+            env->DeleteLocalRef(o);
+    }
+    if (getenv("XR_RUNTIME_JSON"))      // (tests: a runtime of theirs)
+        return true;
+    void* h = dlopen("libopenxr_loader.so", RTLD_NOW | RTLD_LOCAL);
+    s_pGet = h ? (PFN_xrGetInstanceProcAddr)dlsym(h, "xrGetInstanceProcAddr") : NULL;
+    PFN_xrInitializeLoaderKHR pInit = NULL;
+    if (!s_pGet || XR_FAILED(s_pGet(XR_NULL_HANDLE, "xrInitializeLoaderKHR", (PFN_xrVoidFunction*)&pInit)) || !pInit)
+    {
+        plat_Log("nolf: VR: no loader: %s", h ? "it is not one" : dlerror());
+        s_pGet = NULL;
+        return false;
+    }
+    XrLoaderInitInfoAndroidKHR li = { XR_TYPE_LOADER_INIT_INFO_ANDROID_KHR };
+    li.applicationVM = s_pVM;
+    li.applicationContext = s_hActivity;
+    return Ok(pInit((const XrLoaderInitInfoBaseHeaderKHR*)&li), "xrInitializeLoaderKHR");
+}
+#endif
+
+// What this runtime has beyond OpenXR itself
+static std::vector<std::string> s_Has;
+static bool Has(const char* p) { return std::find(s_Has.begin(), s_Has.end(), p) != s_Has.end(); }
+static void AskWhatItHas()
+{
+    PFN_xrEnumerateInstanceExtensionProperties p = NULL;
+    uint32_t n = 0;
+    s_Has.clear();
+    if (XR_FAILED(s_pGet(XR_NULL_HANDLE, "xrEnumerateInstanceExtensionProperties", (PFN_xrVoidFunction*)&p)) || !p ||
+        XR_FAILED(p(NULL, 0, &n, NULL)))
+        return;
+    std::vector<XrExtensionProperties> v(n, XrExtensionProperties{ XR_TYPE_EXTENSION_PROPERTIES });
+    if (XR_SUCCEEDED(p(NULL, n, &n, v.data())))
+        for (const auto& e : v)
+            s_Has.push_back(e.extensionName);
 }
 
 static std::string RuntimeLibrary()
@@ -171,6 +246,12 @@ const char* vr_Probe()
 {
     if (s_Instance)
         return NULL;
+#ifdef NOLF_QUEST
+    if (!LoadLoader())
+        return "This headset's VR system could not be used. (nolf.log says more.)";
+    if (!s_pGet)
+    {
+#endif
     std::string lib = RuntimeLibrary();
     if (lib.empty())
         return "No VR program was found on this PC. Start Virtual Desktop (or SteamVR, or the Meta app), connect your headset "
@@ -192,16 +273,36 @@ const char* vr_Probe()
         return "The VR program on this PC could not be used. Start Virtual Desktop (or SteamVR, or the Meta app) again, connect "
                "your headset with it, and then start this again. (nolf.log says which one it is.)";
     s_pGet = req.getInstanceProcAddr;
+#ifdef NOLF_QUEST
+    }
+    AskWhatItHas();
+#endif
 
     PFN_xrCreateInstance pCreate;
     XrInstanceCreateInfo ci = { XR_TYPE_INSTANCE_CREATE_INFO };
-    static const char* s_Ext[] = { XR_KHR_opengl_enable_NAME };
+#ifdef NOLF_QUEST
+    std::vector<const char*> ext = { XR_KHR_OPENGL_ES_ENABLE_EXTENSION_NAME, XR_KHR_ANDROID_CREATE_INSTANCE_EXTENSION_NAME };
+    for (const char* p : { XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME, XR_FB_FOVEATION_EXTENSION_NAME,
+                           XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME, XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME,
+                           XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME, XR_KHR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME })
+    {
+        plat_Log("nolf: VR: %s: %s", p, Has(p) ? "yes" : "no");
+        if (Has(p))
+            ext.push_back(p);
+    }
+    XrInstanceCreateInfoAndroidKHR ai = { XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR };
+    ai.applicationVM = s_pVM;
+    ai.applicationActivity = s_hActivity;
+    ci.next = &ai;
+#else
+    std::vector<const char*> ext = { XR_KHR_opengl_enable_NAME };
+#endif
     snprintf(ci.applicationInfo.applicationName, sizeof(ci.applicationInfo.applicationName), "No One Lives Forever");
     snprintf(ci.applicationInfo.engineName, sizeof(ci.applicationInfo.engineName), "nolfsrc");
     ci.applicationInfo.applicationVersion = 1;
     ci.applicationInfo.apiVersion = XR_MAKE_VERSION(1, 0, 34);
-    ci.enabledExtensionCount = 1;
-    ci.enabledExtensionNames = s_Ext;
+    ci.enabledExtensionCount = (uint32_t)ext.size();
+    ci.enabledExtensionNames = ext.data();
     if (!Get("xrCreateInstance", &pCreate) || !Ok(pCreate(&ci, &s_Instance), "xrCreateInstance"))
     {
         s_Instance = XR_NULL_HANDLE;
@@ -272,6 +373,9 @@ static void MakeActions()
         s_Upper = MakeAction("upper", "Upper button", XR_ACTION_TYPE_BOOLEAN_INPUT);
         s_Menu = MakeAction("menu", "Menu", XR_ACTION_TYPE_BOOLEAN_INPUT);
         s_Aim = MakeAction("aim", "Where it points", XR_ACTION_TYPE_POSE_INPUT);
+        s_Hold = MakeAction("hold", "Where it is held", XR_ACTION_TYPE_POSE_INPUT);
+        s_Rest = MakeAction("thumb_rest", "Thumb rest", XR_ACTION_TYPE_BOOLEAN_INPUT);
+        s_Buzz = MakeAction("buzz", "What is felt", XR_ACTION_TYPE_VIBRATION_OUTPUT);
 
         struct Bind { XrAction a; const char* p; };
         auto Suggest = [](const char* pProfile, const std::vector<Bind>& v) {
@@ -282,8 +386,14 @@ static void MakeActions()
             s.interactionProfile = Path(pProfile);
             s.countSuggestedBindings = (uint32_t)b.size();
             s.suggestedBindings = b.data();
-            Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile);
+            // (the last is what a runtime may not know: it would refuse them all)
+            if (!Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile) && b.back().action == s_Rest)
+            {
+                s.countSuggestedBindings--;
+                Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile);
+            }
         };
+#define HAPTIC { s_Buzz, "/user/hand/left/output/haptic" }, { s_Buzz, "/user/hand/right/output/haptic" }
 #define L "/user/hand/left/input/"
 #define R "/user/hand/right/input/"
         Suggest("/interaction_profiles/oculus/touch_controller", {
@@ -291,16 +401,19 @@ static void MakeActions()
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "x/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "y/click" }, { s_Upper, R "b/click" }, { s_Menu, L "menu/click" },
-            { s_Aim, L "aim/pose" }, { s_Aim, R "aim/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC,
+            { s_Rest, L "thumbrest/touch" } });
         Suggest("/interaction_profiles/valve/index_controller", {
             { s_Trigger, L "trigger/value" }, { s_Trigger, R "trigger/value" }, { s_Squeeze, L "squeeze/value" },
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "a/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "b/click" }, { s_Upper, R "b/click" }, { s_Menu, L "trackpad/force" },
-            { s_Aim, L "aim/pose" }, { s_Aim, R "aim/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC,
+            { s_Rest, L "trackpad/touch" } });
         Suggest("/interaction_profiles/khr/simple_controller", {
             { s_Trigger, L "select/click" }, { s_Trigger, R "select/click" }, { s_Menu, L "menu/click" },
-            { s_Aim, L "aim/pose" }, { s_Aim, R "aim/pose" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC });
+#undef HAPTIC
 #undef L
 #undef R
     }
@@ -311,11 +424,15 @@ static void MakeActions()
     for (int i = 0; i < 2; i++)
     {
         XrActionSpaceCreateInfo si = { XR_TYPE_ACTION_SPACE_CREATE_INFO };
-        si.action = s_Aim;
+        for (int nPose = 0; nPose < 2; nPose++)
+        {
+        si.action = nPose ? s_Hold : s_Aim;
         si.subactionPath = s_Side[i];
         si.poseInActionSpace.orientation.w = 1;
-        s_Hands[i].Aim = XR_NULL_HANDLE;
-        Ok(CreateActionSpace_(s_Session, &si, &s_Hands[i].Aim), "xrCreateActionSpace");
+        XrSpace& h = nPose ? s_Hands[i].Grip : s_Hands[i].Aim;
+        h = XR_NULL_HANDLE;
+        Ok(CreateActionSpace_(s_Session, &si, &h), "xrCreateActionSpace");
+        }
     }
 }
 
@@ -343,11 +460,24 @@ static bool Stick(int nSide, float* x, float* y)
     return true;
 }
 
-static struct { bool bThere, bLower[2], bUpper[2], bClick[2], bMenu; float fTrigger[2], fGrip[2], x[2], y[2]; } s_In;
+static struct { bool bThere, bRest, bLower[2], bUpper[2], bClick[2], bMenu; float fTrigger[2], fGrip[2], x[2], y[2]; } s_In;
+
+static bool Locate(XrSpace s, XrPosef* p)
+{
+    XrSpaceLocation loc = { XR_TYPE_SPACE_LOCATION };
+    if (!s || !XR_SUCCEEDED(LocateSpace_(s, s_Local, s_nTime, &loc)) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) ||
+        !(loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT))
+        return false;
+    *p = loc.pose;
+    return true;
+}
 
 static void ReadHands()
 {
     memset(&s_In, 0, sizeof(s_In));
+    for (Hand& h : s_Hands)
+        h.bAim = h.bGrip = false;
     if (!s_Set || s_eState != XR_SESSION_STATE_FOCUSED)
         return;
     XrActiveActionSet a = { s_Set, XR_NULL_PATH };
@@ -364,46 +494,79 @@ static void ReadHands()
         s_In.bLower[i] = Down(s_Lower, i);
         s_In.bUpper[i] = Down(s_Upper, i);
         s_In.bClick[i] = Down(s_Click, i);
-        XrSpaceLocation loc = { XR_TYPE_SPACE_LOCATION };
         Hand& h = s_Hands[i];
-        h.bAim = h.Aim && XR_SUCCEEDED(LocateSpace_(h.Aim, s_Local, s_nTime, &loc)) &&
-                 (loc.locationFlags & XR_SPACE_LOCATION_ORIENTATION_VALID_BIT) &&
-                 (loc.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT);
-        if (h.bAim)
-            h.AimPose = loc.pose;
+        h.bAim = Locate(h.Aim, &h.AimPose);
+        h.bGrip = Locate(h.Grip, &h.GripPose);
     }
     s_In.bMenu = Down(s_Menu, 0);
+    s_In.bRest = Down(s_Rest, 0);
+    if (s_In.bRest && !s_bHasRest)
+    {
+        s_bHasRest = true;
+        plat_Log("nolf: VR: the thumb rest is there");
+    }
 }
+
+static bool s_bChoose;                      // the right stick is for the weapons
+static bool s_bKick;                        // the right stick was (plat_VRKick)
+static int  s_nChosen;                      // the one before (-1), the next (1), until it is let go
 
 // The pad's buttons, for what the player has them bound to (XInput's bits).
 // The first list is what the hands do in play, the second what menus want.
 bool vr_ReadPad(VRPad* p, bool bInPlay)
 {
-    enum { UP = 1, DOWN = 2, RIGHT = 8, START = 0x10, BACK = 0x20, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000,
+    enum { UP = 1, DOWN = 2, RIGHT = 8, START = 0x10, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000,
            Y = 0x8000 };
     memset(p, 0, sizeof(*p));
     if (!vr_Running() || !s_In.bThere)
         return false;
     unsigned n = 0;
+    // B, the right stick pressed and pulled down, as menus know them and as play does: one
+    // that is held from the one into the other does nothing there until let go
+    static bool s_bStale[3], s_bWasClick, s_bWasInPlay;
+    bool bHeld[3] = { s_In.bUpper[1], s_In.y[1] < -0.85f, s_In.bClick[1] };
+    for (int i = 0; i < 3; i++)
+    {
+        s_bStale[i] = bHeld[i] && (s_bStale[i] || bInPlay != s_bWasInPlay);
+        bHeld[i] = bHeld[i] && !s_bStale[i];
+    }
+    s_bWasInPlay = bInPlay;
     n |= s_In.bLower[1] ? A : 0;            // jump
-    n |= s_In.bUpper[1] ? B : 0;            // duck
     n |= s_In.bLower[0] ? X : 0;            // use
-    n |= s_In.bUpper[0] ? Y : 0;            // reload, kick
-    n |= s_In.bMenu ? START : 0;
+    n |= s_In.bMenu ? START : 0;            // (Y is the panel's: Panel())
+    if (!bInPlay)
+    {
+        n |= bHeld[0] ? B : 0;             // back
+        s_bKick = s_bWasClick = false;
+    }
     if (bInPlay)
     {
-        static bool s_bGrip[2];             // (pressed at more than let go)
-        for (int i = 0; i < 2; i++)
-            s_bGrip[i] = s_In.fGrip[i] > (s_bGrip[i] ? 0.4f : 0.7f);
-        n |= s_bGrip[0] ? LB : 0;           // the weapon before
-        n |= s_bGrip[1] ? RB : 0;           // the next
+        // The left thumb on its rest: the right stick chooses the weapon, one at
+        // each push, and does not turn her until it was let go. The grips hold
+        // what is in the hands (p8_vr.cpp); with controllers that have no such
+        // rest, or do not say so, the left one does this while it holds nothing
+        bool bChoose = s_In.bRest || (!s_bHasRest && s_In.fGrip[0] > 0.6f && !s_nHolds);
+        float x = s_In.x[1];
+        if (fabsf(x) < 0.3f)
+            s_nChosen = 0;
+        else if (bChoose && !s_nChosen && fabsf(x) > 0.6f && fabsf(x) > fabsf(s_In.y[1]))
+            s_nChosen = x > 0 ? 1 : -1;
+        s_bChoose = bChoose || s_nChosen;
+        n |= s_nChosen < 0 ? LB : s_nChosen > 0 ? RB : 0;   // the weapon before, the next
         n |= s_In.bClick[0] ? RIGHT : 0;    // bullet time
-        n |= s_In.bClick[1] ? BACK : 0;     // objectives
+        n |= bHeld[0] ? Y : 0;             // reload
+        s_bKick |= bHeld[2] && !s_bWasClick;
+        s_bWasClick = bHeld[2];
+        // up: other ammunition; down: duck, and up again (what is pulled down
+        // far enough is let go of a little later, so that a thumb does it once)
+        static bool s_bDown;
+        s_bDown = bHeld[1] && fabsf(s_In.x[1]) < 0.5f || s_bDown && s_In.y[1] < -0.5f && !s_bStale[1];
+        n |= s_bDown ? B : 0;
         if (fabsf(s_In.x[1]) < 0.4f)
-            n |= s_In.y[1] > 0.85f ? UP : s_In.y[1] < -0.85f ? DOWN : 0;    // other ammunition, holster
+            n |= s_In.y[1] > 0.85f ? UP : 0;
         p->lt = s_In.fTrigger[0];
         p->rt = s_In.fTrigger[1];
-        p->rx = s_In.x[1];
+        p->rx = s_bChoose ? 0 : s_In.x[1];
         p->ry = s_In.y[1];
     }
     p->lx = s_In.x[0];
@@ -414,9 +577,78 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
 
 // ---- the session ---------------------------------------------------------------------------------------
 
+#ifdef NOLF_QUEST
+static const XrStructureType IMAGE_TYPE = XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_ES_KHR;
+static bool Foveates()
+{
+    return Has(XR_FB_SWAPCHAIN_UPDATE_STATE_EXTENSION_NAME) && Has(XR_FB_FOVEATION_EXTENSION_NAME) &&
+           Has(XR_FB_FOVEATION_CONFIGURATION_EXTENSION_NAME);
+}
+
+// The headset is told what this is: a game, which wants its speed kept up
+static void Faster()
+{
+    if (Has(XR_EXT_PERFORMANCE_SETTINGS_EXTENSION_NAME))
+    {
+        PFN_xrPerfSettingsSetPerformanceLevelEXT p;
+        if (Get("xrPerfSettingsSetPerformanceLevelEXT", &p))
+        {
+            Ok(p(s_Session, XR_PERF_SETTINGS_DOMAIN_CPU_EXT, XR_PERF_SETTINGS_LEVEL_SUSTAINED_HIGH_EXT), "the processor's level");
+            Ok(p(s_Session, XR_PERF_SETTINGS_DOMAIN_GPU_EXT, XR_PERF_SETTINGS_LEVEL_SUSTAINED_HIGH_EXT), "the graphics' level");
+        }
+    }
+    if (Has(XR_KHR_ANDROID_THREAD_SETTINGS_EXTENSION_NAME))
+    {
+        PFN_xrSetAndroidApplicationThreadKHR p;
+        if (Get("xrSetAndroidApplicationThreadKHR", &p))
+            Ok(p(s_Session, XR_ANDROID_THREAD_TYPE_RENDERER_MAIN_KHR, (uint32_t)gettid()), "the game's thread");
+    }
+    if (Has(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME))
+    {
+        PFN_xrRequestDisplayRefreshRateFB p;
+        const char* pHz = getenv("NOLF_VR_HZ");
+        if (Get("xrRequestDisplayRefreshRateFB", &p))
+            Ok(p(s_Session, pHz ? (float)atof(pHz) : 72.0f), "pictures a second");
+    }
+}
+static void Foveate()
+{
+    PFN_xrCreateFoveationProfileFB pMake;
+    PFN_xrDestroyFoveationProfileFB pDrop;
+    PFN_xrUpdateSwapchainFB pUpdate;
+    if (!Foveates() || !Get("xrCreateFoveationProfileFB", &pMake) || !Get("xrDestroyFoveationProfileFB", &pDrop) ||
+        !Get("xrUpdateSwapchainFB", &pUpdate))
+        return;
+    // as much of it as the load asks for
+    XrFoveationLevelProfileCreateInfoFB li = { XR_TYPE_FOVEATION_LEVEL_PROFILE_CREATE_INFO_FB };
+    li.level = XR_FOVEATION_LEVEL_HIGH_FB;
+    li.dynamic = XR_FOVEATION_DYNAMIC_LEVEL_ENABLED_FB;
+    XrFoveationProfileCreateInfoFB pi = { XR_TYPE_FOVEATION_PROFILE_CREATE_INFO_FB, &li };
+    XrFoveationProfileFB h = XR_NULL_HANDLE;
+    if (!Ok(pMake(s_Session, &pi, &h), "xrCreateFoveationProfileFB"))
+        return;
+    for (int i = 0; i < 2; i++)
+    {
+        XrSwapchainStateFoveationFB st = { XR_TYPE_SWAPCHAIN_STATE_FOVEATION_FB };
+        st.profile = h;
+        Ok(pUpdate(s_Chain[i].h, (const XrSwapchainStateBaseHeaderFB*)&st), "xrUpdateSwapchainFB");
+    }
+    pDrop(h);
+}
+#else
+static const XrStructureType IMAGE_TYPE = XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR;
+#endif
+
 static bool MakeChain(int i, int w, int h)
 {
     XrSwapchainCreateInfo ci = { XR_TYPE_SWAPCHAIN_CREATE_INFO };
+#ifdef NOLF_QUEST
+    // (coarser towards the edges, where the lenses blur what is there)
+    XrSwapchainCreateInfoFoveationFB fi = { XR_TYPE_SWAPCHAIN_CREATE_INFO_FOVEATION_FB };
+    fi.flags = XR_SWAPCHAIN_CREATE_FOVEATION_SCALED_BIN_BIT_FB;
+    if (i < 2 && Foveates())
+        ci.next = &fi;
+#endif
     ci.usageFlags = XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT | XR_SWAPCHAIN_USAGE_SAMPLED_BIT;
     ci.format = s_nFormat;
     ci.sampleCount = 1;
@@ -432,7 +664,7 @@ static bool MakeChain(int i, int w, int h)
         return false;
     uint32_t n = 0;
     EnumerateSwapchainImages_(c.h, 0, &n, NULL);
-    std::vector<VRImageGL> v(n, VRImageGL{ XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_KHR, NULL, 0 });
+    std::vector<VRImageGL> v(n, VRImageGL{ IMAGE_TYPE, NULL, 0 });
     if (!Ok(EnumerateSwapchainImages_(c.h, n, &n, (XrSwapchainImageBaseHeader*)v.data()), "xrEnumerateSwapchainImages"))
         return false;
     for (const VRImageGL& x : v)
@@ -460,12 +692,25 @@ bool vr_Start(int nWidth, int nHeight)
         return false;
     }
     VRGetRequirements pReq;
+#ifdef NOLF_QUEST
+    VRRequirementsGL req = { XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_ES_KHR };
+    if (!Get("xrGetOpenGLESGraphicsRequirementsKHR", &pReq) || !Ok(pReq(s_Instance, s_System, &req), "OpenGL ES' requirements"))
+        return false;
+    XrGraphicsBindingOpenGLESAndroidKHR bind = { XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR };
+    bind.display = eglGetCurrentDisplay();
+    bind.context = eglGetCurrentContext();
+    EGLint nId = 0, nFound = 0;
+    eglQueryContext(bind.display, bind.context, EGL_CONFIG_ID, &nId);
+    const EGLint want[] = { EGL_CONFIG_ID, nId, EGL_NONE };
+    eglChooseConfig(bind.display, want, &bind.config, 1, &nFound);
+#else
     VRRequirementsGL req = { XR_TYPE_GRAPHICS_REQUIREMENTS_OPENGL_KHR };
     if (!Get("xrGetOpenGLGraphicsRequirementsKHR", &pReq) || !Ok(pReq(s_Instance, s_System, &req), "OpenGL's requirements"))
         return false;
     VRBindingWin32 bind = { XR_TYPE_GRAPHICS_BINDING_OPENGL_WIN32_KHR };
 #ifdef _WIN32
     win_GLContext(&bind.hDC, &bind.hGLRC);
+#endif
 #endif
     XrSessionCreateInfo ci = { XR_TYPE_SESSION_CREATE_INFO, &bind };
     ci.systemId = s_System;
@@ -479,6 +724,9 @@ bool vr_Start(int nWidth, int nHeight)
     s_Local = MakeSpace(XR_REFERENCE_SPACE_TYPE_LOCAL);
     s_View = MakeSpace(XR_REFERENCE_SPACE_TYPE_VIEW);
     MakeActions();
+#ifdef NOLF_QUEST
+    Faster();
+#endif
 
     uint32_t n = 0;
     EnumerateSwapchainFormats_(s_Session, 0, &n, NULL);
@@ -501,11 +749,14 @@ bool vr_Start(int nWidth, int nHeight)
     float fScale = getenv("NOLF_VR_SCALE") ? (float)atof(getenv("NOLF_VR_SCALE")) : 1;
     if (fScale > 0.2f && fScale < 3)
         w = (int)(w * fScale) & ~1, h = (int)(h * fScale) & ~1;
-    if (!MakeChain(0, w, h) || !MakeChain(1, w, h) || !MakeChain(2, nWidth, nHeight))
+    if (!MakeChain(0, w, h) || !MakeChain(1, w, h) || !MakeChain(2, nWidth, nHeight) || !MakeChain(3, WATCH_W, WATCH_H))
     {
         vr_Stop();
         return false;
     }
+#ifdef NOLF_QUEST
+    Foveate();
+#endif
     plat_Log("nolf: VR: %dx%d for each eye, format 0x%x, the flat picture %dx%d", w, h, (unsigned)s_nFormat, nWidth, nHeight);
     return true;
 }
@@ -527,6 +778,8 @@ void vr_Stop()
     {
         if (h.Aim)
             DestroySpace_(h.Aim);
+        if (h.Grip)
+            DestroySpace_(h.Grip);
         h = Hand();
     }
     if (s_Local)
@@ -568,7 +821,15 @@ static void Events()
             EndSession_(s_Session);
         }
         else if (s_eState == XR_SESSION_STATE_EXITING || s_eState == XR_SESSION_STATE_LOSS_PENDING)
+        {
             s_bRunning = false;             // the game goes on, on the monitor
+#ifdef NOLF_QUEST                           // (where there is one)
+            SDL_Event q;
+            memset(&q, 0, sizeof(q));
+            q.type = SDL_QUIT;
+            SDL_PushEvent(&q);
+#endif
+        }
     }
 }
 
@@ -623,6 +884,187 @@ static void PlaceScreen(bool bAnew)
     s_Screen.z = -s_Head.position.z + cosf(fYaw) * SCREEN_FAR;
 }
 
+// ---- the panel over the watch on the left hand (M-P8-10) ----------------------------------------------------
+//
+// Y opens and closes it. It stands over the wrist and looks at the player. A
+// finger of the right hand is put on it as on a screen; or that hand points,
+// and pulls the trigger, which does not shoot then. The stick scrolls.
+
+static struct
+{
+    float fSize = 0.34f;                    // how wide, metres
+    bool  bAllowed = true;
+    float fGrown;                           // 0: closed, 1: open
+    bool  bSet;
+    float C[3], R[3], U[3], N[3];           // its middle; right, up, towards the player (the room, z forward)
+    bool  bAt, bDown, bPoke, bReady;        // pointed at; touched; by the finger itself, which came from before it
+    float x, y;
+    Uint32 nLast;
+} s_Panel;
+
+extern "C" void plat_VRWatch(int bOn, float fSize)
+{
+    s_Panel.bAllowed = bOn != 0;
+    s_Panel.fSize = std::min(std::max(fSize, 0.15f), 0.8f);
+}
+
+extern "C" void plat_VRBuzz(int nHand, int nHow, int nMs);
+static float Dot3(const float* a, const float* b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+static void Panel()
+{
+    static bool s_bWasY;
+    bool bY = s_In.bUpper[0];
+    if (bY && !s_bWasY && s_Panel.bAllowed)
+    {
+        watch_Open(!watch_IsOpen());
+        plat_VRBuzz(0, 500, 30);
+    }
+    s_bWasY = bY;
+    s_In.bUpper[0] = false;                 // (it is for nothing else)
+    watch_Update();
+
+    Uint32 nNow = SDL_GetTicks();
+    float fTime = std::min((nNow - s_Panel.nLast) / 1000.0f, 0.1f);
+    s_Panel.nLast = nNow;
+    float fTo = watch_IsOpen() ? 1.0f : 0.0f;
+    s_Panel.fGrown += std::min(std::max(fTo - s_Panel.fGrown, -fTime * 7), fTime * 6);
+    if (s_Panel.fGrown <= 0 || !s_bHead)
+    {
+        if (s_Panel.bDown)
+            watch_Touch(-1, s_Panel.x, s_Panel.y);
+        s_Panel.bSet = s_Panel.bAt = s_Panel.bDown = s_Panel.bPoke = false;
+        return;
+    }
+    const float fW = s_Panel.fSize, fH = fW * WATCH_H / WATCH_W;
+    const float Head[3] = { s_Head.position.x, s_Head.position.y, -s_Head.position.z };
+    if (s_Hands[0].bGrip || !s_Panel.bSet)
+    {
+        float W[3] = { Head[0] - 0.1f, Head[1] - 0.35f, Head[2] + 0.4f };
+        if (s_Hands[0].bGrip)
+        {
+            const XrVector3f& p = s_Hands[0].GripPose.position;
+            W[0] = p.x, W[1] = p.y, W[2] = -p.z;
+        }
+        W[1] += 0.06f + fH / 2;
+        float d[3] = { W[0] - s_Panel.C[0], W[1] - s_Panel.C[1], W[2] - s_Panel.C[2] }, f = 1 - expf(-16 * fTime);
+        if (!s_Panel.bSet || Dot3(d, d) > 0.25f)
+            f = 1;                          // (a hand shakes: what is read must not)
+        for (int i = 0; i < 3; i++)
+            s_Panel.C[i] += d[i] * f;
+        s_Panel.bSet = true;
+    }
+    float *N = s_Panel.N, *R = s_Panel.R, *U = s_Panel.U;
+    for (int i = 0; i < 3; i++)
+        N[i] = Head[i] - s_Panel.C[i];
+    float n = sqrtf(Dot3(N, N));
+    if (n < 0.05f)
+        return;
+    for (int i = 0; i < 3; i++)
+        N[i] /= n;
+    float h = sqrtf(N[0] * N[0] + N[2] * N[2]);
+    if (h > 0.05f)
+        R[0] = -N[2] / h, R[1] = 0, R[2] = N[0] / h;
+    U[0] = -N[1] * R[2], U[1] = h, U[2] = N[1] * R[0];     // (left-handed: the room as the game has it)
+
+    // the right hand
+    bool bWas = s_Panel.bAt;
+    s_Panel.bAt = false;
+    const Hand& hand = s_Hands[1];
+    if (hand.bAim && hand.bGrip && s_Panel.fGrown > 0.9f)
+    {
+        float m[9];
+        Rotation(hand.AimPose.orientation, m);
+        const float F[3] = { m[2], m[5], m[8] };
+        const float P[3] = { hand.GripPose.position.x, hand.GripPose.position.y, -hand.GripPose.position.z };
+        const float A[3] = { hand.AimPose.position.x, hand.AimPose.position.y, -hand.AimPose.position.z };
+        float T[3], d[3], u, v;
+        for (int i = 0; i < 3; i++)
+            T[i] = P[i] + F[i] * 0.10f, d[i] = T[i] - s_Panel.C[i];         // the finger's end
+        float fOff = Dot3(d, N);
+        u = Dot3(d, R) / fW + 0.5f, v = 0.5f - Dot3(d, U) / fH;
+        bool bIn = u > -0.02f && u < 1.02f && v > -0.02f && v < 1.02f, bTouch = false;
+        if (bIn && fOff < 0.07f && fOff > -0.09f && (s_Panel.bReady || fOff > 0.012f))
+        {
+            s_Panel.bAt = s_Panel.bReady = true;
+            bTouch = fOff < (s_Panel.bDown && s_Panel.bPoke ? 0.012f : 0.002f);
+            s_Panel.bPoke = true;
+        }
+        else
+        {
+            s_Panel.bReady = false;
+            float a[3] = { A[0] - s_Panel.C[0], A[1] - s_Panel.C[1], A[2] - s_Panel.C[2] }, fTowards = -Dot3(F, N), t = fTowards > 0.1f ? Dot3(a, N) / fTowards : -1;
+            if (t > 0 && t < 2)
+            {
+                for (int i = 0; i < 3; i++)
+                    a[i] += F[i] * t;
+                u = Dot3(a, R) / fW + 0.5f, v = 0.5f - Dot3(a, U) / fH;
+                s_Panel.bAt = u > 0 && u < 1 && v > 0 && v < 1;
+                bTouch = s_Panel.bAt && s_In.fTrigger[1] > (s_Panel.bDown ? 0.3f : 0.55f);
+                // (a trigger that was pulled already as the hand came along shoots on)
+                static bool s_bOwn;
+                if (s_Panel.bAt && !bWas)
+                    s_bOwn = s_In.fTrigger[1] < 0.3f;
+                else if (s_In.fTrigger[1] < 0.3f)
+                    s_bOwn = true;
+                bTouch = bTouch && s_bOwn;
+                if (!s_bOwn)
+                    s_Panel.bAt = false;
+            }
+            s_Panel.bPoke = false;
+        }
+        if (s_Panel.bAt)
+        {
+            float x = u * WATCH_W, y = v * WATCH_H, k = bWas && !s_Panel.bPoke ? 0.45f : 1;
+            s_Panel.x += (x - s_Panel.x) * k, s_Panel.y += (y - s_Panel.y) * k;
+            if (!s_Panel.bPoke)
+                s_In.fTrigger[1] = 0;
+            if (fabsf(s_In.y[1]) > 0.25f)
+                watch_Scroll(-s_In.y[1] * 1400 * fTime);
+            s_In.y[1] = 0;
+        }
+        if (bTouch != s_Panel.bDown)
+            watch_Touch(bTouch ? 1 : -1, s_Panel.x, s_Panel.y);
+        else if (bTouch)
+            watch_Touch(0, s_Panel.x, s_Panel.y);
+        s_Panel.bDown = bTouch;
+    }
+    else if (s_Panel.bDown)
+    {
+        watch_Touch(-1, s_Panel.x, s_Panel.y);
+        s_Panel.bDown = false;
+    }
+}
+
+bool vr_PanelCursor(float* pX, float* pY, bool* pDown)
+{
+    *pX = s_Panel.x, *pY = s_Panel.y, *pDown = s_Panel.bDown;
+    return s_Panel.bAt;
+}
+bool vr_PanelFlat() { return vr_Running() && s_bFrame && !s_bScene && s_Panel.bSet && s_Panel.fGrown > 0; }
+bool vr_Panel(float* p)
+{
+    if (!s_bScene || !s_Panel.bSet || s_Panel.fGrown <= 0)
+        return false;
+    // from the wrist it grows
+    float g = s_Panel.fGrown * (2 - s_Panel.fGrown), fH = s_Panel.fSize * WATCH_H / WATCH_W, c = cosf(s_Ask.fYaw), s = sinf(s_Ask.fYaw);
+    float v[3][3];
+    for (int i = 0; i < 3; i++)
+    {
+        v[0][i] = s_Panel.C[i] - s_Panel.U[i] * fH / 2 * (1 - g) - s_Ask.From[i];
+        v[1][i] = s_Panel.R[i] * s_Panel.fSize / 2 * g;
+        v[2][i] = s_Panel.U[i] * fH / 2 * g;
+    }
+    for (int k = 0; k < 3; k++)
+    {
+        float x = v[k][0] * s_Ask.fScale, y = v[k][1] * s_Ask.fScale, z = v[k][2] * s_Ask.fScale;
+        p[k * 3] = x * c + z * s + (k ? 0 : s_Ask.At[0]);
+        p[k * 3 + 1] = y + (k ? 0 : s_Ask.At[1]);
+        p[k * 3 + 2] = -x * s + z * c + (k ? 0 : s_Ask.At[2]);
+    }
+    return true;
+}
+
 // The right hand (or the left, if its trigger was used) points at a menu.
 static void Point()
 {
@@ -633,7 +1075,7 @@ static void Point()
         if (s_In.fTrigger[i] > 0.6f && !s_bDown)
             s_nHand = i;
     const Hand& h = s_Hands[s_nHand];
-    if (!s_In.bThere || !h.bAim || !s_Screen.bSet)
+    if (!s_In.bThere || !h.bAim || !s_Screen.bSet || (s_Panel.bAt && !s_bDown))     // (the panel is before it)
         return;
     float m[9];
     Rotation(h.AimPose.orientation, m);
@@ -648,8 +1090,13 @@ static void Point()
     if (plat_SDLWindow())
         SDL_GetWindowSize(plat_SDLWindow(), &w, &hh);
     float fTall = SCREEN_WIDE * s_Chain[2].h_ / s_Chain[2].w;
-    int x = (int)((u / SCREEN_WIDE + 0.5f) * w), y = (int)((0.5f - v / fTall) * hh);
-    bool bIn = x >= 0 && y >= 0 && x < w && y < hh, bPull = s_In.fTrigger[s_nHand] > (s_bDown ? 0.3f : 0.6f);
+    // (the picture has its own shape in a window of another: plat_ToDraw)
+    int rw = w, rh = (int)((int64_t)w * s_Chain[2].h_ / s_Chain[2].w);
+    if (rh > hh)
+        rh = hh, rw = (int)((int64_t)hh * s_Chain[2].w / s_Chain[2].h_);
+    float fx = u / SCREEN_WIDE + 0.5f, fy = 0.5f - v / fTall;
+    int x = (w - rw) / 2 + (int)(fx * rw), y = (hh - rh) / 2 + (int)(fy * rh);
+    bool bIn = fx >= 0 && fy >= 0 && fx < 1 && fy < 1, bPull = s_In.fTrigger[s_nHand] > (s_bDown ? 0.3f : 0.6f);
     if (bPull != s_bDown && (bIn || s_bDown))
     {
         s_bDown = bPull;
@@ -672,9 +1119,13 @@ void vr_BeginFrame()
     Events();
     s_bScene = false;
     s_Ask.bAsked = false;
+    s_Gun.bOn = 0;
     if (!s_bRunning)
     {
         memset(&s_In, 0, sizeof(s_In));
+#ifdef NOLF_QUEST
+        SDL_Delay(5);                   // (nothing else sets the pace)
+#endif
         return;
     }
     XrFrameWaitInfo wi = { XR_TYPE_FRAME_WAIT_INFO };
@@ -701,6 +1152,7 @@ void vr_BeginFrame()
         s_Head = loc.pose;
     }
     ReadHands();
+    Panel();
 }
 
 unsigned vr_Acquire(int i)
@@ -778,7 +1230,8 @@ void vr_EndFrame()
     XrCompositionLayerProjectionView pv[2];
     XrCompositionLayerProjection proj = { XR_TYPE_COMPOSITION_LAYER_PROJECTION };
     XrCompositionLayerQuad quad = { XR_TYPE_COMPOSITION_LAYER_QUAD };
-    const XrCompositionLayerBaseHeader* Layers[2];
+    XrCompositionLayerQuad panel = { XR_TYPE_COMPOSITION_LAYER_QUAD };
+    const XrCompositionLayerBaseHeader* Layers[3];
     XrFrameEndInfo ei = { XR_TYPE_FRAME_END_INFO };
     if (bScene)
     {
@@ -795,7 +1248,8 @@ void vr_EndFrame()
         proj.views = pv;
         Layers[ei.layerCount++] = (const XrCompositionLayerBaseHeader*)&proj;
     }
-    if (s_Chain[2].bDrawn)
+    // (the panel has all that this shows in play, and would be behind it)
+    if (s_Chain[2].bDrawn && !(bScene && s_Panel.bSet && s_Panel.fGrown > 0.3f))
     {
         quad.subImage.swapchain = s_Chain[2].h;
         quad.subImage.imageRect.extent = { s_Chain[2].w, s_Chain[2].h_ };
@@ -820,6 +1274,22 @@ void vr_EndFrame()
         }
         quad.size = { fWide, fWide * fAspect };
         Layers[ei.layerCount++] = (const XrCompositionLayerBaseHeader*)&quad;
+    }
+    if (!bScene && s_Panel.bSet && s_Panel.fGrown > 0 && s_Chain[3].bDrawn)
+    {
+        float g = s_Panel.fGrown * (2 - s_Panel.fGrown), fH = s_Panel.fSize * WATCH_H / WATCH_W;
+        panel.subImage.swapchain = s_Chain[3].h;
+        panel.subImage.imageRect.extent = { WATCH_W, WATCH_H };
+        panel.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
+        panel.space = s_Local;
+        panel.pose.position = { s_Panel.C[0] - s_Panel.U[0] * fH / 2 * (1 - g), s_Panel.C[1] - s_Panel.U[1] * fH / 2 * (1 - g),
+                                -(s_Panel.C[2] - s_Panel.U[2] * fH / 2 * (1 - g)) };
+        // turned about the room's up, then tilted: its normal goes to the head
+        float fYaw = atan2f(s_Panel.N[0], -s_Panel.N[2]), fTilt = -asinf(std::min(1.0f, std::max(-1.0f, s_Panel.N[1])));
+        float cy = cosf(fYaw / 2), sy = sinf(fYaw / 2), cx = cosf(fTilt / 2), sx = sinf(fTilt / 2);
+        panel.pose.orientation = { cy * sx, sy * cx, -sy * sx, cy * cx };
+        panel.size = { s_Panel.fSize * g, fH * g };
+        Layers[ei.layerCount++] = (const XrCompositionLayerBaseHeader*)&panel;
     }
     ei.displayTime = s_nTime;
     ei.environmentBlendMode = XR_ENVIRONMENT_BLEND_MODE_OPAQUE;
@@ -851,10 +1321,18 @@ extern "C" int plat_VRHead(float* p, int* pRecentred)
     p[2] = -s_Head.position.z;
     Rotation(s_Head.orientation, m);
     YawPitch(m, &p[3], &p[4]);
-    p[5] = s_In.x[1];
+    p[5] = s_bChoose ? 0 : s_In.x[1];
     p[6] = s_In.y[1];
     *pRecentred = s_nRecentred;
     return 1;
+}
+
+// Whether she is to kick: once for each time it was pressed
+extern "C" int plat_VRKick()
+{
+    bool b = s_bKick;
+    s_bKick = false;
+    return b;
 }
 
 // The next scene is the player's own view: the camera is at p[0..2] when the
@@ -870,6 +1348,67 @@ extern "C" void plat_VRScene(const float* p)
 // How dark it is, 0 to 1, for this frame; and whether a flat picture goes with the head
 extern "C" void plat_VRFade(float f) { s_fNextFade = f; }
 extern "C" void plat_VRLock(int b) { s_nLocked = b; }
+
+// M-P8-02: the hands, in the head's room (vrgun.h). 0: not in a headset
+extern "C" int plat_VRHands(void* pOut)
+{
+    VRHands* p = (VRHands*)pOut;
+    memset(p, 0, sizeof(*p));
+    if (!vr_Running())
+        return 0;
+    for (int i = 0; i < 2; i++)
+    {
+        const Hand& h = s_Hands[i];
+        auto& o = p->h[i];
+        o.bKnown = h.bAim && h.bGrip;
+        if (!o.bKnown)
+            continue;
+        o.Pos[0] = h.GripPose.position.x;
+        o.Pos[1] = h.GripPose.position.y;
+        o.Pos[2] = -h.GripPose.position.z;
+        Rotation(h.AimPose.orientation, o.Aim);
+        Rotation(h.GripPose.orientation, o.Grip);
+        o.fTrigger = s_In.fTrigger[i];
+        o.fGrip = s_In.fGrip[i];
+    }
+    return 1;
+}
+// The weapon as it is held (VRGun), for the scene that comes; and whether the
+// left grip is for it, not a button
+extern "C" void plat_VRGun(const void* p, int bLeftGrip)
+{
+    s_Gun = *(const VRGun*)p;
+    if (bLeftGrip >= 0)
+        s_nHolds = bLeftGrip;
+}
+// What a hand feels: 0 the left, 1 the right; 0..1000
+extern "C" void plat_VRBuzz(int nHand, int nHow, int nMs)
+{
+    if (!vr_Running() || !s_Buzz || nHow <= 0 || nMs <= 0 || s_eState != XR_SESSION_STATE_FOCUSED)
+        return;
+    XrHapticActionInfo ai = { XR_TYPE_HAPTIC_ACTION_INFO, NULL, s_Buzz, s_Side[nHand & 1] };
+    XrHapticVibration v = { XR_TYPE_HAPTIC_VIBRATION };
+    v.duration = (XrDuration)nMs * 1000000;
+    v.frequency = XR_FREQUENCY_UNSPECIFIED;
+    v.amplitude = std::min(nHow, 1000) / 1000.0f;
+    ApplyHapticFeedback_(s_Session, &ai, (const XrHapticBaseHeader*)&v);
+}
+// The pads' motors: the hand with the weapon feels it, both what is strong,
+// or while both hold it
+void vr_Rumble(int nHeavy, int nLight, int nMs)
+{
+    int n = std::max(nHeavy, nLight * 2 / 3);
+    plat_VRBuzz(1, n, nMs);
+    if (s_nHolds || nMs >= 150)
+        plat_VRBuzz(0, n * 2 / 3, nMs);
+}
+bool vr_Gun(void* p)
+{
+    if (!s_bScene || !s_Gun.bOn)
+        return false;
+    *(VRGun*)p = s_Gun;
+    return true;
+}
 
 // From the pads' side: a menu shows
 void vr_Menu() { Point(); }
@@ -891,10 +1430,20 @@ bool vr_TakeScene(float*) { return false; }
 float vr_Fade() { return 0; }
 bool vr_ReadPad(VRPad*, bool) { return false; }
 void vr_Menu() {}
+bool vr_Panel(float*) { return false; }
+bool vr_PanelFlat() { return false; }
+bool vr_PanelCursor(float*, float*, bool*) { return false; }
+extern "C" void plat_VRWatch(int, float) {}
 extern "C" int plat_VROn() { return 0; }
 extern "C" int plat_VRHead(float*, int*) { return 0; }
+extern "C" int plat_VRKick() { return 0; }
 extern "C" void plat_VRScene(const float*) {}
 extern "C" void plat_VRFade(float) {}
 extern "C" void plat_VRLock(int) {}
+extern "C" int plat_VRHands(void*) { return 0; }
+extern "C" void plat_VRGun(const void*, int) {}
+extern "C" void plat_VRBuzz(int, int, int) {}
+void vr_Rumble(int, int, int) {}
+bool vr_Gun(void*) { return false; }
 
 #endif

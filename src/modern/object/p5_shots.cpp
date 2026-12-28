@@ -335,6 +335,63 @@ CProjectile* P5Shots_New(CWeapon* pWeapon, WFireInfo& info)
 	return LTNULL;
 }
 
+// M-P8-11: in a headset the hand aims, and trembles enough by itself: no
+// spread but a shotgun's.  And a muzzle that is held to somebody is inside the
+// box he is hit by, which a line from there never enters: the shot begins as
+// far back along the barrel as that box does.
+namespace
+{
+	struct Inside { HOBJECT hHer; LTVector vAt; };
+
+	LTBOOL InsideFn(HOBJECT hObj, void* pUser)
+	{
+		Inside*  p = (Inside*)pUser;
+		LTVector vPos, vDims;
+
+		if (!hObj || hObj == p->hHer || !IsCharacterHitBox(hObj))
+			return LTFALSE;
+		CCharacterHitBox* pBox = (CCharacterHitBox*)g_pLTServer->HandleToObject(hObj);
+		if (!pBox || pBox->GetModelObject() == p->hHer)
+			return LTFALSE;
+		g_pLTServer->GetObjectPos(hObj, &vPos);
+		g_pLTServer->GetObjectDims(hObj, &vDims);
+		vPos -= p->vAt;
+		return fabs(vPos.x) < vDims.x + 1.0f && fabs(vPos.y) < vDims.y + 1.0f && fabs(vPos.z) < vDims.z + 1.0f;
+	}
+}
+
+void P5Shots_Aim(WFireInfo& info, const LTVector& vStraight, int nVectors)
+{
+	ShotRules r;
+
+	if (!info.hFiredFrom || !IsPlayer(info.hFiredFrom) || !g_pGameServerShell || g_pGameServerShell->GetGameType() != SINGLE)
+		return;
+	plat_ShotRulesGet(&r);
+	if (!r.bHand)
+		return;
+
+	LTVector vWay = vStraight;
+	vWay.Norm();
+	if (nVectors < 2)
+	{
+		info.vPath = vWay + (info.vPath - vWay) * r.fSpread;
+		info.vPath.Norm();
+	}
+
+	IntersectQuery q;
+	IntersectInfo  i;
+	Inside         in;
+	in.hHer = info.hFiredFrom;
+	in.vAt = info.vFirePos;
+	q.m_From = info.vFirePos - vWay * 300.0f;
+	q.m_To = info.vFirePos;
+	q.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
+	q.m_FilterFn = InsideFn;
+	q.m_pUserData = &in;
+	if (g_pLTServer->IntersectSegment(&q, &i) && i.m_hObject && IsCharacterHitBox(i.m_hObject))
+		info.vFirePos = i.m_Point - vWay * 2.0f;
+}
+
 bool P5Shots_Launch(CProjectile* pProj)
 {
 	for (int i = 0; i < c_nShots; i++)

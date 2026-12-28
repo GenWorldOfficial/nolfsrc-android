@@ -266,7 +266,9 @@ void DebugBreak(void)
 
 static bool plat_HasScreen()
 {
-#if defined(__ANDROID__) || defined(_WIN32)
+#ifdef NOLF_QUEST
+    return false;                       // (a box of Android's would be behind the headset's picture)
+#elif defined(__ANDROID__) || defined(_WIN32)
     return true;
 #else
     return getenv("DISPLAY") || getenv("WAYLAND_DISPLAY");

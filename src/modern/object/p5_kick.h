@@ -17,6 +17,7 @@ const LTFLOAT c_fP5KickSpeed	= 199.0f;	// he goes back so fast
 const LTFLOAT c_fP5KickSlow		= 340.0f;	// and slows down so much a second: 58 units
 
 void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir);
+void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags);	// M-P8-04
 
 #endif
 

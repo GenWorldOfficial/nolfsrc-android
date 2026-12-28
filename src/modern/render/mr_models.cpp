@@ -662,6 +662,216 @@ static uint32_t g_nNodeAlloc;
 
 #include "mr_gibs.h"
 
+#ifdef NOLF_NATIVE
+// M-P8-02: the arms of a weapon in the player's hand. The left one, with all
+// that hangs on it, goes to where the left hand is; and of the forearms no
+// more than cuffs are left, for nothing joins them to a body.
+static void mr_MoveNodes(const ModelView& model, uint32_t iNode, const LTMatrix& T, int nDepth)
+{
+    if (nDepth > 64 || iNode >= model.nNodes())
+        return;
+    mat_Mul(&g_pNodeXforms[iNode], T, g_pNodeXforms[iNode]);
+    ModelNode* pNode = model.Nodes()[iNode];
+    for (uint32_t c = 0; c < pNode->m_nChildren; c++)
+        if (pNode->m_pChildren[c])
+            mr_MoveNodes(model, pNode->m_pChildren[c]->m_iNode, T, nDepth + 1);
+}
+
+static bool vec_Unit(float* v)
+{
+    float f = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (f < 1e-5f)
+        return false;
+    v[0] /= f; v[1] /= f; v[2] /= f;
+    return true;
+}
+
+// Columns along the fingers, from the pointing to the little one, out of the
+// palm; and the palm's middle.
+static bool mr_HandAt(const int* pNodes, float fSide, uint32_t nNodes, float m[3][4])
+{
+    const VRGun& g = g_VRGun;
+    float a[5][3];
+    for (int i = 1; i < 5; i++)
+    {
+        if (pNodes[i] < 0 || (uint32_t)pNodes[i] >= nNodes)
+            return false;
+        for (int k = 0; k < 3; k++)
+            a[i][k] = g_pNodeXforms[pNodes[i]].m[k][3];
+    }
+    float F[3], S[3], N[3];
+    for (int k = 0; k < 3; k++)
+    {
+        F[k] = a[2][k] - a[1][k];
+        S[k] = a[4][k] - a[3][k];
+    }
+    if (!vec_Unit(F))
+        return false;
+    float d = F[0] * S[0] + F[1] * S[1] + F[2] * S[2];
+    for (int k = 0; k < 3; k++)
+        S[k] -= F[k] * d;
+    if (!vec_Unit(S))
+        return false;
+    N[0] = F[1] * S[2] - F[2] * S[1];
+    N[1] = F[2] * S[0] - F[0] * S[2];
+    N[2] = F[0] * S[1] - F[1] * S[0];
+    for (int k = 0; k < 3; k++)
+    {
+        m[k][0] = F[k]; m[k][1] = S[k]; m[k][2] = N[k];
+        // (what the hand is around: out of the palm, and below the middle finger)
+        m[k][3] = a[1][k] + F[k] * g.fPalm + (S[k] * 0.3f + N[k] * fSide * 0.35f) * g.fPalm;
+    }
+    return true;
+}
+
+static void mr_Cuff(int iArm, int iWrist, uint32_t nNodes)
+{
+    if (iArm < 0 || iWrist < 0 || (uint32_t)iArm >= nNodes || (uint32_t)iWrist >= nNodes || iArm == iWrist)
+        return;
+    LTMatrix& A = g_pNodeXforms[iArm];
+    const LTMatrix& W = g_pNodeXforms[iWrist];
+    float w[3] = { W.m[0][3], W.m[1][3], W.m[2][3] };
+    float d[3] = { w[0] - A.m[0][3], w[1] - A.m[1][3], w[2] - A.m[2][3] };
+    if (!vec_Unit(d))
+        return;
+    const float fThin = 0.72f;          // (a sleeve is wide at its end)
+    LTMatrix C;
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 4; c++)
+            C.m[r][c] = r == c ? 1.0f : 0.0f;
+    for (int r = 0; r < 3; r++)
+    {
+        for (int c = 0; c < 3; c++)
+            C.m[r][c] = (r == c ? fThin : 0.0f) + (g_VRGun.fCuff - fThin) * d[r] * d[c];
+        C.m[r][3] = w[r];
+        for (int c = 0; c < 3; c++)
+            C.m[r][3] -= C.m[r][c] * w[c];
+    }
+    mat_Mul(&A, C, A);
+}
+
+// Of a weapon that was let go of only the hands are left: every joint that is
+// not an arm's is drawn together to a point.
+static bool mr_HasNode(ModelNode* pNode, uint32_t iNode, int nDepth)
+{
+    if (!pNode || nDepth > 64)
+        return false;
+    if (pNode->m_iNode == (int32_t)iNode)
+        return true;
+    for (uint32_t c = 0; c < pNode->m_nChildren; c++)
+        if (mr_HasNode(pNode->m_pChildren[c], iNode, nDepth + 1))
+            return true;
+    return false;
+}
+static void mr_MarkNodes(ModelNode* pNode, uint8_t* pMarks, uint32_t nNodes, int nDepth)
+{
+    if (!pNode || nDepth > 64 || (uint32_t)pNode->m_iNode >= nNodes)
+        return;
+    pMarks[pNode->m_iNode] = 1;
+    for (uint32_t c = 0; c < pNode->m_nChildren; c++)
+        mr_MarkNodes(pNode->m_pChildren[c], pMarks, nNodes, nDepth + 1);
+}
+static void mr_OnlyHands(const ModelView& model, uint32_t nNodes)
+{
+    uint8_t Marks[256];
+    ModelNode* pRoot = nNodes && nNodes <= 256 ? model.Nodes()[0] : NULL;
+    if (!pRoot)
+        return;
+    memset(Marks, 0, sizeof(Marks));
+    const int Wrists[2] = { g_VRGun.nLeft[1], g_VRGun.nRight[1] };
+    for (int i = 0; i < 2; i++)
+        for (uint32_t c = 0; Wrists[i] >= 0 && c < pRoot->m_nChildren; c++)
+            if (mr_HasNode(pRoot->m_pChildren[c], (uint32_t)Wrists[i], 0))
+                mr_MarkNodes(pRoot->m_pChildren[c], Marks, nNodes, 0);
+    for (uint32_t n = 0; n < nNodes; n++)
+        if (!Marks[n])
+            for (int r = 0; r < 3; r++)
+                for (int c = 0; c < 3; c++)
+                    g_pNodeXforms[n].m[r][c] = 0.0f;
+}
+
+// One hand, with all that hangs on it, to where it is: pTo, a share of the way.
+static void mr_PutHand(const ModelView& model, uint32_t nNodes, const int* pNodes, float fSide, const float* pTo, float fShare)
+{
+    const VRGun& g = g_VRGun;
+    float h[3][4];
+    if (fShare <= 0.0f || pNodes[0] < 0 || !mr_HandAt(pNodes, fSide, nNodes, h))
+        return;
+    // the place asked for, in the model's space
+    LTMatrix Inv;
+    mr_InverseAffine(&Inv, g_Frame.m_HandWorld);
+    float t[3][4];
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 4; c++)
+            t[r][c] = Inv.m[r][0] * pTo[c] + Inv.m[r][1] * pTo[4 + c] + Inv.m[r][2] * pTo[8 + c] +
+                      (c == 3 ? Inv.m[r][3] : 0.0f);
+    // on its way between the weapon and there: its axes mixed and squared again
+    float F[3], S[3], N[3], P[3], f = fShare;
+    for (int k = 0; k < 3; k++)
+    {
+        F[k] = h[k][0] * (1.0f - f) + t[k][0] * g.fScale * f;
+        S[k] = h[k][1] * (1.0f - f) + t[k][1] * g.fScale * f;
+        P[k] = h[k][3] * (1.0f - f) + t[k][3] * f;
+    }
+    if (!vec_Unit(F))
+        return;
+    float d = F[0] * S[0] + F[1] * S[1] + F[2] * S[2];
+    for (int k = 0; k < 3; k++)
+        S[k] -= F[k] * d;
+    if (!vec_Unit(S))
+        return;
+    N[0] = F[1] * S[2] - F[2] * S[1];
+    N[1] = F[2] * S[0] - F[0] * S[2];
+    N[2] = F[0] * S[1] - F[1] * S[0];
+    LTMatrix T;
+    memset(&T, 0, sizeof(T));
+    T.m[3][3] = 1.0f;
+    for (int r = 0; r < 3; r++)
+    {
+        for (int c = 0; c < 3; c++)
+            T.m[r][c] = F[r] * h[c][0] + S[r] * h[c][1] + N[r] * h[c][2];
+        T.m[r][3] = P[r] - (T.m[r][0] * h[0][3] + T.m[r][1] * h[1][3] + T.m[r][2] * h[2][3]);
+    }
+    mr_MoveNodes(model, (uint32_t)pNodes[0], T, 0);
+}
+
+static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
+{
+    const VRGun& g = g_VRGun;
+    for (int i = 0; i < g.nMoves && i < 3; i++)
+        if ((uint32_t)g.Move[i].nNode < nNodes)         // M-P8-03
+        {
+            LTMatrix T;
+            memset(&T, 0, sizeof(T));
+            memcpy(&T, g.Move[i].M, sizeof(g.Move[i].M));
+            T.m[3][3] = 1.0f;
+            mr_MoveNodes(model, (uint32_t)g.Move[i].nNode, T, 0);
+        }
+    if (g.bEmpty)
+        mr_OnlyHands(model, nNodes);
+    mr_PutHand(model, nNodes, g.nLeft, 1.0f, g.Left, g.fLeft);
+    mr_PutHand(model, nNodes, g.nRight, -1.0f, g.Right, g.fRight);
+    float h[3][4];
+    g_bLeftWrist = g.nLeft[0] >= 0 && mr_HandAt(g.nLeft, 1.0f, nNodes, h);
+    if (g_bLeftWrist)
+    {
+        const LTMatrix& W = g_Frame.m_HandWorld;
+        const LTMatrix& J = g_pNodeXforms[g.nLeft[1]];
+        for (int r = 0; r < 3; r++)
+        {
+            g_LeftWrist[r] = W.m[r][0] * J.m[0][3] + W.m[r][1] * J.m[1][3] + W.m[r][2] * J.m[2][3] + W.m[r][3];
+            for (int k = 0; k < 3; k++)
+                g_LeftWrist[3 + k * 3 + r] = (W.m[r][0] * h[0][k] + W.m[r][1] * h[1][k] + W.m[r][2] * h[2][k]) / g.fScale;
+        }
+    }
+    if (g.fCuff < 1.0f)
+    {
+        mr_Cuff(g.nLeft[0], g.nLeft[1], nNodes);
+        mr_Cuff(g.nRight[0], g.nRight[1], nNodes);
+    }
+}
+#endif
+
 static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 {
     ModelView model = { rd<void*>(pInst, 0x1dc) };
@@ -689,6 +899,19 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         world.m[r][1] *= pInst->m_Scale.y;
         world.m[r][2] *= pInst->m_Scale.z;
     }
+#ifdef NOLF_NATIVE
+    // M-P8-02: a muzzle flash, which is a model too, was made for farther away
+    if (bReallyClose && mr_InHand(pInst))
+    {
+        uint32_t h = (uint32_t)(uintptr_t)pInst;
+        if (g_VRGun.bEmpty && h != g_VRGun.hObj)
+            return;
+        if (h != g_VRGun.hObj && h != g_VRGun.hOn[0] && h != g_VRGun.hOn[1] && h != g_VRGun.hOn[2])
+            for (int r = 0; r < 3; r++)
+                for (int c = 0; c < 3; c++)
+                    world.m[r][c] *= g_VRGun.fFlash;
+    }
+#endif
     const MRCamera& cam = g_Frame.m_Head;
     // A really-close model (the view model) lives in camera space: its node
     // matrices are made there (d3d.ren's base is the camera-space object
@@ -710,6 +933,13 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         camToWorld.m[2][3] = cam.m_Pos.z;
         camToWorld.m[3][0] = camToWorld.m[3][1] = camToWorld.m[3][2] = 0.0f;
         camToWorld.m[3][3] = 1.0f;
+#ifdef NOLF_NATIVE
+        // (without its size: the lights are found at its place)
+        if (mr_InHand(pInst))
+            for (int r = 0; r < 3; r++)
+                for (int c = 0; c < 4; c++)
+                    camToWorld.m[r][c] = g_Frame.m_HandWorld.m[r][c] / (c < 3 ? g_VRGun.fScale : 1.0f);
+#endif
         mat_Mul(&lightWorld, camToWorld, world);
     }
     LTVector vPos = { lightWorld.m[0][3], lightWorld.m[1][3], lightWorld.m[2][3] };
@@ -755,6 +985,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     if (!maker.Prepare() || maker.m_Model.m_p != model.m_p || !model.RootNode())
         return;
     maker.ProcessNode(model.RootNode()->m_iNode, &world, 0);
+#ifdef NOLF_NATIVE
+    if (bReallyClose && g_VRGun.hObj == (uint32_t)(uintptr_t)pInst && mr_InHand(pInst))
+        mr_PoseHands(model, nNodes);
+#endif
 
     // Lighting, LOD. A model with a NormalRef node is lit (and chromed) in
     // that node's frame, so its light follows the node as it animates.
@@ -769,7 +1003,12 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     ModelLighting L;
     mr_SetupModelLight(pInst, model, lightWorld, normWorld, &L);
     float dx = vPos.x - cam.m_Pos.x, dy = vPos.y - cam.m_Pos.y, dz = vPos.z - cam.m_Pos.z;
-    uint32_t lod = mr_SelectLOD(model, sqrtf(dx * dx + dy * dy + dz * dz));
+    float fFar = sqrtf(dx * dx + dy * dy + dz * dz);
+#ifdef NOLF_NATIVE
+    if (g_Frame.m_fScope > 1.0f)
+        fFar /= g_Frame.m_fScope;
+#endif
+    uint32_t lod = mr_SelectLOD(model, fFar);
     uint8_t nAlpha = pInst->m_ColorA;
     uint32_t nHidden = rd<uint32_t>(pInst, 0x204);
 
@@ -812,7 +1051,7 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     {
         rd_MatrixMode(RD_MODELVIEW);
         rd_PushMatrix();
-        rd_LoadIdentity();
+        mr_LoadClose(pInst);
     }
     mr_ForgetBindings();
     // d3d.ren culls a model's back faces in software (TriFacing): without
@@ -971,6 +1210,10 @@ void mr_DrawTranslucentModel(LTObject* pInst)
 // depth buffer (mr_FlushObjects).
 void mr_BeginReallyClose(LTObject* pObj)
 {
+#ifdef NOLF_NATIVE
+    if (mr_InHand(pObj))
+        return;                         // (in the world, with the world's depth)
+#endif
     const MRCamera& cam = g_Frame.m_Cam;
     MRCamera close = cam;
     // d3d.ren clips these at 0.01 but projects them with the scene's depth

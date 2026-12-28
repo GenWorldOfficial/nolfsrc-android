@@ -7,7 +7,7 @@ STRINGTABLE DISCARDABLE
 BEGIN
     IDS_P4_JUKEBOX              "Jukebox"
     IDS_P4_HELP_JUKEBOX         "Listen to the music of the game, theme by theme."
-    IDS_P4_TITLE_JUKEBOX        "Jukebox"
+    IDS_P4_TITLE_JUKEBOX        "JUKEBOX"
     IDS_P4_JUKEBOX_THEMES       "Themes"
     IDS_P4_JUKEBOX_NOW_PLAYING  "Now playing: %1!s! - %2!s!"
     IDS_P4_JUKEBOX_NOTHING      "Pick a theme, then a piece to hear it."

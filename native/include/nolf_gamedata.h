@@ -4,9 +4,9 @@ static const struct { const char* pTag; const char* pText; } s_NativeLayout[] =
 {
 	{ "[FolderInterface]",
 	"[FolderInterface]\r\n"
-	"PageRect			= (70,138,585,385)\r\n"
+	"PageRect			= (70,146,585,385)\r\n"
 	"FontSize			= 0\r\n"
-	"ColumnWidth			= 250\r\n"
+	"ColumnWidth			= 300\r\n"
 	"SliderWidth			= 150\r\n"
 	"ScaleName0			= \"WeaponBackgroundSpr1\"\r\n"
 	"ScaleName1			= \"GreenTextBoxMod1\"\r\n"
@@ -21,20 +21,20 @@ static const struct { const char* pTag; const char* pText; } s_NativeLayout[] =
 	{ "[FolderController]",
 	"[FolderController]\r\n"
 	"ItemSpace			= 0\r\n"
-	"ColumnWidth			= 250\r\n"
-	"SliderWidth			= 160\r\n"
-	"UpArrowPos			= (120,110)\r\n"
-	"DownArrowPos		= (120,320)\r\n"
-	"PageRect			= (70,135,220,320)\r\n"
+	"ColumnWidth			= 300\r\n"
+	"SliderWidth			= 150\r\n"
+	"UpArrowPos			= (40,100)\r\n"
+	"DownArrowPos		= (40,370)\r\n"
+	"PageRect			= (70,146,585,385)\r\n"
 	"FontSize			= 0\r\n"
 	"ScaleName0			= \"WeaponBackgroundSpr1\"\r\n"
-	"ScaleName1			= \"GreenSelectTextBoxMod7\"\r\n"
-	"ScaleName2			= \"GreenSelectTextBoxMod8\"\r\n"
+	"ScaleName1			= \"GreenTextBoxMod1\"\r\n"
+	"ScaleName2			= \"GreenTextBoxMod2\"\r\n"
 	"ScaleName3			= \"HorzBarTMod1\"\r\n"
 	"ScaleName4			= \"HorzBarBMod1\"\r\n"
 	"ScaleName5			= \"HelpTextBoxSpr1\"\r\n"
 	"ScaleName6			= \"HelpTextBoxSpr2\"\r\n"
-	"ScaleName7			= \"RoundSelectionSpr9\"\r\n"
+	"ScaleName7			= \"RoundSelectionSpr6\"\r\n"
 	"ScaleName8			= \"RoundyMovingMod3\"\r\n"
 	"ScaleName9			= \"RoundyMovingMod4\"\r\n" },
 	{ "[FolderBots]",
@@ -72,11 +72,11 @@ static const struct { const char* pTag; const char* pText; } s_NativeLayout[] =
 	"ScaleName9			= \"RoundyMovingMod4\"\r\n" },
 	{ "[FolderJukebox]",
 	"[FolderJukebox]\r\n"
-	"PageRect			= (60,104,300,360)\r\n"
+	"PageRect			= (60,146,300,360)\r\n"
 	"FontSize			= 1\r\n"
-	"PieceRect			= (330,78,610,360)\r\n"
-	"NowPlayingPos		= (60,380)\r\n"
-	"NowPlayingWidth		= 540\r\n"
+	"PieceRect			= (330,114,610,372)\r\n"
+	"NowPlayingPos		= (270,386)\r\n"
+	"NowPlayingWidth		= 340\r\n"
 	"TextIndent			= 4\r\n"
 	"ArrowWidth			= 24\r\n"
 	"ScaleName0			= \"WeaponBackgroundSpr1\"\r\n"
@@ -84,7 +84,54 @@ static const struct { const char* pTag; const char* pText; } s_NativeLayout[] =
 	"ScaleName2			= \"HorzBarBMod1\"\r\n"
 	"ScaleName3			= \"HelpTextBoxSpr1\"\r\n"
 	"ScaleName4			= \"HelpTextBoxSpr2\"\r\n"
-	"ScaleName5			= \"InterfaceFlowerMod2\"\r\n" },
+	"ScaleName5			= \"GreenTextBoxMod1\"\r\n"
+	"ScaleName6			= \"GreenTextBoxMod2\"\r\n" },
+	{ "[FolderGameFit]",
+	"[FolderGameFit]\r\n"
+	"PageRect			= (70,125,585,385)\r\n"
+	"FontSize			= 0\r\n"
+	"ColumnWidth			= 308\r\n"
+	"SliderWidth			= 150\r\n"
+	"ScaleName0			= \"WeaponBackgroundSpr1\"\r\n"
+	"ScaleName1			= \"GreenTextBoxMod1\"\r\n"
+	"ScaleName2			= \"GreenTextBoxMod2\"\r\n"
+	"ScaleName3			= \"HorzBarTMod1\"\r\n"
+	"ScaleName4			= \"HorzBarBMod1\"\r\n"
+	"ScaleName5			= \"HelpTextBoxSpr1\"\r\n"
+	"ScaleName6			= \"HelpTextBoxSpr2\"\r\n"
+	"ScaleName7			= \"RoundSelectionSpr6\"\r\n"
+	"ScaleName8			= \"RoundyMovingMod3\"\r\n"
+	"ScaleName9			= \"RoundyMovingMod4\"\r\n" },
+	{ "[FolderHostFit]",
+	"[FolderHostFit]\r\n"
+	"PageRect			= (70,122,585,385)\r\n"
+	"LaunchPos			= (468,427)\r\n"
+	"FontSize			= 0\r\n"
+	"ColumnWidth			= 270\r\n"
+	"ScaleName0			= \"WeaponBackgroundSpr1\"\r\n"
+	"ScaleName1			= \"HorzBarTMod1\"\r\n"
+	"ScaleName2			= \"HorzBarBMod1\"\r\n"
+	"ScaleName3			= \"HelpTextBoxSpr1\"\r\n"
+	"ScaleName4			= \"HelpTextBoxSpr2\"\r\n"
+	"ScaleName5			= \"HostRoundSelectionSpr\"\r\n"
+	"ScaleName6			= \"GreenTextBoxMod1\"\r\n"
+	"ScaleName7			= \"GreenTextBoxMod2\"\r\n"
+	"ScaleName8			= \"RoundyMovingMod3\"\r\n"
+	"ScaleName9			= \"RoundyMovingMod4\"\r\n"
+	"ScaleName10			= \"GreenSelectTextBoxMod1\"\r\n"
+	"ScaleName11			= \"GreenSelectTextBoxMod2\"\r\n" },
+	{ "[FolderMultiFit]",
+	"[FolderMultiFit]\r\n"
+	"PageRect			= (56,148,585,385)\r\n"
+	"FontSize			= 1\r\n"
+	"ScaleName0			= \"WeaponBackgroundSpr1\"\r\n"
+	"ScaleName1			= \"GreenTextBoxMod1\"\r\n"
+	"ScaleName2			= \"GreenTextBoxMod2\"\r\n"
+	"ScaleName3			= \"HorzBarTMod1\"\r\n"
+	"ScaleName4			= \"HorzBarBMod1\"\r\n"
+	"ScaleName5			= \"HelpTextBoxSpr1\"\r\n"
+	"ScaleName6			= \"HelpTextBoxSpr2\"\r\n"
+	"ScaleName7			= \"InterfaceFlowerMod1\"\r\n" },
 };
 
 static const char s_NativeJukebox[] =

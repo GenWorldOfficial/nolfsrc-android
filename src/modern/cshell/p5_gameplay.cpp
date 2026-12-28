@@ -415,7 +415,12 @@ void P5_UpdateCrouchToggle()
 	if (!g_pGameClientShell || !s_vtCrouchToggle.IsInitted()) return;
 
 	pMove   = g_pGameClientShell->GetMoveMgr();
-	bToggle = s_vtCrouchToggle.GetFloat() != 0.0f && pMove &&
+#ifdef NOLF_NATIVE
+	bool bPressed = P8VR_On();			// M-P8-06: a stick is not held pressed
+#else
+	bool bPressed = false;
+#endif
+	bToggle = (s_vtCrouchToggle.GetFloat() != 0.0f || bPressed) && pMove &&
 	          !g_pGameClientShell->IsPlayerDead() &&
 	          !g_pGameClientShell->IsSpectatorMode() &&
 	          !pMove->IsFreeMovement() && !pMove->IsBodyInLiquid() &&

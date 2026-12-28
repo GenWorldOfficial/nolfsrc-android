@@ -22,6 +22,7 @@ mkdir -p "$NOLF_WORK/src"
 if [ ! -d "$SDL2_SOURCE" ]; then
     curl -fL https://github.com/libsdl-org/SDL/releases/download/release-2.30.9/SDL2-2.30.9.tar.gz | tar -xz -C "$NOLF_WORK/src"
 fi
+[ -d "$OPENXR_SOURCE/src/loader" ] || git clone -q --depth 1 --branch release-1.1.49 https://github.com/KhronosGroup/OpenXR-SDK "$OPENXR_SOURCE"
 if [ ! -f "$FFMPEG_SOURCE/configure" ]; then
     git init -q "$FFMPEG_SOURCE"
     git -C "$FFMPEG_SOURCE" fetch -q --depth 1 https://github.com/FFmpeg/FFmpeg.git 1041abdc962f4cc4f394aa8de9dc5236c0c3b9e7

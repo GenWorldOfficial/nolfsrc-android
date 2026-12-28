@@ -23,4 +23,8 @@ BEGIN
     IDS_P3_HELP_MENU_STYLE      "Use the Game of the Year edition's main menu art or the original release's"
     IDS_P3_MENU_GOTY            "Game of the Year"
     IDS_P3_MENU_ORIGINAL        "Original"
+    IDS_P3_TEXT_SCALE           "Text size"
+    IDS_P3_HELP_TEXT_SCALE      "How large the text is in the menus, subtitles and messages, from the next start of the game on"
+    IDS_P3_SHOW_HUD             "HUD"
+    IDS_P3_HELP_SHOW_HUD        "Off hides health, ammunition, crosshair, messages and timers. Subtitles and conversations have their own settings."
 END

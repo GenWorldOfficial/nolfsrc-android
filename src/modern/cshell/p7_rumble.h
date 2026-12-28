@@ -17,6 +17,7 @@ void  P7Rumble_Reload(P7ReloadStep eStep);						// clicks as the weapon's own so
 void  P7Rumble_Kick(bool bMet);									// the foot is there: at something, or in the air
 void  P7Rumble_Hurt(float fShare, bool bArmor);					// how much of the full health it took
 void  P7Rumble_Jump();
+void  P7Rumble_Hand(int nHand, float f, int nMs);				// a headset's controllers: 0 the left, 1 the right (M-P8-06)
 void  P7Rumble_Land(float fFell, float fHurts);					// how far, and from where on it hurts
 
 #endif

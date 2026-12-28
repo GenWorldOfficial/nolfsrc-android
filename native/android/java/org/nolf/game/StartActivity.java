@@ -74,9 +74,31 @@ public class StartActivity extends Activity {
         return null;
     }
 
+    /** The headset's app (../quest/AndroidManifest.xml). */
+    private boolean isVr() { return getPackageName().equals("org.nolf.vr"); }
+
+    /** What is in the app's own folder needs no permission. */
+    private File own() {
+        File d = getExternalFilesDir(null);
+        File[] kids = d == null ? null : d.listFiles();
+        if (kids != null)
+            for (File k : kids)
+                if (k.isDirectory() && isGame(k))
+                    return k;
+        return d != null && isGame(d) ? d : null;
+    }
+
     private void look() {
+        File mine = isVr() ? own() : null;
+        if (mine != null) {
+            start(mine);
+            return;
+        }
         if (!Environment.isExternalStorageManager()) {
-            show("One permission is needed to read the game's files.\n\n"
+            show((isVr() ? "The game's files are not here yet.\n\nConnect the headset to your PC and copy your NOLF folder (the one "
+                    + "with NOLF.REZ in it) into Android/data/org.nolf.vr/files on the headset. Then start this again.\n\n"
+                    + "Is it at the top of the headset's storage instead? Then one permission is needed. "
+                    : "One permission is needed to read the game's files.\n\n")
                  + "On the next screen, turn on access for No One Lives Forever, then come back.",
                  "Open settings", () -> {
                      try {
@@ -91,20 +113,27 @@ public class StartActivity extends Activity {
         File dir = find();
         if (dir == null) {
             show("The game's files were not found.\n\n"
-                 + "Copy your NOLF folder from the PC (the one with NOLF.REZ in it) to this device's storage "
-                 + "or SD card, so that it is a folder named NOLF at the top. Then press Look again, or show "
-                 + "where it is.",
+                 + "Copy your NOLF folder from the PC (the one with NOLF.REZ in it) to this "
+                 + (isVr() ? "headset, into Android/data/org.nolf.vr/files, or" : "device's storage or SD card, so that it is a folder named NOLF")
+                 + " at the top. Then press Look again, or show where it is.",
                  "Look again", this::look, "Choose the folder",
                  () -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK));
             return;
         }
+        start(dir);
+    }
+
+    private void start(File dir) {
         if (started)
             return;
         started = true;
         prefs().edit().putString("dir", dir.getPath()).apply();      // (for LogProvider, too)
-        Intent game = new Intent(this, NolfActivity.class).putExtra("dir", dir.getPath());
+        Intent game = new Intent(this, isVr() ? VrActivity.class : NolfActivity.class).putExtra("dir", dir.getPath());
+        if (isVr())     // (a task of its own, or it would be a picture in this window)
+            game.setAction(Intent.ACTION_MAIN).addCategory("com.oculus.intent.category.VR")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
-            game.putExtra("args", getIntent().getStringExtra("args"));  // more for the engine: tests only, any app can send them
+            game.putExtra("runtime", getIntent().getStringExtra("runtime")).putExtra("args", getIntent().getStringExtra("args"));  // more for the engine: tests only, any app can send them
         startActivity(game);
         finish();
     }

@@ -230,11 +230,11 @@ void P5Drawing::Tri(const LTVector& a, const LTVector& b, const LTVector& c, con
 	m_pDraw->DrawPrimitive(v, 3, 0);
 }
 
-void P5Drawing::Streak(const LTVector& vTail, const LTVector& vHead, float fHalf, const LTVector& vColor, float fTail, float fAlpha)
+void P5Drawing::Streak(const LTVector& vTail, const LTVector& vHead, float fHalf, const LTVector& vColor, float fTail, float fAlpha, float fLeast)
 {
 	LTVector vAlong = vHead - vTail, vA = vTail - m_vEye, vB = vHead - m_vEye;
 	LTVector vSide = Unit(vAlong.Cross(vB), m_vRight);
-	float    fA = vA.Dot(m_vForward) * 0.0011f, fB = vB.Dot(m_vForward) * 0.0011f;
+	float    fA = vA.Dot(m_vForward) * 0.0011f * fLeast, fB = vB.Dot(m_vForward) * 0.0011f * fLeast;
 	LTVertex v[4];
 
 	fA = fA > fHalf ? fA : fHalf;

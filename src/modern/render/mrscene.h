@@ -104,6 +104,12 @@ struct MRFrame {
     MRCamera   m_SkyCam;               // while sky objects draw
     MRCamera   m_Head;                 // camera space's: m_Cam, or between a headset's eyes
     bool       m_bEye;                 // m_Cam is one of those
+#ifdef NOLF_NATIVE
+    float      m_fScope;               // M-P8-08: this is a scope's picture, so many times larger; or 0
+    bool       m_bHand;                // M-P8-02: really-close objects are in the player's hand
+    LTMatrix   m_HandWorld;            // from their space to the world
+    LTMatrix   m_HandEye;              // and to m_Cam's
+#endif
     uint16_t    m_WorldFrameCode;
     uint32_t    m_ObjectFrameCode;
     uint32_t    m_nSkyPolys;            // visible sky polygons: the sky pass runs if any
@@ -124,6 +130,19 @@ void mr_RotationMatrix(const LTRotation& q, float m[3][3]);
 bool mr_SphereVisible(const LTVector& c, float r);
 bool mr_ShouldDraw(LTObject* pObj);
 void mr_ObjectFog(LTObject* pObj, bool bBegin);
+// The model view for a really-close object: camera space, or the hand's.
+// mr_InHand: whether it is that; mr_HandPoint: a point of it, and a size
+bool mr_InHand(LTObject* pObj);
+void mr_LoadClose(LTObject* pObj);
+void mr_HandPoint(LTVector* pPoint);
+float mr_HandSize(void);
+#ifdef NOLF_NATIVE
+#include "../vrgun.h"
+extern VRGun g_VRGun;
+extern float g_LeftWrist[12];           // M-P8-10: in the world: its joint, along the fingers, to the little one, out of the palm
+extern bool  g_bLeftWrist;
+void mr_DrawPanel(void);
+#endif
 void mr_SetBaseTexture(MRTexture* pTex);
 void mr_ForgetBindings(void);
 MRTexture* mr_SurfaceTexture(Surface* pSurf);

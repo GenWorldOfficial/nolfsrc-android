@@ -20,6 +20,7 @@
 // M-P2-10: big head mode
 #include "cshell/p2_bighead.h"
 #include "cshell/p5_third.h"
+#include "cshell/p8_hold.h"
 #endif
 
 VarTrack	g_vtLipSyncMaxRot;
@@ -269,7 +270,11 @@ void CNodeController::Update()
 	}
 	else
 #endif
+#ifdef NOLF_NATIVE
+	if ( bControl || P8Hold_Has(GetCFX()->GetServerObj()) )		// M-P8-07
+#else
 	if ( m_cNodeControls > 0 || P2BigHead_Factor() > 0.0f )
+#endif
 #else
 	if ( m_cNodeControls > 0 )
 #endif
@@ -915,14 +920,28 @@ void CNodeController::HandleNodeControlRecoilMessage(HMESSAGEREAD hMessage)
 	if ( m_cRecoils >= MAX_RECOILS )
 		return;
 
+#ifndef NOLF_NATIVE
 	m_fRecoilTimers[m_cRecoils++] = 0.50f;
 
+#endif
 
 	ModelNode eModelNode;
     eModelNode = (ModelNode)g_pLTClient->ReadFromMessageByte(hMessage);
 
     LTVector vRecoilDir;
     g_pLTClient->ReadFromMessageCompVector(hMessage, &vRecoilDir);
+#ifdef NOLF_NATIVE
+	P8Recoil(eModelNode, vRecoilDir);
+}
+
+// M-P8-04: the rest of it, for a fist on this side too
+void CNodeController::P8Recoil(ModelNode eModelNode, LTVector vRecoilDir)
+{
+	if ( m_cRecoils >= MAX_RECOILS || eModelNode < 0 || eModelNode >= m_cNodes )
+		return;
+
+	m_fRecoilTimers[m_cRecoils++] = 0.50f;
+#endif
 
 	// Get the magnitude of the recoil vector
 
@@ -1448,6 +1467,9 @@ void CNodeController::HandleNodeControl(HOBJECT hObj, HMODELNODE hNode, LTMatrix
 	{
 		*pGlobalMat = *pGlobalMat * pNode->matTransform;
 	}
+#ifdef NOLF_NATIVE
+	P8Hold_Node(GetCFX()->GetServerObj(), hNode, pGlobalMat);	// M-P8-07 (hObj may be nobody)
+#endif
 #ifdef NOLFSRC_MODERN
 	// M-P2-10: and the head, bigger
 	P2BigHead_ScaleNode(hObj, hNode, pGlobalMat);

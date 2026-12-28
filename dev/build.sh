@@ -3,7 +3,8 @@
 #             dev/build.sh linux     out/linux/nolf and NOLF-Linux-Installer.run
 #             dev/build.sh windows   out/windows/nolf and NOLF-Windows-Setup.exe (and into NOLF_WIN_TEST)
 #             dev/build.sh android   out/android/nolf.apk
-#             dev/build.sh all       the last three
+#             dev/build.sh quest     out/android/nolf-quest.apk, for a Quest headset by itself
+#             dev/build.sh all       all but the first
 # What is to be given out is put in $NOLF_WORK/release.
 set -e
 . "$(dirname "$0")/env.sh"
@@ -35,7 +36,10 @@ case "${1:-test}" in
         native/android/build.sh > "$NOLF_WORK/android.log" 2>&1 || { grep -E "error|undefined|FAILED" "$NOLF_WORK/android.log" | head -30; tail -5 "$NOLF_WORK/android.log"; exit 1; }
         cp out/android/nolf.apk "$NOLF_WORK/release/NOLF-Android.apk"
         cp out/android/controller.apk "$NOLF_WORK/release/NOLF-Controller.apk" ;;
-    all) "$0" windows; "$0" linux; "$0" android ;;
-    *) sed -n 2,7p "$0"; exit 1 ;;
+    quest)
+        native/android/build.sh quest > "$NOLF_WORK/quest.log" 2>&1 || { grep -E "error|undefined|FAILED" "$NOLF_WORK/quest.log" | head -30; tail -5 "$NOLF_WORK/quest.log"; exit 1; }
+        cp out/android/nolf-quest.apk "$NOLF_WORK/release/NOLF-Quest-VR.apk" ;;
+    all) "$0" windows; "$0" linux; "$0" android; "$0" quest ;;
+    *) sed -n 2,8p "$0"; exit 1 ;;
 esac
 echo "Built: ${1:-test}, version $(cat VERSION)"

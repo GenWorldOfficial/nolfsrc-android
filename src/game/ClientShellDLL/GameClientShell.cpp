@@ -72,6 +72,8 @@
 #include "cshell/p6_bots.h"
 #include "cres/p6.h"
 #include "cshell/p8_vr.h"
+#include "cshell/p8_take.h"
+#include "cshell/p8_reload.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
 #include "cshell/p5_shots.h"
@@ -4398,6 +4400,13 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_RELOAD :
 		{
 #ifdef NOLF_NATIVE
+			if (P8Reload_Can() && P8Reload_Button(false))	// M-P8-03
+				break;
+			if (P8VR_On())		// (its controllers have a button to kick)
+			{
+				m_weaponModel.ReloadClip();
+				break;
+			}
 			// M-P5-27: nothing to reload, and it is a kick
 			WeaponState eWas = m_weaponModel.GetState();
 			int nWas = m_weaponModel.GetAmmoInClip();
@@ -4540,6 +4549,7 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{
 #ifdef NOLF_NATIVE
+			if (P8VR_Scope()) break;	// M-P8-08: it is looked through as it is
 			if (P5Zoom_Press()) break;	// M-P5-40
 			if (P5Third_Zoom(COMMAND_ID_TOGGLE_ZOOM)) break;	// M-P5-34
 #endif
@@ -7113,6 +7123,7 @@ void CGameClientShell::FirstUpdate()
 	P5Blood_Reset();	// M-P5-24
 	P5Shots_Reset();	// M-P5-38
 	P5Debris_Reset();	// M-P5-39
+	P8VR_Reset();		// M-P8-06
 #endif
 #endif
 }
@@ -8395,6 +8406,10 @@ void CGameClientShell::DoActivate(LTBOOL bEditMode)
 		g_pLTClient->GetObjectRotation(hPlayerObj, &rRot);
 		g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
 	}
+
+#ifdef NOLF_NATIVE
+	if (!bEditMode && !m_bUsingExternalCamera && P8Take_Press(vPos, vF)) return;	// M-P8-12: the left hand's
+#endif
 
     HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_PLAYER_ACTIVATE);
     g_pLTClient->WriteToMessageVector(hMessage, &vPos);

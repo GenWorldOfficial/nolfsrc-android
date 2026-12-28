@@ -217,6 +217,16 @@ namespace
 
 		s_bPopupSeen = false;
 
+		// The films before the menu: A goes on to the next, and nothing else
+		// does, least of all a stick that was brushed
+		if (g_pInterfaceMgr && (g_pInterfaceMgr->GetGameState() == GS_MOVIE || g_pInterfaceMgr->GetGameState() == GS_SPLASHSCREEN))
+		{
+			if (wPressed & P7PAD_A)
+				PressKey(VK_RETURN);
+			s_nHeldKey = 0;
+			return;
+		}
+
 		if (wPressed & P7PAD_A)
 			PressKey(VK_RETURN);
 

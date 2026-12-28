@@ -75,7 +75,7 @@ void CFolderMultiBriefing::OnFocus(LTBOOL bFocus)
 			CLTGUITextItemCtrl* pCtrl =AddTextItem(missionId,LTNULL,0,LTTRUE,pFont);
 #ifdef NOLFSRC_MODERN
 	// M-P3-23
-			pCtrl->SetFixedWidth(P3_TextLen(480));
+			pCtrl->SetFixedWidth(P3_MenuLen(480));
 #else
 			pCtrl->SetFixedWidth(480);
 #endif
@@ -89,7 +89,7 @@ void CFolderMultiBriefing::OnFocus(LTBOOL bFocus)
 			pCtrl->Enable(LTFALSE);
 
 #ifdef NOLFSRC_MODERN
-			CStaticTextCtrl *pBrief = AddStaticTextItem(briefId,LTNULL,LTNULL,P3_TextLen(480),0,LTTRUE,GetSmallFont());
+			CStaticTextCtrl *pBrief = AddStaticTextItem(briefId,LTNULL,LTNULL,P3_MenuLen(480),0,LTTRUE,GetSmallFont());
 #else
 			CStaticTextCtrl *pBrief = AddStaticTextItem(briefId,LTNULL,LTNULL,480,0,LTTRUE,GetSmallFont());
 #endif

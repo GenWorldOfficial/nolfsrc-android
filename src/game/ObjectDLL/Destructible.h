@@ -192,6 +192,11 @@ class CDestructible : public IAggregate
         LTFLOAT     m_fLastDamage;      // Amount of last damage done
         LTFLOAT     m_fLastArmorAbsorb; // Amount of last damage absorbed by armor
         LTFLOAT     m_fDeathDamage;     // Amount of damage done on death blow
+#ifdef NOLF_NATIVE
+	public :
+		bool		m_bP5Pistol;		// M-P5-33: by a pistol's bullet (not saved)
+	private :
+#endif
         LTVector    m_vDeathDir;        // Direction death came from
         LTVector    m_vLastDamageDir;   // Direction of last damage
 

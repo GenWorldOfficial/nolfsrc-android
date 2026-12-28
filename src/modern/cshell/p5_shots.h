@@ -12,6 +12,7 @@ void P5Shots_Reset();								// a level ends or begins
 void P5Shots_Update(float fTime);					// once a frame
 void P5Shots_Draw(P5Drawing& d);					// from p5_debris.cpp
 bool P5Shots_Fly();									// bullets do, in this game
+bool P5Shots_Light(int nWeapon);						// M-P5-32: a pistol's bullet: small holes
 bool P5Shots_InBody(const LTVector& vAt);			// the player's bullet that ended there is in one who lies there: his ragdoll bleeds
 #endif
 

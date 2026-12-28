@@ -12,6 +12,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P5-12, M-P5-19: quick switch and crouch toggle strings
 #include "cres/p5.h"
+#include "cshell/p3_ui.h"
 #endif
 
 
@@ -123,12 +124,13 @@ LTBOOL CFolderGame::Build()
 	m_pDifficultyCtrl->AddString(IDS_NEW_HARD);
 	m_pDifficultyCtrl->AddString(IDS_NEW_INSANE);
 
+#ifndef NOLFSRC_MODERN	// M-P3-25: with the HUD's size, in Interface options
 	pCycle = AddCycleItem(IDS_HUDLAYOUT,IDS_HELP_HUDLAYOUT,kGap-25,25,&m_nLayout);
 	for (int hl = 0; hl < g_pLayoutMgr->GetNumHUDLayouts(); hl++)
 	{
 		pCycle->AddString(g_pLayoutMgr->GetLayoutName(hl));
 	}
-
+#endif
 
 	CSliderCtrl *pSlider=AddSlider(IDS_HEADBOB, IDS_HELP_HEADBOB, kGap, kWidth, &m_nHeadBob);
 	pSlider->SetSliderRange(0, 10);
@@ -210,7 +212,9 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 
 		pSettings->SetBoolVar("Gore",m_bGore);
 		g_vtSubtitles.WriteFloat((LTFLOAT)m_nSubtitles);
+#ifndef NOLFSRC_MODERN
 		g_vtHUDLayout.WriteFloat((LTFLOAT)m_nLayout);
+#endif
 		WriteConsoleInt("Difficulty",m_nDifficulty);
 		g_pGameClientShell->SetDifficulty((GameDifficulty)m_nDifficulty);
 		WriteConsoleInt("FadeBodies",(int)m_bFadeBodies);

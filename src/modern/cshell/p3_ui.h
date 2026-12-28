@@ -64,6 +64,8 @@ int         P3_MenuCentreY(int cy, int h);
 // UITextScale times the screen's height ratio, never below 1; what the
 // interface's fonts are drawn at (the HUD's numbers: P3_HUDScale's).
 float       P3_TextScale();
+// ..of it alone, without the screen: 1 as large as on a 640x480 screen
+float       P3_TextSize();
 // The size of something that holds text (a width it is wrapped in, a gap
 // beside it) in pixels, from its size in the retail game.
 int         P3_TextLen(int n);
@@ -112,5 +114,8 @@ void        P3_DrawScaledSolid(HSURFACE hDest, HSURFACE hSrc, int x, int y, floa
 // ---- M-P3-14: frame-rate counter
 
 void        P3_DrawFramerate(HSURFACE hScreen);
+// M-P3-24: is the HUD on, and the name of the setting that says so here
+LTBOOL      P3_ShowHUD();
+const char* P3_HUDVar();
 
 #endif // P3_UI_H

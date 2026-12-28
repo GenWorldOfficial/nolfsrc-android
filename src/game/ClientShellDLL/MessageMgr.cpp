@@ -16,6 +16,7 @@
 #include "GameClientShell.h"
 #ifdef NOLFSRC_MODERN
 #include "cshell/p6_multiplayer.h"
+#include "cshell/p3_ui.h"
 #endif
 #include "MessageMgr.h"
 #include "VKDefs.h"
@@ -370,6 +371,12 @@ void CMessageMgr::Draw( void )
                 g_pLTClient->SetSurfaceAlpha(pMsg->hSurface,fAlpha);
 		}
 
+
+#ifdef NOLFSRC_MODERN
+		// M-P3-24: with the HUD off only what other players say is shown
+		if (!P3_ShowHUD() && !g_pGameClientShell->IsMultiplayerGame())
+			continue;
+#endif
 
 		if (pMsg->hForeText)
 		{

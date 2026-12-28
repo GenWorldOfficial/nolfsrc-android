@@ -30,7 +30,7 @@ public class LogProvider extends ContentProvider {
         ArrayList<Uri> uris = new ArrayList<>();
         for (String n : NAMES)
             if (file(c, n) != null)
-                uris.add(Uri.parse("content://org.nolf.game.log/" + n));
+                uris.add(Uri.parse("content://" + c.getPackageName() + ".log/" + n));
         if (uris.isEmpty())
             return null;
         Intent i = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("text/plain")

@@ -248,7 +248,11 @@ char s_aFolderTag[FOLDER_ID_UNASSIGNED+1][32] =
 	"FolderOptions",		//FOLDER_ID_OPTIONS,
 	"FolderDisplay",		//FOLDER_ID_DISPLAY,
 	"FolderAudio",			//FOLDER_ID_AUDIO,
+#ifdef NOLF_NATIVE
+	"FolderGameFit",		// M-P3-25: panels that hold what is on these pages now
+#else
 	"FolderGame",			//FOLDER_ID_GAME,
+#endif
 	"FolderPerformance",	//FOLDER_ID_PERFORMANCE,
 	"FolderAdvDisplay",		//FOLDER_ID_ADVDISPLAY,
 	"FolderTexture",		//FOLDER_ID_TEXTURE,
@@ -283,11 +287,19 @@ char s_aFolderTag[FOLDER_ID_UNASSIGNED+1][32] =
 	"FolderSummary",		//FOLDER_ID_SUMMARY,
 	"FolderAwards",			//FOLDER_ID_AWARDS,
 	"FolderFailure",		//FOLDER_ID_FAILURE,
+#ifdef NOLF_NATIVE
+	"FolderMultiFit",
+#else
 	"FolderMulti",			//FOLDER_ID_MULTIPLAYER,
+#endif
 	"FolderPlayer",			//FOLDER_ID_PLAYER,
 	"FolderJoin",			//FOLDER_ID_JOIN,
 	"FolderJoinLAN",		//FOLDER_ID_JOIN_LAN,
+#ifdef NOLF_NATIVE
+	"FolderHostFit",
+#else
 	"FolderHost",			//FOLDER_ID_HOST,
+#endif
 	"FolderHostOptions",	//FOLDER_ID_HOST_OPTIONS,
 	"FolderHostLevels",		//FOLDER_ID_HOST_LEVELS,
 	"LoadScreenSingle",		//FOLDER_ID_LOADSCREEN_SINGLE,
