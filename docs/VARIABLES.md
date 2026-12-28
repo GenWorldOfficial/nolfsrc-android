@@ -88,6 +88,7 @@ the modern build.
 | `VRSnapTurn`, `VRTurnSpeed` | 0, 120 | In a headset: how many degrees a push of the right stick turns, or 0 to turn smoothly, at so many degrees a second (Controller options: Smooth turning, Turning speed). |
 | `Ragdolls`, `RagdollForce` | 1, 1 | Bodies fall as they are pushed (0: the original death animations), and how hard. |
 | `RagdollMuscles`, `RagdollWeight` | 1, 1 | How long the dying stagger and hold their wounds (0: they drop at once), and how heavy bodies are. |
+| `RagdollCatch` | 1 | How long the dying hold on to walls and edges to stay up (0: they do not try; at most 3). |
 | `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |
 | `RagdollSpine` | 1 | How firmly a body's hips, stomach and chest hold together (0: loose, as before 1.0.15; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |

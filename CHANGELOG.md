@@ -39,6 +39,11 @@ Since the first public release:
   version of mission 7's third scene are part of the missions, on every version. Single player >
   Custom level starts the flashbacks by themselves. Saved games go on working with and without the
   mod. (M-P9-01)
+- **The dying fight the fall**: staggering, they make for a wall that is near and put a hand to it, or take hold of
+  an edge; it holds them up a moment longer, slides down as they weaken, and leaves blood if it was on the wound.
+  As the legs give they hang on by it, snatch at what is in reach, and put their hands out to the floor. One hit
+  in the throat holds it and staggers. `RagdollCatch 0` turns this off.
+- Bodies that go over backwards no longer kick up their legs, or leave them up a wall.
 - **VR at the resolution you choose**: menus, movies and the monitor's picture have the launcher's resolution and
   window from the start, and each eye at least as many lines. At 3840x2160 that is 2160, even where the headset's
   software would do with fewer. (1.0.51 and 1.0.52 kept them to 1600x900.)

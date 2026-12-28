@@ -550,6 +550,14 @@ void P5Blood_Smear(const LTVector& vOver)
 		MakeStain(info, 0.08f, Rnd(0.10f, 0.19f), 0.5f, 0.0f, Rnd(35.0f, 60.0f));
 }
 
+void P5Blood_Hand(const LTVector& vAt, const LTVector& vOut)
+{
+	IntersectInfo info;
+
+	if (P5Blood_Amount() > 0.0f && Ray(vAt + vOut * 3.0f, vAt - vOut * 9.0f, &info))
+		MakeStain(info, 0.06f, Rnd(0.07f, 0.13f), 0.3f, 0.0f, Rnd(35.0f, 60.0f));
+}
+
 void P5Blood_Pool(const LTVector& vOver)
 {
 	float         fAmount = P5Blood_Amount();

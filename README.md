@@ -417,7 +417,7 @@ bring along keeps the keys you had.
 - **[Movement](#movement):** prone, slide, dives, leaning, the kick, third person, bullet time.
 - **[Gunfights](#gunfights):** bullets that fly and can be dodged, and debris.
 - **[Multiplayer](#multiplayer)** between all the versions, tactical games, and [bots](#bots).
-- **Ragdolls:** enemies stagger, hold the wound, and fall as they were hit. Bodies stay
+- **Ragdolls:** enemies stagger, hold the wound, grab at walls to stay up, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Blood:** mist, spray and pools. It follows the game's own Gore setting.
 - Many of the original's bugs fixed, from [nolfsrc](https://github.com/nolffan/nolfsrc)'s
