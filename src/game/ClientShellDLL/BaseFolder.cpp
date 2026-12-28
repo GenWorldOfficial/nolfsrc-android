@@ -2340,6 +2340,13 @@ void CBaseFolder::CreateInterfaceSFX()
 
 				pName = strtok(szTemp,";");
 				pSocket = strtok(NULL,";");
+#ifdef NOLF_NATIVE
+				// M-P9-01: the Thief mod's own model of her has another head, and
+				// glasses that fit it
+				static char s_szTheirs[] = "IntSunGlasses";
+				if (pName && _stricmp(pName, "SunGlasses") == 0 && g_pAttachButeMgr->GetAttachmentIDByName(s_szTheirs) >= 0)
+					pName = s_szTheirs;
+#endif
 
 				INT_ATTACH acs;
 

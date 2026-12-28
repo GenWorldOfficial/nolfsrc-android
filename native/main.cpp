@@ -230,7 +230,7 @@ static std::string VRArgs()
         w = 1280, h = 720;
 #endif
     char b[200];
-    snprintf(b, sizeof(b), " ++windowed 1 ++screenwidth %d ++screenheight %d ++bitdepth 32", w, h);
+    snprintf(b, sizeof(b), " ++windowed 1 ++WindowMode 1 ++screenwidth %d ++screenheight %d ++bitdepth 32", w, h);
     return b;
 }
 

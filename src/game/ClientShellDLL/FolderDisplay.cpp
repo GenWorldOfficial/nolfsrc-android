@@ -13,6 +13,7 @@ extern CGameClientShell* g_pGameClientShell;
 #ifdef NOLFSRC_MODERN
 // M-P1-06, M-P1-22, M-P1-10: the window mode, Intel graphics fix
 #include "cshell/p1_modern.h"
+#include "cshell/p8_vr.h"
 #ifdef NOLFSRC_MODERN
 #include "cshell/p3_ui.h"
 #endif
@@ -218,7 +219,7 @@ uint32 CFolderDisplay::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPar
 	{
 		UpdateData();
 		if (m_pResolutionCtrl)
-			m_pResolutionCtrl->Enable(m_nP1WindowMode != P1_WINDOW_BORDERLESS);
+			m_pResolutionCtrl->Enable(m_nP1WindowMode != P1_WINDOW_BORDERLESS && !P8VR_On());
 		return 1;
 	}
 #endif
@@ -589,6 +590,11 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 		// M-P1-06, M-P1-22, M-P1-10: the window mode, Intel graphics fix
 		m_nP1WindowMode = P1Window_GetMode();
 		m_pResolutionCtrl->Enable(m_nP1WindowMode != P1_WINDOW_BORDERLESS);
+#ifdef NOLF_NATIVE
+		// M-P8-01: the headset has a size of its own
+		m_pResolutionCtrl->Enable(m_nP1WindowMode != P1_WINDOW_BORDERLESS && !P8VR_On());
+		m_pP1WindowModeCtrl->Enable(!P8VR_On());
+#endif
 		m_bP1IntelFix = P1Config_IntelFixOn();
 #endif
 

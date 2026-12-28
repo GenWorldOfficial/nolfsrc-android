@@ -39,6 +39,9 @@ Since the first public release:
   version of mission 7's third scene are part of the missions, on every version. Single player >
   Custom level starts the flashbacks by themselves. Saved games go on working with and without the
   mod. (M-P9-01)
+- In a headset, a **borderless** window made the game change to the monitor's resolution while it started, and
+  the headset's picture began anew without the intro movies. The window beside it is always a small one now.
+- With the Thief mod, Cate's sunglasses in the main menu were inside her head.
 - Android: the frame-rate numbers over the picture are off, until "NOLF Controller" turns them on.
 - **A launcher on Windows**: on the monitor or in VR, the resolution and the window. It looks like the
   game because it uses the game's own title picture and letters, from your copy. `nolf -flat` and

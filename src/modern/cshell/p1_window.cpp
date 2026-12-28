@@ -70,8 +70,18 @@ namespace
 	uint32		s_nTriedHeight	= 0;
 }
 
+#ifdef NOLF_NATIVE
+extern "C" int plat_VROn();		// native/plat/nolfplat_vr.cpp
+#endif
+
 int P1Window_GetMode()
 {
+#ifdef NOLF_NATIVE
+	// M-P8-01: beside a headset it is a small window, of the menus' size.  A
+	// borderless one would set the desktop's mode, and start all of it anew
+	if (plat_VROn())
+		return P1_WINDOW_WINDOWED;
+#endif
 	if (GetConsoleInt("Windowed", 0) != 1)
 		return P1_WINDOW_FULLSCREEN;
 
@@ -81,6 +91,10 @@ int P1Window_GetMode()
 
 void P1Window_SetMode(int nMode)
 {
+#ifdef NOLF_NATIVE
+	if (plat_VROn())
+		return;
+#endif
 	WriteConsoleInt("Windowed", nMode != P1_WINDOW_FULLSCREEN ? 1 : 0);
 	WriteConsoleInt("WindowMode", nMode);
 }
