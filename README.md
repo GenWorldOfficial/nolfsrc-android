@@ -134,8 +134,8 @@ It does not fire until you do, and it falls when both hands are off. (Pistols st
 - With both hands full, touch a gun to the front of your belt to reload it.
 
 **The menu is on your watch.** Press **Y** and it opens over the watch on your left hand: weapons,
-ammunition, objectives, messages, a keyboard, quick save and load. Touch it with the finger of your
-right hand, or point at it and pull the trigger; the right stick scrolls. The game slows down
+ammunition, objectives, messages, a keyboard, quick save and load. Touch it with the fingertip of
+your right hand (or your pistol's muzzle) and drag to scroll, or point at it and pull the trigger. The game slows down
 meanwhile. Y or the ✕ closes it. The watch itself shows your health and armor.
 
 **You pick things up with your left hand.** Point it at intelligence, a weapon, ammunition or whatever

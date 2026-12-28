@@ -1469,6 +1469,7 @@ static void gu_PanelPicture(void)
 }
 static bool s_bPanel;
 static float s_Panel[9];
+void rd_VRTip(const float* p) { vr_Tip(p); }
 uint32_t rd_VRPanel(float* p)
 {
     memcpy(p, s_Panel, sizeof(s_Panel));
@@ -1660,6 +1661,7 @@ int  rd_VRGun(void*) { return 0; }
 void rd_VRScope(int, bool) {}
 uint32_t rd_VRScopeTexture(void) { return 0; }
 uint32_t rd_VRPanel(float*) { return 0; }
+void rd_VRTip(const float*) {}
 void rd_VRVitals(float* a, float* b) { *a = *b = 0; }
 #endif
 

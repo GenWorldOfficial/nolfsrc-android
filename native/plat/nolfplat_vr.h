@@ -30,6 +30,7 @@ int  vr_Mips(int nChain);                 // how many sizes of it there are
 // 12 floats of the head and 16 of each eye: place, rows of the rotation
 // (columns right, up, forward), and an eye's tangents left, right, up, down.
 bool  vr_TakeScene(float* p);
+void  vr_Tip(const float* p);           // where the right hand's finger ends, in the world: 3 floats
 bool  vr_Gun(void* p);                  // the weapon in the hand (src/modern/vrgun.h), or false
 float vr_Fade();                        // how dark the scene is to be
 

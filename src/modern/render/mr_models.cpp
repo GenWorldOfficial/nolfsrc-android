@@ -839,6 +839,57 @@ static void mr_PutHand(const ModelView& model, uint32_t nNodes, const int* pNode
     mr_MoveNodes(model, (uint32_t)pNodes[0], T, 0);
 }
 
+// The end of the right hand: the middle of what is farthest along its fingers,
+// of all that hangs on its wrist
+static struct { bool bOn; uint8_t Marks[256]; float F[3], fMost; uint32_t n; float At[600][3], f[600]; } s_Tip;
+static void mr_TipBegin(const ModelView& model, uint32_t nNodes)
+{
+    const VRGun& g = g_VRGun;
+    float h[3][4];
+    s_Tip.bOn = false;
+    if (g.nTip || g_Frame.m_fScope > 0.0f || nNodes > 256 || g.nRight[1] < 0 || (uint32_t)g.nRight[1] >= nNodes ||
+        !mr_HandAt(g.nRight, -1.0f, nNodes, h))
+        return;
+    memset(s_Tip.Marks, 0, sizeof(s_Tip.Marks));
+    mr_MarkNodes(model.Nodes()[g.nRight[1]], s_Tip.Marks, nNodes, 0);
+    for (int k = 0; k < 3; k++)
+        s_Tip.F[k] = h[k][0];
+    s_Tip.fMost = -1e9f;
+    s_Tip.n = 0;
+    s_Tip.bOn = true;
+}
+static void mr_TipVert(const ModelVert& v, const float* p)
+{
+    if (!v.m_nWeights || v.m_Weights[0].m_iNode >= 256 || !s_Tip.Marks[v.m_Weights[0].m_iNode])
+        return;
+    float f = p[0] * s_Tip.F[0] + p[1] * s_Tip.F[1] + p[2] * s_Tip.F[2];
+    if (f < s_Tip.fMost - 0.04f || s_Tip.n >= 600)
+        return;
+    if (f > s_Tip.fMost)
+        s_Tip.fMost = f;
+    s_Tip.f[s_Tip.n] = f;
+    memcpy(s_Tip.At[s_Tip.n++], p, 12);
+}
+static void mr_TipEnd(void)
+{
+    float a[3] = { 0, 0, 0 }, w[3];
+    int n = 0;
+    s_Tip.bOn = false;
+    for (uint32_t i = 0; i < s_Tip.n; i++)
+        if (s_Tip.f[i] >= s_Tip.fMost - 0.04f)
+        {
+            for (int k = 0; k < 3; k++)
+                a[k] += s_Tip.At[i][k];
+            n++;
+        }
+    if (!n)
+        return;
+    const LTMatrix& W = g_Frame.m_HandWorld;
+    for (int r = 0; r < 3; r++)
+        w[r] = (W.m[r][0] * a[0] + W.m[r][1] * a[1] + W.m[r][2] * a[2]) / n + W.m[r][3];
+    rd_VRTip(w);
+}
+
 static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
 {
     const VRGun& g = g_VRGun;
@@ -981,6 +1032,16 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     memset(&tm, 0, sizeof(tm));
     ((*(SetupTMFn**)pInst)[0x38 / 4])(pInst, &tm);
     tm.m_hObject = pInst;
+#ifdef NOLF_NATIVE
+    if (bReallyClose && g_VRGun.bStill && g_VRGun.hObj == (uint32_t)(uintptr_t)pInst && mr_InHand(pInst))
+        for (uint32_t i = 0; i < tm.m_nTimeRefs && i < 8; i++)
+        {
+            AnimTimeRef& r = tm.m_TimeRefs[i];
+            r.m_CurAnim = r.m_PrevAnim;
+            r.m_PrevFrame = r.m_CurFrame = 0;
+            r.m_Percent = 0.0f;
+        }
+#endif
     MRTransformMaker maker;
     memset(&maker, 0, sizeof(maker));
     maker.m_pTM = &tm;
@@ -994,7 +1055,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     maker.ProcessNode(model.RootNode()->m_iNode, &world, 0);
 #ifdef NOLF_NATIVE
     if (bReallyClose && g_VRGun.hObj == (uint32_t)(uintptr_t)pInst && mr_InHand(pInst))
+    {
         mr_PoseHands(model, nNodes);
+        mr_TipBegin(model, nNodes);
+    }
     else if (g_VRGun.hSecond && g_VRGun.hSecond == (uint32_t)(uintptr_t)pInst)      // M-P8-15
         mr_OnlyHands(model, nNodes, g_VRGun.nSecond, true);
 #endif
@@ -1099,6 +1163,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
             g_pSkinned[v * 3 + 0] = px * inv;
             g_pSkinned[v * 3 + 1] = py * inv;
             g_pSkinned[v * 3 + 2] = pz * inv;
+#ifdef NOLF_NATIVE
+            if (s_Tip.bOn)
+                mr_TipVert(mv, &g_pSkinned[v * 3]);
+#endif
             mr_LightVertex(L, mv, nAlpha, &g_pColors[v * 4]);
         }
 #ifdef NOLF_SDL
@@ -1179,6 +1247,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #ifdef NOLF_SDL
     if (bGibs)
         gib_End();
+#endif
+#ifdef NOLF_NATIVE
+    if (s_Tip.bOn)
+        mr_TipEnd();
 #endif
     rd_CullBack(false);
     if (bReallyClose)

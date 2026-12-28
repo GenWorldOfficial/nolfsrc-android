@@ -337,6 +337,7 @@ int main(int argc, char** argv)
     if (!getenv("NOLF_DIR") && access(plat_Path("nolf.rez").c_str(), R_OK) != 0 && chdir(plat_ExeDir().c_str()) == 0)
         plat_ForgetPaths();
 #endif
+    plat_Log("nolf: version %s", NOLF_VERSION);
 #ifdef _WIN32
     float fSleep = win_BestTimers();
     _fmode = _O_BINARY;                 // files are as they are, as everywhere else

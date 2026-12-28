@@ -71,6 +71,7 @@ uint32_t rd_VRScopeTexture(void);
 // M-P8-10: the panel over the watch: its middle, to its right edge, to its upper
 // one, in the world; its texture (colours times alpha), or 0. And health and armor, 0 to 1
 uint32_t rd_VRPanel(float* p);
+void rd_VRTip(const float* p);              // where the right hand's finger ends, in the world
 void rd_VRVitals(float* pHealth, float* pArmor);
 #endif
 // What the device is ("AMD Radeon ... (4.6 Mesa 24.0)"), for the console,

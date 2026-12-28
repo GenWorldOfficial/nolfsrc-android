@@ -33,6 +33,7 @@
 #include <algorithm>
 #include "nolfplat_watch.h"
 #include <math.h>
+#include <unistd.h>
 #include <string>
 #include <vector>
 
@@ -785,6 +786,23 @@ void vr_Stop()
 {
     if (!s_Session)
         return;
+#ifndef __ANDROID__
+    // The game was told to end, and by now it has saved all it does. What is left
+    // is to take the session, its pictures and OpenGL apart, where the headset's
+    // software may wait for itself for ever: it is told, and the program is over
+    if (plat_bEnding)
+    {
+        if (s_bRunning)
+            RequestExitSession_(s_Session);
+        plat_Log("nolf: the end");
+        fflush(NULL);
+#ifdef _WIN32
+        win_End(0);
+#else
+        _exit(0);
+#endif
+    }
+#endif
     if (s_bFrame)
         vr_EndFrame();
     for (auto& c : s_Chain)
@@ -916,8 +934,9 @@ static void PlaceScreen(bool bAnew)
 // ---- the panel over the watch on the left hand (M-P8-10) ----------------------------------------------------
 //
 // Y opens and closes it. It stands over the wrist and looks at the player. A
-// finger of the right hand is put on it as on a screen; or that hand points,
-// and pulls the trigger, which does not shoot then. The stick scrolls.
+// finger of the right hand is put on it as on a screen, and drawn along to scroll;
+// or that hand points, and pulls the trigger, which does not shoot then, nor
+// anywhere near the panel. The stick scrolls.
 
 static struct
 {
@@ -930,6 +949,8 @@ static struct
     float x, y;
     Uint32 nLast;
 } s_Panel;
+
+static struct { bool bSet; float v[3]; } s_Tip;     // the right hand's finger's end, in its grip's axes, metres
 
 extern "C" void plat_VRWatch(int bOn, float fSize)
 {
@@ -996,73 +1017,100 @@ static void Panel()
         R[0] = -N[2] / h, R[1] = 0, R[2] = N[0] / h;
     U[0] = -N[1] * R[2], U[1] = h, U[2] = N[1] * R[0];     // (left-handed: the room as the game has it)
 
-    // the right hand
+    // The right hand. One point of it does everything: its finger's end, or the
+    // muzzle of the pistol in it. From afar it is where that points; the nearer it
+    // comes, the more the place on the panel that is right before it. At the panel
+    // both are the same, and there is nothing to jump between.
     bool bWas = s_Panel.bAt;
+    static bool s_bOwn, s_bEats;            // the trigger is the panel's; it stays so till it is let go of
+    const float fTrigger = s_In.fTrigger[1];
     s_Panel.bAt = false;
     const Hand& hand = s_Hands[1];
+    bool bNear = false, bTouch = false;
     if (hand.bAim && hand.bGrip && s_Panel.fGrown > 0.9f)
     {
-        float m[9];
+        float m[9], g[9], T[3], d[3];
         Rotation(hand.AimPose.orientation, m);
+        Rotation(hand.GripPose.orientation, g);
         const float F[3] = { m[2], m[5], m[8] };
         const float P[3] = { hand.GripPose.position.x, hand.GripPose.position.y, -hand.GripPose.position.z };
-        const float A[3] = { hand.AimPose.position.x, hand.AimPose.position.y, -hand.AimPose.position.z };
-        float T[3], d[3], u, v;
         for (int i = 0; i < 3; i++)
-            T[i] = P[i] + F[i] * 0.10f, d[i] = T[i] - s_Panel.C[i];         // the finger's end
-        float fOff = Dot3(d, N);
-        u = Dot3(d, R) / fW + 0.5f, v = 0.5f - Dot3(d, U) / fH;
-        bool bIn = u > -0.02f && u < 1.02f && v > -0.02f && v < 1.02f, bTouch = false;
-        if (bIn && fOff < 0.07f && fOff > -0.09f && (s_Panel.bReady || fOff > 0.012f))
         {
-            s_Panel.bAt = s_Panel.bReady = true;
-            bTouch = fOff < (s_Panel.bDown && s_Panel.bPoke ? 0.012f : 0.002f);
-            s_Panel.bPoke = true;
+            T[i] = P[i] + (s_Gun.nTip == 1 ? g[i * 3] * s_Gun.Tip[0] + g[i * 3 + 1] * s_Gun.Tip[1] + g[i * 3 + 2] * s_Gun.Tip[2] :
+                           s_Gun.nTip == 0 && s_Tip.bSet ? g[i * 3] * s_Tip.v[0] + g[i * 3 + 1] * s_Tip.v[1] + g[i * 3 + 2] * s_Tip.v[2] :
+                           F[i] * 0.10f);
+            d[i] = T[i] - s_Panel.C[i];
         }
-        else
+        const float FAR_ = 0.16f, CLOSE = 0.04f, BEHIND = -0.12f;
+        float fOff = Dot3(d, N), a = Dot3(d, R), b = Dot3(d, U);
+        float k = fOff <= CLOSE ? 1 : fOff >= FAR_ ? 0 : (FAR_ - fOff) / (FAR_ - CLOSE);
+        k = k * k * (3 - 2 * k);
+        float fTowards = -Dot3(F, N), t = fTowards > 0.1f && fOff > 0 ? fOff / fTowards : -1;
+        bool  bSees = k >= 1 || (t > 0 && t < 2);
+        if (k < 1 && bSees)
         {
+            a += Dot3(F, R) * t * (1 - k);
+            b += Dot3(F, U) * t * (1 - k);
+        }
+        float u = a / fW + 0.5f, v = 0.5f - b / fH;
+        bool bIn = bSees && u > -0.02f && u < 1.02f && v > -0.02f && v < 1.02f;
+        // (a hand that is about to touch it, or beside it, does not shoot)
+        bNear = fOff < FAR_ && fOff > BEHIND && fabsf(Dot3(d, R)) < fW / 2 + 0.08f && fabsf(Dot3(d, U)) < fH / 2 + 0.08f;
+        if (fTrigger < 0.3f)
+            s_bOwn = true;
+        else if (!bWas && !bNear && !s_Panel.bDown)
+            s_bOwn = false;                 // (pulled already as the hand came along: it shoots on)
+
+        // it is touched by what came from before it
+        if (!bIn || fOff < BEHIND || fOff > 0.10f)
             s_Panel.bReady = false;
-            float a[3] = { A[0] - s_Panel.C[0], A[1] - s_Panel.C[1], A[2] - s_Panel.C[2] }, fTowards = -Dot3(F, N), t = fTowards > 0.1f ? Dot3(a, N) / fTowards : -1;
-            if (t > 0 && t < 2)
-            {
-                for (int i = 0; i < 3; i++)
-                    a[i] += F[i] * t;
-                u = Dot3(a, R) / fW + 0.5f, v = 0.5f - Dot3(a, U) / fH;
-                s_Panel.bAt = u > 0 && u < 1 && v > 0 && v < 1;
-                bTouch = s_Panel.bAt && s_In.fTrigger[1] > (s_Panel.bDown ? 0.3f : 0.55f);
-                // (a trigger that was pulled already as the hand came along shoots on)
-                static bool s_bOwn;
-                if (s_Panel.bAt && !bWas)
-                    s_bOwn = s_In.fTrigger[1] < 0.3f;
-                else if (s_In.fTrigger[1] < 0.3f)
-                    s_bOwn = true;
-                bTouch = bTouch && s_bOwn;
-                if (!s_bOwn)
-                    s_Panel.bAt = false;
-            }
-            s_Panel.bPoke = false;
-        }
+        else if (fOff > 0.008f)
+            s_Panel.bReady = true;
+        s_Panel.bPoke = s_Panel.bReady && fOff < (s_Panel.bDown && s_Panel.bPoke ? 0.010f : 0.0f);
+        s_Panel.bAt = bIn && (fOff > 0 ? s_bOwn || bNear : s_Panel.bReady);
+        bTouch = s_Panel.bAt && (s_Panel.bPoke || (fOff > 0.05f && s_bOwn && fTrigger > (s_Panel.bDown ? 0.3f : 0.55f)));
         if (s_Panel.bAt)
         {
-            float x = u * WATCH_W, y = v * WATCH_H, k = bWas && !s_Panel.bPoke ? 0.45f : 1;
-            s_Panel.x += (x - s_Panel.x) * k, s_Panel.y += (y - s_Panel.y) * k;
-            if (!s_Panel.bPoke)
-                s_In.fTrigger[1] = 0;
+            float x = u * WATCH_W, y = v * WATCH_H, f = bWas ? 1 - expf(-(35 + 25 * k) * fTime) : 1;
+            s_Panel.x += (x - s_Panel.x) * f, s_Panel.y += (y - s_Panel.y) * f;
             if (fabsf(s_In.y[1]) > 0.25f)
                 watch_Scroll(-s_In.y[1] * 1400 * fTime);
             s_In.y[1] = 0;
         }
-        if (bTouch != s_Panel.bDown)
-            watch_Touch(bTouch ? 1 : -1, s_Panel.x, s_Panel.y);
-        else if (bTouch)
-            watch_Touch(0, s_Panel.x, s_Panel.y);
-        s_Panel.bDown = bTouch;
     }
-    else if (s_Panel.bDown)
-    {
-        watch_Touch(-1, s_Panel.x, s_Panel.y);
-        s_Panel.bDown = false;
-    }
+    if ((s_Panel.bAt || bNear) && s_bOwn)
+        s_bEats = true;
+    else if (fTrigger < 0.1f)
+        s_bEats = false;
+    if (s_bEats || bNear)
+        s_In.fTrigger[1] = 0;
+    if (bTouch != s_Panel.bDown)
+        watch_Touch(bTouch ? 1 : -1, s_Panel.x, s_Panel.y);
+    else if (bTouch)
+        watch_Touch(0, s_Panel.x, s_Panel.y);
+    s_Panel.bDown = bTouch;
+}
+
+// Where the right hand's finger ends, as it was drawn: kept as a place in that hand
+void vr_Tip(const float* w)
+{
+    const Hand& h = s_Hands[1];
+    if (!s_bScene || !h.bGrip || s_Ask.fScale <= 0)
+        return;
+    float X = (w[0] - s_Ask.At[0]) / s_Ask.fScale, Y = (w[1] - s_Ask.At[1]) / s_Ask.fScale, Z = (w[2] - s_Ask.At[2]) / s_Ask.fScale;
+    float c = cosf(s_Ask.fYaw), s = sinf(s_Ask.fYaw), g[9], v[3], e = 0;
+    float d[3] = { X * c - Z * s + s_Ask.From[0] - h.GripPose.position.x, Y + s_Ask.From[1] - h.GripPose.position.y,
+                   X * s + Z * c + s_Ask.From[2] + h.GripPose.position.z };
+    Rotation(h.GripPose.orientation, g);
+    for (int i = 0; i < 3; i++)
+        v[i] = g[i] * d[0] + g[3 + i] * d[1] + g[6 + i] * d[2], e += (v[i] - s_Tip.v[i]) * (v[i] - s_Tip.v[i]);
+    if (Dot3(v, v) > 0.3f * 0.3f)
+        return;                             // (no hand is as long)
+    // (it turns a little smoother than the hand does: that is not to be felt)
+    float f = !s_Tip.bSet || e > 0.04f * 0.04f ? 1 : 0.08f;
+    for (int i = 0; i < 3; i++)
+        s_Tip.v[i] += (v[i] - s_Tip.v[i]) * f;
+    s_Tip.bSet = true;
 }
 
 bool vr_PanelCursor(float* pX, float* pY, bool* pDown)
@@ -1485,6 +1533,7 @@ bool vr_TakeScene(float*) { return false; }
 float vr_Fade() { return 0; }
 bool vr_ReadPad(VRPad*, bool) { return false; }
 void vr_Menu() {}
+void vr_Tip(const float*) {}
 bool vr_Panel(float*) { return false; }
 bool vr_PanelFlat() { return false; }
 bool vr_PanelCursor(float*, float*, bool*) { return false; }

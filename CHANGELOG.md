@@ -39,6 +39,9 @@ Since the first public release:
   version of mission 7's third scene are part of the missions, on every version. Single player >
   Custom level starts the flashbacks by themselves. Saved games go on working with and without the
   mod. (M-P9-01)
+- **The bare right hand stands still** in a headset. It shook 18 times a second: the wrist of the original animation.
+- **The watch's panel is touched with the fingertip**, or a pistol's muzzle, and the dot is there from afar to the
+  touch; it does not jump any more as the hand comes near. No shot is fired with the hand at the panel.
 - **Quit ends the game**, in a headset too: it asks nothing more of the headset's software from then on, and if
   something holds it up all the same, it is ended after seven seconds and `nolf.log` says where it was.
 - **A gun in each hand** in a headset, in single player: the left hand keeps the rifle while the right one draws a

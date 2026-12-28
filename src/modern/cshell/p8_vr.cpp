@@ -854,7 +854,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		s_vRestLeft = Held(vPalm);
 		if (bWrist)
 			memcpy(s_aRest, aNow, sizeof(s_aRest));
-		bool bStill = bIdle && !bReload && (s_vRestLeft - vWas).Mag() < 0.3f * fTime + 0.004f;
+		bool bStill = bIdle && !bReload && (bMelee || (s_vRestLeft - vWas).Mag() < 0.3f * fTime + 0.004f);	// (a bare hand's never is)
 		s_fIdle = bStill ? s_fIdle + fTime : 0.0f;
 		s_bRest = s_fIdle > 0.25f;
 	}
@@ -1261,6 +1261,20 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_Gun.fPalm = c_fPalm;
 	s_Gun.fCuff = Var(s_vtCuff, 0.12f);
 	s_Gun.bEmpty = s_bEmpty;
+	// (a hand at rest has an animation of its own, which turns the wrist five
+	// degrees and back 18 times a second: it is not played)
+	s_Gun.bStill = bMelee && bIdle;
+
+	// What the right hand touches the watch's panel with: its finger's end, which
+	// the renderer finds; or a pistol's muzzle, from the hand, in its axes, metres
+	s_Gun.nTip = !s_pGun || s_bEmpty || s_bLeftHas ? 0 : bLong ? 2 : 1;
+	if (s_Gun.nTip == 1)
+	{
+		LTVector d = (vR * vBarrel.x + vU * vBarrel.y + vF * vBarrel.z) * r.fUnit;
+		d += LTVector(s_aGunAt[0] - h.h[1].Pos[0], s_aGunAt[1] - h.h[1].Pos[1], s_aGunAt[2] - h.h[1].Pos[2]);
+		for (int i = 0; i < 3; i++)
+			s_Gun.Tip[i] = d.Dot(Column(h.h[1].Grip, i));
+	}
 
 	// The muzzle: of the model.  The game's own is where it was drawn, through
 	// a wider lens, and farther away: effects there were larger as well
@@ -1285,7 +1299,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 // A shot was fired
 void P8VR_Fired()
 {
-	if (P8VR_Hands())
+	if (P8VR_Hands() && s_pGun)			// (a fist does not)
 		s_fKick = s_fKick * 0.6f + Var(s_vtRecoil, 1.0f);
 }
 
