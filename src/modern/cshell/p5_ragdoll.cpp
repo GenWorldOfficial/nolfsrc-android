@@ -396,7 +396,9 @@ private:
 	Mat3		m_mPelvis0, m_mChest0;	// transposed
 
 	// M-P5-43
+	bool		m_bCarried;				// M-P8-20: a hand had him
 	bool		m_bLives;				// he was kicked over, and gets up again
+	bool		m_bLimp;
 	float		m_fRise;				// how far he is with that, or -1
 	Mat3		m_aBackRot[NUM_N];		// from a node as it is drawn meanwhile to where the animation has it
 	LTVector	m_aBackPos[NUM_N];
@@ -506,6 +508,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 
 	m_hBody = hBody;
 	m_bLives = nDown != 0;
+	m_bCarried = false;
 	m_fRise = m_fLaunch = -1.0f;
 	m_fLaunchUp = 0.0f;
 	m_bFree = bRest;
@@ -743,11 +746,12 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 	// M-P5-43: he lives: off his feet and back a little, and down
 	if (m_bLives)
 	{
+		m_bLimp = Len(vPush) < 10.0f;		// M-P8-20: (taken hold of, and not kicked)
 		for (i = 0; i < NUM_P; i++)
 		{
 			bool bTrunk = i <= P_HEAD, bLeg = i >= P_KNEEL;
-			m_aVel[i] = (pSeen ? pSeen->aVel[i] * 0.5f : LTVector(0, 0, 0)) + vPush * (i == P_HIPL || i == P_HIPR ? 0.9f : i == P_WAIST ? 1.05f : bTrunk ? 1.25f : i >= P_FOOTL ? 0.3f : bLeg ? 0.55f : 0.9f) * 0.8f +
-				LTVector(0, bTrunk ? 85.0f : bLeg ? 60.0f : 70.0f, 0);
+			m_aVel[i] = (pSeen ? pSeen->aVel[i] * 0.5f : LTVector(0, 0, 0)) + vPush * (i == P_HIPL || i == P_HIPR ? 0.9f : i == P_WAIST ? 1.05f : bTrunk ? 1.25f : i >= P_FOOTL ? 0.3f : bLeg ? 0.55f : 0.9f) * 0.62f +
+				LTVector(0, m_bLimp ? 0.0f : bTrunk ? 85.0f : bLeg ? 60.0f : 70.0f, 0);
 		}
 		m_bPool = true;			// (nobody bleeds from that)
 		Tell(0);
@@ -898,6 +902,7 @@ void CP5Ragdoll::Punch(const LTVector& vAt, const LTVector& vDir, float fHow)
 void CP5Ragdoll::Held()
 {
 	m_fStand = m_fHold = 0.0f;
+	m_bCarried = true;
 	LetGo();
 	Wake(0.2f);
 }
@@ -1041,6 +1046,8 @@ void CP5Ragdoll::Tame(float fTime)
 void CP5Ragdoll::Tether(float fTime)
 {
 	LTVector v;
+	if (m_bCarried)			// (M-P8-20: then he comes after it)
+		return;
 	g_pLTClient->GetObjectPos(m_hBody, &v);
 	v = m_aPos[P_WAIST] - v;
 	v.y = 0.0f;
@@ -1072,7 +1079,7 @@ void CP5Ragdoll::Step(float fTime)
 
 	Tame(fTime);
 	// (who is kicked goes over that way, however he was bent: his shoulders before his feet)
-	if (m_bLives && m_fSince < 0.4f)
+	if (m_bLives && !m_bLimp && m_fSince < 0.4f)
 		for (i = 0; i < NUM_P; i++)
 		{
 			float f = i == P_SHL || i == P_SHR || i == P_NECK || i == P_HEAD ? 950.0f : i == P_WAIST ? 450.0f : i >= P_KNEEL ? -350.0f : 0.0f;
@@ -1088,7 +1095,8 @@ void CP5Ragdoll::Step(float fTime)
 			nAir += !m_aGround[i];
 		float fLifts = ((float)nAir / NUM_P - 0.4f) / 0.5f;
 		fLifts = fLifts < 0.0f ? 0.0f : fLifts > 1.0f ? 1.0f : fLifts;
-		float fMost = (900.0f + (nHands * 190.0f - 900.0f) * fLifts) * fTime;
+		// (and as fast as she goes: her arms are to hold him, not to keep up)
+		float fMost = (900.0f + (nHands * 190.0f - 900.0f) * fLifts + Len(LTVector(s_vFeetSpeed.x, 0, s_vFeetSpeed.z)) * 1.1f) * fTime;
 		for (i = 0; i < 2; i++)
 		{
 			Grab& g = s_aGrabs[i];
@@ -3204,8 +3212,77 @@ bool P5Ragdoll_Grab(int nHand, const LTVector& vAt)
 	return true;
 }
 
+bool P5Ragdoll_On()
+{
+	return s_vtRagdolls.IsInitted() && s_vtRagdolls.GetFloat() != 0.0f;
+}
+
+// M-P8-20: where he hangs or lies, and not where his animation has him
+bool P5Ragdoll_Living(HOBJECT hObj, const LTVector& vFrom, const LTVector& vTo, float* pFar, LTVector* pAt)
+{
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		if (pDoll->Lives() && pDoll->Of(hObj) && !pDoll->IsRising())
+		{
+			int   nPart = 0;
+			float fAlong = 0.0f;
+			*pFar = pDoll->Reach(vFrom, vTo, &nPart, &fAlong);
+			if (pAt)
+				*pAt = pDoll->Point(nPart, fAlong);
+			return true;
+		}
+	return false;
+}
+
+// M-P8-20: one who lives and is one meanwhile, by what is nearest of him
+bool P5Ragdoll_Seize(int nHand, HOBJECT hObj, const LTVector& vAt)
+{
+	Grab& g = s_aGrabs[nHand & 1];
+
+	g.pDoll = LTNULL;
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		if (pDoll->Lives() && pDoll->Of(hObj) && !pDoll->IsRising())
+		{
+			g.pDoll = pDoll;
+			pDoll->Reach(vAt, vAt, &g.nPart, &g.fAlong);
+		}
+	if (!g.pDoll)
+		return false;
+	g.vTo = g.vAt = g.pDoll->Point(g.nPart, g.fAlong);
+	g.vOff = g.vTo - vAt;
+	g.fSlips = 0.0f;
+	g.fSeen = g_pLTClient->GetTime();
+	g.pDoll->Held();
+	return true;
+}
+
 bool P5Ragdoll_Keep(int nHand, const LTVector& vAt, int nLimb)
 {
+	if (nLimb < 0)
+	{
+		// (M-P8-20: he has died there: what is nearest of him, wherever that is by now)
+		Grab& g = s_aGrabs[nHand & 1];
+		float fBest = 45.0f;
+		g.pDoll = LTNULL;
+		for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		{
+			int   nPart = 0;
+			float fAlong = 0.0f, f = pDoll->Reach(vAt, vAt, &nPart, &fAlong);
+			if (pDoll->Lives() || f >= fBest)
+				continue;
+			fBest = f;
+			g.pDoll = pDoll;
+			g.nPart = nPart;
+			g.fAlong = fAlong;
+		}
+		if (!g.pDoll)
+			return false;
+		g.vTo = g.vAt = g.pDoll->Point(g.nPart, g.fAlong);
+		g.vOff = g.vTo - vAt;
+		g.fSlips = 0.0f;
+		g.fSeen = g_pLTClient->GetTime();
+		g.pDoll->Held();
+		return true;
+	}
 	static const int s_aLimbs[4] = { 6, 8, 10, 12 };	// (in s_aParts: forearms and shins)
 	Grab& g = s_aGrabs[nHand & 1];
 	float fBest = 80.0f;			// (his own pose has the arm elsewhere)

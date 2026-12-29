@@ -73,6 +73,7 @@ the modern build.
 | `VRSteer`, `VRSteerFull` | 1, 30 | In a headset: 0 and only the stick steers vehicles; and how many degrees the handlebars turn (10-60: less is quicker). |
 | `VRHolsters`, `VRHolsterReach` | 1, 1 | In a headset: 0 and no weapons hang over the shoulder and at the hip; and how near a hand must come to them (2: twice as far). |
 | `VRHipDown`, `VRHipRight` | 0, 0 | In a headset: how many centimetres lower, and farther to the right, the weapon at the hip hangs. |
+| `VRGrabLimp` | 1 | In a headset, single player: an enemy you grab goes limp and hangs from your hand. 0: he only stands still, held by the wrist, his gun or a leg, until you pull him over. |
 | `VRSecondGun`, `VRTwins` | 1, 1 | In a headset, single player: 0 and there is only one gun at a time, in either hand; 0 and there are not two of the only pistol. |
 | `VRMagazineTime` | 120 | In a headset: how many seconds dropped magazines stay on the ground. 600 or more: until the level ends. |
 | `VRManualBolt` | 1 | In a headset: 0 and the bolt-action rifle works its own bolt after each shot. |

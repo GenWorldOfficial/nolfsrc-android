@@ -11,6 +11,9 @@
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
+#ifdef NOLF_NATIVE
+#include "AIHuman.h"
+#endif
 #include "CharacterHitBox.h"
 #ifdef NOLF_NATIVE
 extern "C" int plat_RagdollMeets(int nDoll, const float* pFrom, const float* pDir);	// native/plat/nolfplat_system.cpp
@@ -246,6 +249,26 @@ LTBOOL CCharacterHitBox::HandleImpact(CProjectile* pProj, IntersectInfo & iInfo,
 	}
 #endif
 
+#ifdef NOLF_NATIVE
+	// M-P8-20: one who lives and is a ragdoll meanwhile
+	int nDollHit = -1;
+	if (IsKindOf(m_hModel, "CAIHuman"))
+	{
+		CAIHuman* pAI = (CAIHuman*)g_pLTServer->HandleToObject(m_hModel);
+		LTVector  vUnit = vDir;
+
+		vUnit.Norm();
+		nDollHit = pAI && pAI->GetP5Doll() ? plat_RagdollMeets(pAI->GetP5Doll(), &vFrom.x, &vUnit.x) : -1;
+		if (nDollHit == 0)
+		{
+			vFrom = iInfo.m_Point + vUnit*5.0f;
+			return LTFALSE;
+		}
+	}
+	if (nDollHit == 1)
+		iInfo.m_hObject = m_hModel;
+	else
+#endif
 	if (UsingHitDetection())
 	{
 		StartTimingCounter();

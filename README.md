@@ -115,9 +115,12 @@ trigger fires it, and the other hand loads and steadies it.
 good one makes him stumble, and a hard one while he is still off balance puts him down. Bodies can
 be taken by whatever you get hold of, dragged, lifted (better with two hands) and thrown.
 
-**You can pull them down alive:** take an enemy by the wrist or by his gun and pull sharply. He
-cannot shoot while you hold him, but after about three seconds he tears himself loose. If he has not
-noticed you, sneak up behind him, crouch, and pull his leg away.
+**You can grab them alive:** squeeze the grip of a free hand anywhere on an enemy and he goes limp. He hangs
+from your hand for as long as you hold him, and cannot shoot. Drag him, lift him (better with two hands) or throw
+him. A moment after you let go he gets up again and fights on. Knocked down by a kick, he can be picked up
+too. If he dies in your hand, you still have him. A fist that is already closed punches him instead. Friends,
+civilians and a few of the main characters cannot be grabbed. `VRGrabLimp 0` brings back the older way: hold him by
+the wrist or his gun, and pull him over.
 
 **You wear your guns:** a rifle on your back, and a pistol at your right hip. Reach over either shoulder
 or to the hip with an empty hand and squeeze the grip to draw; let go of a gun there to put it away. At
@@ -211,7 +214,7 @@ slowly. `nolf.log` says what each eye has.
 | Reload with both hands full | touch the gun to the front of your belt |
 | Other ammunition | right stick up |
 | Punch | swing a fist at him; with a gun in it, hit him with that |
-| Pull an enemy down | squeeze the grip of a free hand on his wrist or gun, or on his leg if he has not noticed you, and pull |
+| Grab an enemy | squeeze the grip of a free hand anywhere on him; let go in a swing to throw him |
 | Take hold of a body, and throw it | squeeze the grip of a free hand on it, and let go in a swing |
 | Bullet time | press the left stick |
 | Menu on the watch: weapons, objectives, keyboard, quick save | Y |

@@ -303,6 +303,8 @@ class CAIHumanStateUnconscious : DEFINE_FACTORY_CLASS(CAIHumanStateUnconscious),
 		// M-P5-27: kicked over; he gets up soon, and fights on
 		void SetKicked(LTBOOL bFront, LTFLOAT fDown = -1.0f);	// (how long he lies there)
 		LTBOOL IsKicked() const { return m_bAware >= kKicked; }
+		LTBOOL Lies() const { return IsKicked() && m_eState == eStateUnconscious; }	// (he does not get up yet)
+		void Stay(LTFLOAT fTime);					// M-P8-20: and not sooner than in so many seconds
 #endif
 		HMODELANIM GetDeathAni(LTBOOL bFront);
 

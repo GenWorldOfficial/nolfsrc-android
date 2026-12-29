@@ -210,6 +210,7 @@
 #define CPG_ARM						0
 #define CPG_GUN						1
 #define CPG_LEG						2
+#define CPG_LIMP					4	// M-P8-20: anywhere: he hangs in the hand
 // M-P8-12: the left hand takes what it points at (the object); single player
 #define CP_TAKE						25
 // M-P6-21: P6HANDS_BYTES (p6_mode.h)

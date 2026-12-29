@@ -762,6 +762,13 @@ void CAIHumanStateUnconscious::SetKicked(LTBOOL bFront, LTFLOAT fDown)
 	GetAI()->P5Down();		// M-P5-43
 }
 
+void CAIHumanStateUnconscious::Stay(LTFLOAT fTime)
+{
+	LTFLOAT fTo = g_pLTServer->GetTime() + fTime;
+	if (fTo > m_fRegainConsciousnessTime)
+		m_fRegainConsciousnessTime = fTo;
+}
+
 void CAIHumanStateStunned::SetKicked(LTFLOAT fTime)
 {
 	m_bKicked = LTTRUE;

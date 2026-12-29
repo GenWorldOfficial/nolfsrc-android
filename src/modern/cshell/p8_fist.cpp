@@ -58,6 +58,7 @@ namespace
 		float fAfter;			// he died in that hand: until when his body is taken
 	};
 	State	s_aHands[2];
+	bool	s_bQuick;
 
 	// The parts of him that a fist meets: between two nodes, how thick, and
 	// which gives
@@ -91,7 +92,7 @@ namespace
 		if (s_aHands[nHand].bDoor)
 			P8Door_Let(nHand);
 		else if (s_aHands[nHand].bLives)
-			P8Hold_Let(nHand);
+			P8Hold_Let(nHand, &vVel);
 		else
 			P5Ragdoll_Let(nHand, vVel);
 	}
@@ -110,6 +111,19 @@ namespace
 			LTVector v;
 			if (!hObj || hObj == g_pLTClient->GetClientObject())
 				continue;
+			float    fHangs;
+			LTVector vHangs;
+			if (P5Ragdoll_Living(hObj, vFrom, vTo, &fHangs, &vHangs))
+			{
+				if (fHangs < fBest)
+				{
+					fBest = fHangs;
+					pBest = pFX;
+					*pPart = 1;
+					*pAt = vHangs;
+				}
+				continue;
+			}
 			g_pLTClient->GetObjectPos(hObj, &v);
 			v -= vTo;
 			if (fabs(v.y) > 80.0f || v.x * v.x + v.z * v.z > 70.0f * 70.0f)
@@ -217,7 +231,7 @@ bool P8Fist_Take(int nHand, const LTVector& vAt)
 	bool bAlone = g_pGameClientShell->GetGameType() == SINGLE;
 	if (!bAlone || !P5Ragdoll_Grab(nHand & 1, vAt))
 	{
-		if (bAlone && P8Hold_Take(nHand & 1, vAt))
+		if (bAlone && !s_bQuick && P8Hold_Take(nHand & 1, vAt))
 			s.bLives = true;
 		else if (P8Door_Take(nHand & 1, vAt))
 			s.bDoor = true;
@@ -281,7 +295,11 @@ void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
 			P7Rumble_Hand(i, 0.15f, 15);
 		if (s.bNear != bNear && !s.bSqueezed)
 			s.bNear = bNear;
-		if (h.bTakes && s.bSqueezed && !bWas && P8Fist_Take(i, h.vAt))
+		// (M-P8-20: a fist that is closed on its way to him strikes)
+		s_bQuick = h.vVel.Mag() > 1.5f * fScale;
+		const bool bTook = h.bTakes && s.bSqueezed && !bWas && P8Fist_Take(i, h.vAt);
+		s_bQuick = false;
+		if (bTook)
 			continue;
 
 		// striking

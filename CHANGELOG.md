@@ -15,6 +15,8 @@ Since the first public release:
 - **Guns in either hand** in a headset: any gun can be drawn, held, aimed, fired and reloaded with either
   hand. Throw one up and catch it with either, or hand it over. In single player each hand can have any
   gun, not only pistols. (M-P8-19)
+- **Grab enemies alive** in a headset: squeeze a free hand anywhere on one and he goes limp and hangs from it.
+  Drag, lift or throw him; he gets up a moment after you let go. (M-P8-20)
 - **A kick knocks them down.** Enemies go back a little, fall as ragdolls and get up from where they
   lie. It is 5% stronger too. (M-P5-43)
 - **Smoother ragdolls:** a body falls from the pose he was in when he was hit. It used to jump to another

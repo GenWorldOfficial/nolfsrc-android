@@ -12,6 +12,10 @@
 //           the way he is pulled, and gets up again a little later.  Who
 //           knows about her tears himself loose after a moment.
 //
+//           M-P8-20: anywhere on him, and he goes limp at once: the ragdoll
+//           that he is until he gets up (M-P5-43) hangs in the hand, as a body
+//           does.  VRGrabLimp 0: only as above, by wrist, weapon or leg.
+//
 //           What a hand can get at, and how it pulls, is seen here; who may
 //           be held, and what becomes of him, the server decides
 //           (object/p8_hold.cpp).
@@ -34,6 +38,7 @@
 #include "SFXMgr.h"
 #include "SFXMsgIds.h"
 #include "VarTrack.h"
+#include "cshell/p5_ragdoll.h"
 #include "cshell/p7_rumble.h"
 
 #include <math.h>
@@ -42,7 +47,7 @@ extern CGameClientShell* g_pGameClientShell;
 
 namespace
 {
-	VarTrack	s_vtLive, s_vtPull;
+	VarTrack	s_vtLive, s_vtPull, s_vtLimp;
 
 	float Var(VarTrack& vt, float f) { return vt.IsInitted() ? vt.GetFloat() : f; }
 	float Dot(const LTVector& a, const LTVector& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
@@ -72,6 +77,14 @@ namespace
 		}
 	};
 
+	// M-P8-20: the rest of him, how thick
+	const struct { const char *pFrom, *pTo; float fThick; } c_aRest[] =
+	{
+		{ "Neck_node", "Head_node", 6.5f }, { "Torso_node", "Neck_node", 10.0f }, { "Left_armu_node", "Right_armu_node", 7.5f },
+		{ "Left_armu_node", "Left_arml_node", 4.5f }, { "Right_armu_node", "Right_arml_node", 4.5f },
+		{ "Left_legu_node", "Left_legl_node", 6.0f }, { "Right_legu_node", "Right_legl_node", 6.0f },
+	};
+
 	const struct { const char* pName[3]; bool bLeg; } c_aLimbs[4] =
 	{
 		{ { "Left_armu_node", "Left_arml_node", "Left_arml_hand_node" }, false },
@@ -90,6 +103,7 @@ namespace
 		float      fSince, fTick, fHow;		// (how much of the limb's pose is the hand's)
 		Turn3      Upper, Lower;
 		bool       bLoose, bDied;
+		bool       bLimp, bHas;			// M-P8-20: he is; and hangs in the hand
 	};
 	Hold	s_aHolds[2];
 	bool	s_bAsk = false;			// the animation alone is asked for
@@ -145,6 +159,8 @@ namespace
 		return true;
 	}
 
+	bool Limp() { return Var(s_vtLimp, 1.0f) != 0.0f && P5Ragdoll_On(); }
+
 	HOBJECT Nearest(const LTVector& vAt, int* pLimb, int* pWhat)
 	{
 		CSpecialFXList* pList = g_pGameClientShell->GetSFXMgr()->GetFXList(SFX_CHARACTER_ID);
@@ -158,6 +174,18 @@ namespace
 			LTVector      v, a, b;
 			if (!hObj || hObj == g_pLTClient->GetClientObject())
 				continue;
+			float fHangs;
+			if (P5Ragdoll_Living(hObj, vAt, vAt, &fHangs, LTNULL))
+			{
+				if (Limp() && fHangs < fBest)
+				{
+					fBest = fHangs;
+					hBest = hObj;
+					*pLimb = 0;
+					*pWhat = CPG_ARM;
+				}
+				continue;
+			}
 			g_pLTClient->GetObjectPos(hObj, &v);
 			v -= vAt;
 			if (fabs(v.y) > 80.0f || v.x * v.x + v.z * v.z > 80.0f * 80.0f)
@@ -177,6 +205,20 @@ namespace
 					*pWhat = c_aLimbs[k].bLeg ? CPG_LEG : CPG_ARM;
 				}
 			}
+			if (Limp())
+				for (int k = 0; k < (int)(sizeof(c_aRest) / sizeof(c_aRest[0])); k++)
+				{
+					if (!Node(hObj, c_aRest[k].pFrom, a) || !Node(hObj, c_aRest[k].pTo, b))
+						continue;
+					float f = Off(vAt, a, b) - c_aRest[k].fThick;
+					if (f < fBest)
+					{
+						fBest = f;
+						hBest = hObj;
+						*pLimb = 0;
+						*pWhat = CPG_ARM;
+					}
+				}
 			if (Weapon(hObj, a, b))
 			{
 				float f = Off(vAt, a, b) - 3.0f;
@@ -197,7 +239,7 @@ namespace
 		LTVector v = vPull;
 		HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_PLAYER_CLIENTMSG);
 		g_pLTClient->WriteToMessageByte(hMessage, CP_GRAB);
-		g_pLTClient->WriteToMessageByte(hMessage, (uint8)(nDo | h.nWhat));
+		g_pLTClient->WriteToMessageByte(hMessage, (uint8)(nDo | h.nWhat | (h.bLimp ? CPG_LIMP : 0)));
 		g_pLTClient->WriteToMessageObject(hMessage, h.hObj);
 		g_pLTClient->WriteToMessageVector(hMessage, &v);
 		g_pLTClient->EndMessage(hMessage);
@@ -244,6 +286,7 @@ namespace
 void P8Hold_Init()
 {
 	s_vtLive.Init(g_pLTClient, "VRGrabLive", LTNULL, 1.0f);
+	s_vtLimp.Init(g_pLTClient, "VRGrabLimp", LTNULL, 1.0f);
 	s_vtPull.Init(g_pLTClient, "VRPull", LTNULL, 1.0f);
 }
 
@@ -264,7 +307,9 @@ bool P8Hold_Take(int nHand, const LTVector& vAt)
 	if (Var(s_vtLive, 1.0f) == 0.0f)
 		return false;
 	HOBJECT hObj = Nearest(vAt, &nLimb, &nWhat);
-	if (!hObj || (o.hObj == hObj && o.nLimb == nLimb))
+	h.bLimp = Limp();
+	h.bHas = false;
+	if (!hObj || (o.hObj == hObj && (h.bLimp ? !o.bLimp : o.nLimb == nLimb)))
 		return false;
 	h.nLimb = nLimb;
 	h.nWhat = nWhat;
@@ -293,6 +338,29 @@ bool P8Hold_Pull(int nHand, const LTVector& vAt, float fScale, float fTime)
 	{
 		h.bDied = !h.bLoose;
 		h.hObj = LTNULL;
+		return false;
+	}
+
+	if (h.bLimp)
+	{
+		// (he is one as soon as the server says so)
+		h.fSince += fTime;
+		if (!h.bHas)
+		{
+			h.bHas = P5Ragdoll_Seize(nHand, h.hObj, vAt);
+			if (h.bHas)
+				P7Rumble_Hand(nHand, 0.6f, 50);
+			else if (h.fSince > 0.8f)
+			{
+				P8Hold_Let(nHand);
+				return false;
+			}
+			return true;
+		}
+		if (P5Ragdoll_Pull(nHand, vAt))
+			return true;
+		P8Hold_Let(nHand);				// (slipped out of it; or he died, and his body is there in a moment)
+		h.bDied = true;
 		return false;
 	}
 
@@ -352,9 +420,12 @@ bool P8Hold_Pull(int nHand, const LTVector& vAt, float fScale, float fTime)
 	return true;
 }
 
-void P8Hold_Let(int nHand)
+void P8Hold_Let(int nHand, const LTVector* pVel)
 {
 	Hold& h = s_aHolds[nHand & 1];
+	if (h.hObj && h.bHas)
+		P5Ragdoll_Let(nHand, pVel ? *pVel : LTVector(0.0f, 0.0f, 0.0f));
+	h.bHas = false;
 	if (h.hObj && !h.bLoose && Who(h.hObj))
 		Tell(CPG_LET, h, LTVector(0.0f, 0.0f, 0.0f));
 	h.hObj = LTNULL;
@@ -363,7 +434,7 @@ void P8Hold_Let(int nHand)
 
 bool P8Hold_Died(int nHand) { return s_aHolds[nHand & 1].bDied; }
 
-int P8Hold_Limb(int nHand) { return s_aHolds[nHand & 1].nLimb; }
+int P8Hold_Limb(int nHand) { return s_aHolds[nHand & 1].bLimp ? -1 : s_aHolds[nHand & 1].nLimb; }
 
 void P8Hold_Loose(HOBJECT hObj)
 {

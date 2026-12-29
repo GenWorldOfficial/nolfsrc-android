@@ -380,6 +380,8 @@ LTBOOL CAIHuman::P5Up(LTBOOL* pbBack)
 	LTFLOAT aLies[3];
 	int     nDoll = m_nP5Doll;
 
+	if (nDoll)
+		P5Settle();
 	m_nP5Doll = 0;
 	if (!nDoll)
 		return LTFALSE;
@@ -421,12 +423,47 @@ void CAIHuman::PlayKicked(const char* pAni, LTFLOAT fPace, LTFLOAT fTime, LTBOOL
 	g_pLTServer->EndMessage2(hMessage, MESSAGE_GUARANTEED);
 }
 
+// M-P8-20: carried, thrown, or fallen off something: on the floor under the
+// ragdoll he gets up.  A long fall hurts him as it would her
+void CAIHuman::P5Settle()
+{
+	LTVector      vDoll;
+	IntersectInfo info;
+
+	if (plat_RagdollWhere(m_nP5Doll, &vDoll.x) <= 0)
+		return;
+	LTVector v = vDoll - m_vPos;
+	LTFLOAT  fDown = -v.y - m_vDims.y;		// (below where he would stand)
+	v.y = 0.0f;
+	if (v.Mag() < 50.0f && fabs(fDown) < 30.0f)
+		return;
+	if (!IsBlocked(m_hObject, vDoll + LTVector(0.0f, 12.0f, 0.0f), vDoll - LTVector(0.0f, 120.0f, 0.0f), &info))
+		return;
+	LTVector vTo = info.m_Point + LTVector(0.0f, m_vDims.y + 1.0f, 0.0f);
+	LTFLOAT  fFell = m_vPos.y - vTo.y;
+	g_pLTServer->TeleportObject(m_hObject, &vTo);
+	g_pLTServer->GetObjectPos(m_hObject, &m_vPos);
+	if (fFell > 260.0f)
+	{
+		HOBJECT      hPlayer = LTNULL;
+		DamageStruct damage;
+		while ((hPlayer = g_pLTServer->GetNextObject(hPlayer)) != LTNULL && !IsPlayer(hPlayer)) {}
+		damage.eType = DT_UNSPECIFIED;
+		damage.fDamage = (fFell - 200.0f) * 0.12f;
+		damage.hDamager = hPlayer ? hPlayer : m_hObject;
+		damage.vDir = LTVector(0.0f, -1.0f, 0.0f);
+		m_bKicking = LTTRUE;
+		damage.DoDamage(this, m_hObject);
+		m_bKicking = LTFALSE;
+	}
+}
+
 // Back he goes, while there is floor, and room that he knows his way about in.
 void CAIHuman::UpdateKick()
 {
 	LTFLOAT fTime = g_pLTServer->GetFrameTime(), fSpeed = m_vKick.Mag();
 	IntersectInfo info;
-	
+
 	if (g_pLTServer->GetTime() < m_fPaceEnds)
 		P5Kick_Hurry(m_hObject, m_fPace, fTime);
 
@@ -435,6 +472,13 @@ void CAIHuman::UpdateKick()
 	int      nDoll = m_nP5Doll ? plat_RagdollWhere(m_nP5Doll, &vDoll.x) : 0;
 	if (nDoll == 1 || nDoll == 2)
 	{
+		// (it lies somewhere that he did not get to)
+		if (nDoll == 2 && !m_bP8Limp)
+		{
+			P5Settle();
+			if (m_damage.IsDead())
+				return;
+		}
 		vDoll -= m_vPos;
 		vDoll.y = 0.0f;
 		LTFLOAT fFar = vDoll.Mag();
@@ -460,7 +504,7 @@ void CAIHuman::UpdateKick()
 	LTVector vEdge = vTo + vWay * (GetRadius() * 0.7f);
 	if (IsBlocked(m_hObject, m_vPos, vTo + vWay * GetRadius(), &info) ||
 		!IsBlocked(m_hObject, vEdge, vEdge - LTVector(0.0f, m_vDims.y + 24.0f, 0.0f), &info) ||
-		(HasLastVolume() && !GetLastVolume()->Inside2dLoose(vTo, GetRadius()) &&
+		(!m_bP8Limp && HasLastVolume() && !GetLastVolume()->Inside2dLoose(vTo, GetRadius()) &&
 			!g_pAIVolumeMgr->FindContainingVolume(vTo, m_vDims.y * 2.0f)))
 	{
 		m_vKick.Init();

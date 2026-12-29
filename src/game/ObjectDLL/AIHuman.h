@@ -111,6 +111,8 @@ class CAIHuman : public CAI
 		LTBOOL Kick(CPlayerObj* pPlayer, const LTVector& vDir);
 		LTBOOL Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage, LTFLOAT fPush, LTBOOL bStumbles, LTBOOL bFalls);	// M-P8-04
 		LTBOOL P8Take(CPlayerObj* pPlayer, LTBOOL bLeg);	// M-P8-07 (object/p8_hold.cpp)
+		LTBOOL P8Limp(CPlayerObj* pPlayer);		// M-P8-20
+		int    GetP5Doll() const { return m_nP5Doll; }
 		void P8Let();
 		void P8Pull(CPlayerObj* pPlayer, LTBOOL bLeg, const LTVector& vDir, LTFLOAT fHow);
 		LTBOOL WasStaggered();
@@ -226,6 +228,7 @@ class CAIHuman : public CAI
 		void		Hurt(const DamageStruct& damage);
 		void		UpdateKick();
 		void		P5Tell(int nDoll);
+		void		P5Settle();		// ..is somewhere else: he, too
 		int			m_nP5Doll;		// M-P5-43: the ragdoll he is (not saved)
 
 		LTVector	m_vKick;					// How fast a kick sends us back
@@ -236,6 +239,7 @@ class CAIHuman : public CAI
 
 		void		P8Update();					// M-P8-07
 		int			m_nP8Holds;					// How many of her hands have us
+		LTBOOL		m_bP8Limp;					// M-P8-20: He hangs in them
 		LTBOOL		m_bP8Unaware;				// We did not know that she was there
 		LTFLOAT		m_fP8Knows;					// Since when we do
 		LTFLOAT		m_fP8Wary;					// Until when we do not let her

@@ -10,9 +10,9 @@ void P8Hold_Init();
 bool P8Hold_Near(const LTVector& vAt);					// a wrist, a weapon or a leg to take
 bool P8Hold_Take(int nHand, const LTVector& vAt);
 bool P8Hold_Pull(int nHand, const LTVector& vAt, float fScale, float fTime);	// each frame; false: he is out of the hand
-void P8Hold_Let(int nHand);
+void P8Hold_Let(int nHand, const LTVector* pVel = LTNULL);	// how the hand moves
 bool P8Hold_Died(int nHand);							// ..because he died: there is a body soon
-int  P8Hold_Limb(int nHand);							// ..by which it had him: arms, legs; the left first
+int  P8Hold_Limb(int nHand);							// ..by which it had him: arms, legs; the left first; -1: anywhere
 void P8Hold_Loose(HOBJECT hObj);						// the server says so
 
 // The held arm or leg goes where the hand has it (NodeController.cpp)

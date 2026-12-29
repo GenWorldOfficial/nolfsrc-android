@@ -27,6 +27,9 @@ bool        P5Ragdoll_Punch(const LTVector& vFrom, const LTVector& vTo, const LT
 bool        P5Ragdoll_Near(const LTVector& vAt);
 bool        P5Ragdoll_Grab(int nHand, const LTVector& vAt);
 bool        P5Ragdoll_Keep(int nHand, const LTVector& vAt, int nLimb);	// M-P8-07: he died, held by that (p8_hold.cpp)
+bool        P5Ragdoll_On();
+bool        P5Ragdoll_Living(HOBJECT hObj, const LTVector& vFrom, const LTVector& vTo, float* pFar, LTVector* pAt);	// ..he is one now: how far from that way, and where
+bool        P5Ragdoll_Seize(int nHand, HOBJECT hObj, const LTVector& vAt);	// M-P8-20: he lives
 bool        P5Ragdoll_Pull(int nHand, const LTVector& vTo);		// each frame; false: it has slipped away
 void        P5Ragdoll_Let(int nHand, const LTVector& vVel);
 void        P5Ragdoll_End(CP5Ragdoll* pDoll);				// the body goes

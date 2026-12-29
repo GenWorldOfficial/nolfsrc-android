@@ -10,6 +10,10 @@
 //           not know that she is there.  He does not fight meanwhile.  Pulled
 //           over, he falls and gets up as one who was kicked (p5_kick.cpp).
 //
+//           M-P8-20: taken hold of anywhere he goes limp at once: a ragdoll
+//           that hangs in her hand for as long as she likes, and gets up a
+//           moment after it is out of it.
+//
 // ----------------------------------------------------------------------- //
 
 #include "stdafx.h"
@@ -36,6 +40,7 @@ static const LTFLOAT c_fHoldAgain	= 1.5f;		// so long he looks out for her hands
 static const LTFLOAT c_fFirm		= 0.25f;	// how hard one must be pulled who stands firm
 static const LTFLOAT c_fDownArm		= 1.2f;		// seconds on the ground
 static const LTFLOAT c_fDownLeg		= 2.5f;
+static const LTFLOAT c_fDownLimp	= 1.3f;		// ..since she let go of him
 static const LTFLOAT c_fHurtArm		= 2.0f;		// (most have 25 hit points)
 static const LTFLOAT c_fHurtLeg		= 4.0f;
 
@@ -62,7 +67,8 @@ void P8Hold_Do(CPlayerObj* pPlayer, uint8 nWhat, HOBJECT hObj, LTVector vPull)
 
 	// (a NaN fails too)
 	bool bOk = pAI && !pPlayer->IsDead() && (vAt - vPos).Mag() < 200.0f && fHow < 1.01f;
-	nWhat &= ~CPG_DO;
+	const bool bLimp = (nWhat & CPG_LIMP) != 0;
+	nWhat &= ~(CPG_DO | CPG_LIMP);
 	if (nDo == CPG_LET)
 	{
 		if (bOk)
@@ -70,7 +76,7 @@ void P8Hold_Do(CPlayerObj* pPlayer, uint8 nWhat, HOBJECT hObj, LTVector vPull)
 		return;
 	}
 	if (nDo == CPG_TAKE)
-		bOk = bOk && pAI->P8Take(pPlayer, nWhat == CPG_LEG);
+		bOk = bOk && (bLimp ? pAI->P8Limp(pPlayer) : pAI->P8Take(pPlayer, nWhat == CPG_LEG));
 	else
 	{
 		if (bOk && fHow > 0.001f)
@@ -79,6 +85,48 @@ void P8Hold_Do(CPlayerObj* pPlayer, uint8 nWhat, HOBJECT hObj, LTVector vPull)
 	}
 	if (!bOk)
 		TellLoose(hObj);
+}
+
+// M-P8-20: she has him, wherever she took hold of him
+LTBOOL CAIHuman::P8Limp(CPlayerObj* pPlayer)
+{
+	if (!m_pHumanState || !GetAnimationContext() || m_damage.IsDead() || !m_damage.GetCanDamage() ||
+		IsControlledByCinematicTrigger() || IsScuba() || IsParatrooper() || m_damage.IsCantDamageType(DT_STUN) ||
+		GetAlignement(pPlayer->GetCharacterClass(), GetCharacterClass()) != HATE)
+		return LTFALSE;
+
+	switch (m_pHumanState->GetType())
+	{
+		case CAIHumanState::eStateUnconscious :
+			// (kicked over, or in her other hand; one who sleeps, or is just getting up, not)
+			if (!((CAIHumanStateUnconscious*)m_pHumanState)->Lies() || !m_nP5Doll)
+				return LTFALSE;
+			m_nP8Holds = m_bP8Limp ? m_nP8Holds + 1 : 1;
+			m_bP8Limp = LTTRUE;
+			return LTTRUE;
+		case CAIHumanState::eStateParaDive :
+		case CAIHumanState::eStateParaShoot :
+		case CAIHumanState::eStateParaDie :
+		case CAIHumanState::eStateParaEscape :
+		case CAIHumanState::eStateHeliAttack :
+		case CAIHumanState::eStateScotBox :
+		case CAIHumanState::eStateScotWin :
+		case CAIHumanState::eStateIngeSing :
+			return LTFALSE;
+	}
+	if (m_pHumanState->DelayChangeState())
+		return LTFALSE;
+
+	Target(pPlayer->m_hObject);
+	m_afHurt[0] = m_afHurt[1] = -100.0f;
+	m_vKick.Init();
+	SetState(CAIHumanState::eStateUnconscious);
+	if (!m_pHumanState)
+		return LTFALSE;
+	((CAIHumanStateUnconscious*)m_pHumanState)->SetKicked(LTTRUE, c_fDownLimp);
+	m_nP8Holds = 1;
+	m_bP8Limp = LTTRUE;
+	return LTTRUE;
 }
 
 LTBOOL CAIHuman::P8Take(CPlayerObj* pPlayer, LTBOOL bLeg)
@@ -131,6 +179,7 @@ void CAIHuman::P8Let()
 {
 	if (m_nP8Holds <= 0 || --m_nP8Holds > 0)
 		return;
+	m_bP8Limp = LTFALSE;
 	if (m_pHumanState && m_pHumanState->GetType() == CAIHumanState::eStateStunned)
 		((CAIHumanStateStunned*)m_pHumanState)->SetHeld(0.3f);
 }
@@ -185,9 +234,15 @@ void CAIHuman::P8Update()
 	if (!IsAlert() && m_pHumanState && m_pHumanState->GetType() != CAIHumanState::eStateStunned &&
 		m_pHumanState->GetType() != CAIHumanState::eStateUnconscious)
 		m_fP8Knows = g_pLTServer->GetTime();
-	if (m_nP8Holds <= 0 || (!m_damage.IsDead() && m_pHumanState && m_pHumanState->GetType() == CAIHumanState::eStateStunned))
+	if (m_nP8Holds > 0 && m_bP8Limp && !m_damage.IsDead() && IsKickedDown() && ((CAIHumanStateUnconscious*)m_pHumanState)->Lies())
+	{
+		((CAIHumanStateUnconscious*)m_pHumanState)->Stay(c_fDownLimp);
+		return;
+	}
+	if (m_nP8Holds <= 0 || (!m_bP8Limp && !m_damage.IsDead() && m_pHumanState && m_pHumanState->GetType() == CAIHumanState::eStateStunned))
 		return;
 	m_nP8Holds = 0;
+	m_bP8Limp = LTFALSE;
 	m_fP8Wary = g_pLTServer->GetTime() + c_fHoldAgain;
 	if (!m_damage.IsDead())
 		TellLoose(m_hObject);
