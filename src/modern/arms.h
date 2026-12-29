@@ -13,6 +13,8 @@
 #define ARMS_VAR	"NewGuns"			// console variable: 0 draws the game's own
 
 // So many bytes of it from nAt on, to pTo; LTNULL: how many there are (0: this program has none).
+// M-P8-25: from ARMS_KNIFE on, the knife (native/arms/knife.gun, which knife.py makes).
+#define ARMS_KNIFE	0x40000000u
 extern "C" unsigned plat_ArmsRead(void* pTo, unsigned nAt, unsigned nBytes);
 
 #endif // NOLF_NATIVE

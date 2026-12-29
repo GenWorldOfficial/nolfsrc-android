@@ -76,6 +76,7 @@
 #include "cres/p6.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p8_take.h"
+#include "cshell/p8_knife.h"
 #include "cshell/p8_reload.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
@@ -4573,6 +4574,7 @@ void CGameClientShell::OnCommandOn(int command)
 		case COMMAND_ID_TOGGLE_ZOOM :
 		{
 #ifdef NOLF_NATIVE
+			if (P8Knife_In(0) || P8Knife_In(1)) break;		// M-P8-25: that trigger turns the knife over
 			if (P8VR_Scope() || P8VR_Rides()) break;	// M-P8-08: it is looked through as it is
 			if (P5Zoom_Press()) break;	// M-P5-40
 			if (P5Third_Zoom(COMMAND_ID_TOGGLE_ZOOM)) break;	// M-P5-34

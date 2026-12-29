@@ -457,6 +457,56 @@ static float mr_SunAmount(LTObject* pInst, const LTVector& vPos, const LTMatrix&
     return fResult;
 }
 
+// What lights there are at a place: the world's, and the frame's.
+static void mr_GatherLights(const LTMatrix& W2M, const LTVector& vPos, float fVis, ModelLighting* pL)
+{
+    float amb[3];
+    mr_LightGridSample(vPos, amb);
+    pL->m_Ambient.x = amb[0];
+    pL->m_Ambient.y = amb[1];
+    pL->m_Ambient.z = amb[2];
+
+    // The frame's visible dynamic lights within reach, into model space.
+    MRObjList* pLights = mr_ObjList(VS_LIGHTS);
+    int nMax = cvi(CV_MaxModelLights);
+    if (nMax > 16) nMax = 16;
+    for (uint32_t i = 0; i < pLights->m_nObjects && pL->m_nLights < nMax; i++)
+    {
+        LTObject* pLight = pLights->m_pObjects[i];
+        if ((pLight->m_Flags & 0x20 /* FLAG_ONLYLIGHTWORLD */) || !cvi(CV_DynamicLight))
+            continue;
+        float r = rd<float>(pLight, 0x1a8);
+        LTVector d = { pLight->m_Pos.x - vPos.x, pLight->m_Pos.y - vPos.y, pLight->m_Pos.z - vPos.z };
+        if (sqrtf(d.x * d.x + d.y * d.y + d.z * d.z) - fVis >= r || r <= 0.0f)
+            continue;
+        ModelLight& L = pL->m_Lights[pL->m_nLights++];
+        L.m_Pos = mat_Apply(W2M, pLight->m_Pos);
+        float len = sqrtf(L.m_Pos.x * L.m_Pos.x + L.m_Pos.y * L.m_Pos.y + L.m_Pos.z * L.m_Pos.z);
+        float inv = len > 0.0f ? 1.0f / len : 0.0f;
+        L.m_Dir.x = L.m_Pos.x * inv; L.m_Dir.y = L.m_Pos.y * inv; L.m_Dir.z = L.m_Pos.z * inv;
+        L.m_R2 = r * r;
+        L.m_InvR2 = 1.0f / L.m_R2;
+        L.m_Color.x = pLight->m_ColorR;
+        L.m_Color.y = pLight->m_ColorG;
+        L.m_Color.z = pLight->m_ColorB;
+    }
+
+    // Then the world's static lights, from the world tree.
+    MainWorld* pWorld = g_Frame.m_pContext ? g_Frame.m_pContext->m_pWorld : NULL;
+    if (pL->m_nLights < nMax && pWorld)
+    {
+        StaticLightCtx ctx = { pL, &W2M, vPos, fVis, nMax };
+        FindObjInfo info;
+        memset(&info, 0, sizeof(info));
+        info.m_iObjArray = 1;
+        info.m_Min.x = vPos.x - fVis; info.m_Min.y = vPos.y - fVis; info.m_Min.z = vPos.z - fVis;
+        info.m_Max.x = vPos.x + fVis; info.m_Max.y = vPos.y + fVis; info.m_Max.z = vPos.z + fVis;
+        info.m_CB = mr_StaticLightCB;
+        info.m_pUser = &ctx;
+        mw_FindObjectsInBox(pWorld, &info);
+    }
+}
+
 // world places the model; normWorld (world, or the NormalRef node's frame)
 // is what the lights and the sun are brought into the vertices' space with.
 static void mr_SetupModelLight(LTObject* pInst, const ModelView& model, const LTMatrix& world,
@@ -525,52 +575,7 @@ static void mr_SetupModelLight(LTObject* pInst, const ModelView& model, const LT
         pL->m_DirLight.y = -(W2M.m[1][0] * vSunDir.x + W2M.m[1][1] * vSunDir.y + W2M.m[1][2] * vSunDir.z);
         pL->m_DirLight.z = -(W2M.m[2][0] * vSunDir.x + W2M.m[2][1] * vSunDir.y + W2M.m[2][2] * vSunDir.z);
     }
-    float amb[3];
-    mr_LightGridSample(vPos, amb);
-    pL->m_Ambient.x = amb[0];
-    pL->m_Ambient.y = amb[1];
-    pL->m_Ambient.z = amb[2];
-
-    // The frame's visible dynamic lights within reach, into model space.
-    MRObjList* pLights = mr_ObjList(VS_LIGHTS);
-    int nMax = cvi(CV_MaxModelLights);
-    if (nMax > 16) nMax = 16;
-    float fVis = model.VisRadius();
-    for (uint32_t i = 0; i < pLights->m_nObjects && pL->m_nLights < nMax; i++)
-    {
-        LTObject* pLight = pLights->m_pObjects[i];
-        if ((pLight->m_Flags & 0x20 /* FLAG_ONLYLIGHTWORLD */) || !cvi(CV_DynamicLight))
-            continue;
-        float r = rd<float>(pLight, 0x1a8);
-        LTVector d = { pLight->m_Pos.x - vPos.x, pLight->m_Pos.y - vPos.y, pLight->m_Pos.z - vPos.z };
-        if (sqrtf(d.x * d.x + d.y * d.y + d.z * d.z) - fVis >= r || r <= 0.0f)
-            continue;
-        ModelLight& L = pL->m_Lights[pL->m_nLights++];
-        L.m_Pos = mat_Apply(W2M, pLight->m_Pos);
-        float len = sqrtf(L.m_Pos.x * L.m_Pos.x + L.m_Pos.y * L.m_Pos.y + L.m_Pos.z * L.m_Pos.z);
-        float inv = len > 0.0f ? 1.0f / len : 0.0f;
-        L.m_Dir.x = L.m_Pos.x * inv; L.m_Dir.y = L.m_Pos.y * inv; L.m_Dir.z = L.m_Pos.z * inv;
-        L.m_R2 = r * r;
-        L.m_InvR2 = 1.0f / L.m_R2;
-        L.m_Color.x = pLight->m_ColorR;
-        L.m_Color.y = pLight->m_ColorG;
-        L.m_Color.z = pLight->m_ColorB;
-    }
-
-    // Then the world's static lights, from the world tree.
-    MainWorld* pWorld = g_Frame.m_pContext ? g_Frame.m_pContext->m_pWorld : NULL;
-    if (pL->m_nLights < nMax && pWorld)
-    {
-        StaticLightCtx ctx = { pL, &W2M, vPos, fVis, nMax };
-        FindObjInfo info;
-        memset(&info, 0, sizeof(info));
-        info.m_iObjArray = 1;
-        info.m_Min.x = vPos.x - fVis; info.m_Min.y = vPos.y - fVis; info.m_Min.z = vPos.z - fVis;
-        info.m_Max.x = vPos.x + fVis; info.m_Max.y = vPos.y + fVis; info.m_Max.z = vPos.z + fVis;
-        info.m_CB = mr_StaticLightCB;
-        info.m_pUser = &ctx;
-        mw_FindObjectsInBox(pWorld, &info);
-    }
+    mr_GatherLights(W2M, vPos, model.VisRadius(), pL);
 }
 
 // SetupSkeletalVerts' vertex colour: bind-pose position and normal against
@@ -663,6 +668,7 @@ static uint32_t g_nNodeAlloc;
 #include "mr_gibs.h"
 #include "mr_figure.h"
 #include "mr_arms.h"
+#include "mr_knife.h"
 
 #ifdef NOLF_NATIVE
 // M-P8-02: the arms of a weapon in the player's hand. The left one, with all

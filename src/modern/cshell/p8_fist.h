@@ -27,6 +27,14 @@ bool P8Fist_Near(const LTVector& vAt);			// there is something it could take
 bool P8Fist_Take(int nHand, const LTVector& vAt);		// at once, if there is something
 void P8Fist_Reset();
 
+// M-P8-25: for the knife (p8_knife.cpp).  Whom that way meets: the nearest within fThick;
+// and what the server is told of it: CP_PUNCH's flags
+enum { P8F_GUN = 1, P8F_HEAD = 2, P8F_BLADE = 4, P8F_STAB = 8, P8F_THROWN = 16 };
+struct P8Met { HOBJECT hObj; int nPart; bool bHead; const char* pNode; LTVector vAt; };
+bool P8Fist_Meets(const LTVector& vFrom, const LTVector& vTo, float fThick, P8Met* pMet);
+void P8Fist_Cut(const P8Met& met, const LTVector& vDir, float fHow, int nFlags);
+void P8Fist_Tell(const LTVector& vAt, const LTVector& vDir, float fHow, int nFlags);
+
 #endif
 
 #endif // __P8_FIST_H__

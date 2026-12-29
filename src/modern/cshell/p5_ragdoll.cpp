@@ -40,6 +40,7 @@
 
 #include "stdafx.h"
 #include "cshell/p5_ragdoll.h"
+#include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
 
 #ifdef NOLF_NATIVE
@@ -242,7 +243,7 @@ public:
 	void Boot(const LTVector& vFrom, const LTVector& vDir);
 	void Kick(float fTime);
 	bool Awake() const { return !m_bDone; }
-	float Reach(const LTVector& vFrom, const LTVector& vTo, int* pPart, float* pAlong) const;
+		float Reach(const LTVector& vFrom, const LTVector& vTo, int* pPart, float* pAlong) const;
 	void Punch(const LTVector& vAt, const LTVector& vDir, float fHow);
 	void Held();
 	void Thrown(const LTVector& vVel, float fHow);
@@ -335,6 +336,12 @@ private:
 	float		m_fSpine;				// M-P5-31: how long it has moved as one
 	LTVector	m_vPool, m_vSmear;		// where it lay when it bled, where it last left a trace
 	LTVector	m_aGood[NUM_P];			// the last pose that was one
+	// M-P5-45: when a frame is too short for a step, as in bullet time: the pose before
+	// the last step, the one after it, what is seen between them, and the time left over
+	LTVector	m_aStep0[NUM_P], m_aStep1[NUM_P], m_aSeen[NUM_P];
+	float		m_fLeft;
+	bool		m_bBetween;
+	LTVector	m_vHeld;				// how what holds him moves
 
 	// M-P5-41: he catches himself.  For each hand: what it does, where, away
 	// from what; how long it still holds, of how long
@@ -510,6 +517,9 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 	m_bLives = nDown != 0;
 	m_bCarried = false;
 	m_fRise = m_fLaunch = -1.0f;
+	m_fLeft = 0.0f;
+	m_bBetween = false;
+	m_vHeld = LTVector(0, 0, 0);
 	m_fLaunchUp = 0.0f;
 	m_bFree = bRest;
 	m_nBones = 0;
@@ -977,11 +987,46 @@ void CP5Ragdoll::Update(float fTime)
 		nAwake += p->Awake();
 	nSteps = (int)(fTime * (nAwake > 10 ? 30.0f : nAwake > 5 ? 45.0f : 75.0f)) + 1;
 	m_fLoose -= fTime;
+
+	// M-P5-45: what a step puts right, a joint, a foot in the floor, becomes speed, the
+	// more the shorter the step is.  In bullet time, or at very many frames a second, a
+	// body thrashed.  Then steps are as long as they always were, and he is seen on his
+	// way from the one to the next
+	float fStep = fTime / nSteps;
+	if (m_bBetween)
+		for (i = 0; i < NUM_P; i++)
+		{
+			LTVector v = m_aPos[i] - m_aSeen[i];		// (whatever else has moved him since)
+			m_aPos[i] = m_aStep1[i] + v;
+			m_aStep0[i] = m_aStep0[i] + v;
+		}
+	if (fStep < 0.0065f)
+	{
+		if (!m_bBetween)
+		{
+			memcpy(m_aStep0, m_aPos, sizeof(m_aStep0));
+			m_fLeft = 0.0f;
+		}
+		m_bBetween = true;
+		m_fLeft += fTime;
+		fStep = 0.01f;
+		nSteps = (int)(m_fLeft / fStep);
+		m_fLeft -= nSteps * fStep;
+	}
+	else
+		m_bBetween = false;
 	for (i = 0; i < nSteps; i++)
 	{
-		Step(fTime / nSteps);
+		memcpy(m_aStep0, m_aPos, sizeof(m_aStep0));
+		Step(fStep);
 		if (m_fHold > 0.0f)
 			Pose();			// (the wound is where the body is)
+	}
+	if (m_bBetween)
+	{
+		memcpy(m_aStep1, m_aPos, sizeof(m_aStep1));
+		for (i = 0; i < NUM_P; i++)
+			m_aSeen[i] = m_aPos[i] = m_aStep0[i] + (m_aStep1[i] - m_aStep0[i]) * (m_fLeft / fStep);
 	}
 	Pose();
 
@@ -992,6 +1037,7 @@ void CP5Ragdoll::Update(float fTime)
 		if (Dot(v, v) < 400.0f * 400.0f)
 			continue;
 		memcpy(m_aPos, m_aGood, sizeof(m_aPos));
+		m_bBetween = false;
 		for (i = 0; i < NUM_P; i++)
 			m_aVel[i] = LTVector(0, 0, 0);
 		m_fStand = m_fHold = 0.0f;
@@ -1012,7 +1058,10 @@ void CP5Ragdoll::Update(float fTime)
 		bTouch = bTouch || m_aTouch[i];
 	m_bDone = m_fStill > 0.7f || (m_fAge > c_fAge && bTouch) || m_fAge > c_fAge * 3.0f;
 	if (m_bDone)
+	{
 		m_fStill = 0.0f;
+		m_bBetween = false;
+	}
 	Tell(m_bDone);
 	m_vObject = vObject;
 }
@@ -1097,6 +1146,7 @@ void CP5Ragdoll::Step(float fTime)
 		fLifts = fLifts < 0.0f ? 0.0f : fLifts > 1.0f ? 1.0f : fLifts;
 		// (and as fast as she goes: her arms are to hold him, not to keep up)
 		float fMost = (900.0f + (nHands * 190.0f - 900.0f) * fLifts + Len(LTVector(s_vFeetSpeed.x, 0, s_vFeetSpeed.z)) * 1.1f) * fTime;
+		LTVector vMoves(0, 0, 0);
 		for (i = 0; i < 2; i++)
 		{
 			Grab& g = s_aGrabs[i];
@@ -1104,8 +1154,17 @@ void CP5Ragdoll::Step(float fTime)
 				continue;
 			LTVector vIs = Point(g.nPart, g.fAlong), v = g.vTo - vIs;
 			float    f = Len(v);
+			LTVector vWas = g.vAt;
 			g.vAt = f > fMost ? vIs + v * (fMost / f) : g.vTo;
+			// (M-P5-45: a hand that is held still trembles)
+			if (f <= fMost && Len(g.vTo - vWas) < 0.45f)
+				g.vAt = vWas + (g.vTo - vWas) * (1.0f - (float)exp(-3.0f * fTime));
+			vMoves = vMoves + (g.vAt - vWas) * (1.0f / (fTime * nHands));
 		}
+		float fMoves = Len(vMoves);
+		if (fMoves > 600.0f)
+			vMoves = vMoves * (600.0f / fMoves);
+		m_vHeld = m_vHeld + (vMoves - m_vHeld) * (1.0f - (float)exp(-20.0f * fTime));
 	}
 
 	Muscles(fTime);
@@ -1148,6 +1207,38 @@ void CP5Ragdoll::Step(float fTime)
 		aWas[nPoint] = aWas[nPoint] + (m_aPos[nPoint] - vWas);		// (no speed from it)
 	}
 
+	// M-P5-45: nor does he creep round the hand, as the joints' limits would have him do:
+	// a slow turn about what he hangs from is none
+	if (IsHeld())
+	{
+		LTVector vHook(0, 0, 0);
+		float    fRound = 0.0f, fFar = 1.0f;
+		int      n = 0;
+		for (i = 0; i < 2; i++)
+			if (s_aGrabs[i].pDoll == this)
+			{
+				vHook = vHook + s_aGrabs[i].vAt;
+				n++;
+			}
+		vHook = vHook * (1.0f / n);
+		for (i = 0; i < NUM_P; i++)
+		{
+			LTVector r = m_aPos[i] - vHook, d = m_aPos[i] - aWas[i] - m_vHeld * fTime;
+			fRound += r.z * d.x - r.x * d.z;
+			fFar += r.x * r.x + r.z * r.z;
+		}
+		fRound /= fFar;
+		float fKeeps = ((float)fabs(fRound) / fTime - 0.5f) / 3.0f;		// (radians a second)
+		fKeeps = fKeeps < 0.0f ? 0.0f : fKeeps > 1.0f ? 1.0f : fKeeps;
+		fRound *= 1.0f - fKeeps;
+		for (i = 0; i < NUM_P; i++)
+		{
+			LTVector r = m_aPos[i] - vHook;
+			m_aPos[i].x -= r.z * fRound;
+			m_aPos[i].z += r.x * fRound;
+		}
+	}
+
 	// wedged somewhere it would twitch on: what touches something tires in time
 	float fCalm = m_fAge < 1.5f ? 1.0f : 1.0f - (m_fAge - 1.5f) * 4.0f * fTime;
 	if (fCalm < 0.5f)
@@ -1168,6 +1259,14 @@ void CP5Ragdoll::Step(float fTime)
 		}
 		if (m_aTouch[i])
 			m_aVel[i] = m_aVel[i] * fCalm;
+	}
+	// M-P5-45: who hangs from a hand swings out, and does not turn about it for ever: his
+	// speed comes to the hand's, by the player's own time
+	if (IsHeld())
+	{
+		float f = (float)exp(-3.2f * P5Bullet_RealTime(fTime));
+		for (i = 0; i < NUM_P; i++)
+			m_aVel[i] = m_vHeld + (m_aVel[i] - m_vHeld) * f;
 	}
 	Tame(fTime);
 	Gather();
@@ -3019,7 +3118,7 @@ void P5Ragdoll_Update(CP5Ragdoll* pDoll)
 	for (int i = 0; i < 2; i++)
 		if (s_aGrabs[i].pDoll == pDoll && (fNow < s_aGrabs[i].fSeen || fNow - s_aGrabs[i].fSeen > 0.3f))
 			s_aGrabs[i].pDoll = LTNULL;
-	pDoll->Update(fTime);
+		pDoll->Update(fTime);
 }
 
 // M-P5-43: every frame, whoever may be one the next
@@ -3166,6 +3265,50 @@ bool P5Ragdoll_Punch(const LTVector& vFrom, const LTVector& vTo, const LTVector&
 			return true;
 		}
 	}
+	return false;
+}
+
+bool P5Ragdoll_Pin(const LTVector& vFrom, const LTVector& vTo, float fMost, HOBJECT hObj, P5Pin* pPin, LTVector* pAt)
+{
+	pPin->pDoll = LTNULL;
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+	{
+		int   nPart = 0;
+		float fAlong = 0.0f;
+		if (hObj ? !pDoll->Of(hObj) : pDoll->Lives())
+			continue;
+		float f = pDoll->Reach(vFrom, vTo, &nPart, &fAlong);
+		if (f < fMost)
+		{
+			fMost = f;
+			pPin->pDoll = pDoll;
+			pPin->nPart = nPart;
+			pPin->fAlong = fAlong;
+		}
+	}
+	return pPin->pDoll && P5Ragdoll_PinAt(*pPin, pAt, LTNULL);
+}
+
+bool P5Ragdoll_PinAt(const P5Pin& pin, LTVector* pAt, LTVector* pAxes)
+{
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		if (pDoll == pin.pDoll)
+		{
+			if (!pDoll->Has(pin.nPart))
+				return false;
+			*pAt = pDoll->Point(pin.nPart, pin.fAlong);
+			if (pAxes)
+			{
+				// (parts 1 and 2 are the chest, whose way across is the shoulders')
+				LTVector vUp = pDoll->Point(pin.nPart, 1.0f) - pDoll->Point(pin.nPart, 0.0f);
+				LTVector vAcross = pin.nPart == 2 ? pDoll->Point(1, 1.0f) - pDoll->Point(1, 0.0f) : pDoll->Point(2, 1.0f) - pDoll->Point(2, 0.0f);
+				Mat3 m = Frame(vAcross, vUp);
+				pAxes[0] = m.x;
+				pAxes[1] = m.y;
+				pAxes[2] = m.z;
+			}
+			return true;
+		}
 	return false;
 }
 

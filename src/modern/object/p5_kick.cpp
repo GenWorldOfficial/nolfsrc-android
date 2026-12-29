@@ -163,7 +163,9 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 	if (!pPlayer || !(fHow > 0.001f && fHow < 1.01f) || pPlayer->IsDead())
 		return;
 	g_pLTServer->GetObjectPos(pPlayer->m_hObject, &vPos);
-	if (!((vAt - vPos).Mag() < 140.0f))
+	// M-P8-25: 4 a blade, 8 its point, 16 it was thrown
+	const bool bBlade = (nFlags & 4) != 0, bStab = (nFlags & 8) != 0, bThrown = bBlade && (nFlags & 16) != 0;
+	if (!((vAt - vPos).Mag() < (bThrown ? 3000.0f : 140.0f)))
 		return;
 	LTVector vDir = vHow * (1.0f / fHow), vFlat(vDir.x, 0.0f, vDir.z);
 	if (vFlat.Mag() < 0.1f)
@@ -203,11 +205,15 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 		LTFLOAT fDamage = (bGun ? 2.5f : 1.2f) + (bGun ? 5.5f : 3.6f) * fHow;
 		if (bHead)
 			fDamage *= 1.6f;
+		if (bBlade)
+			// two stabs, or one to the head or neck; some cuts more; and one for him who
+			// does not know that she is there
+			fDamage = (bThrown ? 15.0f + 11.0f * fHow : bStab ? 12.0f + 12.0f * fHow : 5.0f + 8.0f * fHow) * (bHead ? 2.0f : 1.0f);
 		if (IsPlayer(hBest))
 		{
 			DamageStruct damage;
 			damage.eType = DT_MELEE;
-			damage.fDamage = fDamage * 4.0f;		// (they have 100)
+			damage.fDamage = fDamage * (bBlade ? 2.5f : 4.0f);		// (they have 100)
 			damage.hDamager = pPlayer->m_hObject;
 			damage.vDir = vFlat;
 			damage.DoDamage(pPlayer, hBest);
@@ -216,6 +222,14 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 		}
 		if (IsKindOf(hBest, "CAIHuman"))
 		{
+			if (bBlade)
+			{
+				if (!((CAIHuman*)pAI)->IsAlert())
+					fDamage *= bStab ? 4.0f : 2.5f;
+				if (((CAIHuman*)pAI)->Blow(pPlayer, vFlat, fDamage, bStab ? 0.01f : 0.15f, bStab || fHow > 0.5f, LTFALSE))
+					g_pServerSoundMgr->PlaySoundFromPos(vAt, (char*)(GetRandom(0, 1) ? "Guns\\Snd\\impacts\\flesh\\impact1.wav" : "Guns\\Snd\\impacts\\flesh\\impact2.wav"), 500.0f, SOUNDPRIORITY_MISC_HIGH);
+				return;
+			}
 			if (!((CAIHuman*)pAI)->IsAlert())
 				fDamage *= bHead && fHow > 0.45f ? 8.0f : 2.5f;
 			if (((CAIHuman*)pAI)->Blow(pPlayer, vFlat, fDamage, 0.25f + 0.45f * fHow, fHow > 0.3f, fHow > 0.55f))
@@ -238,8 +252,11 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 	IntersectInfo info;
 	if (IsBlocked(pPlayer->m_hObject, vAt - vDir * 16.0f, vAt + vDir * 14.0f, &info))
 	{
-		Thud(info.m_Point, LTTRUE);
-		P5Door_Kick(pPlayer, info.m_hObject, info.m_Point, vDir, LTFALSE);	// M-P5-42
+		if (!bBlade)
+		{
+			Thud(info.m_Point, LTTRUE);
+			P5Door_Kick(pPlayer, info.m_hObject, info.m_Point, vDir, LTFALSE);	// M-P5-42
+		}
 		if (info.m_hObject && !IsMainWorld(info.m_hObject))
 		{
 			DamageStruct damage;

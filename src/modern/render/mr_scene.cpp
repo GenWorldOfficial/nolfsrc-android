@@ -2011,6 +2011,8 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
         mr_DrawLoader(g_VRGun.Loader);
     for (int i = 0; g_Frame.m_bHand && i < g_VRGun.nLitter; i++)      // M-P8-16
         mr_DrawLoader(g_VRGun.Litter[i]);
+    if (g_Frame.m_bHand && g_VRGun.nKnife)                            // M-P8-25
+        mr_DrawKnife();
     mr_DrawRounds();
     mr_DrawWatch();
     mr_DrawLens();

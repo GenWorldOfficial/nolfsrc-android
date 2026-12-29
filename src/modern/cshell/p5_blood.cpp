@@ -536,6 +536,25 @@ void P5Blood_Spurt(const LTVector& vAt, const LTVector& vOut, float fHow)
 		Mist(vAt + vOut * 2.0f, vOut * Rnd(30.0f, 70.0f) + RndVec(10.0f), Rnd(0.3f, 0.6f), Rnd(0.8f, 1.6f), 0.7f * fHow, fLight);
 }
 
+void P5Blood_Cut(const LTVector& vAt, const LTVector& vDir, float fHow)
+{
+	float fAmount = P5Blood_Amount() * (0.35f + 0.65f * fHow), fLight = Shade(vAt);
+	int   i, n;
+
+	if (fAmount <= 0.0f)
+		return;
+	for (n = (int)(18 * fAmount + 0.5f), i = 0; i < n && i < 40; i++)
+	{
+		LTVector vVel = vDir * Rnd(40.0f, 250.0f) + RndVec(50.0f) + LTVector(0, 55, 0);
+		Drop(vAt + RndVec(1.0f), vVel, Rnd(0.22f, 0.7f), fLight);
+		if (i % 5 == 0)
+			Land(vAt, vVel, Rnd(0.05f, 0.14f));
+	}
+	for (n = (int)(5 * fAmount + 0.5f), i = 0; i < n && i < 12; i++)
+		Mist(vAt + RndVec(1.0f), vDir * Rnd(20.0f, 140.0f) + RndVec(25.0f), Rnd(0.25f, 0.6f), Rnd(0.8f, 2.2f), Rnd(0.4f, 0.8f), fLight);
+	Splash(vAt, vDir, fAmount > 1.2f ? 0.6f : fAmount * 0.5f);
+}
+
 void P5Blood_Drip(const LTVector& vFrom)
 {
 	if (P5Blood_Amount() > 0.0f)

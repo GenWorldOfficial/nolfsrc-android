@@ -98,11 +98,11 @@ namespace
 	}
 
 	// Whom a fist meets on its way from vFrom to vTo; and which part, and where
-	CCharacterFX* Meets(const LTVector& vFrom, const LTVector& vTo, int* pPart, LTVector* pAt)
+	CCharacterFX* Meets(const LTVector& vFrom, const LTVector& vTo, int* pPart, LTVector* pAt, float fThick = 3.5f)
 	{
 		CSpecialFXList* pList = g_pGameClientShell->GetSFXMgr()->GetFXList(SFX_CHARACTER_ID);
 		CCharacterFX*   pBest = LTNULL;
-		float           fBest = 3.5f;		// (a fist is that thick)
+		float           fBest = fThick;		// (a fist is that thick)
 
 		for (int i = 0; pList && i < pList->GetSize(); i++)
 		{
@@ -157,12 +157,16 @@ namespace
 
 	void Tell(const LTVector& vAt, const LTVector& vDir, float fHow, bool bGun, bool bHead)
 	{
+		P8Fist_Tell(vAt, vDir, fHow, (bGun ? P8F_GUN : 0) | (bHead ? P8F_HEAD : 0));
+	}
+	void Sends(const LTVector& vAt, const LTVector& vDir, float fHow, int nFlags)
+	{
 		LTVector v = vAt, vHow = vDir * (fHow < 0.02f ? 0.02f : fHow);
 		HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_PLAYER_CLIENTMSG);
 		g_pLTClient->WriteToMessageByte(hMessage, CP_PUNCH);
 		g_pLTClient->WriteToMessageVector(hMessage, &v);
 		g_pLTClient->WriteToMessageVector(hMessage, &vHow);
-		g_pLTClient->WriteToMessageByte(hMessage, (uint8)((bGun ? 1 : 0) | (bHead ? 2 : 0)));
+		g_pLTClient->WriteToMessageByte(hMessage, (uint8)nFlags);
 		g_pLTClient->EndMessage(hMessage);
 	}
 
@@ -203,6 +207,34 @@ namespace
 		}
 		P7Rumble_Hand(nHand, 0.45f + 0.55f * fHow, 45 + (int)(50 * fHow));
 		return true;
+	}
+}
+
+void P8Fist_Tell(const LTVector& vAt, const LTVector& vDir, float fHow, int nFlags) { Sends(vAt, vDir, fHow, nFlags); }
+
+bool P8Fist_Meets(const LTVector& vFrom, const LTVector& vTo, float fThick, P8Met* pMet)
+{
+	int           nPart = 0;
+	CCharacterFX* pFX = Meets(vFrom, vTo, &nPart, &pMet->vAt, fThick);
+	pMet->hObj = pFX ? pFX->GetServerObj() : LTNULL;
+	pMet->nPart = nPart;
+	pMet->bHead = c_aParts[nPart].bHead;
+	pMet->pNode = c_aParts[nPart].pFrom;
+	return pFX != LTNULL;
+}
+
+void P8Fist_Cut(const P8Met& met, const LTVector& vDir, float fHow, int nFlags)
+{
+	Sends(met.vAt, vDir, fHow, nFlags | (met.bHead ? P8F_HEAD : 0));
+	CSpecialFXList* pList = g_pGameClientShell->GetSFXMgr()->GetFXList(SFX_CHARACTER_ID);
+	for (int i = 0; pList && i < pList->GetSize(); i++)
+	{
+		CCharacterFX* pFX = (CCharacterFX*)(*pList)[i];
+		if (!pFX || pFX->GetServerObj() != met.hObj)
+			continue;
+		ModelNode eNode = g_pModelButeMgr->GetSkeletonNode(pFX->GetModelSkeleton(), c_aParts[met.nPart].pGives);
+		if (eNode != eModelNodeInvalid)
+			pFX->P8Recoil(eNode, vDir * (3.0f + 4.0f * fHow));
 	}
 }
 

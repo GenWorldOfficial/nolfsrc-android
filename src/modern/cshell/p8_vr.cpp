@@ -35,6 +35,7 @@
 #include "cshell/p8_drop.h"
 #include "cshell/p8_fist.h"
 #include "cshell/p8_holster.h"
+#include "cshell/p8_knife.h"
 #include "cshell/p8_litter.h"
 #include "cshell/p8_reload.h"
 #include "cshell/p8_ride.h"
@@ -967,7 +968,7 @@ static bool MayRide(int nHand)
 {
 	if (P8Ride_Holds(nHand))
 		return true;
-	if (P8Fist_Holds(nHand) || P8VR_HandGun(nHand))
+	if (P8Fist_Holds(nHand) || P8VR_HandGun(nHand) || P8Knife_Has(nHand))
 		return false;
 	return nHand == P8VR_Hand(1) || !(s_bGrip || P8Reload_Busy());
 }
@@ -1109,6 +1110,46 @@ LTVector P8VR_ToWorld(const LTVector& v)
 	return s_vAt + s_vR1 * d.x + s_vU1 * d.y + s_vF1 * d.z;
 }
 
+// M-P8-25: the knife comes first: what hand has it has nothing for the rest of this
+static void Knife(VRHands& h, bool bMelee)
+{
+		P8KnifeHand a[2];
+	LTVector    vAt, vZ(-0.20f, 0.96f, -0.16f), vY(0.62f, 0.0f, 0.78f), vBody;
+	const bool  bOther = !P8Second_On() && !s_bLeftHas && !s_bGrip && !s_bNear && !P8Reload_Busy();
+	const bool  bMain = bMelee || s_bEmpty || s_bLeftHas || !s_pGun;
+
+	for (int i = 0; i < 2; i++)
+	{
+		const auto& hand = h.h[i == P8VR_Hand(1) ? 1 : 0];
+		a[i].bKnown = hand.bKnown != 0;
+		a[i].bFree = (i == P8VR_Hand(1) ? bMain : bOther) && !P8Fist_Holds(i) && s_nWant < 0 && s_nBack < 0 && !P8Ride_Holds(i);
+		a[i].fGrip = hand.fGrip;
+		a[i].fTrigger = hand.fTrigger;
+		RoomPos(hand.Pos, a[i].vAt);
+		RoomDir(hand.Grip, 2, a[i].vUp);
+		RoomDir(hand.Grip, 1, a[i].vFront);
+		a[i].vFront *= -1.0f;
+		RoomDir(hand.Grip, 0, a[i].vSide);
+		a[i].vRoom = FromBody(LTVector(hand.Pos[0], hand.Pos[1], hand.Pos[2])) * Units();
+	}
+	{
+		Straight straight;
+		vAt = FromTorso(P8Knife_Place());
+		float aAt[3] = { s_aHead[0] + vAt.x, s_aHead[1] + vAt.y, s_aHead[2] + vAt.z };
+		RoomPos(aAt, vAt);
+		vZ.Norm();
+		vY -= vZ * vY.Dot(vZ);
+		vY.Norm();
+		vZ = FromBody(FromTorso(vZ));
+		vY = FromBody(FromTorso(vY));
+	}
+	g_pLTClient->Physics()->GetVelocity(g_pGameClientShell->GetMoveMgr()->GetObject(), &vBody);
+		P8Knife_Update(a, vAt, vZ, vY, vBody, Units(), Var(s_vtToggle, 0.0f) != 0.0f, g_pGameClientShell->GetFrameTime());
+	for (int i = 0; i < 2; i++)
+		if (P8Knife_Has(i))
+			h.h[i == P8VR_Hand(1) ? 1 : 0].fGrip = h.h[i == P8VR_Hand(1) ? 1 : 0].fTrigger = 0.0f;
+}
+
 bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bReload, LTVector& vCam, LTRotation& rCam,
 			   LTVector& vFlashOffset, LTVector& vFlash)
 {
@@ -1116,6 +1157,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_bHeld = false;
 	if (!hObj || !pWeapon || !HandsOn() || !Hands(&h))
 		return false;
+	Knife(h, bMelee);				// M-P8-25
 	Who(pWeapon, h, bMelee);		// M-P8-19
 	if (!h.h[1].bKnown)
 		return false;
@@ -1527,6 +1569,8 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	m.vFront = s_vAt + (s_vR * vBarrel.x + s_vU * vBarrel.y + s_vF * vBarrel.z) * s_fScale;
 	m.vBack = s_vAt + (s_vF * -0.45f - s_vU * 0.25f) * s_fScale;
 	m.fGrip = h.h[1].fGrip;
+	o.bStrikes = o.bStrikes && !P8Knife_In(P8VR_Hand(0));	// M-P8-25
+	m.bStrikes = m.bStrikes && !P8Knife_In(P8VR_Hand(1));
 	P8Fist_Update(aFists, Units(), fTime);
 
 	// a shot kicks: that is to be seen, the aim is the hand's
@@ -1611,6 +1655,8 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 			bFree = false;						// (it has a magazine, or the slide)
 		float fTo = (h.h[i].fGrip - 0.08f) / 0.72f, fFree = bFree ? 1.0f : 0.0f;
 		fTo = fTo < 0.0f ? 0.0f : fTo > 1.0f ? 1.0f : fTo;
+		if (P8Knife_In(P8VR_Hand(i)))
+			fTo = 0.80f, fFree = 1.0f;			// (round a handle)
 		float fClose = 1.0f - (float)exp(-22.0f * fTime), fMost = fTime * 8.0f;
 		float &rFist = s_Gun.fFist[i], &rFree = s_Gun.fFingers[i];
 		rFist = bAnew ? fTo : rFist + (fTo - rFist) * fClose;
@@ -1680,6 +1726,8 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_Gun.nTip = !s_pGun || s_bEmpty || s_bLeftHas ? 0 : bLong ? 2 : 1;
 	if (!s_nMain)						// (then the right one is the other)
 		s_Gun.nTip = P8Second_On() || s_bLeftHas ? 2 : 0;
+	if (P8Knife_In(1))
+		s_Gun.nTip = 2;
 	if (s_Gun.nTip == 1)
 	{
 		LTVector d = (vR * vBarrel.x + vU * vBarrel.y + vF * vBarrel.z) * r.fUnit;
@@ -1740,6 +1788,7 @@ void P8VR_Reset()
 	s_nShot = 0;
 	s_LastGun.bOn = 0;
 	P8Drop_End(true);
+	P8Knife_Reset();
 	P8Litter_End();
 	P8Second_End();
 	s_nBack = -1;
@@ -2122,6 +2171,7 @@ static void SendGun()
 	s_Gun.nSecond[0] = hSecond ? Node(hSecond, c_LWrist) : -1;
 	s_Gun.nSecond[1] = hSecond ? Node(hSecond, c_RWrist) : -1;
 	P8Drop_Update(g_pGameClientShell->GetFrameTime());
+	P8Knife_Show(&s_Gun);				// M-P8-25
 	s_Gun.nLitter = 0;
 	P8Litter_Update(g_pGameClientShell->GetFrameTime(), s_bView && s_bHeld ? &s_Gun : LTNULL);	// M-P8-16
 	ShowPlaces(s_bView && s_bHeld);		// M-P8-07
@@ -2184,6 +2234,7 @@ void P8VR_Init()
 	s_vtWatchSize.Init(g_pLTClient, "VRWatchSize", LTNULL, 34.0f);
 	P8Reload_Init();
 	P8Fist_Init();
+	P8Knife_Init();
 	P8Holster_Init();
 	P8Second_Init();
 	P8Litter_Init();

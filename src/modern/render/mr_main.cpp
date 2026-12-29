@@ -242,6 +242,7 @@ static void r_Term(void)
 #ifdef NOLF_NATIVE
     mr_ForgetFigure();                  // M-P6-20
     mr_ForgetArms();                    // M-P8-21
+    mr_ForgetKnife();                   // M-P8-25
 #endif
     if (g.bContext)
         rd_DestroyDevice();

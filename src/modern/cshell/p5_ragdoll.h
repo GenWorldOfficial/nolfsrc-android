@@ -32,6 +32,11 @@ bool        P5Ragdoll_Living(HOBJECT hObj, const LTVector& vFrom, const LTVector
 bool        P5Ragdoll_Seize(int nHand, HOBJECT hObj, const LTVector& vAt);	// M-P8-20: he lives
 bool        P5Ragdoll_Pull(int nHand, const LTVector& vTo);		// each frame; false: it has slipped away
 void        P5Ragdoll_Let(int nHand, const LTVector& vVel);
+// M-P8-25: a place on a body, to which something is stuck: the nearest to that way (hObj:
+// only on his), and each frame where it is and how it is turned; false: he is no longer there
+struct P5Pin { CP5Ragdoll* pDoll; int nPart; float fAlong; };
+bool        P5Ragdoll_Pin(const LTVector& vFrom, const LTVector& vTo, float fMost, HOBJECT hObj, P5Pin* pPin, LTVector* pAt);
+bool        P5Ragdoll_PinAt(const P5Pin& pin, LTVector* pAt, LTVector* pAxes);
 void        P5Ragdoll_End(CP5Ragdoll* pDoll);				// the body goes
 
 #endif

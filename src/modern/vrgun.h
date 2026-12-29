@@ -87,6 +87,10 @@ struct VRGun {
     // are): how far they are closed, 0 open, 1 a fist; and how much that counts,
     // 0 where the weapon's animation has them
     float fFist[2], fFingers[2];
+    // M-P8-25: the knife (1) and its sheath (2), in the world: the middle of the
+    // handle, its side, its edge, its blade; units a metre of it; blood on it, 0 to 1
+    int   nKnife;
+    float Knife[12], Sheath[12], fKnife, fKnifeBlood;
 };
 
 // Each hand, left first: whether it is known, its place in the room (metres),

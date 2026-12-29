@@ -12,6 +12,11 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **A knife** in a headset, in a sheath on your chest for either hand. Stab, slash, flip the grip with the trigger,
+  leave it in somebody and pull it out again, or throw it so that it sticks. It is a new model, made for this
+  project. `VRKnife 0` takes it away. (M-P8-25)
+- **Bodies hang still from your hand**, in bullet time too. They used to turn round the hand for ever, and thrash
+  when time was slow. (M-P5-45)
 - **Fists** in a headset: squeeze the grip with nothing in your hand and the fingers close, as far as you squeeze.
   (M-P8-24)
 - **Steady empty hands** in a headset: a hand that puts its gun away no longer shakes or shoots forward, and it is

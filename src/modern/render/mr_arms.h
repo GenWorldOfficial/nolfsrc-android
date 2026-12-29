@@ -135,17 +135,9 @@ static int arm_Of(LTObject* pInst, uint32_t nNodes, float fFar)
 
 struct ArmLight { ModelLighting L; RDMetal M; LTMatrix World; LTVector vAt; };
 
-// The light where it is, in the world's axes: World takes what is drawn to them.
-static void arm_Light(LTObject* pInst, const ModelView& model, const LTMatrix& lightWorld, const LTMatrix* pDrawWorld, ArmLight* A)
+// ..and what of it the metal needs.
+static void arm_Key(ArmLight* A)
 {
-    LTMatrix I;
-    memset(&I, 0, sizeof(I));
-    I.m[0][0] = I.m[1][1] = I.m[2][2] = I.m[3][3] = 1.0f;
-    A->World = pDrawWorld ? *pDrawWorld : I;
-    A->vAt.x = I.m[0][3] = lightWorld.m[0][3];
-    A->vAt.y = I.m[1][3] = lightWorld.m[1][3];
-    A->vAt.z = I.m[2][3] = lightWorld.m[2][3];
-    mr_SetupModelLight(pInst, model, lightWorld, I, &A->L);
     const ModelLighting& L = A->L;
     RDMetal& M = A->M;
     for (int c = 0; c < 3; c++)
@@ -188,6 +180,20 @@ static void arm_Light(LTObject* pInst, const ModelView& model, const LTMatrix& l
         M.vKeyColor[i] = aCol[i] < 0.0f ? 0.0f : aCol[i] > 510.0f ? 2.0f : aCol[i] / 255.0f;
         M.vRound[i] = aAmb[i] < 0.0f ? 0.0f : aAmb[i] > 255.0f ? 1.0f : aAmb[i] / 255.0f;
     }
+}
+
+// The light where it is, in the world's axes: World takes what is drawn to them.
+static void arm_Light(LTObject* pInst, const ModelView& model, const LTMatrix& lightWorld, const LTMatrix* pDrawWorld, ArmLight* A)
+{
+    LTMatrix I;
+    memset(&I, 0, sizeof(I));
+    I.m[0][0] = I.m[1][1] = I.m[2][2] = I.m[3][3] = 1.0f;
+    A->World = pDrawWorld ? *pDrawWorld : I;
+    A->vAt.x = I.m[0][3] = lightWorld.m[0][3];
+    A->vAt.y = I.m[1][3] = lightWorld.m[1][3];
+    A->vAt.z = I.m[2][3] = lightWorld.m[2][3];
+    mr_SetupModelLight(pInst, model, lightWorld, I, &A->L);
+    arm_Key(A);
 }
 
 static float* g_pArmNormals;            // of each vertex, as it is drawn

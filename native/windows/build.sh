@@ -66,6 +66,7 @@ EOF
 [ -f "$N/media/intro.webm" ] && FLAGS+=("-DNOLF_INTRO=\"$N/media/intro.webm\"")
 # M-P8-21: the weapons' own shapes (nolfplat_system.cpp)
 FLAGS+=("-DNOLF_ARMS=\"$N/arms/p38.gun\"")
+FLAGS+=("-DNOLF_KNIFE=\"$N/arms/knife.gun\"")
 # and its own figure for players (nolfplat_system.cpp)
 [ -f "$N/media/runner.fig" ] && FLAGS+=("-DNOLF_FIGURE=\"$N/media/runner.fig\"")
 OBJS=()
