@@ -662,6 +662,7 @@ static uint32_t g_nNodeAlloc;
 
 #include "mr_gibs.h"
 #include "mr_figure.h"
+#include "mr_arms.h"
 
 #ifdef NOLF_NATIVE
 // M-P8-02: the arms of a weapon in the player's hand. The left one, with all
@@ -1196,6 +1197,13 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #else
     const bool bFigure = false;
 #endif
+#ifdef NOLF_NATIVE
+    // M-P8-21: a weapon with a shape of ours: in the place of its first piece
+    const int nArm = bFigure || bGibs ? -1 : arm_Of(pInst, nNodes, fFar);
+    ArmLight Arm_;
+    if (nArm >= 0)
+        arm_Light(pInst, model, lightWorld, !bReallyClose ? NULL : mr_InHand(pInst) ? &g_Frame.m_HandWorld : &camToWorld, &Arm_);
+#endif
     for (uint32_t i = 0; i < (bFigure ? 1 : model.nPieces()); i++)
     {
         if (!bFigure && i < 32 && (nHidden & (1u << i)))
@@ -1205,6 +1213,9 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #ifdef NOLF_NATIVE
         if (bFigure)
             pLOD = fig_LOD(fFar);
+        const bool bArm = nArm >= 0 && pPiece && pPiece->m_iTexture == 0;
+        if (bArm)
+            pLOD = &g_Arm.aShape[nArm];
 #endif
         if (!pLOD || !pLOD->m_nTris || !mr_ReserveVerts(pLOD->m_nVerts))
             continue;
@@ -1236,6 +1247,11 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #ifdef NOLF_NATIVE
             if (s_Tip.bOn)
                 mr_TipVert(mv, &g_pSkinned[v * 3]);
+            if (bArm)
+            {
+                arm_LightVertex(Arm_, g_Arm.aVerts[nArm][v], g_pNodeXforms, nNodes, v, nAlpha);
+                continue;
+            }
 #endif
             mr_LightVertex(L, mv, nAlpha, &g_pColors[v * 4]);
         }
@@ -1260,6 +1276,23 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #ifdef NOLF_NATIVE
         if (bFigure)
             pTex = &g_Fig.Skin;
+        if (bArm)
+        {
+            const bool bPart = bLitter || bRide;
+            arm_Begin(Arm_);
+            rd_Begin(RD_TRIANGLES);
+            for (uint32_t t = 0; t < pLOD->m_nTris; t++)
+            {
+                const ModelTri& tri = pLOD->m_Tris[t];
+                if (bPart && LITTER_NOT(pLOD->m_Verts[tri.m_Indices[0]]))
+                    continue;
+                for (int k = 0; k < 3; k++)
+                    arm_Vertex(tri, abs(nTurned - k));
+            }
+            rd_End();
+            arm_End();
+            continue;
+        }
 #endif
 #ifdef NOLF_SDL
         if (bGibs)

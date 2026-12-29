@@ -3,6 +3,9 @@
 //////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
 #include "FolderAdvDisplay.h"
+#ifdef NOLF_NATIVE
+#include "cres/p5.h"
+#endif
 #include "FolderMgr.h"
 #include "FolderCommands.h"
 #include "ClientRes.h"
@@ -115,6 +118,9 @@ CFolderAdvDisplay::CFolderAdvDisplay()
 	m_bEnvMapWorld = LTFALSE;
 	m_bEnvMapEnable = LTFALSE;
 	m_bTripleBuffer = LTFALSE;
+#ifdef NOLF_NATIVE
+	m_bNewGuns = LTTRUE;
+#endif
 	m_bFixSparkleys = LTFALSE;
 	m_bTrilinear = LTFALSE;
 #ifdef NOLFSRC_MODERN
@@ -182,6 +188,13 @@ LTBOOL CFolderAdvDisplay::Build()
 	pToggle = AddToggle(IDS_CHROME, IDS_HELP_CHROME, kTotalWidth, &m_bEnvMapEnable );
 	pToggle->SetOnString(IDS_ON);
 	pToggle->SetOffString(IDS_OFF);
+
+#ifdef NOLF_NATIVE
+	// M-P8-21: the weapons with a shape of this project's own
+	pToggle = AddToggle(IDS_P8_NEWGUNS, IDS_P8_HELP_NEWGUNS, kTotalWidth, &m_bNewGuns );
+	pToggle->SetOnString(IDS_ON);
+	pToggle->SetOffString(IDS_OFF);
+#endif
 
 //	m_pOverdraw = AddToggle(IDS_OVERDRAW, IDS_HELP_OVERDRAW, kTotalWidth, &m_bFixSparkleys );
 //	m_pOverdraw->SetOnString(IDS_ON);
@@ -268,6 +281,9 @@ void CFolderAdvDisplay::OnFocus(LTBOOL bFocus)
         m_bEnvMapEnable = (GetConsoleInt("EnvMapEnable",0) > 0);
         m_bTripleBuffer = (GetConsoleInt("TripleBuffer",0) > 0) && (dwAdvancedOptions & AO_TRIPLEBUFFER);
         m_bFixSparkleys = (GetConsoleInt("FixSparkleys",0) > 0);
+#ifdef NOLF_NATIVE
+		m_bNewGuns = (GetConsoleInt("NewGuns",1) > 0);
+#endif
         m_bTrilinear = (GetConsoleInt("Trilinear",0) > 0);
 #ifdef NOLFSRC_MODERN
 		// M-P1-09: texture filtering
@@ -300,6 +316,9 @@ void CFolderAdvDisplay::OnFocus(LTBOOL bFocus)
 		WriteConsoleInt("EnvMapEnable",m_bEnvMapEnable);
 		WriteConsoleInt("TripleBuffer",m_bTripleBuffer && (dwAdvancedOptions & AO_TRIPLEBUFFER));
 		WriteConsoleInt("FixSparkleys",m_bFixSparkleys);
+#ifdef NOLF_NATIVE
+		WriteConsoleInt("NewGuns",m_bNewGuns ? 1 : 0);
+#endif
 #ifdef NOLFSRC_MODERN
 		// M-P1-09: texture filtering, written only when changed (so that
 		// values the cycle has no choice for are kept)

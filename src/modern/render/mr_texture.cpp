@@ -332,7 +332,7 @@ uint32_t mr_TextureId(SharedTexture* pTexture)
 }
 
 #ifdef NOLF_NATIVE
-void mr_TextureFromDXT1(MRTexture* pTex, uint32_t nWidth, int nLevels, const uint8_t* pData)
+void mr_TextureFromDXT(MRTexture* pTex, uint32_t nWidth, int nLevels, const uint8_t* pData, int nType)
 {
     memset(pTex, 0, sizeof(*pTex));
     pTex->m_Id = rd_GenTexture();
@@ -343,14 +343,14 @@ void mr_TextureFromDXT1(MRTexture* pTex, uint32_t nWidth, int nLevels, const uin
     int n = 0;
     for (; n < nLevels && w >= 4 && (pDecode || g_RDCaps.bS3TC); n++, w /= 2)
     {
-        const uint32_t nBytes = mr_S3TCSize(w, w, BPP_S3TC_DXT1);
+        const uint32_t nBytes = mr_S3TCSize(w, w, nType);
         if (pDecode)
         {
-            mr_DecodeS3TC(pData, w, w, BPP_S3TC_DXT1, pDecode);
-            rd_TexImage(n, RD_FMT_RGB8, w, w, RD_PIX_BGRA, pDecode);
+            mr_DecodeS3TC(pData, w, w, nType, pDecode);
+            rd_TexImage(n, nType == BPP_S3TC_DXT1 ? RD_FMT_RGB8 : RD_FMT_RGBA8, w, w, RD_PIX_BGRA, pDecode);
         }
         else
-            rd_CompressedTexImage(n, RD_FMT_DXT1, w, w, nBytes, pData);
+            rd_CompressedTexImage(n, nType == BPP_S3TC_DXT1 ? RD_FMT_DXT1 : RD_FMT_DXT5, w, w, nBytes, pData);
         pData += nBytes;
     }
     free(pDecode);

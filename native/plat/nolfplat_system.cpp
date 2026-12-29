@@ -310,6 +310,42 @@ extern "C" unsigned plat_FigureRead(void* pTo, unsigned nAt, unsigned nBytes)
 
 extern "C" unsigned plat_FigureClock(void) { return (unsigned)GetTickCount(); }
 
+// ---- M-P8-21: the weapons' own shapes (src/modern/arms.h) ---------------------
+
+#ifdef NOLF_ARMS
+__asm__(
+#ifdef _WIN32
+    ".section .rdata,\"dr\"\n"
+#else
+    ".pushsection .rodata\n"
+#endif
+    ".balign 16\n"
+    ".globl nolf_arms\nnolf_arms:\n.incbin \"" NOLF_ARMS "\"\n"
+    ".globl nolf_armsend\nnolf_armsend:\n.byte 0\n"
+#ifdef _WIN32
+    ".text\n");
+#else
+    ".popsection\n");
+#endif
+extern "C" const uint8_t nolf_arms[] __attribute__((visibility("hidden")));
+extern "C" const uint8_t nolf_armsend[] __attribute__((visibility("hidden")));
+#endif
+
+extern "C" unsigned plat_ArmsRead(void* pTo, unsigned nAt, unsigned nBytes)
+{
+#ifdef NOLF_ARMS
+    const unsigned nAll = (unsigned)(nolf_armsend - nolf_arms);
+    if (!pTo)
+        return nAll;
+    if (nAt < nAll)
+        memcpy(pTo, nolf_arms + nAt, nBytes < nAll - nAt ? nBytes : nAll - nAt);
+    return nAll;
+#else
+    (void)pTo; (void)nAt; (void)nBytes;
+    return 0;
+#endif
+}
+
 void DebugBreak(void)
 {
     plat_Log("nolf: DebugBreak");

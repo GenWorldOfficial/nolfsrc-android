@@ -193,6 +193,21 @@ enum RDFilter {
 void rd_TexFilter(RDFilter eMin, RDFilter eMag);
 void rd_TexWrap(bool bRepeatS, bool bRepeatT);
 void rd_TexMaxLevel(int nLevel);
+
+#ifdef NOLF_NATIVE
+// M-P8-21: triangles lit for each point of the picture, as worn steel and wood
+// are. Unit 0 has the colours, unit 1 the bumps (across in the alpha, up in the
+// green), unit 2 how deep in the shade, how rough and how much of it is metal.
+// The normal goes in units 1 (x, y) and 2 (z); the vertex colour is the light
+// that falls there. LTNULL: as everything else again.
+struct RDMetal
+{
+    float aWorld[9];                    // from the vertices' space to the world's, by columns
+    float vKey[3], vKeyColor[3];        // where the strongest light is, and what it adds
+    float vRound[3];                    // the light that comes from everywhere
+};
+void rd_Metal(const RDMetal* p);
+#endif
 void rd_TexAniso(float fAniso);
 
 // ---- matrices --------------------------------------------------------------------

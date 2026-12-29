@@ -30,5 +30,7 @@ BEGIN
     IDS_P5_ACTIONSTRING_PRONE       "Prone"
     IDS_P8_MAGAZINES                "VR magazine cleanup"
     IDS_P8_HELP_MAGAZINES           "Seconds until dropped magazines disappear in VR. All the way up, they stay until the level ends."
+    IDS_P8_NEWGUNS                  "New gun models"
+    IDS_P8_HELP_NEWGUNS             "Draws the Walther P38 with a new, detailed model. Off is the original game's."
     IDS_P5_HELP_BLOOD               "How much mist, spray and blood on the ground a bullet makes. 0 is the original game."
 END

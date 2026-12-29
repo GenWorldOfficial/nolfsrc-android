@@ -76,6 +76,7 @@ the modern build.
 | `VRGrabLimp` | 1 | In a headset, single player: an enemy you grab goes limp and hangs from your hand. 0: he only stands still, held by the wrist, his gun or a leg, until you pull him over. |
 | `VRSecondGun`, `VRTwins` | 1, 1 | In a headset, single player: 0 and there is only one gun at a time, in either hand; 0 and there are not two of the only pistol. |
 | `VRMagazineTime` | 120 | In a headset: how many seconds dropped magazines stay on the ground. 600 or more: until the level ends. |
+| `NewGuns` | 1 | 0: the Walther P38 is drawn with the original game's model (Options, Performance, Display: New gun models). |
 | `VRManualBolt` | 1 | In a headset: 0 and the bolt-action rifle works its own bolt after each shot. |
 | `VRScope` | 1 | In a headset: 0 and a scope fills the view when it is zoomed, as on a screen. |
 | `VRScopeSize` | 1.5 | In a headset: how large a scope's glass is, 1 being as the weapon has it (to 2.5). |

@@ -67,7 +67,7 @@ enum {
     CV_DrawParticles, CV_DrawPolyGrids, CV_DrawLineSystems, CV_DrawCanvases, CV_DynamicLight,
     CV_LightSaturate, CV_FastLight, CV_ModelApplySun, CV_ModelSunVariance,
     CV_EnvMapWorld, CV_EnvMapEnable, CV_EnvMapAll, CV_EnvScale, CV_EnvPanSpeed, CV_EnvMapPolyGrids,
-    CV_MaxModelShadows, CV_ModelShadowAlpha, CV_ModelShadowOffset, CV_Antialiasing,
+    CV_MaxModelShadows, CV_ModelShadowAlpha, CV_ModelShadowOffset, CV_Antialiasing, CV_NewGuns,
     CV_Count
 };
 extern MRVar g_Vars[CV_Count];
@@ -133,8 +133,9 @@ void mr_UnbindTexture(SharedTexture* pTexture);
 uint32_t mr_TextureId(SharedTexture* pTexture);
 #ifdef NOLF_NATIVE
 // M-P6-20: a square DXT1 picture with its smaller sizes, that is not the engine's.
-void mr_TextureFromDXT1(MRTexture* pTex, uint32_t nWidth, int nLevels, const uint8_t* pData);
+void mr_TextureFromDXT(MRTexture* pTex, uint32_t nWidth, int nLevels, const uint8_t* pData, int nType);
 void mr_ForgetFigure(void);             // mr_figure.h
+void mr_ForgetArms(void);               // mr_arms.h
 #endif
 
 // ---- the scene (mr_scene.cpp) ---------------------------------------------------

@@ -346,8 +346,12 @@ struct GUState {
     float    DepthRange[2];
     int      Scissor[4];
     int      nActive;
+    int      nMetal;                    // M-P8-21: 1 + which of s_aMetal; 0: none
     GUUnit   Units[GU_UNITS];
 };
+
+static RDMetal s_aMetal[256];           // of the last so many that were drawn
+static int     s_nMetal;
 
 static GUState s_S;
 
@@ -567,7 +571,7 @@ static bool gu_SameDraw(GUDraw& D)
     const GUState& a = D.S;
     const GUState& b = s_S;
     if (a.bBlend != b.bBlend || a.bAlphaTest != b.bAlphaTest || a.bDepthTest != b.bDepthTest || a.bFog != b.bFog ||
-        a.bScissor != b.bScissor || a.bDepthClamp != b.bDepthClamp || a.bCull != b.bCull ||
+        a.bScissor != b.bScissor || a.bDepthClamp != b.bDepthClamp || a.bCull != b.bCull || a.nMetal != b.nMetal ||
         a.bDepthMask != b.bDepthMask || a.bColorMask != b.bColorMask)
         return false;
     if (a.bBlend && (a.eBlendSrc != b.eBlendSrc || a.eBlendDst != b.eBlendDst))
@@ -661,6 +665,7 @@ struct GUProgram {
     GLuint   nProg;
     GLint    uMV, uP, uTexM[GU_UNITS];
     GLint    uNear, uDepthRange, uFogColor, uFog, uAlphaRef;
+    GLint    uWorld, uKey, uKeyColor, uRound;
     uint32_t nMVSeen, nPSeen, TexSeen[GU_UNITS];
 };
 
@@ -692,8 +697,65 @@ static void gu_AppendOp(std::string& s, int nOp, const char* a0, const char* a1)
     }
 }
 
+// M-P8-21: what a thing of steel and wood looks like at one point. The game's
+// light is in the vertex colour already; here it falls on the bumps, and the
+// room is mirrored in the metal: not the real one, but one with a ceiling
+// lamp, brighter above than below, as bright as the light is where it is held.
+static const char* const s_pMetalVS =
+    "    vN = uWorld * vec3(aTex1, aTex2.x);\n"
+    "    vec3 q = -transpose(mat3(uMV)) * uMV[3].xyz / dot(uMV[0].xyz, uMV[0].xyz);\n"
+    "    vV = uWorld * (q - aPos);\n"
+    "    vUV = aTex0.xy;\n";
+static const char* const s_pMetalFS =
+    "vec4 metal()\n{\n"
+    "    vec3 N = normalize(vN), V = normalize(vV);\n"
+    "    vec3 p1 = -dFdx(vV), p2 = -dFdy(vV);\n"
+    "    vec2 u1 = dFdx(vUV), u2 = dFdy(vUV);\n"
+    "    vec3 q2 = cross(p2, N), q1 = cross(N, p1);\n"
+    "    vec3 T = q2 * u1.x + q1 * u2.x, B = -(q2 * u1.y + q1 * u2.y);\n"
+    "    float m = max(dot(T, T), dot(B, B));\n"
+    "    vec4 b = texture(uTex1, vUV);\n"
+    "    vec3 n = vec3(b.a, b.g, 0.0) * 2.0 - 1.0;\n"
+    "    n.z = sqrt(max(0.05, 1.0 - dot(n.xy, n.xy)));\n"
+    "    float way = dot(cross(p1, p2), N) < 0.0 ? -1.0 : 1.0;\n"
+    "    vec3 S = m > 0.0 ? normalize((T * n.x + B * n.y) * way / sqrt(m) + N * n.z) : N;\n"
+    "    vec3 a = texture(uTex2, vUV).rgb;\n"             // shade, roughness, metal
+    "    vec4 t = texture(uTex0, vUV);\n"
+    "    vec3 c = t.rgb * t.rgb;\n"
+    "    c = mix(c * vec3(1.9, 1.7, 1.6), c, a.b);\n"          // (wood that was oiled)
+    "    float r = clamp(a.g * mix(0.85, 0.72, a.b), 0.12, 1.0);\n"
+    // the light that falls here, as it falls on the bumps
+    "    float key = dot(uKeyColor, vec3(0.33)), all = dot(uRound, vec3(0.33)) + 0.02;\n"
+    "    float f = (all * (0.8 + 0.2 * S.y) + key * max(dot(S, uKey), 0.0)) /\n"
+    "              (all * (0.8 + 0.2 * N.y) + key * max(dot(N, uKey), 0.0));\n"
+    "    vec3 E = vColor.rgb * vColor.rgb * clamp(f, 0.3, 2.5);\n"
+    "    vec3 F0 = mix(vec3(0.04), c * vec3(0.82, 0.92, 1.08) + 0.02, a.b);\n"
+    // the room in it
+    "    vec3 R = reflect(-V, S);\n"
+    "    float nv = max(dot(S, V), 0.001);\n"
+    "    float w = 0.08 + 0.75 * r;\n"
+    "    float up = smoothstep(-w, w, R.y - 0.12);\n"
+    "    float lamp = smoothstep(0.80 - 0.5 * r, 0.94 + 0.06 * r, dot(R, vec3(0.45, 0.80, -0.40))) * (1.0 - 0.75 * r);\n"
+    "    float side = smoothstep(0.55 - 0.4 * r, 0.95, abs(R.x * 0.8 + R.z * 0.6)) * smoothstep(-0.25, 0.1, R.y) * (1.0 - 0.8 * r);\n"
+    "    float room = mix(0.10, 1.05, up) + 2.4 * lamp + 2.6 * side;\n"
+    "    vec3 L = uRound * uRound * 0.5 + vColor.rgb * vColor.rgb * 0.6;\n"
+    "    vec3 F = F0 + (max(vec3(1.0 - r), F0) - F0) * pow(1.0 - nv, 5.0);\n"
+    "    vec3 s = L * room * F * a.r;\n"
+    // the light itself in it
+    "    vec3 H = normalize(V + uKey);\n"
+    "    float nl = max(dot(S, uKey), 0.0), nh = max(dot(S, H), 0.0), r2 = r * r * r * r;\n"
+    "    float d = nh * nh * (r2 - 1.0) + 1.0;\n"
+    "    float D = r2 / (3.1416 * d * d), k = (r + 1.0) * (r + 1.0) * 0.125;\n"
+    "    float G = 0.25 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));\n"
+    "    s += min(uKeyColor * uKeyColor * 5.0 * nl * D * G, vec3(6.0)) * F0 * a.r;\n"
+    "    vec3 o = c * E * mix(1.0, 0.16, a.b) * a.r + s;\n"
+    "    o = o / (1.0 + max(max(o.r, max(o.g, o.b)) - 0.7, 0.0));\n"
+    "    return vec4(sqrt(o), vColor.a);\n"
+    "}\n";
+
 static void gu_MakeSource(const GUKey& k, std::string& vs, std::string& fs)
 {
+    const bool bMetal = (k.nGlobal & 128) != 0;
     bool bFog = (k.nGlobal & 2) != 0;
     int nDepth = (int)(k.nGlobal >> 2) & 3;
     bool bClip = (k.nGlobal & 16) != 0;
@@ -715,11 +777,13 @@ static void gu_MakeSource(const GUKey& k, std::string& vs, std::string& fs)
           "out vec4 vColor;\n"
           "out float vFogZ;\n";
     for (int u = 0; u < GU_UNITS; u++)
-        if (k.Units[u])
+        if (k.Units[u] && !bMetal)
         {
             snprintf(line, sizeof(line), "uniform mat4 uTexM%d;\nout vec4 vTex%d;\n", u, u);
             vs += line;
         }
+    if (bMetal)
+        vs += "uniform mat3 uWorld;\nout vec3 vN;\nout vec3 vV;\nout vec2 vUV;\n";
     vs += "void main()\n{\n"
           "    vec4 eye = uMV * vec4(aPos, 1.0);\n"
           "    vec4 clip = uP * eye;\n";
@@ -748,8 +812,10 @@ static void gu_MakeSource(const GUKey& k, std::string& vs, std::string& fs)
     vs += "    gl_Position = clip;\n"
           "    vColor = aColor;\n"
           "    vFogZ = abs(eye.z);\n";
+    if (bMetal)
+        vs += s_pMetalVS;
     for (int u = 0; u < GU_UNITS; u++)
-        if (k.Units[u])
+        if (k.Units[u] && !bMetal)
         {
             if (u == 0)
                 snprintf(line, sizeof(line), "    vTex0 = uTexM0 * aTex0;\n");
@@ -770,15 +836,25 @@ static void gu_MakeSource(const GUKey& k, std::string& vs, std::string& fs)
     for (int u = 0; u < GU_UNITS; u++)
         if (k.Units[u])
         {
-            snprintf(line, sizeof(line), "uniform sampler2D uTex%d;\nin vec4 vTex%d;\n", u, u);
+            snprintf(line, sizeof(line), bMetal ? "uniform sampler2D uTex%d;\n" : "uniform sampler2D uTex%d;\nin vec4 vTex%d;\n", u, u);
             fs += line;
         }
+    if (bMetal)
+    {
+        fs += "in vec3 vN;\nin vec3 vV;\nin vec2 vUV;\nuniform vec3 uKey;\nuniform vec3 uKeyColor;\nuniform vec3 uRound;\n";
+        fs += s_pMetalFS;
+    }
     fs += "void main()\n{\n"
           "    vec4 prev = vColor;\n"
           "    vec4 t;\n";
     for (int u = 0; u < GU_UNITS; u++)
     {
         uint32_t w = k.Units[u];
+        if (bMetal)
+        {
+            fs += "    prev = metal();\n";
+            break;
+        }
         if (!w)
             continue;                       // an off unit passes its input on
         snprintf(line, sizeof(line), "    t = texture(uTex%d, vTex%d.xy / vTex%d.w);\n", u, u, u);
@@ -880,6 +956,10 @@ static GUProgram* gu_Program(const GUKey& k)
             p.uFogColor = glGetUniformLocation(p.nProg, "uFogColor");
             p.uFog = glGetUniformLocation(p.nProg, "uFog");
             p.uAlphaRef = glGetUniformLocation(p.nProg, "uAlphaRef");
+            p.uWorld = glGetUniformLocation(p.nProg, "uWorld");
+            p.uKey = glGetUniformLocation(p.nProg, "uKey");
+            p.uKeyColor = glGetUniformLocation(p.nProg, "uKeyColor");
+            p.uRound = glGetUniformLocation(p.nProg, "uRound");
             for (int u = 0; u < GU_UNITS; u++)
             {
                 snprintf(name, sizeof(name), "uTexM%d", u);
@@ -1033,7 +1113,7 @@ static GUProgram* gu_ApplyDrawState(const GUDraw& D)
         k.Units[u] = u < g_RDCaps.nTextureUnits ? gu_UnitKey(S.Units[u]) : 0;
     k.nGlobal = (S.bAlphaTest ? 1u : 0u) | (S.bFog ? 2u : 0u) | (uint32_t)nDepth << 2 | (bClip ? 16u : 0u) |
                 (s_bLayer && (!S.bBlend || nDst == GL_ZERO) ? 32u : 0u) |
-                (s_bLayer && S.bBlend && nDst == GL_ONE_MINUS_SRC_COLOR ? 64u : 0u);
+                (s_bLayer && S.bBlend && nDst == GL_ONE_MINUS_SRC_COLOR ? 64u : 0u) | (S.nMetal ? 128u : 0u);
     GUProgram* p = gu_Program(k);
     if (!p->nProg)
         return NULL;
@@ -1075,6 +1155,14 @@ static GUProgram* gu_ApplyDrawState(const GUDraw& D)
     }
     if (S.bAlphaTest)
         glUniform1f(p->uAlphaRef, S.fAlphaRef);
+    if (S.nMetal)
+    {
+        const RDMetal& m = s_aMetal[S.nMetal - 1];
+        glUniformMatrix3fv(p->uWorld, 1, GL_FALSE, m.aWorld);
+        glUniform3fv(p->uKey, 1, m.vKey);
+        glUniform3fv(p->uKeyColor, 1, m.vKeyColor);
+        glUniform3fv(p->uRound, 1, m.vRound);
+    }
     return p;
 }
 
@@ -2107,6 +2195,16 @@ void rd_BlendFunc(RDBlend eSrc, RDBlend eDst)
 {
     s_S.eBlendSrc = eSrc;
     s_S.eBlendDst = eDst;
+}
+
+void rd_Metal(const RDMetal* p)
+{
+    s_S.nMetal = 0;
+    if (!p)
+        return;
+    s_aMetal[s_nMetal] = *p;
+    s_nMetal = (s_nMetal + 1) % (int)(sizeof(s_aMetal) / sizeof(s_aMetal[0]));
+    s_S.nMetal = s_nMetal ? s_nMetal : (int)(sizeof(s_aMetal) / sizeof(s_aMetal[0]));
 }
 
 void rd_AlphaGreater(float fRef)     { s_S.fAlphaRef = fRef; }

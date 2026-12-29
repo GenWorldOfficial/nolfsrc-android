@@ -40,7 +40,7 @@ static bool fig_Texture(MRTexture* pTex, unsigned* pAt)
         return false;
     plat_FigureRead(p, *pAt + sizeof(h), h[2]);
     *pAt += sizeof(h) + h[2];
-    mr_TextureFromDXT1(pTex, h[0], h[1], p);
+    mr_TextureFromDXT(pTex, h[0], h[1], p, BPP_S3TC_DXT1);
     free(p);
     return true;
 }

@@ -53,6 +53,7 @@
 #include "cshell/p8_second.h"
 #include "cshell/p8_vr.h"
 #include "vrgun.h"
+#include "arms.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -124,6 +125,11 @@ namespace
 		{ "SMGsky_pv",     0.158f, 0.052f, 0.0265f, false, { 0.002f, 0.094f, 0.535f }, 0.014f, { 0.075f, 0.410f, 0.750f }, 0.0700f, 0.46f, 0.75f, 0.370f, 0.450f },
 	};
 
+	// M-P8-21: with the shape of this project's own (arms.h), whose magazine
+	// stands steeper in the handle
+	const Works  c_NewWorks = { "Walther_pv", MAGAZINE, 52, { 0, -0.45f, -0.10f }, { 0, 0.977f, 0.215f }, { 0, -0.215f, 0.977f }, 56, { 0, 0.46f, 0.0f }, 0.26f, 1, 0.50f };
+	const Rounds c_NewRounds = { "Walther_pv", 0.185f, 0.060f, 0.0300f, false, { 0.001f, 0.378f, 0.136f }, 0.000f, { 0.0f, 0.452f, 0.335f }, 0 };
+
 	struct Place
 	{
 		LTVector a[3], t;							// rows, and where to
@@ -178,9 +184,10 @@ namespace
 		return r;
 	}
 
-	VarTrack		s_vtOn, s_vtBolt;
+	VarTrack		s_vtOn, s_vtBolt, s_vtNew;
 	const Works*	s_p;
 	const Rounds*	s_pRounds;
+	bool			s_bNew;				// M-P8-21: as the weapons are drawn
 	WEAPON*			s_pWeapon;
 	bool			s_bGun;				// it was in the hand, this frame or the last
 	bool			s_bOut;				// nothing is in it
@@ -566,6 +573,7 @@ void P8Reload_Init()
 {
 	s_vtOn.Init(g_pLTClient, "VRManualReload", LTNULL, 1.0f);
 	s_vtBolt.Init(g_pLTClient, "VRManualBolt", LTNULL, 1.0f);
+	s_vtNew.Init(g_pLTClient, ARMS_VAR, LTNULL, 1.0f);
 }
 
 static void Find(const char* pModel)
@@ -580,6 +588,12 @@ static void Find(const char* pModel)
 	for (int j = 0; s_p && j < (int)(sizeof(c_aRounds) / sizeof(c_aRounds[0])); j++)
 		if (strcmp(s_p->pModel, c_aRounds[j].pModel) == 0)
 			s_pRounds = &c_aRounds[j];
+	if (s_p && strcmp(s_p->pModel, c_NewWorks.pModel) == 0 && s_vtNew.GetFloat(1.0f) != 0.0f)
+	{
+		s_p = &c_NewWorks;
+		s_pRounds = &c_NewRounds;
+	}
+	s_bNew = s_vtNew.GetFloat(1.0f) != 0.0f;
 }
 
 void P8Reload_New(const char* pModel)
@@ -661,6 +675,12 @@ void P8Reload_Rounds(VRGun* g)
 {
 	g->nRounds = 0;
 	g->bPort = 0;
+	if (s_p && s_bNew != (s_vtNew.GetFloat(1.0f) != 0.0f))		// (the menu's switch)
+	{
+		char szModel[64];
+		sprintf(szModel, "%s.", s_p->pModel);
+		Find(szModel);
+	}
 	if (!s_p || !s_pRounds || !s_vtOn.IsInitted() || s_vtOn.GetFloat() == 0.0f || !Weapon())
 		return;
 	s_nTip = Tip(Weapon()->GetAmmoId());

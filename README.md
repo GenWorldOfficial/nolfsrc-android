@@ -461,6 +461,7 @@ bring along keeps the keys you had.
 - **[Movement](#movement):** prone, slide, dives, leaning, the kick, third person, bullet time.
 - **[Gunfights](#gunfights):** bullets that fly and can be dodged, and debris.
 - **[Multiplayer](#multiplayer)** between all the versions, tactical games, and [bots](#bots).
+- **New gun models,** so far the Walther P38. Public-domain art; the original is one switch away.
 - **Ragdolls:** enemies stagger, hold the wound, grab at walls to stay up, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Blood:** mist, spray and pools. It follows the game's own Gore setting.
@@ -520,6 +521,7 @@ The scripts are `native/android/build.sh`, `native/linux/build.sh` and
 - The engine is the reconstruction by [nolffan/nolfsrc](https://github.com/nolffan/nolfsrc),
   which this is a fork of. Thank you to everyone who worked on it.
 - SDL 2 (zlib licence), FFmpeg's Bink, VP9 and Vorbis decoders (LGPL 2.1 or later), minimp3 (CC0), zlib,
+  the pistol model by Mateusz Sadek (CC0),
   stb_truetype (MIT or public domain) and the Roboto typeface (SIL Open Font License 1.1)
   belong to their authors.
 - All other names and trademarks belong to their owners, and are used only to say what this
@@ -783,6 +785,8 @@ This project builds on the work of others:
 - **OpenMiles** (<https://github.com/maci0/openmiles>), the open
   reimplementation of the Miles Sound System that the modern build uses in
   place of Miles, with the miniaudio and TinySoundFont libraries it vendors.
+- **Mateusz Sadek** and **Poly Haven**, for
+  [Service Pistol](https://polyhaven.com/a/service_pistol) (CC0), the new P38.
 - **FFmpeg** (<https://ffmpeg.org>), on which the modern build's Bink player
   is built; **zlib**; and **Capstone**, which the tools use to read the
   retail machine code.

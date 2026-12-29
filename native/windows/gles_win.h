@@ -16,7 +16,7 @@
     X(glGetString) X(glGetStringi) X(glGetUniformLocation) X(glInvalidateFramebuffer) X(glLinkProgram) X(glPixelStorei) \
     X(glReadPixels) X(glRenderbufferStorage) X(glRenderbufferStorageMultisample) X(glScissor) X(glShaderSource) \
     X(glTexImage2D) X(glTexParameteri) X(glTexParameterf) X(glUniform4f) X(glGenerateMipmap) X(glTexStorage2D) X(glTexSubImage2D) X(glUniform1f) X(glUniform1i) X(glUniform2f) X(glUniform2fv) \
-    X(glUniform3fv) X(glUniform4fv) X(glUniformMatrix4fv) X(glUseProgram) X(glVertexAttribPointer) X(glViewport)
+    X(glUniform3fv) X(glUniform4fv) X(glUniformMatrix3fv) X(glUniformMatrix4fv) X(glUseProgram) X(glVertexAttribPointer) X(glViewport)
 #define X(name) static decltype(&::name) p_##name;
 NOLF_GL_LIST(X)
 #undef X
@@ -106,6 +106,7 @@ static const char* gles_Load(void* (*pGet)(const char*))
 #define glUniform2fv p_glUniform2fv
 #define glUniform3fv p_glUniform3fv
 #define glUniform4fv p_glUniform4fv
+#define glUniformMatrix3fv p_glUniformMatrix3fv
 #define glUniformMatrix4fv p_glUniformMatrix4fv
 #define glUseProgram p_glUseProgram
 #define glVertexAttribPointer p_glVertexAttribPointer

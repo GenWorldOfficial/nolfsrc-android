@@ -1,0 +1,258 @@
+// mr_arms.h -- M-P8-21 (MODERN.md): the weapons with a shape of this project's
+// own (part of mr_models.cpp; ../arms.h). The shape hangs on the joints of the
+// weapon it is drawn for, so that whatever moves that one moves this.
+
+#ifdef NOLF_NATIVE
+#include "../arms.h"
+
+struct ArmVert { float p[3], n[3], lp[3], ln[3], uv[2]; uint32_t nNode; };      // in the model, and on its joint
+static_assert(sizeof(ArmVert) == 60, "ArmVert");
+
+struct Arm
+{
+    int       nState;                   // 0: not looked for, 1: here, -1: there is none
+    PieceLOD  aShape[2];                // as held by the player, as seen in the world
+    ArmVert*  aVerts[2];
+    MRTexture aTex[3];                  // colours, bumps, and shade, roughness, metal
+};
+static Arm g_Arm;
+
+static bool arm_Load(void)
+{
+    Arm& A = g_Arm;
+    A.nState = -1;
+    if (g_RDCaps.nTextureUnits < 3)
+        return false;
+    const unsigned nAll = plat_ArmsRead(NULL, 0, 0);
+    uint32_t h[4];
+    unsigned at = 8;
+    if (nAll < 1024)
+        return false;
+    plat_ArmsRead(h, 0, 8);
+    if (h[0] != 0x4e47464e || h[1] != 1)
+        return false;
+    for (int s = 0; s < 2; s++)
+    {
+        plat_ArmsRead(h, at, 8);
+        at += 8;
+        const uint32_t nV = h[0], nT = h[1];
+        if (!nV || nV > 65535 || nT > 65535 || at + nV * sizeof(ArmVert) + nT * 6 > nAll)
+            return false;
+        ArmVert* pV = (ArmVert*)malloc(nV * sizeof(ArmVert));
+        uint16_t* pI = (uint16_t*)malloc(nT * 6);
+        ModelVert* pTo = (ModelVert*)calloc(nV, sizeof(ModelVert));
+        NewVertexWeight* pW = (NewVertexWeight*)calloc(nV, sizeof(NewVertexWeight));
+        ModelTri* pT = (ModelTri*)calloc(nT, sizeof(ModelTri));
+        if (!pV || !pI || !pTo || !pW || !pT)
+            return false;
+        plat_ArmsRead(pV, at, nV * sizeof(ArmVert));
+        at += nV * sizeof(ArmVert);
+        plat_ArmsRead(pI, at, nT * 6);
+        at = (at + nT * 6 + 3) & ~3u;
+        for (uint32_t v = 0; v < nV; v++)
+        {
+            ModelVert& m = pTo[v];
+            const ArmVert& f = pV[v];
+            m.m_Vec.x = f.p[0]; m.m_Vec.y = f.p[1]; m.m_Vec.z = f.p[2];
+            m.m_Normal.x = f.n[0]; m.m_Normal.y = f.n[1]; m.m_Normal.z = f.n[2];
+            m.m_nWeights = 1;
+            m.m_Weights = &pW[v];
+            pW[v].m_iNode = f.nNode;
+            pW[v].m_Vec[0] = f.lp[0]; pW[v].m_Vec[1] = f.lp[1]; pW[v].m_Vec[2] = f.lp[2]; pW[v].m_Vec[3] = 1.0f;
+        }
+        for (uint32_t t = 0; t < nT; t++)
+            for (int k = 0; k < 3; k++)
+            {
+                const uint16_t n = pI[t * 3 + k];
+                if (n >= nV)
+                    return false;
+                pT[t].m_Indices[k] = n;
+                pT[t].m_UV[k][0] = pV[n].uv[0];
+                pT[t].m_UV[k][1] = pV[n].uv[1];
+            }
+        free(pI);
+        A.aVerts[s] = pV;
+        A.aShape[s].m_Verts = pTo;
+        A.aShape[s].m_nVerts = nV;
+        A.aShape[s].m_Tris = pT;
+        A.aShape[s].m_nTris = nT;
+    }
+    for (int i = 0; i < 3; i++)
+    {
+        plat_ArmsRead(h, at, sizeof(h));        // width, levels, bytes, whether DXT5
+        at += sizeof(h);
+        if (h[0] > 4096 || h[1] > 13 || h[2] > (16u << 20) || at + h[2] > nAll)
+            return false;
+        uint8_t* p = (uint8_t*)malloc(h[2]);
+        if (!p)
+            return false;
+        plat_ArmsRead(p, at, h[2]);
+        at += h[2];
+        mr_TextureFromDXT(&A.aTex[i], h[0], h[1], p, h[3] ? BPP_S3TC_DXT5 : BPP_S3TC_DXT1);
+        mr_ForgetBindings();
+        free(p);
+    }
+    A.nState = 1;
+    return true;
+}
+
+// The device is gone, and what was on it.
+void mr_ForgetArms(void)
+{
+    for (int s = 0; s < 2 && g_Arm.nState == 1; s++)
+    {
+        free(g_Arm.aShape[s].m_Verts[0].m_Weights);
+        free(g_Arm.aShape[s].m_Verts);
+        free(g_Arm.aShape[s].m_Tris);
+        free(g_Arm.aVerts[s]);
+    }
+    memset(&g_Arm, 0, sizeof(g_Arm));
+}
+
+static bool arm_Named(const char* p, const char* pWant)
+{
+    for (; *pWant; pWant++, p++)
+        if ((*p >= 'A' && *p <= 'Z' ? *p + 32 : *p == '/' ? '\\' : *p) != *pWant)
+            return false;
+    return !*p;
+}
+
+// Which shape this model's weapon is drawn with (by its skin's name): 0 as
+// held, 1 as seen in the world, -1 its own. Far away its own will do.
+static int arm_Of(LTObject* pInst, uint32_t nNodes, float fFar)
+{
+    if (g_Arm.nState < 0 || !cvi(CV_NewGuns) || (nNodes != 59 && nNodes != 6))
+        return -1;
+    const SharedTexture* pSkin = rd<const SharedTexture*>(pInst, 0x1b8);
+    const char* pName = pSkin && pSkin->m_pFile ? rd<const char*>(pSkin->m_pFile, 0x1c) : NULL;
+    if (!pName)
+        return -1;
+    const int n = nNodes == 59 ? 0 : 1;
+    if ((n && fFar > 450.0f) || !arm_Named(pName, n ? "guns\\skins_hh\\walther_hh.dtx" : "guns\\skins_pv\\walther_pv.dtx"))
+        return -1;
+    return g_Arm.nState == 1 || arm_Load() ? n : -1;
+}
+
+struct ArmLight { ModelLighting L; RDMetal M; LTMatrix World; LTVector vAt; };
+
+// The light where it is, in the world's axes: World takes what is drawn to them.
+static void arm_Light(LTObject* pInst, const ModelView& model, const LTMatrix& lightWorld, const LTMatrix* pDrawWorld, ArmLight* A)
+{
+    LTMatrix I;
+    memset(&I, 0, sizeof(I));
+    I.m[0][0] = I.m[1][1] = I.m[2][2] = I.m[3][3] = 1.0f;
+    A->World = pDrawWorld ? *pDrawWorld : I;
+    A->vAt.x = I.m[0][3] = lightWorld.m[0][3];
+    A->vAt.y = I.m[1][3] = lightWorld.m[1][3];
+    A->vAt.z = I.m[2][3] = lightWorld.m[2][3];
+    mr_SetupModelLight(pInst, model, lightWorld, I, &A->L);
+    const ModelLighting& L = A->L;
+    RDMetal& M = A->M;
+    for (int c = 0; c < 3; c++)
+    {
+        const float l = sqrtf(A->World.m[0][c] * A->World.m[0][c] + A->World.m[1][c] * A->World.m[1][c] + A->World.m[2][c] * A->World.m[2][c]);
+        for (int r = 0; r < 3; r++)
+            M.aWorld[c * 3 + r] = l > 0.0f ? A->World.m[r][c] / l : 0.0f;
+    }
+    // the strongest of the lights; with none, a dim one from above
+    LTVector vDir = { 0.3f, 0.9f, -0.3f }, vCol = { L.m_Ambient.x * 0.4f, L.m_Ambient.y * 0.4f, L.m_Ambient.z * 0.4f };
+    float fBest = (vCol.x + vCol.y + vCol.z) * 0.5f;
+    if (!L.m_bNoLight)
+    {
+        const float s = (L.m_DirColor.x + L.m_DirColor.y + L.m_DirColor.z) * L.m_fDirAmt;
+        if (s > fBest)
+        {
+            fBest = s;
+            vDir = L.m_DirLight;
+            vCol.x = L.m_DirColor.x * L.m_fDirAmt; vCol.y = L.m_DirColor.y * L.m_fDirAmt; vCol.z = L.m_DirColor.z * L.m_fDirAmt;
+        }
+        for (int i = 0; i < L.m_nLights; i++)
+        {
+            const ModelLight& l = L.m_Lights[i];
+            const float k = 1.0f - (l.m_Pos.x * l.m_Pos.x + l.m_Pos.y * l.m_Pos.y + l.m_Pos.z * l.m_Pos.z) * l.m_InvR2;
+            const float b = (l.m_Color.x + l.m_Color.y + l.m_Color.z) * k;
+            if (k <= 0.0f || b <= fBest)
+                continue;
+            fBest = b;
+            vDir = l.m_Dir;
+            vCol.x = l.m_Color.x * k; vCol.y = l.m_Color.y * k; vCol.z = l.m_Color.z * k;
+        }
+    }
+    const float d = sqrtf(vDir.x * vDir.x + vDir.y * vDir.y + vDir.z * vDir.z);
+    const float f = d > 0.0f ? 1.0f / d : 0.0f;
+    M.vKey[0] = vDir.x * f; M.vKey[1] = vDir.y * f; M.vKey[2] = vDir.z * f;
+    const float aCol[3] = { vCol.x * L.m_Scale.x, vCol.y * L.m_Scale.y, vCol.z * L.m_Scale.z };
+    const float aAmb[3] = { L.m_Ambient.x * L.m_Scale.x + L.m_Add.x, L.m_Ambient.y * L.m_Scale.y + L.m_Add.y, L.m_Ambient.z * L.m_Scale.z + L.m_Add.z };
+    for (int i = 0; i < 3; i++)
+    {
+        M.vKeyColor[i] = aCol[i] < 0.0f ? 0.0f : aCol[i] > 510.0f ? 2.0f : aCol[i] / 255.0f;
+        M.vRound[i] = aAmb[i] < 0.0f ? 0.0f : aAmb[i] > 255.0f ? 1.0f : aAmb[i] / 255.0f;
+    }
+}
+
+static float* g_pArmNormals;            // of each vertex, as it is drawn
+
+static void arm_LightVertex(const ArmLight& A, const ArmVert& f, const LTMatrix* pNodes, uint32_t nNodes, uint32_t v, uint8_t nAlpha)
+{
+    if (!g_pArmNormals && !(g_pArmNormals = (float*)calloc(65536, 3 * sizeof(float))))
+        return;
+    const LTMatrix& N = pNodes[f.nNode < nNodes ? f.nNode : 0];
+    float* n = &g_pArmNormals[v * 3];
+    float l = 0.0f;
+    for (int r = 0; r < 3; r++)
+    {
+        n[r] = N.m[r][0] * f.ln[0] + N.m[r][1] * f.ln[1] + N.m[r][2] * f.ln[2];
+        l += n[r] * n[r];
+    }
+    l = l > 0.0f ? 1.0f / sqrtf(l) : 0.0f;
+    for (int r = 0; r < 3; r++)
+        n[r] *= l;
+    const float* w = A.M.aWorld;
+    ModelVert m;
+    memset(&m, 0, sizeof(m));
+    m.m_Normal.x = w[0] * n[0] + w[3] * n[1] + w[6] * n[2];
+    m.m_Normal.y = w[1] * n[0] + w[4] * n[1] + w[7] * n[2];
+    m.m_Normal.z = w[2] * n[0] + w[5] * n[1] + w[8] * n[2];
+    LTVector p = { g_pSkinned[v * 3], g_pSkinned[v * 3 + 1], g_pSkinned[v * 3 + 2] };
+    p = mat_Apply(A.World, p);
+    m.m_Vec.x = p.x - A.vAt.x; m.m_Vec.y = p.y - A.vAt.y; m.m_Vec.z = p.z - A.vAt.z;
+    mr_LightVertex(A.L, m, nAlpha, &g_pColors[v * 4]);
+}
+
+static void arm_Begin(const ArmLight& A)
+{
+    mr_SetBaseTexture(&g_Arm.aTex[0]);
+    for (int u = 1; u < 3; u++)
+    {
+        rd_ActiveTexture(u);
+        rd_Enable(RD_TEXTURE_2D);
+        rd_BindTexture(g_Arm.aTex[u].m_Id);
+    }
+    rd_ActiveTexture(0);
+    rd_Metal(&A.M);
+}
+
+static void arm_Vertex(const ModelTri& tri, int c)
+{
+    const uint32_t i = tri.m_Indices[c];
+    const float* n = &g_pArmNormals[i * 3];
+    rd_Color4ubv(&g_pColors[i * 4]);
+    rd_TexCoord2f(tri.m_UV[c][0], tri.m_UV[c][1]);
+    rd_MultiTexCoord2f(1, n[0], n[1]);
+    rd_MultiTexCoord2f(2, n[2], 0.0f);
+    rd_Vertex3fv(&g_pSkinned[i * 3]);
+}
+
+static void arm_End(void)
+{
+    rd_Metal(NULL);
+    for (int u = 2; u > 0; u--)
+    {
+        rd_ActiveTexture(u);
+        rd_Disable(RD_TEXTURE_2D);
+    }
+    rd_ActiveTexture(0);
+    mr_ForgetBindings();
+}
+
+#endif

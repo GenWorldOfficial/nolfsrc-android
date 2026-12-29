@@ -42,6 +42,9 @@ protected:
 	LTBOOL	m_bTripleBuffer;
 	LTBOOL	m_bFixSparkleys;
 	LTBOOL	m_bTrilinear;
+#ifdef NOLF_NATIVE
+	LTBOOL	m_bNewGuns;		// M-P8-21
+#endif
 
 	uint32	m_nSettingToConfirm;
 

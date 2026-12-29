@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **A new P38.** The Walther P38 has a new, detailed model with real steel and wood, in your hands and everybody
+  else's. It is public-domain art, "Service Pistol" by Mateusz Sadek (Poly Haven). Options, Performance, Display,
+  **New gun models** switches back to the original. (M-P8-21)
 - **Guns in either hand** in a headset: any gun can be drawn, held, aimed, fired and reloaded with either
   hand. Throw one up and catch it with either, or hand it over. In single player each hand can have any
   gun, not only pistols. (M-P8-19)
