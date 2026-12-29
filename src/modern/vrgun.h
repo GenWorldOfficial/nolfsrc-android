@@ -83,6 +83,10 @@ struct VRGun {
     // M-P5-44: hands that have hold of a handlebar, which has its own to show: 1
     // the left one's bit, 2 the right one's (as nLeft and nRight are)
     int   nGone;
+    // M-P8-24: the fingers of an empty hand, left and right (as nLeft and nRight
+    // are): how far they are closed, 0 open, 1 a fist; and how much that counts,
+    // 0 where the weapon's animation has them
+    float fFist[2], fFingers[2];
 };
 
 // Each hand, left first: whether it is known, its place in the room (metres),

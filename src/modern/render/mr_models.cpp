@@ -841,6 +841,105 @@ static void mr_PutHand(const ModelView& model, uint32_t nNodes, const int* pNode
     mr_MoveNodes(model, (uint32_t)pNodes[0], T, 0);
 }
 
+// M-P8-24: the fingers of an empty hand.  Every hand of the game's has the same
+// joints: of the wrist hang a thumb with three and four fingers with four, the
+// first of those in the palm.  They are turned from however the animation has
+// them to where an open hand's or a fist's are.
+static void mr_TurnAt(const ModelView& model, uint32_t iNode, const float* k, float fAngle)
+{
+    const float c = cosf(fAngle), s = sinf(fAngle), v = 1.0f - c;
+    const LTMatrix& J = g_pNodeXforms[iNode];
+    LTMatrix T;
+    memset(&T, 0, sizeof(T));
+    T.m[0][0] = c + k[0] * k[0] * v;        T.m[0][1] = k[0] * k[1] * v - k[2] * s; T.m[0][2] = k[0] * k[2] * v + k[1] * s;
+    T.m[1][0] = k[1] * k[0] * v + k[2] * s; T.m[1][1] = c + k[1] * k[1] * v;        T.m[1][2] = k[1] * k[2] * v - k[0] * s;
+    T.m[2][0] = k[2] * k[0] * v - k[1] * s; T.m[2][1] = k[2] * k[1] * v + k[0] * s; T.m[2][2] = c + k[2] * k[2] * v;
+    T.m[3][3] = 1.0f;
+    for (int r = 0; r < 3; r++)
+        T.m[r][3] = J.m[r][3] - (T.m[r][0] * J.m[0][3] + T.m[r][1] * J.m[1][3] + T.m[r][2] * J.m[2][3]);
+    mr_MoveNodes(model, iNode, T, 0);
+}
+// Which way the bone from this joint to the next goes; the last one's as it lies in the one before
+static bool mr_Bone(const int* pJoints, int nJoints, int i, float* v)
+{
+    const bool bLast = i == nJoints - 1;
+    const LTMatrix& A = g_pNodeXforms[pJoints[bLast ? i - 1 : i]];
+    const LTMatrix& B = g_pNodeXforms[pJoints[bLast ? i : i + 1]];
+    for (int k = 0; k < 3; k++)
+        v[k] = B.m[k][3] - A.m[k][3];
+    if (bLast)
+    {
+        float l[3];
+        for (int k = 0; k < 3; k++)
+            l[k] = A.m[0][k] * v[0] + A.m[1][k] * v[1] + A.m[2][k] * v[2];
+        for (int k = 0; k < 3; k++)
+            v[k] = B.m[k][0] * l[0] + B.m[k][1] * l[1] + B.m[k][2] * l[2];
+    }
+    return vec_Unit(v);
+}
+static void mr_Fingers(const ModelView& model, uint32_t nNodes, const int* pNodes, float fSide, float fFist, float fCounts, bool bPoints)
+{
+    // degrees from along the hand into the palm: the open hand's, the fist's
+    static const float s_Open[3] = { 10.0f, 28.0f, 42.0f }, s_Fist[3] = { 78.0f, 172.0f, 238.0f };
+    // the thumb's bones: along the hand, to the little finger, out of the palm
+    static const float s_ThumbOpen[3][3] = { { 0.82f, -0.46f, 0.34f }, { 0.80f, -0.42f, 0.42f }, { 0.80f, -0.36f, 0.48f } };
+    static const float s_ThumbFist[3][3] = { { 0.68f, 0.16f, 0.71f }, { 0.76f, 0.34f, 0.55f }, { 0.24f, 0.96f, 0.14f } };
+    float h[3][4];
+    if (fCounts <= 0.0f || pNodes[1] < 0 || (uint32_t)pNodes[1] >= nNodes || !mr_HandAt(pNodes, fSide, nNodes, h))
+        return;
+    ModelNode* pWrist = model.Nodes()[pNodes[1]];
+    for (uint32_t c = 0; c < pWrist->m_nChildren; c++)
+    {
+        int a[4], n = 0;
+        for (ModelNode* p = pWrist->m_pChildren[c]; p && (uint32_t)p->m_iNode < nNodes; p = p->m_nChildren ? p->m_pChildren[0] : NULL)
+        {
+            if (n < 4)
+                a[n] = p->m_iNode;
+            n++;
+        }
+        if (n != 3 && n != 4)
+            continue;
+        const float f = bPoints && a[0] == pNodes[3] ? 0.0f : fFist;
+        for (int i = n - 3; i < n; i++)
+        {
+            const int w = i - (n - 3);
+            float v[3], k[3], fTurn;
+            if (!mr_Bone(a, n, i, v))
+                break;
+            if (n == 4)
+            {
+                float x = v[0] * h[0][0] + v[1] * h[1][0] + v[2] * h[2][0];
+                float z = (v[0] * h[0][2] + v[1] * h[1][2] + v[2] * h[2][2]) * fSide;
+                float fIs = atan2f(z, x), fTo = (s_Open[w] + (s_Fist[w] - s_Open[w]) * f) / 57.29578f;
+                if (fIs < -1.0f)            // (bent past straight down)
+                    fIs += 6.2831853f;
+                fTurn = (fTo - fIs) * fCounts;
+                // (about what goes from the pointing to the little finger: F to N is against S)
+                for (int r = 0; r < 3; r++)
+                    k[r] = -h[r][1] * fSide;
+            }
+            else
+            {
+                float t[3], u[3];
+                for (int r = 0; r < 3; r++)
+                    t[r] = s_ThumbOpen[w][r] + (s_ThumbFist[w][r] - s_ThumbOpen[w][r]) * f;
+                for (int r = 0; r < 3; r++)
+                    u[r] = h[r][0] * t[0] + h[r][1] * t[1] + h[r][2] * fSide * t[2];
+                if (!vec_Unit(u))
+                    break;
+                k[0] = v[1] * u[2] - v[2] * u[1];
+                k[1] = v[2] * u[0] - v[0] * u[2];
+                k[2] = v[0] * u[1] - v[1] * u[0];
+                float d = v[0] * u[0] + v[1] * u[1] + v[2] * u[2];
+                fTurn = acosf(d > 1.0f ? 1.0f : d < -1.0f ? -1.0f : d) * fCounts;
+                if (!vec_Unit(k))
+                    continue;
+            }
+            mr_TurnAt(model, (uint32_t)a[i], k, fTurn);
+        }
+    }
+}
+
 // The end of the right hand: the middle of what is farthest along its fingers,
 // of all that hangs on its wrist
 static struct { bool bOn; uint8_t Marks[256]; float F[3], fMost; uint32_t n; float At[600][3], f[600]; } s_Tip;
@@ -912,6 +1011,11 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
     }
     mr_PutHand(model, nNodes, g.nLeft, 1.0f, g.Left, g.fLeft);
     mr_PutHand(model, nNodes, g.nRight, -1.0f, g.Right, g.fRight);
+    // (while the panel is there, the hand that touches it points)
+    float aPanel[9];
+    const bool bPanel = rd_VRPanel(aPanel) != 0;
+    mr_Fingers(model, nNodes, g.nLeft, 1.0f, g.fFist[0], g.fFingers[0], bPanel && g.bMirror);
+    mr_Fingers(model, nNodes, g.nRight, -1.0f, g.fFist[1], g.fFingers[1], bPanel && !g.bMirror);
     float h[3][4];
         // (M-P8-19: in the mirror her left hand is the model's right one, and what is out of
     // that one's back is out of this one's palm)

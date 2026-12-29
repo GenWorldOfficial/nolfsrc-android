@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Fists** in a headset: squeeze the grip with nothing in your hand and the fingers close, as far as you squeeze.
+  (M-P8-24)
 - **Steady empty hands** in a headset: a hand that puts its gun away no longer shakes or shoots forward, and it is
   exactly where your controller is. The left thumb rest no longer switches weapons with the right stick; use the
   watch. (M-P8-23)

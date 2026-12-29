@@ -1603,6 +1603,19 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	if (bMelee && !s_pGun)
 		s_Gun.fRight = 1.0f;
 	s_Gun.fRight += fOff > s_Gun.fRight ? (float)__min(fStep, fOff - s_Gun.fRight) : -(float)__min(fStep, s_Gun.fRight - fOff);
+	// M-P8-24: the fingers of a hand with nothing in it close as its grip is squeezed
+	for (int i = 0; i < 2; i++)
+	{
+		bool  bFree = i ? bMelee || s_bEmpty || s_bLeftHas : bLeft && !s_bLeftHas && !P8Second_On() && nDrawn == AS_IS && !s_bGrip;
+		if (i == nWorks && (nDrawn != AS_IS || P8Reload_Busy()))
+			bFree = false;						// (it has a magazine, or the slide)
+		float fTo = (h.h[i].fGrip - 0.08f) / 0.72f, fFree = bFree ? 1.0f : 0.0f;
+		fTo = fTo < 0.0f ? 0.0f : fTo > 1.0f ? 1.0f : fTo;
+		float fClose = 1.0f - (float)exp(-22.0f * fTime), fMost = fTime * 8.0f;
+		float &rFist = s_Gun.fFist[i], &rFree = s_Gun.fFingers[i];
+		rFist = bAnew ? fTo : rFist + (fTo - rFist) * fClose;
+		rFree = bAnew || fabs(fFree - rFree) <= fMost ? fFree : rFree + (fFree > rFree ? fMost : -fMost);
+	}
 	// M-P5-44: a hand on the handlebars is theirs to show, and the watch is on it
 	s_Gun.nGone = 0;
 	for (int i = 0; i < 2 && RidesFree(); i++)

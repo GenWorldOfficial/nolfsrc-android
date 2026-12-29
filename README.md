@@ -212,6 +212,7 @@ slowly. `nolf.log` says what each eye has.
 | Draw a second gun | the same with your free hand; a second pistol is at your left hip |
 | Reload with both hands full | touch the gun to the front of your belt |
 | Other ammunition | right stick up |
+| Make a fist | squeeze the grip with nothing in that hand |
 | Punch | swing a fist at him; with a gun in it, hit him with that |
 | Grab an enemy | squeeze the grip of a free hand anywhere on him; let go in a swing to throw him |
 | Take hold of a body, and throw it | squeeze the grip of a free hand on it, and let go in a swing |
