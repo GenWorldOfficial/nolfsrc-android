@@ -75,6 +75,7 @@ namespace
 {
 	VarTrack	s_vtScale;			// units a metre
 	VarTrack	s_vtSnap;			// degrees a turn; 0: smoothly
+	VarTrack	s_vtClose;			// M-P8-27
 	VarTrack	s_vtTakeDot;		// M-P8-12: how large the dot is on what the left hand would take
 	VarTrack	s_vtTurnSpeed;		// degrees a second, smoothly
 
@@ -2231,6 +2232,7 @@ void P8VR_Init()
 	s_vtY.Init(g_pLTClient, "VRGunUp", LTNULL, 0.0f);
 	s_vtZ.Init(g_pLTClient, "VRGunForward", LTNULL, 0.0f);
 	s_vtDot.Init(g_pLTClient, "VRAimDot", LTNULL, 0.0f);
+	s_vtClose.Init(g_pLTClient, "VRCloseUp", LTNULL, 1.0f);
 	s_vtTakeDot.Init(g_pLTClient, "VRTakeDot", LTNULL, 0.0f);
 	P8Take_Init();		// M-P8-12
 	s_vtTwoHands.Init(g_pLTClient, "VRTwoHands", LTNULL, 1.0f);
@@ -2262,6 +2264,7 @@ void P8VR_Init()
 }
 
 bool P8VR_On()		{ return plat_VROn() != 0; }
+bool P8VR_CloseUp()	{ return P8VR_On() && Var(s_vtClose, 1.0f) != 0.0f; }
 bool P8VR_View()	{ return s_bView; }
 
 // ----------------------------------------------------------------------- //

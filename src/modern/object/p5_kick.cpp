@@ -20,6 +20,7 @@
 
 #include "PlayerObj.h"
 #include "AIHuman.h"
+#include "CinematicTrigger.h"
 #include "AIVolumeMgr.h"
 #include "CharacterMgr.h"
 #include "CharacterAlignment.h"
@@ -230,7 +231,7 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 		}
 	}
 
-	if (hBest)
+		if (hBest)
 	{
 		// most have 25 hit points: a good punch takes four, one to the head
 		// more; who does not know she is there has his guard down
@@ -327,13 +328,28 @@ LTBOOL CAIHuman::Kick(CPlayerObj* pPlayer, const LTVector& vDir)
 	return Blow(pPlayer, vDir, c_fP5KickDamage, 1.0f, LTTRUE, 2);		// (2: he need not stagger first)
 }
 
+// M-P8-27: who talks to another, or plays a part in something the level has going on, was
+// out of reach of hands and feet, though not of bullets.  Now that is over, as it is when
+// he is shot at; but for what has a camera of its own: that is a scene of the story
+LTBOOL CAIHuman::P8Interrupt()
+{
+	if (!IsControlledByCinematicTrigger())
+		return LTTRUE;
+	CinematicTrigger* pScene = IsKindOf(m_hCinematicTrigger, "CinematicTrigger") ? (CinematicTrigger*)g_pLTServer->HandleToObject(m_hCinematicTrigger) : LTNULL;
+	if (pScene && pScene->HasCamera())
+		return LTFALSE;
+	StopCinematicTrigger();
+	KillDialogueSound();
+	return LTTRUE;
+}
+
 LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage, LTFLOAT fPush, LTBOOL bStumbles, LTBOOL bFalls)
 {
 	CAIHumanState::AIHumanStateType eState;
 
 	if (!m_pHumanState || !GetAnimationContext() || m_damage.IsDead() || !m_damage.GetCanDamage() ||
-		IsControlledByCinematicTrigger() || m_pHumanState->DelayChangeState() ||
-		GetAlignement(pPlayer->GetCharacterClass(), GetCharacterClass()) != HATE)
+		m_pHumanState->DelayChangeState() ||
+		GetAlignement(pPlayer->GetCharacterClass(), GetCharacterClass()) != HATE || !P8Interrupt())
 		return LTFALSE;
 
 	LTBOOL bStaggered = WasStaggered();

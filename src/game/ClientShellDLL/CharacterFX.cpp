@@ -60,6 +60,7 @@ extern VarTrack	g_vtTestSleepingFX;
 #ifdef NOLF_NATIVE
 #include "cshell/p5_third.h"
 #include "cshell/p8_hold.h"
+#include "cshell/p8_vr.h"
 #include "cshell/p5_ragdoll.h"
 #endif
 extern VarTrack	g_vtTestBurnFX;
@@ -328,6 +329,20 @@ LTBOOL CCharacterFX::Update()
     g_pLTClient->SetObjectFlags(m_hServerObject, dwFlags);
 
 #ifdef NOLF_NATIVE
+	// M-P8-27: in a headset hands have to reach him: what he is to walk against is his
+	// middle, not a box a metre wide about him
+	if ( !m_cs.bIsPlayer && !IsMultiplayerGame() && P8VR_CloseUp() )
+	{
+		LTVector vIs;
+		g_pPhysicsLT->GetObjectDims(m_hServerObject, &vIs);
+		if ( vIs.x > 2.5f || vIs.z > 2.5f )
+		{
+			if ( vIs.x > 2.0f ) vIs.x = 2.0f;
+			if ( vIs.z > 2.0f ) vIs.z = 2.0f;
+			g_pPhysicsLT->SetObjectDims(m_hServerObject, &vIs, 0);
+		}
+	}
+
 	// M-P5-27
 	if ( g_pLTClient->GetTime() < m_fPaceEnds )
 		P5Kick_Hurry(m_hServerObject, m_fPace, g_pLTClient->GetFrameTime());

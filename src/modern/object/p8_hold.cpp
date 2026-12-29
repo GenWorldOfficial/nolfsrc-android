@@ -91,7 +91,7 @@ void P8Hold_Do(CPlayerObj* pPlayer, uint8 nWhat, HOBJECT hObj, LTVector vPull)
 LTBOOL CAIHuman::P8Limp(CPlayerObj* pPlayer)
 {
 	if (!m_pHumanState || !GetAnimationContext() || m_damage.IsDead() || !m_damage.GetCanDamage() ||
-		IsControlledByCinematicTrigger() || IsScuba() || IsParatrooper() || m_damage.IsCantDamageType(DT_STUN) ||
+		IsScuba() || IsParatrooper() || m_damage.IsCantDamageType(DT_STUN) ||
 		GetAlignement(pPlayer->GetCharacterClass(), GetCharacterClass()) != HATE)
 		return LTFALSE;
 
@@ -117,6 +117,8 @@ LTBOOL CAIHuman::P8Limp(CPlayerObj* pPlayer)
 	if (m_pHumanState->DelayChangeState())
 		return LTFALSE;
 
+	if (!P8Interrupt())
+		return LTFALSE;
 	Target(pPlayer->m_hObject);
 	m_afHurt[0] = m_afHurt[1] = -100.0f;
 	m_vKick.Init();
@@ -132,7 +134,7 @@ LTBOOL CAIHuman::P8Limp(CPlayerObj* pPlayer)
 LTBOOL CAIHuman::P8Take(CPlayerObj* pPlayer, LTBOOL bLeg)
 {
 	if (!m_pHumanState || !GetAnimationContext() || m_damage.IsDead() || !m_damage.GetCanDamage() ||
-		IsControlledByCinematicTrigger() || m_pHumanState->DelayChangeState() || IsScuba() || IsParatrooper() ||
+		m_pHumanState->DelayChangeState() || IsScuba() || IsParatrooper() ||
 		m_damage.IsCantDamageType(DT_STUN) ||
 		GetAlignement(pPlayer->GetCharacterClass(), GetCharacterClass()) != HATE)
 		return LTFALSE;
@@ -166,6 +168,8 @@ LTBOOL CAIHuman::P8Take(CPlayerObj* pPlayer, LTBOOL bLeg)
 	if (!bUnaware && (bLeg || g_pLTServer->GetTime() < m_fP8Wary))
 		return LTFALSE;
 
+	if (!P8Interrupt())
+		return LTFALSE;
 	m_bP8Unaware = bUnaware;
 	m_nP8Holds = 1;
 	Target(pPlayer->m_hObject);

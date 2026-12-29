@@ -9,6 +9,7 @@
 struct WEAPON;
 
 void P8VR_Init();							// console variables (P5_OnEngineInitialized)
+bool P8VR_CloseUp();						// M-P8-27: she can walk up to people as near as hands need
 bool P8VR_On();								// the program was started for a headset, and has one
 bool P8VR_View();							// the player's view is the headset's now
 // M-P8-17: nothing is flat but films

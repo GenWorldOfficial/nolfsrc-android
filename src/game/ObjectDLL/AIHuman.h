@@ -112,6 +112,7 @@ class CAIHuman : public CAI
 		LTBOOL Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage, LTFLOAT fPush, LTBOOL bStumbles, LTBOOL bFalls);	// M-P8-04
 		LTBOOL P8Take(CPlayerObj* pPlayer, LTBOOL bLeg);	// M-P8-07 (object/p8_hold.cpp)
 		LTBOOL P8Limp(CPlayerObj* pPlayer);		// M-P8-20
+		LTBOOL P8Interrupt();					// M-P8-27: false: he is in a scene that has to go on
 		int    GetP5Doll() const { return m_nP5Doll; }
 		void P8Let();
 		void P8Pull(CPlayerObj* pPlayer, LTBOOL bLeg, const LTVector& vDir, LTFLOAT fHow);
