@@ -524,6 +524,10 @@ void CAIHuman::PlayDeathSound()
 
 LTBOOL CAIHuman::WasSilentKill()
 {
+#ifdef NOLF_NATIVE
+	if ( P8WasCut() == 2 )			// M-P8-26: whoever has his throat cut calls nobody
+		return LTTRUE;
+#endif
 	if ( m_pSenseMgr->IsAlert() )
 	{
 		return LTFALSE;

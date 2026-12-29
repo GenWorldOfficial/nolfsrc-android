@@ -29,9 +29,12 @@ void P8Fist_Reset();
 
 // M-P8-25: for the knife (p8_knife.cpp).  Whom that way meets: the nearest within fThick;
 // and what the server is told of it: CP_PUNCH's flags
-enum { P8F_GUN = 1, P8F_HEAD = 2, P8F_BLADE = 4, P8F_STAB = 8, P8F_THROWN = 16 };
-struct P8Met { HOBJECT hObj; int nPart; bool bHead; const char* pNode; LTVector vAt; };
+enum { P8F_GUN = 1, P8F_HEAD = 2, P8F_BLADE = 4, P8F_STAB = 8, P8F_THROWN = 16,
+	P8F_WHERE = 32 };		// ..times one of these (three bits)
+enum { P8W_NONE, P8W_HEAD, P8W_THROAT, P8W_CHEST, P8W_BELLY, P8W_ARM, P8W_LEG };		// M-P8-26
+struct P8Met { HOBJECT hObj; int nPart; bool bHead; const char* pNode; LTVector vAt; int nWhere; };
 bool P8Fist_Meets(const LTVector& vFrom, const LTVector& vTo, float fThick, P8Met* pMet);
+bool P8Fist_Throat(const LTVector& vFrom, const LTVector& vTo, float fThick, P8Met* pMet);	// whose throat: a blade lies from the one to the other
 void P8Fist_Cut(const P8Met& met, const LTVector& vDir, float fHow, int nFlags);
 void P8Fist_Tell(const LTVector& vAt, const LTVector& vDir, float fHow, int nFlags);
 

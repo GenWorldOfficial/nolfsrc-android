@@ -12,6 +12,10 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The knife sticks** in a headset. Every stab stays in until you pull it out the way it went in. Draw the edge across
+  a throat for a silent kill. Where you stab counts: head and throat kill, the chest is worse than the belly, arms and
+  legs hurt least. (M-P8-26)
+- **Ragdolls in multiplayer**, in every mode, for players and bots. (M-P5-46)
 - **A knife** in a headset, in a sheath on your chest for either hand. Stab, slash, flip the grip with the trigger,
   leave it in somebody and pull it out again, or throw it so that it sticks. It is a new model, made for this
   project. `VRKnife 0` takes it away. (M-P8-25)

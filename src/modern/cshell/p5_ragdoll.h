@@ -9,7 +9,7 @@
 class CP5Ragdoll;
 
 void        P5Ragdoll_Init();								// console variables
-CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState);	// LTNULL: this body keeps its death animation
+CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState, const LTVector* pPush, const char* pNode);	// LTNULL: this body keeps its death animation
 CP5Ragdoll* P5Ragdoll_Rest(HOBJECT hBody, int nBodyState);	// one that lies there already: likewise
 // M-P5-43: how he is seen, every frame, so that he becomes one as he was; one who is only
 // kicked over, until he gets up (false: he has)
@@ -28,7 +28,8 @@ bool        P5Ragdoll_Near(const LTVector& vAt);
 bool        P5Ragdoll_Grab(int nHand, const LTVector& vAt);
 bool        P5Ragdoll_Keep(int nHand, const LTVector& vAt, int nLimb);	// M-P8-07: he died, held by that (p8_hold.cpp)
 bool        P5Ragdoll_On();
-bool        P5Ragdoll_Living(HOBJECT hObj, const LTVector& vFrom, const LTVector& vTo, float* pFar, LTVector* pAt);	// ..he is one now: how far from that way, and where
+bool        P5Ragdoll_Living(HOBJECT hObj, const LTVector& vFrom, const LTVector& vTo, float* pFar, LTVector* pAt, int* pWhere = 0);	// ..he is one now: how far from that way, and where (a P8W_)
+bool        P5Ragdoll_Throat(HOBJECT hObj, LTVector* pFrom, LTVector* pTo);	// M-P8-26: he is one: his neck
 bool        P5Ragdoll_Seize(int nHand, HOBJECT hObj, const LTVector& vAt);	// M-P8-20: he lives
 bool        P5Ragdoll_Pull(int nHand, const LTVector& vTo);		// each frame; false: it has slipped away
 void        P5Ragdoll_Let(int nHand, const LTVector& vVel);

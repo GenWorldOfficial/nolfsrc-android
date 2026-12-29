@@ -645,6 +645,9 @@ namespace
 			s_bEmpty = s_bLeftHas = s_bLies = s_bTakes = false;
 			s_fTakes = 0.0f;
 			s_bDrawn = !s_bSqueezed;
+			// (M-P8-26: nothing comes into a hand that has the knife, such as what she has just picked up)
+			if (P8Knife_In(P8VR_Hand(1)))
+				s_bEmpty = s_pGun != LTNULL, s_bDrawn = false;
 			return;
 		}
 		bool bPressed = s_bSqueezed && !bWas, bToggle = Var(s_vtToggle, 0.0f) != 0.0f;
@@ -1113,7 +1116,7 @@ LTVector P8VR_ToWorld(const LTVector& v)
 // M-P8-25: the knife comes first: what hand has it has nothing for the rest of this
 static void Knife(VRHands& h, bool bMelee)
 {
-		P8KnifeHand a[2];
+	P8KnifeHand a[2];
 	LTVector    vAt, vZ(-0.20f, 0.96f, -0.16f), vY(0.62f, 0.0f, 0.78f), vBody;
 	const bool  bOther = !P8Second_On() && !s_bLeftHas && !s_bGrip && !s_bNear && !P8Reload_Busy();
 	const bool  bMain = bMelee || s_bEmpty || s_bLeftHas || !s_pGun;
@@ -1144,7 +1147,7 @@ static void Knife(VRHands& h, bool bMelee)
 		vY = FromBody(FromTorso(vY));
 	}
 	g_pLTClient->Physics()->GetVelocity(g_pGameClientShell->GetMoveMgr()->GetObject(), &vBody);
-		P8Knife_Update(a, vAt, vZ, vY, vBody, Units(), Var(s_vtToggle, 0.0f) != 0.0f, g_pGameClientShell->GetFrameTime());
+	P8Knife_Update(a, vAt, vZ, vY, vBody, Units(), Var(s_vtToggle, 0.0f) != 0.0f, g_pGameClientShell->GetFrameTime());
 	for (int i = 0; i < 2; i++)
 		if (P8Knife_Has(i))
 			h.h[i == P8VR_Hand(1) ? 1 : 0].fGrip = h.h[i == P8VR_Hand(1) ? 1 : 0].fTrigger = 0.0f;
@@ -1685,6 +1688,9 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 			s_Gun.nGone |= 1 << i;
 			(i ? s_Gun.fRight : s_Gun.fLeft) = 1.0f;
 		}
+	for (int i = 0; i < 2; i++)			// M-P8-26
+		if (P8Knife_Hand(P8VR_Hand(i), i ? s_Gun.Right : s_Gun.Left))
+			(i ? s_Gun.fRight : s_Gun.fLeft) = 1.0f;
 	P8Reload_Rounds(&s_Gun);
 	s_Gun.bLoader = aLoader.bOn;
 	if (aLoader.bOn)

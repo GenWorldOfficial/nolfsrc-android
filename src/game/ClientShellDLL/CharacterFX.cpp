@@ -499,7 +499,7 @@ LTBOOL CCharacterFX::Update()
 		P5Ragdoll_End(m_pDown);
 		m_pDown = LTNULL;
 	}
-	if ( !m_cs.bIsPlayer )
+	if ( !m_cs.bIsPlayer || IsMultiplayerGame() )		// (M-P5-46)
 		P5Ragdoll_Seen(m_hServerObject);
 	if ( !m_pDown )
 #endif

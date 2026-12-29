@@ -109,6 +109,15 @@ void BODYCREATESTRUCT::Write(ILTCSBase *pInterface, HMESSAGEWRITE hWrite)
 
     pInterface->WriteToMessageByte(hWrite, eBodyState);
     pInterface->WriteToMessageByte(hWrite, nClientId);
+#ifdef NOLF_NATIVE
+	// M-P5-46: (last: who does not know of it does not read it)
+	pInterface->WriteToMessageVector(hWrite, &vP5Push);
+	for (int i = 0; i < (int)sizeof(szP5Node); i++)
+	{
+		pInterface->WriteToMessageByte(hWrite, (uint8)szP5Node[i]);
+		if (!szP5Node[i]) break;
+	}
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -127,6 +136,15 @@ void BODYCREATESTRUCT::Read(ILTCSBase *pInterface, HMESSAGEREAD hRead)
 
     eBodyState = (BodyState)pInterface->ReadFromMessageByte(hRead);
     nClientId = pInterface->ReadFromMessageByte(hRead);
+#ifdef NOLF_NATIVE
+	pInterface->ReadFromMessageVector(hRead, &vP5Push);
+	if (!(vP5Push.Mag() < 10.0f)) vP5Push.Init();		// (a NaN too)
+	for (int i = 0; i < (int)sizeof(szP5Node); i++)
+	{
+		szP5Node[i] = i < (int)sizeof(szP5Node) - 1 ? (char)pInterface->ReadFromMessageByte(hRead) : '\0';
+		if (!szP5Node[i]) break;
+	}
+#endif
 }
 
 /////////////////////////////////////////////////////////////////////////////

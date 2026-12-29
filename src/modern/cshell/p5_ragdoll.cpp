@@ -42,6 +42,7 @@
 #include "cshell/p5_ragdoll.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_blood.h"
+#include "cshell/p8_fist.h"
 
 #ifdef NOLF_NATIVE
 
@@ -72,6 +73,8 @@ namespace
 	VarTrack	s_vtCatch;				// M-P5-41
 
 	CP5Ragdoll*	s_pFirst;				// all there are
+	const LTVector* s_pNetPush;			// M-P5-46: what the server told of the one that begins
+	const char*	s_pNetNode;
 	LTVector	s_vFeet, s_vFeetSpeed;	// the player's
 
 	const float c_fGravity	= 1300.0f;
@@ -155,6 +158,8 @@ namespace
 		}
 	};
 
+	bool Net() { return g_pGameClientShell->GetGameType() != SINGLE; }
+
 	float Dot(const LTVector& a, const LTVector& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 	LTVector Cross(const LTVector& a, const LTVector& b)
 	{
@@ -233,6 +238,7 @@ public:
 	bool Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown = 0, const LTVector* pPush = LTNULL);	// nDown: he lives
 	bool Lives() const { return m_bLives; }
 	bool Of(HOBJECT hObj) const { return m_hBody == hObj; }
+	void Brings();
 	void Rise() { if (m_fRise < 0.0f) m_fRise = 0.0f; }
 	bool Rises(float fTime) { if (m_fRise >= 0.0f) m_fRise += fTime / c_fRises; return m_fRise < 1.0f; }
 	bool IsRising() const { return m_fRise >= 0.0f; }
@@ -314,6 +320,7 @@ private:
 	signed char	m_aTangled[NUM_P];
 	float		m_fAge, m_fStill;
 	bool		m_bDone;
+	bool		m_bNet;					// M-P5-46: a multiplayer game's: this player's own
 	float		m_fKnee;				// which way knees bend about the hips' axis
 	LTVector	m_vObject;
 
@@ -527,6 +534,7 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 	memset(m_aTangled, 0, sizeof(m_aTangled));
 	m_fAge = m_fStill = 0.0f;
 	m_bDone = false;
+	m_bNet = Net();
 	memset(m_aIndex, -1, sizeof(m_aIndex));
 	memset(m_aAnchor, -1, sizeof(m_aAnchor));
 	memset(m_aHurt, 0, sizeof(m_aHurt));
@@ -668,6 +676,16 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 	{
 		m_nDoll = nDown;
 		vPush = *pPush;
+	}
+	else
+	if (m_bNet)
+	{
+		m_nDoll = 0;
+		if (s_pNetPush && !bRest)
+		{
+			vPush = *s_pNetPush;
+			strncpy(szNode, s_pNetNode ? s_pNetNode : "", sizeof(szNode) - 1);
+		}
 	}
 	else
 	m_nDoll = plat_RagdollTake(&m_vObject.x, &vPush.x, szNode, sizeof(szNode), bRest);
@@ -964,6 +982,8 @@ void CP5Ragdoll::Update(float fTime)
 
 		// what it lies on may carry it
 		LTVector vMoved = vObject - m_vObject;
+		if (m_bNet)					// (there it is put where the ragdoll is)
+			vMoved = LTVector(0, 0, 0);
 		if (Dot(vMoved, vMoved) > 0.0001f)
 		{
 			for (i = 0; i < NUM_P; i++)
@@ -2268,6 +2288,19 @@ void CP5Ragdoll::Tell(int bDone)
 	plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, bDone);
 }
 
+// M-P5-46: in a multiplayer game the server knows nothing of this player's ragdoll.  What
+// there is of the body on this machine goes with it: it is drawn, and lit, where that is
+void CP5Ragdoll::Brings()
+{
+	if (!m_bNet)
+		return;
+	LTVector v;
+	g_pLTClient->GetObjectPos(m_hBody, &v);
+	LTVector d = m_aPos[P_WAIST] - v;
+	if (Dot(d, d) > 1.0f)
+		g_pLTClient->SetObjectPos(m_hBody, &m_aPos[P_WAIST]);
+}
+
 void CP5Ragdoll::Wake(float fLoose)
 {
 	if (m_bDone)
@@ -3024,31 +3057,34 @@ void P5Ragdoll_Init()
 	s_vtCatch.Init(g_pLTClient, "RagdollCatch", LTNULL, 1.0f);
 }
 
-CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState)
+CP5Ragdoll* P5Ragdoll_Start(HOBJECT hBody, int nBodyState, const LTVector* pPush, const char* pNode)
 {
 	LTAnimTracker* pTracker = LTNULL;
 	uint32         nTime = 0;
 
-	if (!s_vtRagdolls.IsInitted() || s_vtRagdolls.GetFloat() == 0.0f || !hBody || !g_pGameClientShell ||
-		g_pGameClientShell->GetGameType() != SINGLE)
+	if (!s_vtRagdolls.IsInitted() || s_vtRagdolls.GetFloat() == 0.0f || !hBody || !g_pGameClientShell)
 		return LTNULL;
 	// (scenes play as they were made)
-	if (g_pGameClientShell->IsUsingExternalCamera())
+	if (!Net() && g_pGameClientShell->IsUsingExternalCamera())
 		return LTNULL;
 	if (nBodyState != eBodyStateNormal && nBodyState != eBodyStateExplode && nBodyState != eBodyStateStairs)
 		return LTNULL;
 
 	// one that has just died: not one from a saved game, or that lay there from the start
 	if (g_pModelLT->GetMainTracker(hBody, pTracker) != LT_OK || !pTracker ||
-		g_pModelLT->GetCurAnimTime(pTracker, nTime) != LT_OK || nTime > 400)
+		g_pModelLT->GetCurAnimTime(pTracker, nTime) != LT_OK || nTime > (Net() ? 900u : 400u))
 		return LTNULL;
 
+	s_pNetPush = pPush;
+	s_pNetNode = pNode;
 	CP5Ragdoll* pDoll = debug_new(CP5Ragdoll);
 	if (pDoll && !pDoll->Start(hBody, nBodyState, false))
 	{
 		debug_delete(pDoll);
 		pDoll = LTNULL;
 	}
+	s_pNetPush = LTNULL;
+	s_pNetNode = LTNULL;
 	if (pDoll)
 	{
 		pDoll->m_pNext = s_pFirst;
@@ -3063,7 +3099,7 @@ CP5Ragdoll* P5Ragdoll_Rest(HOBJECT hBody, int nBodyState)
 	uint32         nTime = 0, nLength = 0;
 
 	if (!s_vtRagdolls.IsInitted() || s_vtRagdolls.GetFloat() == 0.0f || !hBody || !g_pGameClientShell ||
-		g_pGameClientShell->GetGameType() != SINGLE || g_pGameClientShell->IsUsingExternalCamera())
+		(!Net() && g_pGameClientShell->IsUsingExternalCamera()))
 		return LTNULL;
 	// (what vanishes, what is nailed to a wall, what floats)
 	if (nBodyState == eBodyStateLaser || nBodyState == eBodyStateDecay || nBodyState == eBodyStateFade ||
@@ -3118,8 +3154,9 @@ void P5Ragdoll_Update(CP5Ragdoll* pDoll)
 	for (int i = 0; i < 2; i++)
 		if (s_aGrabs[i].pDoll == pDoll && (fNow < s_aGrabs[i].fSeen || fNow - s_aGrabs[i].fSeen > 0.3f))
 			s_aGrabs[i].pDoll = LTNULL;
-		pDoll->Update(fTime);
-}
+	pDoll->Update(fTime);
+	pDoll->Brings();
+	}
 
 // M-P5-43: every frame, whoever may be one the next
 void P5Ragdoll_Seen(HOBJECT hObj)
@@ -3127,7 +3164,7 @@ void P5Ragdoll_Seen(HOBJECT hObj)
 	LTVector vAt, vCam;
 	float    fNow = g_pLTClient->GetTime();
 
-	if (!s_vtRagdolls.IsInitted() || s_vtRagdolls.GetFloat() == 0.0f || !hObj || !g_pGameClientShell || g_pGameClientShell->GetGameType() != SINGLE)
+	if (!s_vtRagdolls.IsInitted() || s_vtRagdolls.GetFloat() == 0.0f || !hObj || !g_pGameClientShell)
 		return;
 	g_pLTClient->GetObjectPos(hObj, &vAt);
 	g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &vCam);
@@ -3361,7 +3398,7 @@ bool P5Ragdoll_On()
 }
 
 // M-P8-20: where he hangs or lies, and not where his animation has him
-bool P5Ragdoll_Living(HOBJECT hObj, const LTVector& vFrom, const LTVector& vTo, float* pFar, LTVector* pAt)
+bool P5Ragdoll_Living(HOBJECT hObj, const LTVector& vFrom, const LTVector& vTo, float* pFar, LTVector* pAt, int* pWhere)
 {
 	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
 		if (pDoll->Lives() && pDoll->Of(hObj) && !pDoll->IsRising())
@@ -3371,6 +3408,21 @@ bool P5Ragdoll_Living(HOBJECT hObj, const LTVector& vFrom, const LTVector& vTo, 
 			*pFar = pDoll->Reach(vFrom, vTo, &nPart, &fAlong);
 			if (pAt)
 				*pAt = pDoll->Point(nPart, fAlong);
+			if (pWhere)
+				*pWhere = nPart == 0 ? (fAlong < 0.45f ? P8W_THROAT : P8W_HEAD) : nPart == 1 ? (fAlong > 0.93f ? P8W_THROAT : fAlong > 0.45f ? P8W_CHEST : P8W_BELLY) :
+					nPart == 2 ? P8W_CHEST : nPart < 5 ? P8W_BELLY : nPart < 9 ? P8W_ARM : P8W_LEG;
+			return true;
+		}
+	return false;
+}
+
+bool P5Ragdoll_Throat(HOBJECT hObj, LTVector* pFrom, LTVector* pTo)
+{
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		if (pDoll->Lives() && pDoll->Of(hObj) && !pDoll->IsRising())
+		{
+			*pFrom = pDoll->Point(0, -0.05f);
+			*pTo = pDoll->Point(0, 0.55f);
 			return true;
 		}
 	return false;

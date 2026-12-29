@@ -28,6 +28,7 @@ void P8Knife_Update(const P8KnifeHand* pHands, const LTVector& vSheath, const LT
 bool P8Knife_In(int nHand);						// it is in that hand
 bool P8Knife_Has(int nHand);					// ..or that hand's grip is still for it alone
 void P8Knife_Show(VRGun* pGun);
+bool P8Knife_Hand(int nHand, float* pColumns);	// M-P8-26: it is stuck, and that hand with it
 void P8Knife_Reset();
 LTVector P8Knife_Place();						// from her head, metres: the sheath
 

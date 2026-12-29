@@ -105,6 +105,11 @@ struct BODYCREATESTRUCT : public SFXCREATESTRUCT
 //  uint8           nTrackers;
 	BodyState		eBodyState;
 	uint8			nClientId;
+#ifdef NOLF_NATIVE
+	// M-P5-46: what pushes his ragdoll, and where he was hit: in a multiplayer game
+	LTVector		vP5Push;
+	char			szP5Node[40];
+#endif
 };
 
 inline BODYCREATESTRUCT::BODYCREATESTRUCT()
@@ -116,6 +121,10 @@ inline BODYCREATESTRUCT::BODYCREATESTRUCT()
 //	nTrackers		= 0;
 	eBodyState		= eBodyStateNormal;
 	nClientId		= (uint8)-1;
+#ifdef NOLF_NATIVE
+	vP5Push.Init();
+	szP5Node[0]		= '\0';
+#endif
 
 }
 

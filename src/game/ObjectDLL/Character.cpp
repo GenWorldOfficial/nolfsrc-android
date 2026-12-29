@@ -123,6 +123,9 @@ CCharacter::CCharacter() : GameBase(OT_MODEL)
 	m_fJumpVel					= DEFAULT_JUMP_VEL;
 	m_fBaseMoveAccel			= DEFAULT_MOVE_ACCEL;
 	m_eModelNodeLastHit			= eModelNodeInvalid;
+#ifdef NOLF_NATIVE
+	m_nP8Cut					= 0;
+#endif
     m_bUsingHitDetection        = LTTRUE;
 	m_fBodyLifetime					= -1.0f;
 

@@ -152,6 +152,39 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 	}
 }
 
+// M-P8-26: the joint of his that is nearest to where he was cut
+static ModelNode WhereCut(CCharacter* pChar, const LTVector& vAt, bool bThroat)
+{
+	ModelSkeleton eSkeleton = pChar->GetModelSkeleton();
+	ModelNode     eBest = eModelNodeInvalid;
+	LTFLOAT       fBest = 1.0e9f;
+	int           cNodes = g_pModelButeMgr->GetSkeletonNumNodes(eSkeleton);
+
+	for (int i = 0; i < cNodes; i++)
+	{
+		const char* pName = g_pModelButeMgr->GetSkeletonNodeName(eSkeleton, (ModelNode)i);
+		HMODELNODE  hNode;
+		LTransform  tr;
+		if (!pName || !pName[0])
+			continue;
+		if (bThroat)
+		{
+			if (!_stricmp(pName, "Neck_node"))
+				return (ModelNode)i;
+			continue;
+		}
+		if (g_pModelLT->GetNode(pChar->m_hObject, (char*)pName, hNode) != LT_OK || g_pModelLT->GetNodeTransform(pChar->m_hObject, hNode, tr, LTTRUE) != LT_OK)
+			continue;
+		LTFLOAT f = (tr.m_Pos - vAt).Mag();
+		if (f < fBest)
+		{
+			fBest = f;
+			eBest = (ModelNode)i;
+		}
+	}
+	return eBest;
+}
+
 // M-P8-04: what a fist or a swung weapon met in the headset's room.  The
 // client says where and how hard; whether there is somebody is looked up here.
 void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
@@ -208,7 +241,20 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 		if (bBlade)
 			// two stabs, or one to the head or neck; some cuts more; and one for him who
 			// does not know that she is there
-			fDamage = (bThrown ? 15.0f + 11.0f * fHow : bStab ? 12.0f + 12.0f * fHow : 5.0f + 8.0f * fHow) * (bHead ? 2.0f : 1.0f);
+			fDamage = (bThrown ? 15.0f + 11.0f * fHow : bStab ? 12.0f + 12.0f * fHow : 5.0f + 8.0f * fHow);
+		// M-P8-26: and where: 1 head, 2 throat, 3 chest, 4 belly, 5 arm, 6 leg
+		const int nWhere = nFlags >> 5;
+		if (bBlade)
+		{
+			static const LTFLOAT s_aHow[8] = { 1.0f, 5.0f, 8.0f, 1.45f, 1.0f, 0.5f, 0.65f, 1.0f };
+			fDamage *= s_aHow[nWhere];
+			if (nWhere == 2 && fDamage < 100.0f)
+				fDamage = 100.0f;
+			((CCharacter*)pAI)->SetModelNodeLastHit(WhereCut((CCharacter*)pAI, vAt, nWhere == 2));
+			((CCharacter*)pAI)->P8SetCut(nWhere == 2 ? 2 : 1);
+		}
+		else if (IsPlayer(hBest))
+			((CCharacter*)pAI)->SetModelNodeLastHit(eModelNodeInvalid);
 		if (IsPlayer(hBest))
 		{
 			DamageStruct damage;
@@ -217,6 +263,8 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 			damage.hDamager = pPlayer->m_hObject;
 			damage.vDir = vFlat;
 			damage.DoDamage(pPlayer, hBest);
+			if (!((CPlayerObj*)pAI)->IsDead())
+				((CCharacter*)pAI)->P8SetCut(0);
 			Thud(vAt, LTFALSE);
 			return;
 		}
@@ -227,7 +275,9 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 				if (!((CAIHuman*)pAI)->IsAlert())
 					fDamage *= bStab ? 4.0f : 2.5f;
 				if (((CAIHuman*)pAI)->Blow(pPlayer, vFlat, fDamage, bStab ? 0.01f : 0.15f, bStab || fHow > 0.5f, LTFALSE))
-					g_pServerSoundMgr->PlaySoundFromPos(vAt, (char*)(GetRandom(0, 1) ? "Guns\\Snd\\impacts\\flesh\\impact1.wav" : "Guns\\Snd\\impacts\\flesh\\impact2.wav"), 500.0f, SOUNDPRIORITY_MISC_HIGH);
+					g_pServerSoundMgr->PlaySoundFromPos(vAt, (char*)(GetRandom(0, 1) ? "Guns\\Snd\\impacts\\flesh\\impact1.wav" : "Guns\\Snd\\impacts\\flesh\\impact2.wav"), nWhere == 2 ? 200.0f : 500.0f, SOUNDPRIORITY_MISC_HIGH);
+				if (!pAI->IsDead())
+					pAI->P8SetCut(0);
 				return;
 			}
 			if (!((CAIHuman*)pAI)->IsAlert())

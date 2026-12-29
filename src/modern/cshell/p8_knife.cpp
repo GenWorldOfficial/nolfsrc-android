@@ -7,7 +7,10 @@
 //           It is in a sheath on her chest, for either hand's grip.  In the
 //           hand the trigger turns it over: the point up, or down.  Pushed
 //           point first it goes in, drawn past with its edge it cuts, each as
-//           hard as the hand does it.  Let go of while it is in somebody it
+//           hard as the hand does it.  Wherever it goes in it is stuck: it is
+//           his who has it in him, the hand on it goes along, and it is out
+//           again when it is pulled out the way it came (M-P8-26).  Its edge at
+//           a throat kills, and nobody hears it.  Let go of while it is in it
 //           stays there; thrown it flies, and sticks in people, wood and
 //           earth, and falls off stone and metal.  A hand at the empty sheath
 //           has it back, wherever it was.
@@ -70,8 +73,18 @@ namespace
 	// in the hand: how its point and its middle move, by the arm alone
 	LTVector	s_aRoomWas[3], s_aWorldWas[3], s_aMoves[3];
 	bool		s_bMoves;
-	bool		s_bIn;						// it is in somebody
+	bool		s_bIn;						// it is stuck in somebody, or something, and in the hand
+	bool		s_bWorld;					// ..something
 	LTVector	s_vWound;
+	// M-P8-26: stuck: where the hand was when it was deepest, and last; how much deeper it
+	// is than when it went in, and may be, metres; and how far it is on its way out
+	LTVector	s_vRoomIn, s_vRoomLast;
+	float		s_fDeep, s_fDeepest, s_fPull, s_fShown;
+	LTVector	s_vBaseAt, s_vBaseZ, s_vBaseY;	// ..and where it would be, no deeper than it went in
+	// out again it is back in the hand in a moment; the hand is seen where it is till then
+	float		s_fBack;
+	LTVector	s_vBackAt, s_vBackZ, s_vBackY, s_aHandAt[4];
+	bool		s_bHandOff;
 	float		s_fWait, s_fClink, s_fSwish;
 
 	// what it sticks in: a joint of one who lives, a part of a body; neither: the world
@@ -158,6 +171,14 @@ namespace
 
 	bool Frame(LTVector* pO, LTVector* a)
 	{
+		if (s_bWorld)
+		{
+			pO->Init();
+			a[0].Init(1.0f, 0.0f, 0.0f);
+			a[1].Init(0.0f, 1.0f, 0.0f);
+			a[2].Init(0.0f, 0.0f, 1.0f);
+			return true;
+		}
 		if (s_bPin)
 			return P5Ragdoll_PinAt(s_Pin, pO, a);
 		HMODELNODE h;
@@ -189,9 +210,45 @@ namespace
 				return true;
 		return false;
 	}
+	// It goes where he goes in whom it is, or was: he may have died since, or fallen: then
+	// it is in what there is of him now.  False: there is nothing it could be in
+	bool Follow(float fTime)
+	{
+		LTVector o, a[3], v;
+		if (s_hIn && !s_bPin && P5Ragdoll_Pin(Along(c_fGuard), Along(c_fTip), 30.0f, s_hIn, &s_Pin, &v))
+		{
+			s_bPin = true;
+			Fasten();
+		}
+		else if (s_hIn && !Lives(s_hIn))
+		{
+			s_hIn = LTNULL;
+			s_fSeeks = s_bPin ? 0.0f : 0.7f;
+		}
+		if (s_fSeeks > 0.0f)
+		{
+			s_fSeeks -= fTime;
+			s_bPin = P5Ragdoll_Pin(Along(c_fGuard), Along(c_fTip), 30.0f, LTNULL, &s_Pin, &v);
+			if (s_bPin)
+			{
+				s_fSeeks = 0.0f;
+				Fasten();
+			}
+		}
+		if (s_fSeeks > 0.0f)
+			return true;						// (it waits where it is)
+		if (!(s_hIn || s_bPin || s_bWorld) || !Frame(&o, a))
+			return false;
+		s_vAt = o + a[0] * s_vOff.x + a[1] * s_vOff.y + a[2] * s_vOff.z;
+		Point(a[0] * s_aOff[0].x + a[1] * s_aOff[0].y + a[2] * s_aOff[0].z, a[0] * s_aOff[1].x + a[1] * s_aOff[1].y + a[2] * s_aOff[1].z);
+		if (!s_bWorld)
+			s_fBlood = 1.0f;
+		return true;
+	}
 	bool StickIn(HOBJECT hObj, const char* pNode)
 	{
 		LTVector v;
+		s_bWorld = false;
 		s_hIn = hObj;
 		s_fSeeks = 0.0f;
 		// (one who is down and lives is a ragdoll: joints do not say where he is)
@@ -212,19 +269,32 @@ namespace
 		s_fAge = 0.0f;
 		s_nBounced = 3;
 		s_hIn = LTNULL;
-		s_bPin = false;
+		s_bPin = s_bWorld = false;
 	}
 	void Sheathe(bool bHeard)
 	{
 		s_eIs = SHEATH;
 		s_hIn = LTNULL;
-		s_bPin = s_bIn = false;
+		s_bPin = s_bIn = s_bWorld = false;
+		s_fBack = 0.0f;
 		s_fBlood *= 0.25f;					// (it is wiped)
 		if (bHeard)
 			Heard("Guns\\Snd\\Barrette\\deselect.wav", s_vSheath, 300.0f, 80);
 	}
 
 	// ---- in the hand ---------------------------------------------------------
+
+	// it is not where the hand has it: the hand is seen with it all the same (P8Knife_Hand)
+	void Moves(const LTVector& vAt, const LTVector& vZ, const LTVector& vY)
+	{
+		s_aHandAt[0] = s_vAt;
+		s_aHandAt[1] = s_vX;
+		s_aHandAt[2] = s_vY;
+		s_aHandAt[3] = s_vZ;
+		s_vAt = vAt;
+		Point(vZ, vY);
+		s_bHandOff = true;
+	}
 
 	void Hold(const P8KnifeHand& h, float fTime)
 	{
@@ -235,6 +305,13 @@ namespace
 		LTVector vZ = h.vUp * (float)cos(f) + h.vFront * (float)sin(f), vY = h.vFront * (float)cos(f) - h.vUp * (float)sin(f);
 		s_vAt = h.vAt;
 		Point(vZ, About(vY, vZ, f));
+		s_bHandOff = false;
+		if (s_fBack > 0.0f)
+		{
+			s_fBack -= fTime / 0.10f;
+			float b = Clamp01(s_fBack);
+			Moves(s_vAt + (s_vBackAt - s_vAt) * b, s_vZ + (s_vBackZ - s_vZ) * b, s_vY + (s_vBackY - s_vY) * b);
+		}
 	}
 
 	void Take(int nHand, const P8KnifeHand& h, bool bPulled)
@@ -242,10 +319,25 @@ namespace
 		// (turned as it came)
 		s_bTurned = s_eIs != SHEATH && s_vZ.Dot(h.vUp) < -0.2f;
 		s_fTurned = s_bTurned ? 1.0f : 0.0f;
+		// (M-P8-26: what is stuck stays so until it is pulled out)
+		const bool bStuck = s_eIs == STUCK || (s_eIs == HAND && s_bIn);
 		s_eIs = HAND;
 		s_nHand = nHand;
-		s_hIn = LTNULL;
-		s_bPin = s_bMoves = s_bIn = false;
+		s_fBack = 0.0f;
+		s_bMoves = false;
+		if (bStuck)
+		{
+			if (!s_bIn)
+				s_fDeep = s_fDeepest = s_fShown = 0.0f, s_vBaseAt = s_vAt, s_vBaseZ = s_vZ, s_vBaseY = s_vY;
+			s_bIn = true;
+			s_vRoomIn = s_vRoomLast = h.vRoom;
+			s_fPull = 0.0f;
+		}
+		else
+		{
+			s_hIn = LTNULL;
+			s_bPin = s_bIn = s_bWorld = false;
+		}
 		s_bTrigger = true;
 		s_aMine[nHand] = true;
 		s_fWait = 0.15f;
@@ -288,26 +380,21 @@ namespace
 	// It is let go of
 	void Let(const LTVector& vBody)
 	{
-		LTVector v;
-		P8Met    met;
+		// (M-P8-26: it is stuck, and stays)
+		if (s_bIn)
+		{
+			s_bIn = s_bHandOff = false;
+			s_eIs = STUCK;
+			s_fAge = 0.0f;
+			if (!s_fSeeks)
+				Fasten();
+			return;
+		}
 		if ((s_vAt - s_vSheath).Mag() < 0.17f * s_fUnits && s_bSheath)
 		{
 			P7Rumble_Hand(s_nHand, 0.5f, 35);
 			Sheathe(true);
 			return;
-		}
-		if (s_bIn)
-		{
-			if (P8Fist_Meets(Along(c_fGuard), Along(c_fTip), 4.0f, &met) && StickIn(met.hObj, met.pNode))
-				return;
-			s_bPin = P5Ragdoll_Pin(Along(c_fGuard), Along(c_fTip), 4.0f, LTNULL, &s_Pin, &v);
-			s_hIn = LTNULL;
-			s_fAge = 0.0f;
-			if (s_bPin && Fasten())
-			{
-				s_eIs = STUCK;
-				return;
-			}
 		}
 		// thrown: as fast as its middle, turning as the hand turned it
 		LTVector vHand = s_aMoves[0], vTip = s_aMoves[2];
@@ -323,9 +410,102 @@ namespace
 		s_fAge = 0.0f;
 		s_nBounced = 0;
 		s_hIn = LTNULL;
-		s_bPin = s_bIn = false;
+		s_bPin = s_bIn = s_bWorld = false;
 		if (s_vVel.Mag() > 3.0f * s_fUnits)
 			Heard("Snd\\Event\\swingsword.wav", s_vAt, 400.0f, 55);
+	}
+
+	// It has gone in, and is stuck there: how deep by how hard it was, or is pushed yet
+	void Sticks(const P8KnifeHand& h, float fHow)
+	{
+		s_bIn = true;
+		s_fDeep = 0.0f;
+		s_fDeepest = s_bWorld ? 0.035f : 0.055f + 0.095f * fHow;
+		s_fShown = s_fPull = 0.0f;
+		s_vRoomIn = s_vRoomLast = h.vRoom;
+		s_fSeeks = s_fBack = 0.0f;
+		s_eIs = HAND;
+		s_vBaseAt = s_vAt; s_vBaseZ = s_vZ; s_vBaseY = s_vY;
+	}
+	// ..and out
+	void Out(const LTVector& vWay)
+	{
+		s_bIn = false;
+		s_vBackAt = s_vAt;
+		s_vBackZ = s_vZ;
+		s_vBackY = s_vY;
+		s_fBack = 1.0f;
+		s_fWait = 0.22f;
+		s_bMoves = false;
+		s_hIn = LTNULL;
+		P7Rumble_Hand(s_nHand, 0.85f, 70);
+		if (s_bWorld)
+			Heard("Guns\\Snd\\impacts\\wood\\impact2.wav", s_vAt, 300.0f, 35);
+		else
+		{
+			P5Blood_Spurt(s_vWound, s_vZ * -1.0f, 1.6f);
+			P5Blood_Cut(Along(c_fTip), vWay, 0.3f);
+			Heard("Guns\\Snd\\impacts\\flesh\\impact2.wav", s_vAt, 300.0f, 60);
+		}
+		s_bPin = s_bWorld = false;
+	}
+
+	// The hand is on it, and it is stuck
+	void Stuck(const P8KnifeHand& h, float fTime)
+	{
+		// how the hand has it, were it free
+		LTVector vIsAt = s_vAt, vIsX = s_vX, vIsY = s_vY, vIsZ = s_vZ;
+		s_vAt = s_vBaseAt;
+		Point(s_vBaseZ, s_vBaseY);
+		if (!Follow(fTime))
+		{
+			s_vAt = vIsAt;
+			Point(vIsZ, vIsY);
+			Out(vIsZ * -1.0f);
+			return;
+		}
+		s_vBaseAt = s_vAt; s_vBaseZ = s_vZ; s_vBaseY = s_vY;
+		// (a hand that is suddenly elsewhere was turned with her, or lost from sight)
+		LTVector vStep = h.vRoom - s_vRoomLast;
+		if (vStep.Mag() > 25.0f * s_fUnits * (fTime < 0.02f ? 0.02f : fTime))
+			s_vRoomIn += vStep;
+		s_vRoomLast = h.vRoom;
+
+		LTVector d = h.vRoom - s_vRoomIn;
+		float    fIn = d.Dot(s_vZ);
+		if (fIn > 0.0f)
+		{
+			s_vRoomIn += s_vZ * fIn;
+			d -= s_vZ * fIn;
+			float fMore = fIn / s_fUnits;
+			s_fDeepest = __min(__max(s_fDeepest, s_fDeep + fMore), s_bWorld ? 0.05f : 0.155f);
+			fIn = 0.0f;
+		}
+		const float fPull = -fIn / s_fUnits, fAside = (d - s_vZ * fIn).Mag() / s_fUnits;
+		s_fDeep += (s_fDeepest - s_fDeep) * (1.0f - (float)exp(-28.0f * fTime));
+		if (fPull > s_fPull + 0.012f)
+		{
+			// (it gives a little, and drags)
+			P7Rumble_Hand(s_nHand, 0.25f + 4.0f * fPull, 25);
+			s_fPull = fPull;
+			if (!s_bWorld)
+				P5Blood_Spurt(s_vWound, s_vZ * -1.0f, 0.35f);
+		}
+		else if (fPull < s_fPull)
+			s_fPull = fPull;
+		s_fShown = s_fDeep - 0.45f * __max(0.0f, __min(fPull, s_fDeep + 0.05f));
+		s_vAt += s_vZ * (s_fShown * c_fSize);
+		s_vWound = Along(c_fTip) - s_vZ * ((s_fShown + 0.03f) * c_fSize);
+
+		// the hand goes with it
+		LTVector vAt = s_vAt, vZ = s_vZ, vY = s_vY;
+		s_vAt = vIsAt; s_vX = vIsX; s_vY = vIsY; s_vZ = vIsZ;
+		Moves(vAt, vZ, vY);
+
+		// pulled out the way it came, or torn out, or he is gone from it
+		const float fGap = (vIsAt - vAt).Mag() / s_fUnits;
+		if (fPull > 0.085f || fAside > 0.24f || fGap > (s_bPin && !s_hIn ? 0.40f : 0.60f))
+			Out(Unit(s_aMoves[2], s_vZ * -1.0f));
 	}
 
 	void Cuts(const P8KnifeHand& h, float fTime)
@@ -368,36 +548,29 @@ namespace
 			s_fSwish = 0.35f;
 		}
 
-		// it is in: until it is drawn out
-		if (s_bIn)
+		if (s_fWait <= 0.0f)
 		{
-			LTVector vFrom = Along(0.150f);
-			// (it holds a little: he staggers)
-			if (!P8Fist_Meets(vFrom, aWorld[2], 3.0f, &met) && !P5Ragdoll_Pin(vFrom, aWorld[2], 3.0f, LTNULL, &pin, &vAt))
+			// M-P8-26: its edge at a throat, however slowly it is drawn over it
+			const bool bPoint = fInto > 0.7f * fNeeds && fInto > fTip * 0.55f;
+			if (!bPoint && fTip > 0.45f * fNeeds && P8Fist_Throat(Along(c_fGuard + 0.015f), Along(c_fTip - 0.005f), 2.2f, &met) &&
+				(met.vAt - Along(0.14f)).Dot(s_vY) > -1.5f)
 			{
-				s_bIn = false;
-				s_fWait = 0.12f;
-				P5Blood_Spurt(s_vWound, s_vZ * -1.0f, 1.0f);
-				P5Blood_Cut(aWorld[2], Unit(s_aMoves[2], s_vZ * -1.0f), 0.25f);
-				P7Rumble_Hand(s_nHand, 0.45f, 50);
-				Heard("Guns\\Snd\\impacts\\flesh\\impact2.wav", aWorld[2], 300.0f, 45);
+				LTVector vDir = Unit(s_aMoves[2], s_vY), vSide = s_vX * (vDir.Dot(s_vX) < 0.0f ? -1.0f : 1.0f);
+				P8Fist_Cut(met, vDir, 1.0f, P8F_BLADE);
+				s_fBlood = 1.0f;
+				P5Blood_Cut(met.vAt + s_vY * -4.0f, Unit(vSide - s_vY * 0.7f, vDir), 1.0f);
+				P5Blood_Spurt(met.vAt + s_vY * -4.0f, s_vY * -1.0f, 2.2f);
+				Flesh(met.vAt);
+				P7Rumble_Hand(s_nHand, 0.9f, 140);
+				s_fWait = 0.6f;
 			}
-			else
-			{
-				// (it is felt moving in there)
-				if (fTip > 0.25f)
-					P7Rumble_Hand(s_nHand, 0.12f + 0.1f * __min(fTip, 2.0f), 20);
-				s_vWound = aWorld[2] - s_vZ * 5.0f;
-			}
-		}
-		else if (s_fWait <= 0.0f)
-		{
 			// point first
-			if (fInto > 1.0f * fNeeds && fInto > fTip * 0.72f)
+			else if (bPoint)
 			{
-				float fHow = Clamp01((fInto - 1.0f * fNeeds) / 3.2f);
-				bool  bHe = P8Fist_Meets(s_aWorldWas[2], aWorld[2], 0.4f, &met);
-				if (bHe || P5Ragdoll_Pin(s_aWorldWas[2], aWorld[2], 0.4f, LTNULL, &pin, &vAt))
+				float fHow = Clamp01((fInto - 0.7f * fNeeds) / 3.2f);
+				bool  bHe = P8Fist_Meets(s_aWorldWas[2], aWorld[2], 0.8f, &met);
+				ClientIntersectInfo info;
+				if (bHe || P5Ragdoll_Pin(s_aWorldWas[2], aWorld[2], 0.8f, LTNULL, &pin, &vAt))
 				{
 					if (bHe)
 						P8Fist_Cut(met, s_vZ, fHow < 0.05f ? 0.05f : fHow, P8F_BLADE | P8F_STAB);
@@ -406,11 +579,38 @@ namespace
 						P5Ragdoll_Punch(s_aWorldWas[2], aWorld[2], s_vZ, 0.2f + 0.3f * fHow);
 						Flesh(aWorld[2]);
 					}
-					s_bIn = true;
 					s_vWound = aWorld[2];
 					s_fBlood = Clamp01(s_fBlood + 0.55f);
 					P5Blood_Cut(aWorld[2], s_vZ * -1.0f, 0.35f + 0.5f * fHow);
 					P7Rumble_Hand(s_nHand, 0.7f + 0.3f * fHow, 110);
+					bool bStuck = bHe && StickIn(met.hObj, met.pNode);
+					if (!bHe)
+					{
+						s_hIn = LTNULL;
+						s_Pin = pin;
+						s_bPin = true;
+						s_bWorld = false;
+						bStuck = Fasten();
+					}
+					if (bStuck)
+						Sticks(h, fHow);
+					s_eIs = HAND;
+					s_fWait = 0.15f;
+				}
+				// wood and earth hold it too
+				else if (fInto > 1.8f * fNeeds && Ray(s_aWorldWas[2], aWorld[2] + s_vZ * 0.5f, &info) && Soft(GetSurfaceType(info)) &&
+					fabs(info.m_Plane.m_Normal.Dot(s_vZ)) > 0.5f)
+				{
+					SurfaceType e = GetSurfaceType(info);
+					P8Fist_Tell(info.m_Point, s_vZ, 0.2f + 0.8f * fHow, P8F_BLADE);
+					Strikes(info.m_Point, e, 90);
+					P7Rumble_Hand(s_nHand, 0.8f, 80);
+					s_vAt = info.m_Point - s_vZ * (c_fTip * c_fSize);
+					s_hIn = LTNULL;
+					s_bPin = false;
+					s_bWorld = true;
+					Fasten();
+					Sticks(h, fHow);
 				}
 			}
 			// or its edge past him
@@ -539,7 +739,9 @@ namespace
 				s_eIs = STUCK;
 				s_hIn = LTNULL;
 				s_bPin = false;
+				s_bWorld = true;
 				s_fAge = 0.0f;
+				Fasten();
 				Strikes(info.m_Point, e, 100);
 				return;
 			}
@@ -590,7 +792,8 @@ void P8Knife_Reset()
 {
 	s_eIs = SHEATH;
 	s_hIn = LTNULL;
-	s_bPin = s_bIn = s_bSheath = false;
+	s_bPin = s_bIn = s_bSheath = s_bWorld = s_bHandOff = false;
+	s_fBack = 0.0f;
 	s_aMine[0] = s_aMine[1] = false;
 	s_fBlood = 0.0f;
 }
@@ -628,7 +831,10 @@ void P8Knife_Update(const P8KnifeHand* pHands, const LTVector& vSheath, const LT
 		const int          o = 1 - s_nHand;
 		if (!h.bKnown)
 		{
-			Sheathe(false);
+			if (s_bIn)
+				Let(vBody);
+			else
+				Sheathe(false);
 			return;
 		}
 		if (h.fTrigger > 0.6f && !s_bTrigger && !s_bIn)
@@ -646,9 +852,17 @@ void P8Knife_Update(const P8KnifeHand* pHands, const LTVector& vSheath, const LT
 		{
 			Take(o, pHands[o], false);
 			Hold(pHands[o], 0.0f);
+			if (s_bIn)
+				Stuck(pHands[o], 0.0f);
 		}
 		else if (bToggle ? aPress[s_nHand] : aLet[s_nHand])
+		{
+			if (s_bIn)
+				Stuck(h, 0.0f);
 			Let(vBody);
+		}
+		else if (s_bIn)
+			Stuck(h, fTime);
 		else
 			Cuts(h, fTime);
 	}
@@ -668,37 +882,7 @@ void P8Knife_Update(const P8KnifeHand* pHands, const LTVector& vSheath, const LT
 		}
 		else if (s_eIs == STUCK && (s_hIn || s_bPin || s_fSeeks > 0.0f))
 		{
-			// he may have died since, or fallen: then it is in what there is of him now
-			LTVector o, a[3], v;
-			if (s_hIn && !s_bPin && P5Ragdoll_Pin(Along(c_fGuard), Along(c_fTip), 30.0f, s_hIn, &s_Pin, &v))
-			{
-				s_bPin = true;
-				Fasten();
-			}
-			else if (s_hIn && !Lives(s_hIn))
-			{
-				s_hIn = LTNULL;
-				s_fSeeks = s_bPin ? 0.0f : 0.7f;
-			}
-			if (s_fSeeks > 0.0f)
-			{
-				s_fSeeks -= fTime;
-				s_bPin = P5Ragdoll_Pin(Along(c_fGuard), Along(c_fTip), 30.0f, LTNULL, &s_Pin, &v);
-				if (s_bPin)
-				{
-					s_fSeeks = 0.0f;
-					Fasten();
-				}
-			}
-			if (s_fSeeks > 0.0f)
-				;									// (it waits where it is)
-			else if ((s_hIn || s_bPin) && Frame(&o, a))
-			{
-				s_vAt = o + a[0] * s_vOff.x + a[1] * s_vOff.y + a[2] * s_vOff.z;
-				Point(a[0] * s_aOff[0].x + a[1] * s_aOff[0].y + a[2] * s_aOff[0].z, a[0] * s_aOff[1].x + a[1] * s_aOff[1].y + a[2] * s_aOff[1].z);
-				s_fBlood = 1.0f;
-			}
-			else
+			if (!Follow(fTime))
 				Fall(LTVector(0.0f, 0.0f, 0.0f));
 		}
 		if (s_eIs == FLIES && (s_fAge > 8.0f || (s_vAt - pHands[0].vAt).Mag() > 6000.0f))
@@ -719,21 +903,20 @@ void P8Knife_Update(const P8KnifeHand* pHands, const LTVector& vSheath, const LT
 			s_aNear[i] = bAt || bOn;
 			if (!aPress[i] || !(bAt || bOn))
 				continue;
-			bool bBody = bOn && s_eIs == STUCK && (s_hIn || s_bPin);
-			if (bBody)
-			{
-				P5Blood_Spurt(Along(c_fTip - 0.05f), s_vZ * -1.0f, 1.0f);
-				Heard("Guns\\Snd\\impacts\\flesh\\impact2.wav", s_vAt, 300.0f, 55);
-			}
-			else
+			// (M-P8-26: what is stuck has to be pulled out yet)
+			bool bBody = bOn && s_eIs == STUCK;
+			if (!bBody)
 				Heard("Guns\\Snd\\Barrette\\select.wav", h.vAt, 300.0f, 90);
 			if (!bOn)
 			{
 				s_eIs = SHEATH;
+				s_bIn = s_bWorld = false;
 				s_fBlood *= 0.25f;
 			}
 			Take(i, h, bBody);
 			Hold(h, 0.0f);
+			if (s_bIn)
+				Stuck(h, 0.0f);
 			break;
 		}
 	}
@@ -742,6 +925,29 @@ void P8Knife_Update(const P8KnifeHand* pHands, const LTVector& vSheath, const LT
 		s_vAt = s_vSheath;
 		Point(s_vSheathZ, s_vSheathY);
 	}
+}
+
+// M-P8-26: a hand of the renderer's (columns: three axes and a place), from where the
+// player's is to where it is on a knife that does not come along
+bool P8Knife_Hand(int nHand, float* p)
+{
+	if (!P8Knife_In(nHand) || !s_bHandOff)
+		return false;
+	const LTVector aTo[3] = { s_vX, s_vY, s_vZ };
+	for (int k = 0; k < 4; k++)
+	{
+		LTVector v(p[k], p[4 + k], p[8 + k]), w(0.0f, 0.0f, 0.0f);
+		if (k == 3)
+			v -= s_aHandAt[0];
+		for (int i = 0; i < 3; i++)
+			w += aTo[i] * v.Dot(s_aHandAt[1 + i]);
+		if (k == 3)
+			w += s_vAt;
+		p[k] = w.x;
+		p[4 + k] = w.y;
+		p[8 + k] = w.z;
+	}
+	return true;
 }
 
 void P8Knife_Show(VRGun* g)

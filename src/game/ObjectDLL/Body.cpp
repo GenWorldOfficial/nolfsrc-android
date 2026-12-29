@@ -451,10 +451,12 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		bcs.nClientId = (uint8) g_pLTServer->GetClientID(pPlayer->GetClient());
 	}
 
+#ifndef NOLF_NATIVE		// (below, M-P5-46)
     HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
     g_pLTServer->WriteToMessageByte(hMessage, SFX_BODY_ID);
     bcs.Write(g_pLTServer, hMessage);
     g_pLTServer->EndMessage(hMessage);
+#endif
 
 
 	// Create the death scene
@@ -507,6 +509,8 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		g_pLTServer->GetObjectPos(m_hObject, &vBodyPos);
 		if (fPush > 2.0f)
 			VEC_MULSCALAR(m_vDeathDir, m_vDeathDir, 2.0f / fPush);
+		if (bi.pCharacter->P8WasCut() && fPush > 0.0f)			// M-P8-26: (a blade sends nobody anywhere)
+			VEC_MULSCALAR(m_vDeathDir, m_vDeathDir, 0.15f);
 
 		// M-P5-23: and where he was hit
 		ModelNode   eHit = bi.pCharacter->GetModelNodeLastHit();
@@ -514,7 +518,7 @@ void Body::Init(const BODYINITSTRUCT& bi)
 			g_pModelButeMgr->GetSkeletonNodeName(m_eModelSkeleton, eHit) : LTNULL;
 
 		// M-P5-27: or whether it was her foot
-		if (m_eDamageType == DT_UNSPECIFIED && pDest->GetLastDamager() && IsPlayer(pDest->GetLastDamager()))
+		if (m_eDamageType == DT_UNSPECIFIED && !bi.pCharacter->P8WasCut() && pDest->GetLastDamager() && IsPlayer(pDest->GetLastDamager()))
 			pHit = "kick";
 
 		// M-P5-33: a bullet says how hard it was
@@ -528,8 +532,21 @@ void Body::Init(const BODYINITSTRUCT& bi)
 			pHit = szHit;
 		}
 
-		m_nRagdoll = plat_RagdollNote(&vBodyPos.x, &m_vDeathDir.x, pHit);
+		// M-P5-46: in a multiplayer game every player's ragdoll is his own: he is told
+		if (g_pGameServerShell->GetGameType() == SINGLE)
+			m_nRagdoll = plat_RagdollNote(&vBodyPos.x, &m_vDeathDir.x, pHit);
+		else
+		{
+			bcs.vP5Push = m_vDeathDir;
+			SAFE_STRCPY(bcs.szP5Node, pHit ? pHit : "");
+		}
+		bi.pCharacter->P8SetCut(0);
 	}
+
+    HMESSAGEWRITE hMessage = g_pLTServer->StartSpecialEffectMessage(this);
+    g_pLTServer->WriteToMessageByte(hMessage, SFX_BODY_ID);
+    bcs.Write(g_pLTServer, hMessage);
+    g_pLTServer->EndMessage(hMessage);
 #endif
 
 	LTFLOAT fHitPts = pDest->GetMaxHitPoints();

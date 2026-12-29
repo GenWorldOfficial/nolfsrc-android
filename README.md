@@ -115,10 +115,11 @@ trigger fires it, and the other hand loads and steadies it.
 good one makes him stumble, and a hard one while he is still off balance puts him down. Bodies can
 be taken by whatever you get hold of, dragged, lifted (better with two hands) and thrown.
 
-**You have a knife:** it is in a sheath on your chest. Squeeze either grip there to draw it. Stab, slash, or turn
-it over with the trigger to stab downward. Harder is deadlier, the head counts double, and somebody who has not
-noticed you usually dies at once. Let go while it is in him and it stays there. Throw it and it sticks in people,
-wood and earth. Wherever it ends up, an empty hand at the sheath has it back.
+**You have a knife:** it is in a sheath on your chest. Squeeze either grip there to draw it. Turn it over with the
+trigger to stab downward. A stab stays in him until you pull it out the way it went in, or let go and leave it there.
+Draw the edge across a throat, from behind or while you hold him, and he dies without a sound. The head kills too,
+the chest is worse than the belly, and arms and legs hurt least. Throw it and it sticks in people, wood and earth.
+Wherever it ends up, an empty hand at the sheath has it back.
 
 **You can grab them alive:** squeeze the grip of a free hand anywhere on an enemy and he goes limp. He hangs
 from your hand for as long as you hold him, and cannot shoot. Drag him, lift him (better with two hands) or throw
@@ -220,9 +221,10 @@ slowly. `nolf.log` says what each eye has.
 | Make a fist | squeeze the grip with nothing in that hand |
 | Punch | swing a fist at him; with a gun in it, hit him with that |
 | Draw the knife, put it away | squeeze either grip at the sheath on your chest; let go there |
-| Stab, slash | push it in point first; swing its edge past him |
+| Stab, and pull it out | push it in point first; pull it back the way it went in |
+| Slash, cut a throat | swing its edge past him; draw it across his throat, slowly or fast |
 | Turn the knife over in your hand | trigger |
-| Leave the knife in somebody, pull it out | let go while it is in him; squeeze at its handle and pull |
+| Leave the knife in somebody, take it back | let go while it is in him; squeeze at its handle and pull |
 | Throw the knife, have it back | let go in a swing; squeeze a grip at the empty sheath |
 | Grab an enemy | squeeze the grip of a free hand anywhere on him; let go in a swing to throw him |
 | Take hold of a body, and throw it | squeeze the grip of a free hand on it, and let go in a swing |
@@ -509,8 +511,8 @@ Bullets that fly, debris, bots and hold to zoom are the newest parts, so they ha
 
 Other Android devices have not been tried. If you do, tell us how it went.
 
-The Game of the Year Edition is what it is made for. Bullet time, bullets that
-fly, ragdolls and gibs are for single player only. Leaning, prone, slide, dive, the kick and third person are for single
+The Game of the Year Edition is what it is made for. Bullet time and
+bullets that fly are for single player only. Ragdolls are in every mode. Leaning, prone, slide, dive, the kick and third person are for single
 player and tactical games.
 
 If it stops working, the file **`nolf.log`** in the game's folder says where. Keep it with

@@ -73,6 +73,8 @@ namespace
 		{ "Right_arml_node", "Right_arml_hand_node", "Right_arml_node", 5.0f, false },
 		{ "Left_legu_node", "Left_legl_node", "Torso_node", 6.0f, false },
 		{ "Right_legu_node", "Right_legl_node", "Torso_node", 6.0f, false },
+		{ "Left_legl_node", "Left_legl_foot_node", "Torso_node", 4.5f, false },
+		{ "Right_legl_node", "Right_legl_foot_node", "Torso_node", 4.5f, false },
 	};
 
 	bool Node(HOBJECT hObj, const char* pName, LTVector& v)
@@ -98,7 +100,7 @@ namespace
 	}
 
 	// Whom a fist meets on its way from vFrom to vTo; and which part, and where
-	CCharacterFX* Meets(const LTVector& vFrom, const LTVector& vTo, int* pPart, LTVector* pAt, float fThick = 3.5f)
+	CCharacterFX* Meets(const LTVector& vFrom, const LTVector& vTo, int* pPart, LTVector* pAt, float fThick = 3.5f, int* pWhere = LTNULL)
 	{
 		CSpecialFXList* pList = g_pGameClientShell->GetSFXMgr()->GetFXList(SFX_CHARACTER_ID);
 		CCharacterFX*   pBest = LTNULL;
@@ -113,14 +115,17 @@ namespace
 				continue;
 			float    fHangs;
 			LTVector vHangs;
-			if (P5Ragdoll_Living(hObj, vFrom, vTo, &fHangs, &vHangs))
+			int      nHangs = P8W_NONE;
+			if (P5Ragdoll_Living(hObj, vFrom, vTo, &fHangs, &vHangs, &nHangs))
 			{
 				if (fHangs < fBest)
 				{
 					fBest = fHangs;
 					pBest = pFX;
-					*pPart = 1;
+					*pPart = nHangs == P8W_HEAD || nHangs == P8W_THROAT ? 0 : 1;
 					*pAt = vHangs;
+					if (pWhere)
+						*pWhere = nHangs;
 				}
 				continue;
 			}
@@ -148,6 +153,9 @@ namespace
 						pBest = pFX;
 						*pPart = k;
 						*pAt = a + b * t;
+						if (pWhere)
+							*pWhere = k == 0 ? (t < 0.55f ? P8W_THROAT : P8W_HEAD) : k == 1 ? (t > 0.95f ? P8W_THROAT : t > 0.5f ? P8W_CHEST : P8W_BELLY) :
+								k == 2 ? P8W_CHEST : k < 7 ? P8W_ARM : P8W_LEG;
 					}
 				}
 			}
@@ -215,7 +223,8 @@ void P8Fist_Tell(const LTVector& vAt, const LTVector& vDir, float fHow, int nFla
 bool P8Fist_Meets(const LTVector& vFrom, const LTVector& vTo, float fThick, P8Met* pMet)
 {
 	int           nPart = 0;
-	CCharacterFX* pFX = Meets(vFrom, vTo, &nPart, &pMet->vAt, fThick);
+	pMet->nWhere = P8W_NONE;
+	CCharacterFX* pFX = Meets(vFrom, vTo, &nPart, &pMet->vAt, fThick, &pMet->nWhere);
 	pMet->hObj = pFX ? pFX->GetServerObj() : LTNULL;
 	pMet->nPart = nPart;
 	pMet->bHead = c_aParts[nPart].bHead;
@@ -223,9 +232,67 @@ bool P8Fist_Meets(const LTVector& vFrom, const LTVector& vTo, float fThick, P8Me
 	return pFX != LTNULL;
 }
 
+// M-P8-26: how near two ways come to each other, and where on the second
+static float Between(const LTVector& p, const LTVector& q, const LTVector& a, const LTVector& b, LTVector* pAt)
+{
+	float fBest = 1.0e9f;
+	LTVector u = b - a;
+	float    uu = u.Dot(u);
+	for (int i = 0; i <= 8; i++)
+	{
+		LTVector v = p + (q - p) * (i * 0.125f);
+		float    t = uu > 0.001f ? (v - a).Dot(u) / uu : 0.0f;
+		t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+		LTVector w = a + u * t;
+		float    f = (v - w).Mag();
+		if (f < fBest)
+		{
+			fBest = f;
+			*pAt = w;
+		}
+	}
+	return fBest;
+}
+
+bool P8Fist_Throat(const LTVector& vFrom, const LTVector& vTo, float fThick, P8Met* pMet)
+{
+	CSpecialFXList* pList = g_pGameClientShell->GetSFXMgr()->GetFXList(SFX_CHARACTER_ID);
+	float           fBest = 4.4f + fThick;		// (a neck is that thick)
+	pMet->hObj = LTNULL;
+	for (int i = 0; pList && i < pList->GetSize(); i++)
+	{
+		HOBJECT  hObj = (*pList)[i] ? (*pList)[i]->GetServerObj() : LTNULL;
+		LTVector a, b, v, vAt;
+		if (!hObj || hObj == g_pLTClient->GetClientObject())
+			continue;
+		g_pLTClient->GetObjectPos(hObj, &v);
+		v -= vTo;
+		if (v.x * v.x + v.z * v.z > 150.0f * 150.0f)
+			continue;
+		if (!P5Ragdoll_Throat(hObj, &a, &b))
+		{
+			if (!Node(hObj, "Neck_node", a) || !Node(hObj, "Head_node", b))
+				continue;
+			b = a + (b - a) * 0.9f;
+		}
+		float f = Between(vFrom, vTo, a, b, &vAt);
+		if (f < fBest)
+		{
+			fBest = f;
+			pMet->hObj = hObj;
+			pMet->vAt = vAt;
+		}
+	}
+	pMet->nPart = 0;
+	pMet->bHead = false;
+	pMet->pNode = c_aParts[0].pFrom;
+	pMet->nWhere = P8W_THROAT;
+	return pMet->hObj != LTNULL;
+}
+
 void P8Fist_Cut(const P8Met& met, const LTVector& vDir, float fHow, int nFlags)
 {
-	Sends(met.vAt, vDir, fHow, nFlags | (met.bHead ? P8F_HEAD : 0));
+	Sends(met.vAt, vDir, fHow, nFlags | (met.bHead && met.nWhere != P8W_THROAT ? P8F_HEAD : 0) | met.nWhere * P8F_WHERE);
 	CSpecialFXList* pList = g_pGameClientShell->GetSFXMgr()->GetFXList(SFX_CHARACTER_ID);
 	for (int i = 0; pList && i < pList->GetSize(); i++)
 	{
@@ -250,7 +317,7 @@ bool P8Fist_Holds(int nHand) { return s_aHands[nHand & 1].bHolds; }
 
 bool P8Fist_Near(const LTVector& vAt)
 {
-	return Var(s_vtGrab, 1.0f) != 0.0f && ((g_pGameClientShell->GetGameType() == SINGLE && (P5Ragdoll_Near(vAt) || P8Hold_Near(vAt))) || P8Door_Near(vAt));
+	return Var(s_vtGrab, 1.0f) != 0.0f && (P5Ragdoll_Near(vAt) || (g_pGameClientShell->GetGameType() == SINGLE && P8Hold_Near(vAt)) || P8Door_Near(vAt));
 }
 
 bool P8Fist_Take(int nHand, const LTVector& vAt)
@@ -259,9 +326,9 @@ bool P8Fist_Take(int nHand, const LTVector& vAt)
 	if (s.bHolds || Var(s_vtGrab, 1.0f) == 0.0f)
 		return false;
 	s.bLives = s.bDoor = false;
-	// (bodies are each player's own in a multiplayer game)
+	// (M-P5-46: bodies are each player's own in a multiplayer game: nobody else sees it)
 	bool bAlone = g_pGameClientShell->GetGameType() == SINGLE;
-	if (!bAlone || !P5Ragdoll_Grab(nHand & 1, vAt))
+	if (!P5Ragdoll_Grab(nHand & 1, vAt))
 	{
 		if (bAlone && !s_bQuick && P8Hold_Take(nHand & 1, vAt))
 			s.bLives = true;

@@ -168,7 +168,7 @@ LTBOOL CBodyFX::Update()
 	if (!m_bRagdollAsked)
 	{
 		m_bRagdollAsked = true;
-		m_pRagdoll = P5Ragdoll_Start(m_hServerObject, m_bs.eBodyState);
+		m_pRagdoll = P5Ragdoll_Start(m_hServerObject, m_bs.eBodyState, &m_bs.vP5Push, m_bs.szP5Node);
 	}
 	else if (!m_pRagdoll && (m_fRagdollWait -= g_pGameClientShell->GetFrameTime()) <= 0.0f)
 	{

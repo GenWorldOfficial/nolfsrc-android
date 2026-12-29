@@ -285,6 +285,11 @@ class CCharacter : public GameBase
 
 		void			SetModelNodeLastHit(ModelNode eModelNodeLastHit)	{ m_eModelNodeLastHit = eModelNodeLastHit; }
 		ModelNode		GetModelNodeLastHit()	const	{ return m_eModelNodeLastHit; }
+#ifdef NOLF_NATIVE
+		// M-P8-26: a blade does this: 1, or 2: in his throat (not saved)
+		void			P8SetCut(int nCut)	{ m_nP8Cut = nCut; }
+		int				P8WasCut()	const	{ return m_nP8Cut; }
+#endif
         LTBOOL           UsingHitDetection()     const   { return m_bUsingHitDetection; }
 
 		void			SetLastFireInfo(CharFireInfo* pInfo);
@@ -452,6 +457,9 @@ class CCharacter : public GameBase
         LTFLOAT				m_fOldCharacterAlpha;			// Old alpha value (for use with stealth powerup)
         LTBOOL				m_bCharacterHadShadow;			// character had shadow before stealth powerup
 		ModelNode			m_eModelNodeLastHit;			// The model node that was last hit
+#ifdef NOLF_NATIVE
+		int					m_nP8Cut;
+#endif
         LTBOOL              m_bLeftFoot;                    // Left foot down?
 		ModelId				m_eModelId;						// Id of the model used by this character
 		ModelSkeleton		m_eModelSkeleton;				// Skeleton of the model used by this character

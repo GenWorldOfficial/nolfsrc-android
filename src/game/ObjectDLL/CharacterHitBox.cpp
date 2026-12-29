@@ -241,7 +241,8 @@ LTBOOL CCharacterHitBox::HandleImpact(CProjectile* pProj, IntersectInfo & iInfo,
 		LTVector vUnit = vDir;
 
 		vUnit.Norm();
-		if (pBody && plat_RagdollMeets(pBody->GetRagdoll(), &vFrom.x, &vUnit.x) == 0)
+		// (M-P5-46: in a multiplayer game it lies elsewhere for each player, and stops nothing)
+		if (pBody && (g_pGameServerShell->GetGameType() != SINGLE || plat_RagdollMeets(pBody->GetRagdoll(), &vFrom.x, &vUnit.x) == 0))
 		{
 			vFrom = iInfo.m_Point + vUnit*5.0f;
 			return LTFALSE;
