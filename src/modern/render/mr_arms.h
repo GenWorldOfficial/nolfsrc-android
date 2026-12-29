@@ -15,7 +15,7 @@ struct Arm
     ArmVert*  aVerts[2];
     MRTexture aTex[3];                  // colours, bumps, and shade, roughness, metal
 };
-static Arm g_Arms[2];                   // the P38, the MPL (M-P8-29)
+static Arm g_Arms[ARMS_GUNS];           // the P38, the MPL (M-P8-29), the others (M-P8-30)
 static Arm* g_pArm = g_Arms;            // the one that is drawn
 #define g_Arm (*g_pArm)
 
@@ -25,7 +25,7 @@ static bool arm_Load(void)
     A.nState = -1;
     if (g_RDCaps.nTextureUnits < 3)
         return false;
-    const unsigned nFrom = g_pArm == &g_Arms[1] ? ARMS_MPL : 0, nAll = nFrom + plat_ArmsRead(NULL, nFrom, 0);
+    const unsigned nFrom = (unsigned)(g_pArm - g_Arms) * ARMS_EACH, nAll = nFrom + plat_ArmsRead(NULL, nFrom, 0);
     uint32_t h[4];
     unsigned at = nFrom + 8;
     if (nAll - nFrom < 1024)
@@ -101,7 +101,7 @@ static bool arm_Load(void)
 // The device is gone, and what was on it.
 void mr_ForgetArms(void)
 {
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < ARMS_GUNS * 2; i++)
     {
         Arm& A = g_Arms[i / 2];
         if (A.nState != 1)
@@ -126,22 +126,35 @@ static bool arm_Named(const char* p, const char* pWant)
 // held, 1 as seen in the world, -1 its own. Far away its own will do.
 static int arm_Of(LTObject* pInst, uint32_t nNodes, float fFar)
 {
-    static const struct { uint32_t nNodes[2]; const char* pSkin[2]; } s_aOf[2] =
+    static const struct { uint32_t nNodes[2]; const char* pSkin[2]; } s_aOf[ARMS_GUNS] =
     {
         { { 59, 6 }, { "guns\\skins_pv\\walther_pv.dtx", "guns\\skins_hh\\walther_hh.dtx" } },
         { { 65, 9 }, { "guns\\skins_pv\\walthersmg_pv.dtx", "guns\\skins_hh\\walthersmg_hh.dtx" } },
+        { { 63, 5 }, { "guns\\skins_pv\\luger_pv.dtx", "guns\\skins_hh\\luger_hh.dtx" } },
+        { { 62, 9 }, { "guns\\skins_pv\\s&w_pv.dtx", "guns\\skins_hh\\s&w_hh.dtx" } },
+        { { 57, 6 }, { "guns\\skins_pv\\contender_pv.dtx", "guns\\skins_hh\\contender_hh.dtx" } },
+        { { 70, 12 }, { "guns\\skins_pv\\sterling_pv.dtx", "guns\\skins_hh\\sterling_hh.dtx" } },
+        { { 69, 13 }, { "guns\\skins_pv\\ak47_pv.dtx", "guns\\skins_hh\\ak47_hh.dtx" } },
+        { { 72, 15 }, { "guns\\skins_pv\\dragunov_pv.dtx", "guns\\skins_hh\\dragunov_hh.dtx" } },
+        { { 61, 8 }, { "guns\\skins_pv\\delisle_pv.dtx", "guns\\skins_hh\\delisle_hh.dtx" } },
+        { { 60, 8 }, { "guns\\skins_pv\\m79_pv.dtx", "guns\\skins_hh\\m79_hh.dtx" } },
+        { { 68, 12 }, { "guns\\skins_pv\\crossbow_pv.dtx", "guns\\skins_hh\\crossbow_hh.dtx" } },
+        { { 67, 10 }, { "guns\\skins_pv\\speargun_pv.dtx", "guns\\skins_hh\\speargun_hh.dtx" } },
     };
-    int i = 0;
-    while (i < 4 && nNodes != s_aOf[i / 2].nNodes[i % 2])
-        i++;
-    if (i == 4 || g_Arms[i / 2].nState < 0 || !cvi(CV_NewGuns))
+    bool bAny = false;
+    for (int k = 0; k < ARMS_GUNS * 2 && !bAny; k++)
+        bAny = nNodes == s_aOf[k / 2].nNodes[k % 2];
+    if (!bAny || !cvi(CV_NewGuns))
         return -1;
     const SharedTexture* pSkin = rd<const SharedTexture*>(pInst, 0x1b8);
     const char* pName = pSkin && pSkin->m_pFile ? rd<const char*>(pSkin->m_pFile, 0x1c) : NULL;
     if (!pName)
         return -1;
+    int i = 0;
+    while (i < ARMS_GUNS * 2 && (nNodes != s_aOf[i / 2].nNodes[i % 2] || !arm_Named(pName, s_aOf[i / 2].pSkin[i % 2])))
+        i++;
     const int n = i % 2;
-    if ((n && fFar > 450.0f) || !arm_Named(pName, s_aOf[i / 2].pSkin[n]))
+    if (i == ARMS_GUNS * 2 || g_Arms[i / 2].nState < 0 || (n && fFar > 450.0f))
         return -1;
     g_pArm = &g_Arms[i / 2];
     return g_Arm.nState == 1 || arm_Load() ? n : -1;

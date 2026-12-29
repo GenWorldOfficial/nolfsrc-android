@@ -1001,7 +1001,7 @@ static void mr_TipEnd(void)
 static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
 {
     const VRGun& g = g_VRGun;
-    for (int i = 0; i < g.nMoves && i < 3; i++)
+    for (int i = 0; i < g.nMoves && i < 4; i++)
         if ((uint32_t)g.Move[i].nNode < nNodes)         // M-P8-03
         {
             LTMatrix T;

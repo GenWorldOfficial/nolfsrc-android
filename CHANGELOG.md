@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **New models for all the regular guns.** The Luger, .38 revolver, Contender, Sterling, AK-47, Dragunov,
+  De Lisle, M79, crossbow and speargun join the P38 and the MPL, all made from nothing for this project.
+  "New gun models" in the Display options turns them off. (M-P8-30)
 - **A new Hampton MPL.** The submachine gun has a new, detailed model, made from nothing for this
   project: a bolt that moves behind its ejection port, a barrel behind the vents, engraving and
   wear. In your hands, on your back, on the floor and with whoever else carries it, on every

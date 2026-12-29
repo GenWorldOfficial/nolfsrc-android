@@ -314,41 +314,36 @@ extern "C" unsigned plat_FigureClock(void) { return (unsigned)GetTickCount(); }
 
 #include "../../src/modern/arms.h"
 
-#ifdef NOLF_ARMS
+#ifdef NOLF_ARMS                    // (the directory they are in)
+#define ARM_FILE(name) ".balign 16\n.globl nolf_arm_" #name "\nnolf_arm_" #name ":\n.incbin \"" NOLF_ARMS "/" #name ".gun\"\n" \
+    ".globl nolf_armend_" #name "\nnolf_armend_" #name ":\n.byte 0\n"
+#define ARM_ALL(X) X(p38) X(mpl) X(luger) X(revolver) X(contender) X(sterling) X(ak47) X(dragunov) X(delisle) X(m79) X(crossbow) X(speargun)
 __asm__(
 #ifdef _WIN32
     ".section .rdata,\"dr\"\n"
 #else
     ".pushsection .rodata\n"
 #endif
-    ".balign 16\n"
-    ".globl nolf_arms\nnolf_arms:\n.incbin \"" NOLF_ARMS "\"\n"
-    ".globl nolf_armsend\nnolf_armsend:\n.byte 0\n"
-    ".balign 16\n"
-    ".globl nolf_knife\nnolf_knife:\n.incbin \"" NOLF_KNIFE "\"\n"
-    ".globl nolf_knifeend\nnolf_knifeend:\n.byte 0\n"
-    ".balign 16\n"
-    ".globl nolf_mpl\nnolf_mpl:\n.incbin \"" NOLF_MPL "\"\n"
-    ".globl nolf_mplend\nnolf_mplend:\n.byte 0\n"
+    ARM_ALL(ARM_FILE) ARM_FILE(knife)
 #ifdef _WIN32
     ".text\n");
 #else
     ".popsection\n");
 #endif
-extern "C" const uint8_t nolf_arms[] __attribute__((visibility("hidden")));
-extern "C" const uint8_t nolf_armsend[] __attribute__((visibility("hidden")));
-extern "C" const uint8_t nolf_knife[] __attribute__((visibility("hidden")));
-extern "C" const uint8_t nolf_knifeend[] __attribute__((visibility("hidden")));
-extern "C" const uint8_t nolf_mpl[] __attribute__((visibility("hidden")));
-extern "C" const uint8_t nolf_mplend[] __attribute__((visibility("hidden")));
+#define ARM_IS(name) extern "C" const uint8_t nolf_arm_##name[] __attribute__((visibility("hidden"))), nolf_armend_##name[] __attribute__((visibility("hidden")));
+ARM_ALL(ARM_IS) ARM_IS(knife)
 #endif
 
 extern "C" unsigned plat_ArmsRead(void* pTo, unsigned nAt, unsigned nBytes)
 {
 #ifdef NOLF_ARMS
-    const unsigned nFrom = nAt >= ARMS_KNIFE ? ARMS_KNIFE : nAt >= ARMS_MPL ? ARMS_MPL : 0;     // M-P8-25, M-P8-29
-    const uint8_t* const p = nFrom == ARMS_KNIFE ? nolf_knife : nFrom ? nolf_mpl : nolf_arms;
-    const unsigned nAll = (unsigned)((nFrom == ARMS_KNIFE ? nolf_knifeend : nFrom ? nolf_mplend : nolf_armsend) - p);
+#define ARM_AT(name) { nolf_arm_##name, nolf_armend_##name },
+    static const uint8_t* const s_a[ARMS_GUNS + 1][2] = { ARM_ALL(ARM_AT) ARM_AT(knife) };
+    const unsigned nGun = nAt >= ARMS_KNIFE ? ARMS_GUNS : nAt / ARMS_EACH, nFrom = nGun == ARMS_GUNS ? ARMS_KNIFE : nGun * ARMS_EACH;
+    if (nGun > ARMS_GUNS)
+        return 0;
+    const uint8_t* const p = s_a[nGun][0];
+    const unsigned nAll = (unsigned)(s_a[nGun][1] - p);
     nAt -= nFrom;
     if (!pTo)
         return nAll;

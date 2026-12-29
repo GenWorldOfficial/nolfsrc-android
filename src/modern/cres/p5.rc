@@ -33,6 +33,6 @@ BEGIN
     IDS_P8_SOUNDS                   "VR gun handling sounds"
     IDS_P8_HELP_SOUNDS              "How loud guns are when you draw, reload and work them by hand in VR. 100 is as recorded, 0 is off."
     IDS_P8_NEWGUNS                  "New gun models"
-    IDS_P8_HELP_NEWGUNS             "Draws the Walther P38 and the Hampton MPL with new, detailed models. Off is the original game's."
+    IDS_P8_HELP_NEWGUNS             "Draws the guns with new, detailed models. Off is the original game's."
     IDS_P5_HELP_BLOOD               "How much mist, spray and blood on the ground a bullet makes. 0 is the original game."
 END

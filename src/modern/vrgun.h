@@ -36,7 +36,7 @@ struct VRGun {
     // Joints that the player's hands moved, with what hangs on them: rows, in
     // the model's space
     int   nMoves;
-    struct { int nNode; float M[12]; } Move[3];
+    struct { int nNode; float M[12]; } Move[4];
     // The body of a speed loader, in the world: its front's middle, right, up,
     // forward
     int   bLoader;

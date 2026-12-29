@@ -1495,7 +1495,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 
 	// M-P8-03: what the hands do to it, as it is held
 	P8Hands r;
-	P8Move  aMoves[3];
+	P8Move  aMoves[4];
 	LTVector vBody;
 	g_pLTClient->Physics()->GetVelocity(g_pGameClientShell->GetMoveMgr()->GetObject(), &vBody);
 	r.pWeapon = pWeapon;
@@ -1536,7 +1536,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	r.fWorld = s_fScale;
 	r.vLeftVel = (nWorks ? s_vHandVel : s_vLeftVel) + vBody;
 	r.fFlick = fFlick;
-	s_Gun.nMoves = P8Reload_Update(r, aMoves, 3);
+	s_Gun.nMoves = P8Reload_Update(r, aMoves, 4);
 	for (int m = 0; m < s_Gun.nMoves; m++)
 	{
 		// (from the space the game has it in, held, moved, and back)

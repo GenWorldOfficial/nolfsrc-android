@@ -132,11 +132,19 @@ namespace
 	const Rounds c_NewRounds = { "Walther_pv", 0.185f, 0.060f, 0.0300f, false, { 0.001f, 0.378f, 0.136f }, 0.000f, { 0.0f, 0.452f, 0.335f }, 0 };
 	// M-P8-29: the MPL's works are where they were; its rounds are seen through
 	// an opening that the shape has, before a bolt that is in it
-	const Rounds c_aNewSMG[] =
+	// (M-P8-30: and the others; what they have in the barrel lies before the bolt)
+	const Rounds c_aNewRounds[] =
 	{
 		{ "WaltherSMG_pv", 0.158f, 0.052f, 0.0245f, false, { 0.000f, 0.236f, 0.555f }, 0.012f, { 0.000f, 0.431f, 0.797f }, 0 },
 		{ "SMGsky_pv",     0.158f, 0.052f, 0.0245f, false, { 0.028f, 0.116f, 0.535f }, 0.012f, { 0.022f, 0.311f, 0.777f }, 0 },
+		{ "luger_pv",      0.160f, 0.052f, 0.0245f, false, { 0.000f, 0.345f, 0.200f }, 0.000f, { 0.000f, 0.412f, 0.388f }, 0 },
+		{ "AK47_pv",       0.290f, 0.090f, 0.0290f, true,  { 0.012f, 0.395f, 0.778f }, 0.024f, { 0.010f, 0.584f, 0.957f }, 0 },
+		{ "Sterling_pv",   0.160f, 0.052f, 0.0245f, false, { -0.075f, 0.462f, 0.548f }, 0.020f, { 0.030f, 0.455f, 0.678f }, 0 },
+		{ "Dragunov_pv",   0.380f, 0.120f, 0.0330f, true,  { 0.006f, 0.396f, 1.048f }, 0.020f, { 0.012f, 0.546f, 1.294f }, 0 },
+		{ "delisle_pv",    0.158f, 0.056f, 0.0310f, false, { 0.002f, 0.246f, 0.565f }, 0.010f, { 0.002f, 0.415f, 0.988f }, 0 },
 	};
+	// its bolt has its handle where the other's had none
+	const Works  c_NewDragunov = { "Dragunov_pv", MAGAZINE, 14, { 0, -0.15f, 1.05f }, { 0, 1, 0 }, { 0, 0, 1 }, 27, { 0.15f, 0.54f, 1.22f }, 0.35f, 0, 0.28f };
 
 	struct Place
 	{
@@ -653,9 +661,11 @@ static void Find(const char* pModel)
 		s_p = &c_NewWorks;
 		s_pRounds = &c_NewRounds;
 	}
-	for (int k = 0; s_p && k < 2; k++)
-		if (strcmp(s_p->pModel, c_aNewSMG[k].pModel) == 0 && s_vtNew.GetFloat(1.0f) != 0.0f)
-			s_pRounds = &c_aNewSMG[k];
+	if (s_p && strcmp(s_p->pModel, c_NewDragunov.pModel) == 0 && s_vtNew.GetFloat(1.0f) != 0.0f)
+		s_p = &c_NewDragunov;
+	for (int k = 0; s_p && k < (int)(sizeof(c_aNewRounds) / sizeof(c_aNewRounds[0])); k++)
+		if (strcmp(s_p->pModel, c_aNewRounds[k].pModel) == 0 && s_vtNew.GetFloat(1.0f) != 0.0f)
+			s_pRounds = &c_aNewRounds[k];
 	s_bNew = s_vtNew.GetFloat(1.0f) != 0.0f;
 }
 
@@ -1317,6 +1327,8 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 			Place p = Still();
 			p.t.z = -s_fSlide;
 			Add(pMoves, n, nMost, s_p->nSlide, p);
+			if (s_bNew && s_p->nSlide == 60)			// (the Luger's front link and its block)
+				Add(pMoves, n, nMost, 62, p);
 		}
 	}
 

@@ -8,6 +8,18 @@
 | `mpl.gun` | the submachine gun drawn in the place of the Hampton MPL | made from nothing for this project, by `mpl.py` | as the rest of it |
 | `mpl.py` | makes `mpl.gun`: its shape and its skins | this project | as the rest of it |
 | `mpl_joints.json` | where the joints are that its parts move with | measured for this project | as the rest of it |
+| `luger.gun` | the pistol drawn in the place of the Luger | made from nothing for this project, by `luger.py` | as the rest of it |
+| `revolver.gun` | the revolver drawn in the place of the .38 | made from nothing for this project, by `revolver.py` | as the rest of it |
+| `contender.gun` | the single-shot pistol drawn in the place of the Contender | made from nothing for this project, by `contender.py` | as the rest of it |
+| `sterling.gun` | the submachine gun drawn in the place of the Sterling | made from nothing for this project, by `sterling.py` | as the rest of it |
+| `ak47.gun` | the rifle drawn in the place of the AK-47 | made from nothing for this project, by `ak47.py` | as the rest of it |
+| `dragunov.gun` | the sniper rifle drawn in the place of the Dragunov | made from nothing for this project, by `dragunov.py` | as the rest of it |
+| `delisle.gun` | the silent rifle drawn in the place of the De Lisle | made from nothing for this project, by `delisle.py` | as the rest of it |
+| `m79.gun` | the grenade launcher drawn in the place of the M79 | made from nothing for this project, by `m79.py` | as the rest of it |
+| `crossbow.gun` | the crossbow drawn in the place of the game's crossbow | made from nothing for this project, by `crossbow.py` | as the rest of it |
+| `speargun.gun` | the speargun drawn in the place of the game's speargun | made from nothing for this project, by `speargun.py` | as the rest of it |
+| `forge.py` and a `.py` for each of those ten | the tools they share, and each one's shape and skins | this project | as the rest of it |
+| the other `_joints.json` | where the joints are that their parts move with | measured for this project | as the rest of it |
 | `knife.gun` | the knife and its sheath in a headset | made from nothing for this project, by `knife.py` | as the rest of it |
 | `knife.py` | makes `knife.gun`: its shape and its skins | this project | as the rest of it |
 

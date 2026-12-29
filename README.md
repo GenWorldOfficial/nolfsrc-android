@@ -481,7 +481,7 @@ bring along keeps the keys you had.
 - **[Movement](#movement):** prone, slide, dives, leaning, the kick, third person, bullet time.
 - **[Gunfights](#gunfights):** bullets that fly and can be dodged, and debris.
 - **[Multiplayer](#multiplayer)** between all the versions, tactical games, and [bots](#bots).
-- **New gun models,** so far the Walther P38 and the Hampton MPL 9mm. Public-domain art or made for
+- **New gun models,** for all twelve regular guns, from the Walther P38 to the crossbow and the speargun. Public-domain art or made for
   this project; the originals are one switch away.
 - **Guns on motorcycles and snowmobiles,** and a leap off them at full speed.
 - **Ragdolls:** enemies stagger, hold the wound, grab at walls to stay up, and fall as they were hit. Bodies stay

@@ -4,7 +4,8 @@
 // weapon's own surface is another's: "Service Pistol" by Mateusz Sadek (Poly
 // Haven, CC0) for the Walther P38. native/arms/p38.gun, which native/arms/p38.py
 // makes, is in the program (native/plat/nolfplat_system.cpp). M-P8-29: and that
-// of the Hampton MPL, made from nothing by native/arms/mpl.py: mpl.gun.
+// of the Hampton MPL, made from nothing by native/arms/mpl.py: mpl.gun. M-P8-30:
+// and those of the other ten, each by the .py of its name there.
 
 #ifndef __ARMS_H__
 #define __ARMS_H__
@@ -16,7 +17,10 @@
 // So many bytes of it from nAt on, to pTo; LTNULL: how many there are (0: this program has none).
 // M-P8-25: from ARMS_KNIFE on, the knife (native/arms/knife.gun, which knife.py makes).
 #define ARMS_KNIFE	0x40000000u
-#define ARMS_MPL	0x20000000u			// M-P8-29
+// M-P8-30: each gun begins at its number times that: the P38, the MPL, the others in
+// the order that render/mr_arms.h has them in.
+#define ARMS_EACH	0x02000000u
+#define ARMS_GUNS	12
 extern "C" unsigned plat_ArmsRead(void* pTo, unsigned nAt, unsigned nBytes);
 
 #endif // NOLF_NATIVE
