@@ -1327,6 +1327,7 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     // M-P8-21: a weapon with a shape of ours: in the place of its first piece
     const int nArm = bFigure || bGibs ? -1 : arm_Of(pInst, nNodes, fFar);
     ArmLight Arm_;
+    bool bArmDrawn = false;
     if (nArm >= 0)
         arm_Light(pInst, model, lightWorld, !bReallyClose ? NULL : mr_InHand(pInst) ? &g_Frame.m_HandWorld : &camToWorld, &Arm_);
 #endif
@@ -1340,8 +1341,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         if (bFigure)
             pLOD = fig_LOD(fFar);
         const bool bArm = nArm >= 0 && pPiece && pPiece->m_iTexture == 0;
+        if (bArm && bArmDrawn)
+            continue;                   // (the game's MPL is in three pieces)
         if (bArm)
-            pLOD = &g_Arm.aShape[nArm];
+            pLOD = &g_Arm.aShape[nArm], bArmDrawn = true;
 #endif
         if (!pLOD || !pLOD->m_nTris || !mr_ReserveVerts(pLOD->m_nVerts))
             continue;

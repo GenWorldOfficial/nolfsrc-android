@@ -12,6 +12,11 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **A new Hampton MPL.** The submachine gun has a new, detailed model, made from nothing for this
+  project: a bolt that moves behind its ejection port, a barrel behind the vents, engraving and
+  wear. In your hands, on your back, on the floor and with whoever else carries it, on every
+  platform. In a headset its silencer sits in line with the barrel. "New gun models" in the
+  Display options turns it off. (M-P8-29)
 - **You hear your hands at work** in a headset. Drawing a gun and putting it away, the magazine's
   catch, the magazine sliding out, a new one from your waist, the slide or bolt going back and
   forward, a revolver opening and shutting, your hand closing on the fore-end: each has its own

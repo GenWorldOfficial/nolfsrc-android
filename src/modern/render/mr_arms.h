@@ -15,7 +15,9 @@ struct Arm
     ArmVert*  aVerts[2];
     MRTexture aTex[3];                  // colours, bumps, and shade, roughness, metal
 };
-static Arm g_Arm;
+static Arm g_Arms[2];                   // the P38, the MPL (M-P8-29)
+static Arm* g_pArm = g_Arms;            // the one that is drawn
+#define g_Arm (*g_pArm)
 
 static bool arm_Load(void)
 {
@@ -23,12 +25,12 @@ static bool arm_Load(void)
     A.nState = -1;
     if (g_RDCaps.nTextureUnits < 3)
         return false;
-    const unsigned nAll = plat_ArmsRead(NULL, 0, 0);
+    const unsigned nFrom = g_pArm == &g_Arms[1] ? ARMS_MPL : 0, nAll = nFrom + plat_ArmsRead(NULL, nFrom, 0);
     uint32_t h[4];
-    unsigned at = 8;
-    if (nAll < 1024)
+    unsigned at = nFrom + 8;
+    if (nAll - nFrom < 1024)
         return false;
-    plat_ArmsRead(h, 0, 8);
+    plat_ArmsRead(h, nFrom, 8);
     if (h[0] != 0x4e47464e || h[1] != 1)
         return false;
     for (int s = 0; s < 2; s++)
@@ -99,14 +101,17 @@ static bool arm_Load(void)
 // The device is gone, and what was on it.
 void mr_ForgetArms(void)
 {
-    for (int s = 0; s < 2 && g_Arm.nState == 1; s++)
+    for (int i = 0; i < 4; i++)
     {
-        free(g_Arm.aShape[s].m_Verts[0].m_Weights);
-        free(g_Arm.aShape[s].m_Verts);
-        free(g_Arm.aShape[s].m_Tris);
-        free(g_Arm.aVerts[s]);
+        Arm& A = g_Arms[i / 2];
+        if (A.nState != 1)
+            continue;
+        free(A.aShape[i % 2].m_Verts[0].m_Weights);
+        free(A.aShape[i % 2].m_Verts);
+        free(A.aShape[i % 2].m_Tris);
+        free(A.aVerts[i % 2]);
     }
-    memset(&g_Arm, 0, sizeof(g_Arm));
+    memset(g_Arms, 0, sizeof(g_Arms));
 }
 
 static bool arm_Named(const char* p, const char* pWant)
@@ -121,15 +126,24 @@ static bool arm_Named(const char* p, const char* pWant)
 // held, 1 as seen in the world, -1 its own. Far away its own will do.
 static int arm_Of(LTObject* pInst, uint32_t nNodes, float fFar)
 {
-    if (g_Arm.nState < 0 || !cvi(CV_NewGuns) || (nNodes != 59 && nNodes != 6))
+    static const struct { uint32_t nNodes[2]; const char* pSkin[2]; } s_aOf[2] =
+    {
+        { { 59, 6 }, { "guns\\skins_pv\\walther_pv.dtx", "guns\\skins_hh\\walther_hh.dtx" } },
+        { { 65, 9 }, { "guns\\skins_pv\\walthersmg_pv.dtx", "guns\\skins_hh\\walthersmg_hh.dtx" } },
+    };
+    int i = 0;
+    while (i < 4 && nNodes != s_aOf[i / 2].nNodes[i % 2])
+        i++;
+    if (i == 4 || g_Arms[i / 2].nState < 0 || !cvi(CV_NewGuns))
         return -1;
     const SharedTexture* pSkin = rd<const SharedTexture*>(pInst, 0x1b8);
     const char* pName = pSkin && pSkin->m_pFile ? rd<const char*>(pSkin->m_pFile, 0x1c) : NULL;
     if (!pName)
         return -1;
-    const int n = nNodes == 59 ? 0 : 1;
-    if ((n && fFar > 450.0f) || !arm_Named(pName, n ? "guns\\skins_hh\\walther_hh.dtx" : "guns\\skins_pv\\walther_pv.dtx"))
+    const int n = i % 2;
+    if ((n && fFar > 450.0f) || !arm_Named(pName, s_aOf[i / 2].pSkin[n]))
         return -1;
+    g_pArm = &g_Arms[i / 2];
     return g_Arm.nState == 1 || arm_Load() ? n : -1;
 }
 

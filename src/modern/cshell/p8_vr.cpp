@@ -1090,9 +1090,13 @@ void P8VR_Mounted(HOBJECT hSilencer, HOBJECT hLaser, HOBJECT hScope)
 // nobody sees who looks along it from behind.  Straight, and in the barrel's line
 void P8VR_Silencer(LTVector& vPos, LTRotation& rRot)
 {
-	if (!P8VR_Hands() || !s_pGun || strcmp(s_pGun->pModel, "Walther_pv") != 0)
+	if (!P8VR_Hands() || !s_pGun)
 		return;
-	LTVector v = LTVector(0.009f, 0.474f, 1.28f) - s_vHeld;
+	// M-P8-29: and the MPL's sits above its barrel
+	const bool bSMG = strcmp(s_pGun->pModel, "WaltherSMG_pv") == 0;
+	if (!bSMG && strcmp(s_pGun->pModel, "Walther_pv") != 0)
+		return;
+	LTVector v = (bSMG ? LTVector(0.0f, 0.431f, 2.62f) : LTVector(0.009f, 0.474f, 1.28f)) - s_vHeld;
 	LTVector vU(s_aHeld[1]), vF(s_aHeld[2]);
 	vPos = s_aHeld[0] * v.x + s_aHeld[1] * v.y + s_aHeld[2] * v.z;
 	g_pLTClient->AlignRotation(&rRot, &vF, &vU);

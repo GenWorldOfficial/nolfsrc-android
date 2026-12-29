@@ -130,6 +130,13 @@ namespace
 	// stands steeper in the handle
 	const Works  c_NewWorks = { "Walther_pv", MAGAZINE, 52, { 0, -0.45f, -0.10f }, { 0, 0.977f, 0.215f }, { 0, -0.215f, 0.977f }, 56, { 0, 0.46f, 0.0f }, 0.26f, 1, 0.50f };
 	const Rounds c_NewRounds = { "Walther_pv", 0.185f, 0.060f, 0.0300f, false, { 0.001f, 0.378f, 0.136f }, 0.000f, { 0.0f, 0.452f, 0.335f }, 0 };
+	// M-P8-29: the MPL's works are where they were; its rounds are seen through
+	// an opening that the shape has, before a bolt that is in it
+	const Rounds c_aNewSMG[] =
+	{
+		{ "WaltherSMG_pv", 0.158f, 0.052f, 0.0245f, false, { 0.000f, 0.236f, 0.555f }, 0.012f, { 0.000f, 0.431f, 0.797f }, 0 },
+		{ "SMGsky_pv",     0.158f, 0.052f, 0.0245f, false, { 0.028f, 0.116f, 0.535f }, 0.012f, { 0.022f, 0.311f, 0.777f }, 0 },
+	};
 
 	struct Place
 	{
@@ -646,6 +653,9 @@ static void Find(const char* pModel)
 		s_p = &c_NewWorks;
 		s_pRounds = &c_NewRounds;
 	}
+	for (int k = 0; s_p && k < 2; k++)
+		if (strcmp(s_p->pModel, c_aNewSMG[k].pModel) == 0 && s_vtNew.GetFloat(1.0f) != 0.0f)
+			s_pRounds = &c_aNewSMG[k];
 	s_bNew = s_vtNew.GetFloat(1.0f) != 0.0f;
 }
 

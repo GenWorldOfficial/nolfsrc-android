@@ -67,6 +67,7 @@ EOF
 # M-P8-21: the weapons' own shapes (nolfplat_system.cpp)
 FLAGS+=("-DNOLF_ARMS=\"$N/arms/p38.gun\"")
 FLAGS+=("-DNOLF_KNIFE=\"$N/arms/knife.gun\"")
+FLAGS+=("-DNOLF_MPL=\"$N/arms/mpl.gun\"")
 # and its own figure for players (nolfplat_system.cpp)
 [ -f "$N/media/runner.fig" ] && FLAGS+=("-DNOLF_FIGURE=\"$N/media/runner.fig\"")
 OBJS=()
@@ -76,7 +77,7 @@ for f in "$N/main.cpp" "$N"/host/*.cpp "$N"/plat/*.cpp "$N/plat/nolfplat_wchar16
     # (the compiler does not say that it read the logo)
     dep=; [[ $f == */nolfplat_bink.cpp && -f $N/media/intro.webm ]] && dep=" | $N/media/intro.webm"
     [[ $f == */nolfplat_system.cpp && -f $N/media/runner.fig ]] && dep=" | $N/media/runner.fig"
-    [[ $f == */nolfplat_system.cpp ]] && dep="${dep:- |} $N/arms/p38.gun"
+    [[ $f == */nolfplat_system.cpp ]] && dep="${dep:- |} $N/arms/p38.gun $N/arms/knife.gun $N/arms/mpl.gun"
     [[ $f == */main.cpp ]] && x+=" -DNOLF_VERSION='\"$V\"'"
     printf 'build %s: cc %s%s\n  flags = %s %s\n' "$o" "$f" "$dep" "$x" "$(printf '%q ' "${FLAGS[@]}")" >> "$O/build.ninja"
 done

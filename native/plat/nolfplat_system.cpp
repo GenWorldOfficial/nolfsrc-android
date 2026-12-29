@@ -327,6 +327,9 @@ __asm__(
     ".balign 16\n"
     ".globl nolf_knife\nnolf_knife:\n.incbin \"" NOLF_KNIFE "\"\n"
     ".globl nolf_knifeend\nnolf_knifeend:\n.byte 0\n"
+    ".balign 16\n"
+    ".globl nolf_mpl\nnolf_mpl:\n.incbin \"" NOLF_MPL "\"\n"
+    ".globl nolf_mplend\nnolf_mplend:\n.byte 0\n"
 #ifdef _WIN32
     ".text\n");
 #else
@@ -336,16 +339,17 @@ extern "C" const uint8_t nolf_arms[] __attribute__((visibility("hidden")));
 extern "C" const uint8_t nolf_armsend[] __attribute__((visibility("hidden")));
 extern "C" const uint8_t nolf_knife[] __attribute__((visibility("hidden")));
 extern "C" const uint8_t nolf_knifeend[] __attribute__((visibility("hidden")));
+extern "C" const uint8_t nolf_mpl[] __attribute__((visibility("hidden")));
+extern "C" const uint8_t nolf_mplend[] __attribute__((visibility("hidden")));
 #endif
 
 extern "C" unsigned plat_ArmsRead(void* pTo, unsigned nAt, unsigned nBytes)
 {
 #ifdef NOLF_ARMS
-    const bool bKnife = nAt >= ARMS_KNIFE;              // M-P8-25
-    const uint8_t* const p = bKnife ? nolf_knife : nolf_arms;
-    const unsigned nAll = (unsigned)((bKnife ? nolf_knifeend : nolf_armsend) - p);
-    if (bKnife)
-        nAt -= ARMS_KNIFE;
+    const unsigned nFrom = nAt >= ARMS_KNIFE ? ARMS_KNIFE : nAt >= ARMS_MPL ? ARMS_MPL : 0;     // M-P8-25, M-P8-29
+    const uint8_t* const p = nFrom == ARMS_KNIFE ? nolf_knife : nFrom ? nolf_mpl : nolf_arms;
+    const unsigned nAll = (unsigned)((nFrom == ARMS_KNIFE ? nolf_knifeend : nFrom ? nolf_mplend : nolf_armsend) - p);
+    nAt -= nFrom;
     if (!pTo)
         return nAll;
     if (nAt < nAll)
