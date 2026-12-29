@@ -14,6 +14,11 @@ bool P8VR_View();							// the player's view is the headset's now
 // M-P8-17: nothing is flat but films
 bool P8VR_Scene();							// the last scene was drawn for the headset, whoever's eyes it has
 bool P8VR_Rides();							// she drives something
+class CVehicleMgr;
+void P8VR_Turned(float fHow);				// M-P5-44: the vehicle turned her by this
+void P8VR_Bars(CVehicleMgr* pRide);			// M-P5-44: its handlebars, this frame
+bool P8VR_HandGun(int nHand);				// ..whether that real hand, 0 left or 1 right, has a gun
+float P8VR_RideStick();						// ..and the right stick, across: it steers as well
 bool P8VR_Vehicle(HOBJECT hObj);				// this is it, and is to be seen under her
 void P8VR_Behind(HLOCALOBJ hCamera, bool bFog);	// a menu is drawn next: the world as it stands goes behind it
 void P8VR_Room(int nState);					// GameState: what is around the player while there is no world

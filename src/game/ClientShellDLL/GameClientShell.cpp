@@ -2849,7 +2849,12 @@ void CGameClientShell::CalculateCameraRotation()
 	m_fYaw += fYawDelta;
 
 	// [kml] 12/26/00 Check varying degrees of strage and look.
+#ifdef NOLF_NATIVE
+	// M-P5-44: (in a headset the vehicle turns her, not the key that steers it)
+	if(!(m_dwPlayerFlags & BC_CFLG_STRAFE) && !(bIsVehicle && P8VR_View()))
+#else
 	if(!(m_dwPlayerFlags & BC_CFLG_STRAFE))
+#endif
 	{
 		if(m_dwPlayerFlags & BC_CFLG_LEFT)
 		{
@@ -2921,6 +2926,12 @@ void CGameClientShell::CalculateCameraRotation()
 	{
 		// Can't look up/down on vehicles...
 
+#ifdef NOLF_NATIVE
+		// M-P5-44: she can, with a gun, or in a headset
+		if (m_MoveMgr.GetVehicleMgr()->FreeLook())
+			m_fPitch = m_fPitch > DEG2RAD(60.0f) ? DEG2RAD(60.0f) : m_fPitch;
+		else if (!m_MoveMgr.GetVehicleMgr()->Action() || !P8VR_View())
+#endif
 		m_fPitch = 0.0f;
 
 		LTVector vPlayerPYR(m_fPlayerPitch, m_fPlayerYaw, m_fPlayerRoll);
@@ -3410,6 +3421,12 @@ void CGameClientShell::UpdateWeaponModel()
 		}
 	}
 
+
+#ifdef NOLF_NATIVE
+	// M-P5-44: bare hands have the bars
+	if (m_MoveMgr.GetVehicleMgr()->Action() && m_weaponModel.IsMeleeWeapon())
+		bFire = LTFALSE;
+#endif
 
 	// Can't fire when asleep...
 
@@ -4363,6 +4380,7 @@ void CGameClientShell::OnCommandOn(int command)
 #ifdef NOLF_NATIVE
 	if (P7Pad_Hold(command, true)) return;		// M-P5-35
 	if (P5Stance_Command(command, true)) return;	// M-P5-36
+	if (IsPlayerInWorld() && m_MoveMgr.GetVehicleMgr()->OnCommand(command)) return;	// M-P5-44
 	if (P5Zoom_Step(command)) return;	// M-P5-40
 #endif
 	// Let the interface handle the command first...

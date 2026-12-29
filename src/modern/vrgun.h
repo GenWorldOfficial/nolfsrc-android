@@ -80,6 +80,9 @@ struct VRGun {
     // M-P8-19: the left hand holds the weapon: all of the above is the mirror's
     // image, left and right change places, and Hand turns it over
     int   bMirror;
+    // M-P5-44: hands that have hold of a handlebar, which has its own to show: 1
+    // the left one's bit, 2 the right one's (as nLeft and nRight are)
+    int   nGone;
 };
 
 // Each hand, left first: whether it is known, its place in the room (metres),

@@ -77,6 +77,7 @@ namespace
 	VarTrack	s_vtTakeDot;		// M-P8-12: how large the dot is on what the left hand would take
 	VarTrack	s_vtTurnSpeed;		// degrees a second, smoothly
 
+	const float	c_fSits = 0.12f;	// metres she sits higher than the flat view has it
 	const float	c_fInside = 15.0f;	// how far from her middle the camera may be; she is 24 wide
 
 	float		s_fBody;			// how she is turned, without the head
@@ -90,6 +91,14 @@ namespace
 	float		s_fEyes;			// the head's height when she stands
 	int			s_nCentred = -1;
 	bool		s_bHead, s_bView;
+
+	bool		s_bSeat;			// M-P5-44: she sits on something
+	float		s_aSeat[3];			// ..the head, in the room, when she got on
+	LTVector	s_vGripEye;			// (the same for the grips of the frame before)
+	float		s_fGripTurn;
+	LTVector	s_vSeatEye;			// ..and where the game has her eyes there
+	float		s_fRideStick;
+	int			s_nSeatCentred;
 
 	float Var(VarTrack& vt, float fDefault) { return vt.IsInitted() ? vt.GetFloat() : fDefault; }
 
@@ -112,7 +121,12 @@ namespace
 	bool OwnEyes()
 	{
 		CMoveMgr* pMove = FirstPerson() ? g_pGameClientShell->GetMoveMgr() : LTNULL;
-		return pMove && pMove->GetObject() && !Rides();
+		return pMove && pMove->GetObject() && (!Rides() || pMove->GetVehicleMgr()->Action());	// (M-P5-44)
+	}
+	// M-P5-44: she rides, and her hands are her own
+	bool RidesFree()
+	{
+		return Rides() && g_pGameClientShell->GetMoveMgr()->GetVehicleMgr()->Action();
 	}
 }
 
@@ -269,6 +283,9 @@ namespace
 	{
 		if (!plat_VRHands(p))
 			return false;
+		for (int i = 0; i < 2; i++)
+			if (P8Ride_At(i))
+				p->h[i].fGrip = 0.0f;	// (M-P5-44: that is for the handlebars)
 		if (!s_nMain)
 		{
 			VRHands h = *p;
@@ -937,6 +954,16 @@ namespace
 	}
 }
 
+// M-P5-44: whether that real hand has nothing else to do than to hold on
+static bool MayRide(int nHand)
+{
+	if (P8Ride_Holds(nHand))
+		return true;
+	if (P8Fist_Holds(nHand) || P8VR_HandGun(nHand))
+		return false;
+	return nHand == P8VR_Hand(1) || !(s_bGrip || P8Reload_Busy());
+}
+
 // M-P8-16
 bool P8VR_HeldBy(HOBJECT hObj, const char* pModel, LTVector* pRows, LTVector& vTo)
 {
@@ -1086,7 +1113,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		return false;
 
 	s_hNow = h;
-	s_fTrigger = h.h[0].bKnown && !P8Second_On() ? h.h[0].fTrigger : 0.0f;
+	s_fTrigger = h.h[0].bKnown && !P8Second_On() && !RidesFree() ? h.h[0].fTrigger : 0.0f;
 	const char* pModel = pWeapon->szPVModel;
 	LTVector vObj;
 	g_pLTClient->GetObjectPos(hObj, &vObj);
@@ -1565,6 +1592,29 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		Columns(nWorks ? aPose : aHand[1], s_Gun.Right);
 	float fOff = s_bLeftHas ? 1.0f : 0.0f;
 	s_Gun.fRight += fOff > s_Gun.fRight ? (float)__min(fStep, fOff - s_Gun.fRight) : -(float)__min(fStep, s_Gun.fRight - fOff);
+	// M-P5-44: a hand on the handlebars is theirs to show, and the watch is on it
+	s_Gun.nGone = 0;
+	for (int i = 0; i < 2 && RidesFree(); i++)
+		if (P8Ride_Grip(P8VR_Hand(i), i ? s_Gun.Right : s_Gun.Left))
+		{
+			// (they are those of the frame before: she and it went on since)
+			float* p = i ? s_Gun.Right : s_Gun.Left;
+			float  f = g_pGameClientShell->GetPlayerYaw() - s_fGripTurn, c = (float)cos(f), s = (float)sin(f);
+			p[3] -= s_vGripEye.x;
+			p[7] -= s_vGripEye.y;
+			p[11] -= s_vGripEye.z;
+			for (int k = 0; k < 4; k++)
+			{
+				float x = p[k], z = p[8 + k];
+				p[k] = x * c + z * s;
+				p[8 + k] = z * c - x * s;
+			}
+			p[3] += s_vSeatEye.x;
+			p[7] += s_vSeatEye.y;
+			p[11] += s_vSeatEye.z;
+			s_Gun.nGone |= 1 << i;
+			(i ? s_Gun.fRight : s_Gun.fLeft) = 1.0f;
+		}
 	P8Reload_Rounds(&s_Gun);
 	s_Gun.bLoader = aLoader.bOn;
 	if (aLoader.bOn)
@@ -1630,8 +1680,17 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_bHeld = true;
 	s_Gun.bOn = 1;
 	s_Gun.bMirror = !s_nMain;
-	plat_VRGun(&s_Gun, s_bNear || s_bGrip || P8Second_On() || (!s_nMain && s_pGun && !s_bEmpty));
+	if (RidesFree())
+		P8Ride_May(MayRide(0), MayRide(1));
+	plat_VRGun(&s_Gun, s_bNear || s_bGrip || P8Second_On() || P8Ride_At(0) || (!s_nMain && s_pGun && !s_bEmpty));
 	return true;
+}
+
+bool P8VR_HandGun(int nHand)
+{
+	if (!P8VR_Hands())
+		return false;
+	return nHand == P8VR_Hand(1) ? s_pGun && !s_bEmpty && !s_bLeftHas : P8Second_On() || (s_bLeftHas && s_pGun);
 }
 
 // A shot was fired
@@ -1646,6 +1705,8 @@ static bool s_bAsked, s_bShot;
 static int  s_nShot;
 static VRGun s_LastGun;
 static HOBJECT s_hRide;
+// (its own bars, and what holds them; the windshield)
+static const char* const s_aRideBars[3][3] = { { "Handle", "cyl8", 0 }, { "cyl97", "cube23", 0 }, { "cyl104", 0, 0 } };
 
 void P8VR_Reset()
 {
@@ -2038,6 +2099,14 @@ static void SendGun()
 	s_Gun.nLitter = 0;
 	P8Litter_Update(g_pGameClientShell->GetFrameTime(), s_bView && s_bHeld ? &s_Gun : LTNULL);	// M-P8-16
 	ShowPlaces(s_bView && s_bHeld);		// M-P8-07
+	s_Gun.hRide = 0;
+	if (s_hRide && RidesFree())			// M-P5-44: her own bars are before her
+	{
+		s_Gun.hRide = (unsigned int)(size_t)s_hRide;
+		for (int i = 0; i < 3; i++)
+			s_Gun.nRide[i] = Node(s_hRide, s_aRideBars[i]);
+	}
+	s_hRide = LTNULL;
 	if (!s_bView || !s_bHeld)
 	{
 		s_Gun.bOn = 0;
@@ -2137,7 +2206,6 @@ namespace
 	float		s_fShotRoom;			// how the room is turned in the world
 	float		s_aAsk[9];
 	VRGun		s_Other;
-	const float	c_fSits = 0.12f;		// metres
 	const float	c_aOn[2][2] = { { -9.5f, 3.5f }, { -11.5f, 3.0f } };	// units up and forward: motorcycle, snowmobile
 
 	float Turn(float f)
@@ -2241,11 +2309,9 @@ namespace
 			Before(s_Other, vOn, rRide, c_fLife);
 			s_Other.fCuff = Var(s_vtCuff, 0.12f);
 			P8Ride_Hands(s_Other, pRide->GetVehicleModel(), vEye, s_aShotHead, s_fShotRoom, Var(s_vtScale, 59.0f));
-			// (its own bars, and what holds them; the windshield)
-			static const char* const s_aBars[3][3] = { { "Handle", "cyl8", 0 }, { "cyl97", "cube23", 0 }, { "cyl104", 0, 0 } };
 			s_Other.hRide = (unsigned int)(size_t)s_hRide;
 			for (int i = 0; i < 3; i++)
-				s_Other.nRide[i] = s_hRide ? Node(s_hRide, s_aBars[i]) : -1;
+				s_Other.nRide[i] = s_hRide ? Node(s_hRide, s_aRideBars[i]) : -1;
 			s_hRide = LTNULL;		// (told anew every frame)
 			plat_VRGun(&s_Other, P8Ride_Busy());
 			s_LastGun = s_Other;
@@ -2294,6 +2360,73 @@ namespace
 		plat_VRGun(&g, 0);
 	}
 }
+
+// M-P5-44: the handlebars as a thing in the world, where the vehicle below her has
+// them, and turned as her hands turn them.  They are looked at in the space of
+// the player's view first, as that is where they were made for
+void P8VR_Bars(CVehicleMgr* pRide)
+{
+	HOBJECT hBars = pRide->GetVehicleModel();
+	if (!hBars || !s_bSeat || !s_bBody)
+		return;
+	const float fTurn = g_pGameClientShell->GetPlayerYaw();
+	const float* pOn = c_aOn[pRide->GetPhysicsModel() == PPM_SNOWMOBILE];
+	LTVector   vOn(s_vSeatEye.x + (float)sin(fTurn) * pOn[1], s_vSeatEye.y + pOn[0], s_vSeatEye.z + (float)cos(fTurn) * pOn[1]);
+	LTVector   vOne(1.0f, 1.0f, 1.0f), vOff = pRide->GetVehicleOffset(), vEye, vU, vR, vF;
+	LTRotation rNone, rRide;
+	static VRGun g;
+
+	rNone.Init();
+	g_pLTClient->SetupEuler(&rRide, 0.0f, fTurn, 0.0f);
+	Before(g, vOn, rRide, c_fLife);
+	pRide->TurnBars(LTNULL);
+	pRide->ShowHands(true, true);
+	g_pLTClient->SetObjectScale(hBars, &vOne);
+	g_pLTClient->SetObjectRotation(hBars, &rNone);
+	g_pLTClient->SetObjectPos(hBars, &vOff, LTTRUE);
+	g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &vEye);
+	P8Ride_May(MayRide(0), MayRide(1));
+	P8Ride_Hands(g, hBars, vEye, s_aHead, s_fBody, Var(s_vtScale, 59.0f));
+	s_vGripEye = s_vSeatEye;
+	s_fGripTurn = fTurn;
+
+	// what turns them, for the joint where it is in the world
+	g_pLTClient->GetRotationVectors(&rRide, &vU, &vR, &vF);
+	const LTVector aW[3] = { vR, vU, vF };			// (columns)
+	const float* M = g.Move[0].M;
+	LTMatrix T;
+	T.Identity();
+	float R[3][3];
+	for (int r = 0; r < 3; r++)
+		for (int c = 0; c < 3; c++)
+		{
+			R[r][c] = 0.0f;
+			for (int i = 0; i < 3; i++)
+				for (int j = 0; j < 3; j++)
+					R[r][c] += (r == 0 ? aW[i].x : r == 1 ? aW[i].y : aW[i].z) * M[i * 4 + j] * (c == 0 ? aW[j].x : c == 1 ? aW[j].y : aW[j].z);
+			T.m[r][c] = R[r][c];
+		}
+	const LTVector vMove = (vR * M[3] + vU * M[7] + vF * M[11]) * c_fLife;
+	const float aOn[3] = { vOn.x, vOn.y, vOn.z }, aMove[3] = { vMove.x, vMove.y, vMove.z };
+	for (int r = 0; r < 3; r++)
+		T.m[r][3] = aOn[r] - (R[r][0] * aOn[0] + R[r][1] * aOn[1] + R[r][2] * aOn[2]) + aMove[r];
+	if (g.nMoves > 0)
+		pRide->TurnBars(&T);
+	pRide->ShowHands(P8Ride_Holds(0), P8Ride_Holds(1));
+
+	LTVector vScale(c_fLife, c_fLife, c_fLife), vAt = vOn + (vR * vOff.x + vU * vOff.y + vF * vOff.z) * c_fLife;
+	g_pLTClient->SetObjectScale(hBars, &vScale);
+	g_pLTClient->SetObjectRotation(hBars, &rRide);
+	g_pLTClient->SetObjectPos(hBars, &vAt, LTTRUE);
+}
+
+void P8VR_Turned(float fHow)
+{
+	s_fBody += fHow;
+	s_fLastYaw += fHow;
+}
+
+float P8VR_RideStick() { return RidesFree() ? s_fRideStick : 0.0f; }
 
 bool P8VR_Scene()	{ return s_bView || s_bShot; }
 bool P8VR_Rides()	{ return P8VR_On() && Rides(); }
@@ -2356,6 +2489,35 @@ void P8VR_Camera(LTVector& vPos)
 		s_vOff.Init();
 		s_fTorso = p[3];
 		memcpy(s_aLast, p, sizeof(s_aLast));
+	}
+
+	// M-P5-44: on a vehicle she sits, and her head goes about over the seat
+	if (RidesFree())
+	{
+		if (!s_bSeat || nCentred != s_nSeatCentred)
+			memcpy(s_aSeat, p, sizeof(s_aSeat));
+		s_bSeat = true;
+		s_nSeatCentred = nCentred;
+		s_vSeatEye = vPos;
+		float x = (p[0] - s_aSeat[0]) * fScale, z = (p[2] - s_aSeat[2]) * fScale, y = (p[1] - s_aSeat[1]) * fScale;
+		float c = (float)cos(s_fBody), s = (float)sin(s_fBody);
+		s_vOff.Init(x * c + z * s, 0.0f, z * c - x * s);
+		if (s_vOff.Mag() > 40.0f)
+			s_vOff *= 40.0f / s_vOff.Mag();
+		vPos += s_vOff;
+		vPos.y += c_fSits * fScale + (y > 25.0f ? 25.0f : y < -35.0f ? -35.0f : y);
+		memcpy(s_aLast, p, sizeof(s_aLast));
+		memcpy(s_aHead, p, sizeof(s_aHead));
+		s_fHeadYaw = p[3];
+		s_bHead = true;
+		return;
+	}
+	if (s_bSeat)
+	{
+		s_bSeat = false;
+		if (s_vOff.Mag() > c_fInside)
+			s_vOff *= c_fInside / s_vOff.Mag();
+		P8Ride_End();
 	}
 
 	float dx = p[0] - s_aLast[0], dz = p[2] - s_aLast[2];
@@ -2432,6 +2594,9 @@ bool P8VR_Look(LTFLOAT* pYaw, LTFLOAT* pPitch, float* pOffsets)
 
 	// smoothly, or in steps; not while the stick is pushed up or down
 	float fSnap = Var(s_vtSnap, 0.0f), fStick = p[5];
+	s_fRideStick = fabs(p[6]) > fabs(fStick) + 0.3f ? 0.0f : fStick;
+	if (RidesFree())
+		fStick = 0.0f;					// (M-P5-44: the vehicle turns her)
 	if (fabs(p[6]) > (fSnap > 0.0f ? fabs(fStick) : fabs(fStick) + 0.45f))
 		fStick = 0.0f;					// (pushed up or down)
 	if (fSnap > 0.0f)

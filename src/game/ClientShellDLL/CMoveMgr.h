@@ -108,6 +108,7 @@ class CMoveMgr
     LTBOOL      IsOnGround()        const { return m_bOnGround; }
 #ifdef NOLF_NATIVE
     void        P5Launch(float fShare);	// M-P5-36: up, at a share of a jump's speed
+    void        P5Carry(float fSpeed);	// M-P5-44: she may be this fast, for now
 #endif
     LTBOOL      IsBodyOnLadder()    const { return m_bBodyOnLadder; }
     LTBOOL      IsOnLift()          const { return m_bOnLift; }

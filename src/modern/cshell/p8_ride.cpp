@@ -56,6 +56,8 @@ namespace
 	float		s_fBars;				// radians, to the right
 	float		s_fShown;				// by the stick, -1 to 1
 	float		s_fSeen;				// the time they were drawn last
+	bool		s_aMay[2] = { true, true };		// M-P5-44
+	float		s_aGrip[2][12];
 	VarTrack	s_vtSteer, s_vtFull;
 
 	float Var(VarTrack& v, float f) { return v.IsInitted() ? v.GetFloat() : f; }
@@ -104,6 +106,22 @@ void P8Ride_End()
 bool P8Ride_Busy()
 {
 	return s_aHands[0].bHolds || s_aHands[0].bNear;
+}
+
+void P8Ride_May(bool bLeft, bool bRight) { s_aMay[0] = bLeft; s_aMay[1] = bRight; }
+static bool Now()
+{
+	float fSince = g_pLTClient->GetTime() - s_fSeen;
+	return fSince >= 0.0f && fSince < 0.5f;
+}
+bool P8Ride_Holds(int n) { return s_aHands[n].bHolds && Now(); }
+bool P8Ride_At(int n) { return (s_aHands[n].bHolds || s_aHands[n].bNear) && s_aMay[n] && Now(); }
+bool P8Ride_Grip(int n, float* pTo)
+{
+	if (!P8Ride_Holds(n))
+		return false;
+	memcpy(pTo, s_aGrip[n], sizeof(s_aGrip[n]));
+	return true;
 }
 
 bool P8Ride_Steers(float* pHow)
@@ -171,7 +189,7 @@ void P8Ride_Hands(VRGun& g, HOBJECT hModel, const LTVector& vEye, const float* p
 
 		LTVector vGrip = vAt + About(aPalm[i] - vAt, vAxis, s_fBars);
 		float    fFar = (aIn[i] - vGrip).Mag() / fMetre;
-		bool     bWas = d.bSqueezed, bKnown = h.h[i].bKnown != 0 && bSteer;
+		bool     bWas = d.bSqueezed, bKnown = h.h[i].bKnown != 0 && bSteer && s_aMay[i];
 		d.bSqueezed = bKnown && h.h[i].fGrip > (d.bSqueezed ? 0.3f : 0.55f);
 		// about the axis: from straight ahead, to the right
 		LTVector r = aIn[i] - vAt, vF(0.0f, 0.0f, 1.0f);
@@ -224,7 +242,29 @@ void P8Ride_Hands(VRGun& g, HOBJECT hModel, const LTVector& vEye, const float* p
 		g.Move[0].M[8 + k] = aCol[k].z;
 	}
 
-	// a hand around its grip: the fingers away from its up, the little one at
+	// M-P5-44: the hands of the bars themselves, where those have them now
+	for (int i = 0; i < 2; i++)
+	{
+		LTVector a[4], vPoint, vPinky;
+		if (!NodeAt(hModel, aNodes[i][1], a[0], LTNULL) || !NodeAt(hModel, aNodes[i][2], a[1], LTNULL) ||
+			!NodeAt(hModel, aNodes[i][3], vPoint, LTNULL) || !NodeAt(hModel, aNodes[i][4], vPinky, LTNULL))
+			continue;
+		a[0] = a[1] - a[0];
+		a[0].Norm();
+		a[1] = vPinky - vPoint;
+		a[1] -= a[0] * a[0].Dot(a[1]);
+		a[1].Norm();
+		a[2] = Across(a[0], a[1]);
+		for (int k = 0; k < 3; k++)
+			a[k] = About(a[k], vAxis, s_fBars);
+		a[3] = vAt + About(aPalm[i] - vAt, vAxis, s_fBars);
+		for (int k = 0; k < 4; k++)
+			for (int r = 0; r < 3; r++)
+				s_aGrip[i][r * 4 + k] = (g.Hand[r * 4] * a[k].x + g.Hand[r * 4 + 1] * a[k].y + g.Hand[r * 4 + 2] * a[k].z) *
+					(k < 3 ? 1.0f / g.fScale : 1.0f) + (k == 3 ? g.Hand[r * 4 + 3] : 0.0f);
+	}
+
+		// a hand around its grip: the fingers away from its up, the little one at
 	// its back
 	g.hObj = (unsigned int)(size_t)hModel;
 	memcpy(g.nLeft, aNodes[0], sizeof(g.nLeft));
@@ -261,7 +301,7 @@ void P8Ride_KeepOff(HOBJECT hBody)
 {
 	static const float s_aRays[3][2] = { { 0.0f, 66.0f }, { -24.0f, 48.0f }, { 24.0f, 48.0f } };
 	LTVector vPos, vVel, vAway(0.0f, 0.0f, 0.0f);
-	float    fYaw = g_pGameClientShell->GetYaw();
+	float    fYaw = g_pGameClientShell->GetPlayerYaw();
 	LTVector vF((float)sin(fYaw), 0.0f, (float)cos(fYaw)), vR(vF.z, 0.0f, -vF.x);
 
 	g_pLTClient->GetObjectPos(hBody, &vPos);

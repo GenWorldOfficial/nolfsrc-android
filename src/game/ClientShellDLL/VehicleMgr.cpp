@@ -35,6 +35,9 @@ extern CMoveMgr* g_pMoveMgr;
 extern VarTrack g_vtMaxVehicleHeadCant;
 
 static LTBOOL s_bHolsteredWeapon = LTFALSE;
+#ifdef NOLF_NATIVE
+static VarTrack s_vtAction;			// M-P5-44
+#endif
 
 VarTrack	g_vtMotorcycleInfoTrack;
 VarTrack	g_vtMotorcycleVel;
@@ -191,6 +194,21 @@ CVehicleMgr::~CVehicleMgr()
 	TermLevel();
 }
 
+#ifdef NOLF_NATIVE
+// M-P5-44: before the eyes, or in the world
+static void SetReallyClose(HOBJECT hObj, bool bOn)
+{
+	if (!hObj)
+		return;
+	uint32 dwFlags = g_pLTClient->GetObjectFlags(hObj), dwNew = bOn ? dwFlags | FLAG_REALLYCLOSE : dwFlags & ~FLAG_REALLYCLOSE;
+	if (dwNew == dwFlags)
+		return;
+	g_pLTClient->SetObjectFlags(hObj, dwNew);
+	LTVector vOne(1.0f, 1.0f, 1.0f);
+	g_pLTClient->SetObjectScale(hObj, &vOne);
+}
+#endif
+
 // ----------------------------------------------------------------------- //
 //
 //	ROUTINE:	CVehicleMgr::Init
@@ -294,6 +312,10 @@ LTBOOL CVehicleMgr::Init()
 
 	m_VehicleModelOffsetMgr.Init();
 
+#ifdef NOLF_NATIVE
+	s_vtAction.Init(g_pLTClient, "VehicleAction", LTNULL, 1.0f);	// M-P5-44
+#endif
+
 	// Init world specific data members...
 
 	InitWorldData();
@@ -344,6 +366,12 @@ void CVehicleMgr::InitWorldData()
 	m_vHeadOffset.Init();
 	m_fHandlebarRoll		= 0.0f;
 	m_fHeadYaw				= 0.0f;
+#ifdef NOLF_NATIVE
+	m_bAction = m_bHidWeapon = m_bTurnBars = false;
+	m_fLook = 0.0f;
+	m_aNoHand[0] = m_aNoHand[1] = false;
+	m_aHandNode[0] = m_aHandNode[1] = LTNULL;
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -1265,12 +1293,22 @@ LTBOOL CVehicleMgr::PreSetPhysicsModel(PlayerPhysicsModel eModel)
             g_pLTClient->Common()->SetObjectFlags(hObj, OFT_Flags2, dwFlags2);
 
 			s_bHolsteredWeapon = LTFALSE;
+#ifdef NOLF_NATIVE
+			// M-P5-44: what she has in her hands stays there
+			m_bAction = s_vtAction.GetFloat(1.0f) != 0.0f;
+			m_fLook = 0.0f;
+			if (!m_bAction)
+			{
+#endif
 			if (!pWeapon->IsMeleeWeapon())
 			{
 				pWeapon->ToggleHolster(LTFALSE);
 				s_bHolsteredWeapon = LTTRUE;
 			}
             pWeapon->Disable(LTTRUE);
+#ifdef NOLF_NATIVE
+			}
+#endif
 
 			// Needed for collision physics...
 
@@ -1309,6 +1347,18 @@ LTBOOL CVehicleMgr::PreSetPhysicsModel(PlayerPhysicsModel eModel)
 				case PPM_NORMAL :
 				break;
 			}
+
+#ifdef NOLF_NATIVE
+			if (m_bAction)
+			{
+				// M-P5-44: she is off it
+				HandsOff();
+				ShowVehicleModel(LTFALSE);
+				g_pMoveMgr->AllowMovement(LTTRUE);
+				g_pLTClient->SetObjectFlags(hObj, dwFlags);
+				return LTTRUE;
+			}
+#endif
 
 			PlayVehicleAni("Deselect");
 
@@ -1409,11 +1459,20 @@ void CVehicleMgr::SetMotorcyclePhysicsModel()
 
 	ShowVehicleModel(LTTRUE);
 
+#ifdef NOLF_NATIVE
+	if (m_bAction)
+		PlayVehicleAni("Idle_0", LTTRUE, LTTRUE);	// M-P5-44: she can ride it now
+	else
+	{
+#endif
 	PlayVehicleAni("Select");
 
 	// Can't move until select ani is done...
 
 	g_pMoveMgr->AllowMovement(LTFALSE);
+#ifdef NOLF_NATIVE
+	}
+#endif
 
 	// Use motorcycle gravity (much less ;)
 
@@ -1505,11 +1564,20 @@ void CVehicleMgr::SetSnowmobilePhysicsModel()
 
  	ShowVehicleModel(LTTRUE);
 
+#ifdef NOLF_NATIVE
+	if (m_bAction)
+		PlayVehicleAni("Idle_0", LTTRUE, LTTRUE);	// M-P5-44: she can ride it now
+	else
+	{
+#endif
 	PlayVehicleAni("Select");
 
 	// Can't move until select ani is done...
 
 	g_pMoveMgr->AllowMovement(LTFALSE);
+#ifdef NOLF_NATIVE
+	}
+#endif
 
 	// Use snowmobile gravity (much less ;)
 
@@ -1659,6 +1727,15 @@ void CVehicleMgr::CreateVehicleModel()
 		}
 	}
 
+#ifdef NOLF_NATIVE
+	m_aHandNode[0] = m_aHandNode[1] = LTNULL;
+	m_aNoHand[0] = m_aNoHand[1] = m_bTurnBars = false;
+	if (g_pModelLT->GetNode(m_hVehicleModel, "armL", m_aHandNode[0]) != LT_OK)
+		m_aHandNode[0] = LTNULL;
+	if (g_pModelLT->GetNode(m_hVehicleModel, "forearmR", m_aHandNode[1]) != LT_OK)
+		m_aHandNode[1] = LTNULL;
+#endif
+
 	CreateVehicleAttachModel();
 }
 
@@ -1802,6 +1879,52 @@ void CVehicleMgr::UpdateVehicleModel()
 
 	ShowVehicleModel(LTTRUE);
 
+#ifdef NOLF_NATIVE
+	// M-P5-44: her own hands have the gun, and the bars have those that are free
+	const bool bAction = Action();
+	const bool bInHeadset = bAction && P8VR_On();
+	if (bAction && !bInHeadset)
+	{
+		CWeaponModel* pWeapon = g_pGameClientShell->GetWeaponModel();
+		HOBJECT hWeapon = pWeapon ? pWeapon->GetHandle() : LTNULL;
+		const bool bGun = HasGun();
+		if (hWeapon && !bGun)
+		{
+			g_pLTClient->SetObjectFlags(hWeapon, g_pLTClient->GetObjectFlags(hWeapon) & ~FLAG_VISIBLE);
+			m_bHidWeapon = true;
+		}
+		else if (bGun)
+			HandsOff();
+		// (the bars' arms are made to be seen from behind them: from elsewhere
+		// they end in the air)
+		bool bLeft = !bGun || (fabs(m_fLook) < DEG2RAD(30.0f) && g_pGameClientShell->GetPitch() < DEG2RAD(9.0f));
+		if (hWeapon && bGun)
+		{
+			// (its left hand is there to be seen: on it, or loading it)
+			static const char* const s_aLeft[] = { "wristL", "wristL_1", "wrist", "jnt53_2" };
+			HMODELNODE hNode;
+			LTransform tr;
+			for (int i = 0; i < 4; i++)
+				if (g_pModelLT->GetNode(hWeapon, (char*)s_aLeft[i], hNode) == LT_OK)
+				{
+					if (g_pModelLT->GetNodeTransform(hWeapon, hNode, tr, LTTRUE) == LT_OK && tr.m_Pos.z > 0.1f &&
+						fabs(tr.m_Pos.x) < tr.m_Pos.z * 1.4f && tr.m_Pos.y > tr.m_Pos.z * -1.0f && tr.m_Pos.y < tr.m_Pos.z)
+						bLeft = false;
+					break;
+				}
+		}
+		ShowHands(bLeft, !bGun);
+	}
+	SetReallyClose(m_hVehicleModel, !bInHeadset);
+	SetReallyClose(m_hVehicleAttachModel, !bInHeadset);
+	if (bInHeadset)
+	{
+		P8VR_Bars(this);				// (it is a thing in the world)
+		UpdateVehicleAttachModel();
+		return;
+	}
+#endif
+
     LTRotation rRot;
 	rRot.Init();
 
@@ -1819,6 +1942,22 @@ void CVehicleMgr::UpdateVehicleModel()
 #endif
 
     g_pLTClient->SetupEuler(&rRot, m_fVehiclePitch, m_fVehicleYaw, m_fVehicleRoll);
+#ifdef NOLF_NATIVE
+	if (bAction)
+	{
+		// M-P5-44: it stays before the vehicle, wherever she looks
+		LTVector   vPYR, aCam[3], aIs[3];
+		LTRotation rCam;
+		g_pGameClientShell->GetPlayerPitchYawRoll(vPYR);
+		g_pGameClientShell->GetCameraRotation(&rCam);
+		g_pLTClient->GetRotationVectors(&rCam, &aCam[1], &aCam[0], &aCam[2]);
+		g_pLTClient->SetupEuler(&rRot, m_fVehiclePitch, vPYR.y + m_fVehicleYaw, m_fHandlebarRoll * (m_bVehicleStopped ? 0.0f : 1.0f) + m_fVehicleRoll);
+		g_pLTClient->GetRotationVectors(&rRot, &aIs[1], &aIs[0], &aIs[2]);
+		LTVector vAhead(aIs[2].Dot(aCam[0]), aIs[2].Dot(aCam[1]), aIs[2].Dot(aCam[2]));
+		LTVector vUp(aIs[1].Dot(aCam[0]), aIs[1].Dot(aCam[1]), aIs[1].Dot(aCam[2]));
+		g_pLTClient->AlignRotation(&rRot, &vAhead, &vUp);
+	}
+#endif
 
     LTVector vU, vR, vF;
     g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
@@ -1864,6 +2003,11 @@ void CVehicleMgr::UpdateVehicleAttachModel()
 
         g_pLTClient->SetObjectPos(m_hVehicleAttachModel, &vPos, LTTRUE);
         g_pLTClient->SetObjectRotation(m_hVehicleAttachModel, &rRot);
+#ifdef NOLF_NATIVE
+		LTVector vScale;				// M-P5-44: as large as what it is on
+		g_pLTClient->GetObjectScale(m_hVehicleModel, &vScale);
+		g_pLTClient->SetObjectScale(m_hVehicleAttachModel, &vScale);
+#endif
 	}
 }
 
@@ -2937,6 +3081,10 @@ void CVehicleMgr::GetVehicleLightPosRot(LTVector & vPos, LTRotation & rRot)
 			LTVector vCamPos;
 			g_pLTClient->GetObjectPos(hCamera, &vCamPos);
 			g_pLTClient->GetObjectRotation(hCamera, &rRot);
+#ifdef NOLF_NATIVE
+			if (Action())
+				g_pGameClientShell->GetPlayerRotation(&rRot);	// M-P5-44: it is on the vehicle
+#endif
 
 			// Rotate down a bit...
 			LTFLOAT fAmount = DEG2RAD(10.0f);
@@ -3083,6 +3231,16 @@ void CVehicleMgr::HandleNodeControl(HOBJECT hObj, HMODELNODE hNode, LTMatrix *pG
 	{
 		*pGlobalMat = *pGlobalMat * m_VehicleNode3.matTransform;
 	}
+#ifdef NOLF_NATIVE
+	// M-P5-44: the bars as the hands turn them; and a hand that is not on them
+	if (m_bTurnBars && hNode && hNode == (m_ePPhysicsModel == PPM_MOTORCYCLE ? m_VehicleNode3.hNode : m_VehicleNode1.hNode))
+		*pGlobalMat = m_matBars * *pGlobalMat;
+	for (int i = 0; i < 2; i++)
+		if (m_aNoHand[i] && m_aHandNode[i] && hNode == m_aHandNode[i])
+			for (int r = 0; r < 3; r++)
+				for (int c = 0; c < 3; c++)
+					pGlobalMat->m[r][c] = 0.0f;
+#endif
 }
 
 
@@ -3117,6 +3275,25 @@ void CVehicleMgr::CalculateVehicleRotation(LTVector & vPlayerPYR,
 		m_dwControlFlags &= ~BC_CFLG_STRAFE_RIGHT;
 		m_dwControlFlags &= ~BC_CFLG_RIGHT;
 	}
+
+#ifdef NOLF_NATIVE
+	// M-P5-44: with a gun in her hand she looks and aims where she likes, and
+	// steers with what she walks with.  (In a headset the head looks)
+	const float fWasYaw = vPlayerPYR.y;
+	const bool  bFree = FreeLook();
+	const bool  bHead = Action() && P8VR_View();
+	if (bFree)
+	{
+		const float fMost = DEG2RAD(150.0f);
+		m_fLook += fYawDelta;
+		m_fLook = m_fLook > fMost ? fMost : m_fLook < -fMost ? -fMost : m_fLook;
+		fYawDelta = 0.0f;
+	}
+	else
+		m_fLook -= m_fLook * (1.0f - (float)exp(-9.0f * g_pGameClientShell->GetFrameTime()));
+	if (bHead)
+		fYawDelta = 0.0f;
+#endif
 
 	if (fYawDelta)
 	{
@@ -3337,8 +3514,102 @@ void CVehicleMgr::CalculateVehicleRotation(LTVector & vPlayerPYR,
 
 	// Keep the camera and player pitch/yaw/roll in sync...
 
+#ifdef NOLF_NATIVE
+	if (bHead)
+	{
+		vPYR.y += vPlayerPYR.y - fWasYaw;
+		P8VR_Turned(vPlayerPYR.y - fWasYaw);	// (and the room with it, at once)
+		return;
+	}
+#endif
 	vPYR.y = vPlayerPYR.y;
+#ifdef NOLF_NATIVE
+	vPYR.y += m_fLook;
+#endif
 }
+
+#ifdef NOLF_NATIVE
+
+// ----------------------------------------------------------------------- //
+//
+//	M-P5-44: guns while she rides, and on and off it at once
+//
+// ----------------------------------------------------------------------- //
+
+bool CVehicleMgr::HasGun()
+{
+	CWeaponModel* pWeapon = g_pGameClientShell->GetWeaponModel();
+	return Action() && pWeapon && pWeapon->GetHandle() && !pWeapon->IsDisabled() && !pWeapon->IsMeleeWeapon();
+}
+
+bool CVehicleMgr::FreeLook() { return HasGun() && !P8VR_On(); }
+
+// The bare hands that were not to be seen
+void CVehicleMgr::HandsOff()
+{
+	if (!m_bHidWeapon)
+		return;
+	m_bHidWeapon = false;
+	CWeaponModel* pWeapon = g_pGameClientShell->GetWeaponModel();
+	if (pWeapon && pWeapon->GetHandle() && !pWeapon->IsDisabled())
+		g_pLTClient->SetObjectFlags(pWeapon->GetHandle(), g_pLTClient->GetObjectFlags(pWeapon->GetHandle()) | FLAG_VISIBLE);
+}
+
+void CVehicleMgr::TurnBars(const LTMatrix* pTurn)
+{
+	m_bTurnBars = pTurn != LTNULL;
+	if (pTurn)
+		m_matBars = *pTurn;
+}
+
+bool CVehicleMgr::OnCommand(int nCommand)
+{
+	if ((nCommand != COMMAND_ID_JUMP && nCommand != COMMAND_ID_ACTIVATE) || !Action() || g_pInterfaceMgr->GetGameState() != GS_PLAYING ||
+		g_pGameClientShell->IsPlayerDead() || g_pGameClientShell->IsUsingExternalCamera() || !g_pGameClientShell->IsPlayerMovementAllowed())
+		return false;
+	Leave(nCommand == COMMAND_ID_JUMP);
+	return true;
+}
+
+// She goes on as fast as it went; and so does it, for a while (PlayerVehicle)
+void CVehicleMgr::Leave(bool bLeap)
+{
+	LTVector vVel = g_pMoveMgr->GetVelocity(), vPYR;
+	const uint32 dwFlags = m_dwControlFlags;
+
+	g_pGameClientShell->GetPlayerPitchYawRoll(vPYR);
+	SetPhysicsModel(PPM_NORMAL);
+
+	HMESSAGEWRITE hMessage = g_pLTClient->StartMessage(MID_PLAYER_CLIENTMSG);
+	g_pLTClient->WriteToMessageByte(hMessage, CP_PHYSICSMODEL);
+	g_pLTClient->WriteToMessageByte(hMessage, PPM_NORMAL);
+	g_pLTClient->WriteToMessageVector(hMessage, &vVel);
+	g_pLTClient->EndMessage(hMessage);
+
+	if (bLeap)
+	{
+		// to the side that is pressed, and off a standing one where she looks
+		LTVector vR((float)cos(vPYR.y), 0.0f, -(float)sin(vPYR.y));
+		if (dwFlags & (BC_CFLG_LEFT | BC_CFLG_STRAFE_LEFT))
+			vVel -= vR * 190.0f;
+		else if (dwFlags & (BC_CFLG_RIGHT | BC_CFLG_STRAFE_RIGHT))
+			vVel += vR * 190.0f;
+		LTVector vFlat(vVel.x, 0.0f, vVel.z);
+		if (vFlat.Mag() < 120.0f)
+		{
+			float fYaw = g_pGameClientShell->GetYaw();
+			vVel.x = (float)sin(fYaw) * 190.0f;
+			vVel.z = (float)cos(fYaw) * 190.0f;
+		}
+	}
+	g_pMoveMgr->SetVelocity(vVel);
+	vVel.y = 0.0f;
+	g_pMoveMgr->P5Carry(vVel.Mag());
+	if (bLeap)
+		g_pMoveMgr->P5Launch(1.0f);
+}
+
+#endif // NOLF_NATIVE
 
 
 
@@ -3510,6 +3781,10 @@ void CVehicleMgr::AdjustCameraRoll(LTFLOAT & fRoll)
 		if (!m_bVehicleStopped)
 		{
 			fRoll = m_fHandlebarRoll;
+#ifdef NOLF_NATIVE
+			if (Action())
+				fRoll *= (float)cos(m_fLook);		// M-P5-44: it is the vehicle that leans
+#endif
 
 			// Move head left or right depending on amount we are turning...
 

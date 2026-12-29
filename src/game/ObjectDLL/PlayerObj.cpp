@@ -1086,7 +1086,7 @@ LTBOOL CPlayerObj::InitialUpdate(int nInfo)
 
 LTBOOL CPlayerObj::Update()
 {
-    if (!g_pGameServerShell) return LTFALSE;
+	    if (!g_pGameServerShell) return LTFALSE;
 
 	{ // BL 09/29/00 Added to fix falling off keyframed objects after loading game
 		g_bPlayerUpdated--;
@@ -5201,7 +5201,17 @@ void CPlayerObj::HandleClientMsg(HMESSAGEREAD hRead)
 		case CP_PHYSICSMODEL :
 		{
             PlayerPhysicsModel eModel = (PlayerPhysicsModel)g_pLTServer->ReadFromMessageByte(hRead);
+#ifdef NOLF_NATIVE
+			// M-P5-44: she got off it by herself, and this fast (older ones do not say)
+			LTVector vP5Vel(0.0f, 0.0f, 0.0f);
+			HOBJECT  hP5Was = m_hVehicleModel;
+			g_pLTServer->ReadFromMessageVector(hRead, &vP5Vel);
+#endif
 			SetPhysicsModel(eModel, LTFALSE);
+#ifdef NOLF_NATIVE
+			if (hP5Was && !m_hVehicleModel && vP5Vel.Mag() < 5000.0f)
+				((PlayerVehicle*)g_pLTServer->HandleToObject(hP5Was))->Coast(vP5Vel);
+#endif
 		}
 		break;
 

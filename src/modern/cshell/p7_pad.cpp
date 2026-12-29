@@ -623,7 +623,8 @@ void P7Pad_AddLook(float* pOffsets)
 	float fRight = 0.0f, fDown = 0.0f;
 
 	plat_TakeGyro(&fRight, &fDown);
-	if (ReadVar(s_vtGyro, 1.0f) != 0.0f && !g_pGameClientShell->GetMoveMgr()->GetVehicleMgr()->IsVehiclePhysics())
+	if (ReadVar(s_vtGyro, 1.0f) != 0.0f && (!g_pGameClientShell->GetMoveMgr()->GetVehicleMgr()->IsVehiclePhysics() ||
+		g_pGameClientShell->GetMoveMgr()->GetVehicleMgr()->FreeLook()))		// (M-P5-44)
 	{
 		float fSpeed = ReadVar(s_vtGyroSpeed, 1.5f);
 
@@ -704,7 +705,25 @@ void P7Pad_VehicleFlags(uint32* pdwFlags)
 
 #ifdef NOLF_NATIVE
 	// M-P8-17: in a headset the triggers are the throttle and the brake
-	if (P8VR_On() && InPlay())
+	CVehicleMgr* pRide = g_pGameClientShell->GetMoveMgr()->GetVehicleMgr();
+	if (P8VR_On() && InPlay() && pRide->Action())
+	{
+		// M-P5-44: a hand with a gun shoots with its trigger, and the free one
+		// has the throttle; with none in either it is as it was
+		const bool bLeftGun = P8VR_HandGun(0), bRightGun = P8VR_HandGun(1);
+		const bool bLeft = s_Pad.bLeftTrigger > 80, bRight = s_Pad.bRightTrigger > 80;
+		if ((bRight && !bRightGun) || (bLeft && !bLeftGun && bRightGun))
+			*pdwFlags |= BC_CFLG_FORWARD;
+		if (bLeft && !bLeftGun && !bRightGun)
+		{
+			*pdwFlags |= BC_CFLG_REVERSE;
+			*pdwFlags &= ~BC_CFLG_FORWARD;
+		}
+		float fSteer = P8VR_RideStick();
+		if (fSteer > 0.4f)  *pdwFlags |= BC_CFLG_RIGHT;
+		if (fSteer < -0.4f) *pdwFlags |= BC_CFLG_LEFT;
+	}
+	else if (P8VR_On() && InPlay())
 	{
 		if (s_Pad.bRightTrigger > 80)
 			*pdwFlags |= BC_CFLG_FORWARD;

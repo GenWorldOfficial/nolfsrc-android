@@ -78,6 +78,16 @@ class CVehicleMgr
 	void		AdjustCameraRoll(LTFLOAT & fRoll);
 #ifdef NOLF_NATIVE
 	HOBJECT		GetVehicleModel()		const { return m_hVehicleModel; }	// M-P8-18
+
+	// M-P5-44: guns while she rides, and on and off it at once
+	bool		Action()				const { return m_bAction && m_ePPhysicsModel != PPM_NORMAL; }
+	bool		FreeLook();				// the view is not the vehicle's: she aims
+	bool		OnCommand(int nCommand);	// Jump and Activate: off it
+	void		Leave(bool bLeap);
+	HOBJECT		GetVehicleAttachModel()	const { return m_hVehicleAttachModel; }
+	const LTVector& GetVehicleOffset()	const { return m_vVehicleOffset; }
+	void		TurnBars(const LTMatrix* pTurn);	// in the world, in a headset; LTNULL: not
+	void		ShowHands(bool bLeft, bool bRight) { m_aNoHand[0] = !bLeft; m_aNoHand[1] = !bRight; }
 #endif
 
   protected:
@@ -181,6 +191,19 @@ class CVehicleMgr
 	LTBOOL			m_bKeyboardTurning;
 	LTFLOAT			m_fHandlebarRoll;
 	LTFLOAT			m_fHeadYaw;
+
+#ifdef NOLF_NATIVE
+	bool			m_bAction;				// she got on it so
+	LTFLOAT			m_fLook;				// how far to the side of its front she looks
+	bool			m_bHidWeapon;
+	bool			m_aNoHand[2];			// the bars' own hands, left and right
+	HMODELNODE		m_aHandNode[2];
+	bool			m_bTurnBars;
+	LTMatrix		m_matBars;
+
+	bool			HasGun();
+	void			HandsOff();
+#endif
 
 	enum TurnDirection { TD_LEFT, TD_CENTER, TD_RIGHT };
 	TurnDirection	m_eMouseTurnDirection;

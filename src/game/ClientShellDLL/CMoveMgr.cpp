@@ -1135,6 +1135,15 @@ void CMoveMgr::UpdateSound()
 //
 // ----------------------------------------------------------------------- //
 
+#ifdef NOLF_NATIVE
+static float s_fP5Carry;
+void CMoveMgr::P5Carry(float fSpeed)
+{
+	s_fP5Carry = fSpeed;
+	m_dwControlFlags |= BC_CFLG_JUMP;	// (the press that took her off it is no other jump)
+}
+#endif
+
 void CMoveMgr::UpdateNormalMotion()
 {
     LTFLOAT fTime = g_pLTClient->GetTime();
@@ -1173,6 +1182,18 @@ void CMoveMgr::UpdateNormalMotion()
     LTBOOL bFreeMovement = (IsFreeMovement() || m_bBodyOnLadder || g_pGameClientShell->IsSpectatorMode());
 
 	fMaxVel = GetMaxVelMag();
+#ifdef NOLF_NATIVE
+	// M-P5-44: off a vehicle she is as fast as it was, until her feet have
+	// slowed her down
+	if (s_fP5Carry > fMaxVel && !bInLiquid && !bFreeMovement)
+	{
+		fMaxVel = s_fP5Carry;
+		if (m_bOnGround)
+			s_fP5Carry -= 900.0f * g_pGameClientShell->GetFrameTime();
+	}
+	else
+		s_fP5Carry = 0.0f;
+#endif
 
 
 	// Determine if we are currently trying to jump...

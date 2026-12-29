@@ -18,6 +18,7 @@
 #include "ServerUtilities.h"
 #include "ObjectMsgs.h"
 #include "PlayerObj.h"
+#include "ServerSoundMgr.h"
 
 // Statics
 
@@ -60,6 +61,9 @@ PlayerVehicle::PlayerVehicle() : Prop ()
     m_rOriginalRot.Init();
 
 	m_pDebrisOverride = "Metal small";
+#ifdef NOLF_NATIVE
+	m_vCoast.Init();
+#endif
 }
 
 // ----------------------------------------------------------------------- //
@@ -361,7 +365,88 @@ void PlayerVehicle::Update()
 	{
         SetNextUpdate(0.001f);
 	}
+#ifdef NOLF_NATIVE
+	Rolls();
+#endif
 }
+
+#ifdef NOLF_NATIVE
+
+// ----------------------------------------------------------------------- //
+//
+//	M-P5-44: she jumped off it, and it goes on by itself: straight ahead over
+//	the ground, slower and slower.  Not through what is in its way, over an
+//	edge or into water, where she could not get it back.
+//
+// ----------------------------------------------------------------------- //
+
+static LTBOOL WorldFn(HOBJECT hObj, void*)
+{
+	return IsMainWorld(hObj) || g_pLTServer->GetObjectType(hObj) == OT_WORLDMODEL;
+}
+
+void PlayerVehicle::Coast(const LTVector& vVel)
+{
+	m_vCoast.Init(vVel.x, 0.0f, vVel.z);
+	if (m_vCoast.Mag() > 1000.0f)
+		m_vCoast *= 1000.0f / m_vCoast.Mag();
+	// (one that is put back to where it belongs goes nowhere)
+	if (m_fRespawnTime >= 0.0f || m_vCoast.Mag() < 60.0f)
+		m_vCoast.Init();
+}
+
+void PlayerVehicle::Rolls()
+{
+	float fSpeed = m_vCoast.Mag(), fTime = g_pLTServer->GetFrameTime();
+	if (fSpeed <= 0.0f)
+		return;
+	fTime = fTime > 0.1f ? 0.1f : fTime;
+	LTVector vPos, vDims, vDir = m_vCoast * (1.0f / fSpeed), vStep = m_vCoast * fTime;
+	g_pLTServer->GetObjectPos(m_hObject, &vPos);
+	g_pLTServer->GetObjectDims(m_hObject, &vDims);
+
+	IntersectQuery q;
+	IntersectInfo  i;
+	q.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID;
+	q.m_FilterFn = WorldFn;
+	q.m_From = vPos;
+	q.m_To = vPos + vStep + vDir * 62.0f;
+	bool bStops = false;
+	if (g_pLTServer->IntersectSegment(&q, &i) && i.m_Plane.m_Normal.y < 0.6f)
+	{
+		bStops = true;
+		if (fSpeed > 220.0f)
+			g_pServerSoundMgr->PlaySoundFromPos(vPos, (char*)(GetRandom(0, 1) ? "Snd\\Vehicle\\vehiclecrash1.wav" : "Snd\\Vehicle\\vehiclecrash2.wav"), 1200.0f, SOUNDPRIORITY_MISC_MEDIUM);
+	}
+	LTVector vTo = vPos + vStep;
+	q.m_From = vTo + LTVector(0.0f, 20.0f, 0.0f);
+	q.m_To = vTo - LTVector(0.0f, vDims.y + 60.0f, 0.0f);
+	if (!bStops && (!g_pLTServer->IntersectSegment(&q, &i) || i.m_Plane.m_Normal.y < 0.6f))
+		bStops = true;
+	if (!bStops)
+	{
+		vTo.y = i.m_Point.y + vDims.y + 0.5f;
+		HOBJECT aIn[8];
+		uint32  nIn = g_pLTServer->GetPointContainers(&vTo, aIn, 8);
+		for (uint32 k = 0; k < nIn; k++)
+		{
+			uint16 nCode;
+			if (g_pLTServer->GetContainerCode(aIn[k], &nCode) && IsLiquid((ContainerCode)nCode))
+				bStops = true;
+		}
+	}
+	if (bStops)
+	{
+		m_vCoast.Init();
+		return;
+	}
+	g_pLTServer->SetObjectPos(m_hObject, &vTo);
+	fSpeed -= 480.0f * fTime;
+	m_vCoast = fSpeed > 25.0f ? vDir * fSpeed : LTVector(0.0f, 0.0f, 0.0f);
+	SetNextUpdate(0.001f);
+}
+
+#endif // NOLF_NATIVE
 
 // ----------------------------------------------------------------------- //
 //

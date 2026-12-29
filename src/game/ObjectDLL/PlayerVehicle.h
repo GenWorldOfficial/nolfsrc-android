@@ -26,6 +26,9 @@ class PlayerVehicle : public Prop
 		~PlayerVehicle();
 
 		void	Respawn();
+#ifdef NOLF_NATIVE
+		void	Coast(const LTVector& vVel);	// M-P5-44: she jumped off it
+#endif
 
 		PlayerPhysicsModel GetPhysicsModel() const { return m_ePPhysicsModel; }
 
@@ -58,6 +61,10 @@ class PlayerVehicle : public Prop
 		PlayerPhysicsModel m_ePPhysicsModel;  // Corresponds to vehicle type
 
 		PVCREATESTRUCT	m_PlayerVehicleStruct;
+#ifdef NOLF_NATIVE
+		LTVector	m_vCoast;
+		void	Rolls();
+#endif
 };
 
 class CPlayerVehiclePlugin : public IObjectPlugin

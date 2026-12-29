@@ -211,6 +211,7 @@ the modern build.
 | `InputRate` | 20 | Smoothing of input read through DirectInput: the least time between samples, in ms. In the modern build that is the mouse wheel (and the mouse with `OldMouseLook`). Mouse options: "Mouse smoothing" (retail), "Wheel smoothing" (modern). |
 | `LookSpring` | 0 | 1 centres the view when you stop looking. Keyboard options. |
 | `NormalTurnRate`, `FastTurnRate`, `LookUpRate` | 1.5, 2.3, 2.5 | Keyboard turning and looking speeds. Keyboard options. |
+| `VehicleAction` | 1 | 0: motorcycles and snowmobiles as in the original game: no guns on them, and an animation to get on and off. |
 | `VehicleTurnRateScale` | 1 | Vehicle steering speed. Mouse and keyboard options. |
 | `RunLock` | 1 | Always run (Run then walks). Game options. |
 | `JoystickDisable` | 0 | 1 turns DirectInput joysticks off (retail). The modern build uses only its own XInput controller and has no DirectInput joysticks. |

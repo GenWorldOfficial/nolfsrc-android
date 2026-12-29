@@ -219,8 +219,10 @@ slowly. `nolf.log` says what each eye has.
 | Bullet time | press the left stick |
 | Menu on the watch: weapons, objectives, keyboard, quick save | Y |
 | Hand a gun over | take hold of its handle with the other hand too, and let go with the first |
-| Ride a motorcycle or snowmobile | right trigger or left stick forward to go, left trigger to brake, X to get on and off |
-| Steer it | squeeze both grips with your hands on the handlebars and turn them, or use either stick |
+| Ride a motorcycle or snowmobile | X to get on and off; right trigger or left stick forward to go, left trigger to brake |
+| Leap off it | A; hold the stick left or right to leap to that side |
+| Shoot while riding | hold the gun in one hand and a handlebar in the other: the gun's trigger fires, the free hand's trigger is the throttle. With two guns, drive with the stick |
+| Steer it | squeeze the grip of one or both hands on the handlebars and turn them, or use either stick |
 | Open a door by hand | squeeze the grip of a free hand on it, then push or pull; let go in a swing to slam it |
 | Kick a door open | press the right stick |
 | Menu | the menu button |
@@ -466,6 +468,7 @@ bring along keeps the keys you had.
 - **[Gunfights](#gunfights):** bullets that fly and can be dodged, and debris.
 - **[Multiplayer](#multiplayer)** between all the versions, tactical games, and [bots](#bots).
 - **New gun models,** so far the Walther P38. Public-domain art; the original is one switch away.
+- **Guns on motorcycles and snowmobiles,** and a leap off them at full speed.
 - **Ragdolls:** enemies stagger, hold the wound, grab at walls to stay up, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Blood:** mist, spray and pools. It follows the game's own Gore setting.

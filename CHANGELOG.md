@@ -12,6 +12,10 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Guns on motorcycles and snowmobiles.** Keep your gun out while you ride: aim with the mouse or right stick,
+  drive with the keys or left stick. In a headset, one hand steers and the other shoots, or hold two guns and drive
+  with the stick. Getting on and off is instant, and Jump leaps off at full speed while the bike rolls on.
+  `VehicleAction 0` is the original. (M-P5-44)
 - **A new P38.** The Walther P38 has a new, detailed model with real steel and wood, in your hands and everybody
   else's. It is public-domain art, "Service Pistol" by Mateusz Sadek (Poly Haven). Options, Performance, Display,
   **New gun models** switches back to the original. (M-P8-21)

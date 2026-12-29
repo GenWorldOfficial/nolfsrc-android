@@ -929,6 +929,22 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
                 g_LeftWrist[3 + k * 3 + r] = (W.m[r][0] * h[0][k] + W.m[r][1] * h[1][k] + W.m[r][2] * h[2][k]) / g.fScale * (k == 2 ? fOut : 1.0f);
         }
     }
+    for (int i = 0; i < 2; i++)
+    {
+        const int nArm = i ? g.nRight[0] : g.nLeft[0];
+        if (!(g.nGone & (1 << i)) || nArm < 0 || (uint32_t)nArm >= nNodes || nNodes > 256)
+            continue;
+        uint8_t Marks[256];
+        memset(Marks, 0, sizeof(Marks));
+        mr_MarkNodes(model.Nodes()[nArm], Marks, nNodes, 0);
+        for (uint32_t n = 0; n < nNodes; n++)
+            for (int r = 0; Marks[n] && r < 3; r++)
+            {
+                for (int c = 0; c < 3; c++)
+                    g_pNodeXforms[n].m[r][c] = 0.0f;
+                g_pNodeXforms[n].m[r][3] = g_pNodeXforms[nArm].m[r][3];
+            }
+    }
     if (g.fCuff < 1.0f)
     {
         mr_Cuff(g.nLeft[0], g.nLeft[1], nNodes);
