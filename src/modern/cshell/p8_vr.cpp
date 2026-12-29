@@ -40,6 +40,7 @@
 #include "cshell/p8_reload.h"
 #include "cshell/p8_ride.h"
 #include "cshell/p8_second.h"
+#include "cshell/p8_sounds.h"
 
 #ifdef NOLF_NATIVE
 
@@ -853,6 +854,7 @@ namespace
 			Mirror(vU);
 			Flip(h);
 			Comes(h, d, vF, vU);
+			P8Sound_Play(pWeapon, P8S_GRIP, s_vAt);			// M-P8-28
 			return;
 		}
 		// Both are on the handle, and the one lets go: the other has it
@@ -864,6 +866,7 @@ namespace
 			Mirror(vU);
 			Flip(h);
 			Comes(h, d, vF, vU);
+			P8Sound_Play(pWeapon, P8S_GRIP, s_vAt);
 			return;
 		}
 
@@ -1032,13 +1035,14 @@ namespace
 			s_bEmpty = true;			// (from now on)
 			s_bGrip = false;
 			Buzz(1, 0.5f, 35);
-			g_pClientSoundMgr->PlaySoundFromPos(s_vAt, "Guns\\Snd\\impacts\\hand\\gen\\impact1.wav", 300.0f, SOUNDPRIORITY_PLAYER_MEDIUM, 0, 40);
+			P8Sound_Away(pWeapon, s_vAt);			// M-P8-28
 			return true;
 		}
 		if (!bPressed || !bHand || nHas == WMGR_INVALID_ID || P8Fist_Holds(P8VR_Hand(1)))
 			return false;
 		s_bFromPlace = true;
 		Buzz(1, 0.6f, 40);
+		P8Sound_Draw(g_pWeaponMgr->GetWeapon((uint8)nHas), s_vAt, nHas == pWeapon->nId);		// M-P8-28
 		if (nHas != pWeapon->nId)
 		{
 			s_nWant = nHas;
@@ -1047,8 +1051,6 @@ namespace
 		P8Drop_End();
 		s_bEmpty = s_bDrawn = false;
 		s_fKick = 0.0f;
-		if (pWeapon->szSelectSound[0])
-			g_pClientSoundMgr->PlaySoundFromPos(s_vAt, pWeapon->szSelectSound, 600.0f, SOUNDPRIORITY_PLAYER_MEDIUM);
 		return true;
 	}
 
@@ -1450,7 +1452,12 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 			vF = a[2];
 		}
 		if (s_bGrip && !bWasGrip)
+		{
 			Buzz(0, 0.6f, 35);
+			LTVector vOn;
+			RoomPos(h.h[0].Pos, vOn);
+			P8Sound_Play(pWeapon, P8S_GRIP, vOn);			// M-P8-28
+		}
 		else if (s_bNear && !bWasNear && !s_bGrip)
 			Buzz(0, 0.2f, 15);
 	}
@@ -2132,7 +2139,7 @@ static void Second(bool bPlay)
 			P8Holster_Put(s_nLeftPlace, P8Second_Id());
 			P8Second_End();
 			Buzz(0, 0.5f, 35);
-			g_pClientSoundMgr->PlaySoundFromPos(s.vAt, "Guns\\Snd\\impacts\\hand\\gen\\impact1.wav", 300.0f, SOUNDPRIORITY_PLAYER_MEDIUM, 0, 40);
+			P8Sound_Away(pWeapon, s.vAt);
 			return;
 		}
 		LTVector vBody;
@@ -2246,6 +2253,7 @@ void P8VR_Init()
 	P8Holster_Init();
 	P8Second_Init();
 	P8Litter_Init();
+	P8Sound_Init();
 	s_vtScope.Init(g_pLTClient, "VRScope", LTNULL, 1.0f);
 	s_vtScopeBase.Init(g_pLTClient, "VRScopeZoom", LTNULL, 2.5f);
 	s_vtScopeSize.Init(g_pLTClient, "VRScopeSize", LTNULL, 1.5f);

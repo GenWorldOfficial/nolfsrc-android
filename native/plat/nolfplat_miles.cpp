@@ -18,6 +18,7 @@ extern "C" int plat_TimeScale();     // nolfplat_system.cpp
 #include "nolfplat.h"
 #include "nolfplat_bink.h"
 #include "nolfplat_music.h"
+#include "../../src/modern/sounds.h"
 
 #include <SDL.h>
 
@@ -563,6 +564,7 @@ struct Voice : Obj3D {
     bool     bGain;                     // if there are any
     int      nWait;                     // frames of the output until it starts
     float    fFade;                     // under 1: on its way out (Leave)
+    float    fLoud;                     // more than nVolume can (M-P8-28)
 
     Voice() : b3D(false), nStatus(SMP_DONE), pFilter(NULL)
     {
@@ -591,6 +593,7 @@ struct Voice : Obj3D {
         bGain = false;
         nWait = 0;
         fFade = 1;
+        fLoud = 1;
     }
     void Play();
     void Loop(int nStart, int nEnd)
@@ -628,7 +631,7 @@ static inline Voice* V(void* h)
 
 static void Gains(const Voice* v, float* pL, float* pR)
 {
-    float g = std::min(std::max(v->nVolume, 0), 127) / 127.0f, p = v->nPan / 127.0f;
+    float g = std::min(std::max(v->nVolume, 0), 127) / 127.0f * v->fLoud, p = v->nPan / 127.0f;
     if (v->nPan == 64)
         p = 0.5f;
     if (v->b3D)
@@ -779,6 +782,14 @@ static void Leave(Voice* v)
     s_Leaving.push_back(g);
 }
 
+// M-P8-28: a piece of a recording, by itself: the sound of a slide going back,
+// out of one of it going back and forward.
+struct Piece {
+    std::vector<int16_t> pcm;
+    Voice                v;
+};
+static std::vector<Piece*> s_Pieces;
+
 // When the block being mixed is heard, by a clock that does not jitter as
 // the calls for blocks do: a sound begun between two of them starts as far
 // into the next as it began after the last, so that a gun's shots keep
@@ -847,6 +858,17 @@ static void SDLCALL Mix(void*, Uint8* pOut, int nBytes)
                 s_Leaving.erase(s_Leaving.begin() + i);
             }
         }
+        for (size_t i = 0; i < s_Pieces.size();)
+        {
+            MixVoice(&s_Pieces[i]->v, &mix[0], &tmp[0], nFrames);
+            if (s_Pieces[i]->v.nStatus == SMP_PLAYING)
+                i++;
+            else
+            {
+                delete s_Pieces[i];
+                s_Pieces.erase(s_Pieces.begin() + i);
+            }
+        }
         s_fPace = s_fPaceTo;
         g = s_nMaster / 127.0f;
     }
@@ -861,6 +883,52 @@ static void SDLCALL Mix(void*, Uint8* pOut, int nBytes)
         float x = mix[i] * 32767;
         p[i] = (int16_t)(x > 32767 ? 32767 : x < -32768 ? -32768 : x);
     }
+}
+
+// M-P8-28.  0: it is not a sound, or there is no such part of it
+extern "C" int plat_SoundPiece(const void* pWave, int nBytes, const SoundPiece* q)
+{
+    Source s;
+    if (!s_nDevice || nBytes < 44 || rd32((const uint8_t*)pWave + 4) + 8 > (uint32_t)nBytes ||
+        !OpenWave(&s, (const uint8_t*)pWave, NULL) || s.nRate < 4000 || s.pMem + s.nBytes > (const uint8_t*)pWave + nBytes)
+        return 0;
+    int64_t nFrom = (int64_t)s.nRate * std::max(q->nFrom, 0) / 1000, nTo = q->nTo > 0 ? (int64_t)s.nRate * q->nTo / 1000 : s.nFrames;
+    nTo = std::min(nTo, (int64_t)s.nFrames);
+    if (nTo - nFrom < 16)
+        return 0;
+    Piece* p = new Piece;
+    // cut without a click: up in two milliseconds, down in ten
+    float fIn = nFrom > 0 ? 0.002f * s.nRate : 1, fOut = nTo < (int64_t)s.nFrames ? 0.010f * s.nRate : 1;
+    for (int64_t f = nFrom; f < nTo; f++)
+    {
+        float l, r;
+        if (!s.Frame(f, &l, &r))
+            break;
+        float g = std::min(1.0f, std::min((f - nFrom + 1) / fIn, (nTo - f) / fOut));
+        p->pcm.push_back((int16_t)(std::min(std::max((l + r) * 0.5f * g, -1.0f), 1.0f) * 32767));
+    }
+    Voice& v = p->v;
+    v.src.nFormat = FMT_PCM;
+    v.src.nBits = 16;
+    v.src.nChannels = 1;
+    v.src.nRate = s.nRate;
+    v.src.nBytes = (uint32_t)p->pcm.size() * 2;
+    v.src.nFrames = (uint32_t)p->pcm.size();
+    v.src.pMem = (const uint8_t*)p->pcm.data();
+    v.nRate = (int)(s.nRate * std::min(std::max(q->fPitch, 0.25f), 4.0f));
+    v.nPan = 64 + (int)(std::min(std::max(q->fSide, -1.0f), 1.0f) * 60);
+    v.fLoud = std::min(std::max(q->fLoud, 0.0f), 4.0f);
+    v.nVolume = 127;
+    LOCK;
+    if (p->pcm.empty() || s_Pieces.size() >= 32)
+    {
+        delete p;
+        return 0;
+    }
+    v.Play();
+    v.nWait += (int)((int64_t)std::max(q->nWait, 0) * s_nOutRate / 1000);
+    s_Pieces.push_back(p);
+    return 1;
 }
 
 // ---- the calls: start-up, memory, preferences ------------------------------------------------

@@ -453,6 +453,8 @@ bring along keeps the keys you had.
   an off switch are in Options > Controls > Controller.
 - **Hold to zoom:** let go and it zooms out. To have each press be a step, as it was, turn it
   off in Options > Controls > Controller.
+- **Gun handling sounds (VR):** how loud guns are when you draw and reload them. Options > Game >
+  VR gun handling sounds.
 - **Rumble:** shots, hits, the kick, reloads and jumps. Strength, or off, is in Options >
   Controls > Controller.
 - **One screen (AYN Odin):** the button at the right edge opens the panel below over the

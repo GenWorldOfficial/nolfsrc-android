@@ -54,4 +54,8 @@
 #define IDS_P8_NEWGUNS                  31426
 #define IDS_P8_HELP_NEWGUNS             31427
 
+// M-P8-28
+#define IDS_P8_SOUNDS                   31428
+#define IDS_P8_HELP_SOUNDS              31429
+
 #endif // __P5_STRINGS_H__

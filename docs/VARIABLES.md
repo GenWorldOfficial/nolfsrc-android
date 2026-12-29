@@ -83,6 +83,7 @@ the modern build.
 | `VRKnifeSpeed` | 1 | In a headset: how fast you must move the knife to stab and cut. Lower is easier. |
 | `VRKnifeAim` | 1 | In a headset: how much a knife throw is helped onto its target. 0 is not at all. |
 | `VRCloseUp` | 1 | In a headset: 0 and people keep you as far away as in the original (0.9 m or more). |
+| `VRHandlingSounds` | 100 | In a headset: how loud guns are when you draw, reload and work them by hand. 0 is off, 200 twice as loud. |
 | `VRScope` | 1 | In a headset: 0 and a scope fills the view when it is zoomed, as on a screen. |
 | `VRScopeSize` | 1.5 | In a headset: how large a scope's glass is, 1 being as the weapon has it (to 2.5). |
 | `VRScopeZoom`, `VRScopeZoomMost` | 2.5, 0 | In a headset: how much a scope enlarges before the left trigger is pulled, and with it pulled all the way (0: as good as that scope is, 5, 8 or 12). |

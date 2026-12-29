@@ -46,6 +46,7 @@
 #include "cshell/p8_holster.h"
 #include "cshell/p8_reload.h"
 #include "cshell/p8_vr.h"
+#include "cshell/p8_sounds.h"
 
 #include <math.h>
 
@@ -63,6 +64,7 @@ namespace
 	bool			s_bFires;			// ..and it has fired since
 	float			s_fShot, s_fKick;
 	float			s_fLoads;			// it is being loaded: seconds yet
+	bool			s_bDraws;			// M-P8-28: it was drawn, and not heard yet
 	bool			s_bAtBelt;
 	LTVector		s_vF, s_vU, s_vWasF;	// without the hand's trembling
 	bool			s_bSteady;
@@ -399,8 +401,7 @@ int P8Second_Draw(int nWeaponId)
 	s_nClip = Full(pWeapon, nAmmo);
 	P8Drop_Left(true);
 	P7Rumble_Hand(P8VR_Hand(0), 0.6f, 40);
-	if (pWeapon->szSelectSound[0])
-		g_pClientSoundMgr->PlaySoundLocal(pWeapon->szSelectSound, SOUNDPRIORITY_PLAYER_MEDIUM);
+	s_bDraws = true;						// (heard when it is known where: P8Second_Update)
 	return s_nClip;
 }
 
@@ -460,6 +461,10 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 	vR = Across(vU, vF);
 	LTVector vMuzzle = h.vAt + vR * h.vMuzzle.x + vU * h.vMuzzle.y + vF * h.vMuzzle.z;
 
+	if (s_bDraws)							// M-P8-28
+		P8Sound_Draw(pWeapon, h.vAt, true);
+	s_bDraws = false;
+
 	if (!s_bLong)
 	{
 		// (the right one took rounds that were counted for this one, or they were lost)
@@ -473,8 +478,11 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 			s_fLoads -= h.fTime;
 			if (s_fLoads <= 0.0f)
 			{
+				if (!P8Sound_Play(pWeapon, P8S_SEAT, h.vAt))
+					ItsSound(pWeapon, 1);
+				if (!P8Sound_Play(pWeapon, P8S_SHUT, h.vAt, 1.0f, 230) && s_nClip <= 0)
+					P8Sound_Play(pWeapon, P8S_HOME, h.vAt, 1.0f, 230);
 				s_nClip = Full(pWeapon, s_nAmmo);
-				ItsSound(pWeapon, 1);
 				P7Rumble_Hand(P8VR_Hand(0), 0.7f, 50);
 			}
 		}
@@ -494,7 +502,10 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 				const LTVector aAxes[3] = { vR, vU, vF };
 				P8Reload_Shed(pWeapon, h.vAt, aAxes, h.fScale, s_nClip, s_nAmmo);		// M-P8-16
 				s_fLoads = 0.45f;
-				ItsSound(pWeapon, 0);
+				if (P8Sound_Play(pWeapon, P8S_OUT, h.vAt) || P8Sound_Play(pWeapon, P8S_OPEN, h.vAt))
+					P8Sound_Play(pWeapon, P8S_TOUCH, h.vAt, 1.0f, 340);
+				else
+					ItsSound(pWeapon, 0);
 				P7Rumble_Hand(P8VR_Hand(0), 0.4f, 30);
 			}
 		}

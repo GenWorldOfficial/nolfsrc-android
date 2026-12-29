@@ -1734,6 +1734,10 @@ void CWeaponModel::OnModelKey(HLOCALOBJ hObj, ArgList* pArgList)
 				case PSI_RELOAD2:
 				case PSI_RELOAD3:
 				{
+#ifdef NOLF_NATIVE
+					// M-P8-28: the bolt that is heard after a shot is not worked yet
+					if (GetState() != W_RELOADING && P8Reload_Bolt()) break;
+#endif
 					pBuf = m_pWeapon->szReloadSounds[nId - PSI_RELOAD];
 				}
 				break;

@@ -12,6 +12,11 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **You hear your hands at work** in a headset. Drawing a gun and putting it away, the magazine's
+  catch, the magazine sliding out, a new one from your waist, the slide or bolt going back and
+  forward, a revolver opening and shutting, your hand closing on the fore-end: each has its own
+  sound, when you do it. They are cut from the game's own recordings while you play.
+  "VR gun handling sounds" in the Game options, or `VRHandlingSounds`. (M-P8-28)
 - **Hand to hand with everybody** in a headset: you can walk right up to guards who talk or patrol. Punches, kicks, the
   knife and grabbing also work on guards in a conversation; they used to do nothing there. (M-P8-27)
 - **The knife sticks** in a headset. Every stab stays in until you pull it out the way it went in. Draw the edge across

@@ -51,6 +51,7 @@ CFolderGame::CFolderGame()
 	m_bLeanToggle = LTTRUE;
 	m_nBlood = 100;
 	m_nMagazines = 120;
+	m_nHandling = 100;
 #endif
 
 }
@@ -106,6 +107,11 @@ LTBOOL CFolderGame::Build()
 		pMagazines->SetSliderRange(30, 600);
 		pMagazines->SetSliderIncrement(30);
 		pMagazines->SetNumericDisplay(LTTRUE);
+		// M-P8-28
+		CSliderCtrl *pHandling=AddSlider(IDS_P8_SOUNDS, IDS_P8_HELP_SOUNDS, kGap, kWidth, &m_nHandling);
+		pHandling->SetSliderRange(0, 200);
+		pHandling->SetSliderIncrement(10);
+		pHandling->SetNumericDisplay(LTTRUE);
 	}
 #endif
 
@@ -217,6 +223,8 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		m_nBlood = (int)(100.0f * GetConsoleFloat("BloodAmount",1.0f) + 0.5f);
 		m_nMagazines = (int)GetConsoleFloat("VRMagazineTime",120.0f);
 		m_nMagazines = m_nMagazines < 30 ? 30 : m_nMagazines > 600 ? 600 : m_nMagazines;
+		m_nHandling = (int)(GetConsoleFloat("VRHandlingSounds",100.0f) + 0.5f);
+		m_nHandling = m_nHandling < 0 ? 0 : m_nHandling > 200 ? 200 : m_nHandling;
 #endif
 
         UpdateData(LTFALSE);
@@ -250,7 +258,10 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 #ifdef NOLF_NATIVE
 		WriteConsoleFloat("BloodAmount",(LTFLOAT)m_nBlood / 100.0f);
 		if (P8VR_On())
+		{
 			WriteConsoleFloat("VRMagazineTime",(LTFLOAT)m_nMagazines);
+			WriteConsoleFloat("VRHandlingSounds",(LTFLOAT)m_nHandling);
+		}
 #endif
 #endif
 
