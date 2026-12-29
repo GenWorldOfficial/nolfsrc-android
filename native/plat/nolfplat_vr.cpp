@@ -111,9 +111,8 @@ static bool        s_bLasting;          // that one is shown still
 struct Hand { XrSpace Aim, Grip; XrPosef AimPose, GripPose; bool bAim, bGrip; };
 static Hand        s_Hands[2];
 static XrActionSet s_Set;
-static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim, s_Hold, s_Rest, s_Buzz;
+static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim, s_Hold, s_Buzz;
 static VRGun       s_Gun;               // M-P8-02: this frame's
-static bool        s_bHasRest;          // the left thumb's rest is felt; without one the left grip and the stick do it
 static int         s_nMain = 1;         // M-P8-19: the hand that has the weapon: 0 the left
 static bool        s_bLetGo;            // ..or had it
 static int         s_nHolds;            // the left grip is for the weapon in the other hand
@@ -379,7 +378,6 @@ static void MakeActions()
         s_Menu = MakeAction("menu", "Menu", XR_ACTION_TYPE_BOOLEAN_INPUT);
         s_Aim = MakeAction("aim", "Where it points", XR_ACTION_TYPE_POSE_INPUT);
         s_Hold = MakeAction("hold", "Where it is held", XR_ACTION_TYPE_POSE_INPUT);
-        s_Rest = MakeAction("thumb_rest", "Thumb rest", XR_ACTION_TYPE_BOOLEAN_INPUT);
         s_Buzz = MakeAction("buzz", "What is felt", XR_ACTION_TYPE_VIBRATION_OUTPUT);
 
         struct Bind { XrAction a; const char* p; };
@@ -391,12 +389,7 @@ static void MakeActions()
             s.interactionProfile = Path(pProfile);
             s.countSuggestedBindings = (uint32_t)b.size();
             s.suggestedBindings = b.data();
-            // (the last is what a runtime may not know: it would refuse them all)
-            if (!Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile) && b.back().action == s_Rest)
-            {
-                s.countSuggestedBindings--;
-                Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile);
-            }
+            Ok(SuggestInteractionProfileBindings_(s_Instance, &s), pProfile);
         };
 #define HAPTIC { s_Buzz, "/user/hand/left/output/haptic" }, { s_Buzz, "/user/hand/right/output/haptic" }
 #define L "/user/hand/left/input/"
@@ -406,15 +399,13 @@ static void MakeActions()
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "x/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "y/click" }, { s_Upper, R "b/click" }, { s_Menu, L "menu/click" },
-            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC,
-            { s_Rest, L "thumbrest/touch" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC });
         Suggest("/interaction_profiles/valve/index_controller", {
             { s_Trigger, L "trigger/value" }, { s_Trigger, R "trigger/value" }, { s_Squeeze, L "squeeze/value" },
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "a/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "b/click" }, { s_Upper, R "b/click" }, { s_Menu, L "trackpad/force" },
-            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC,
-            { s_Rest, L "trackpad/touch" } });
+            { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC });
         Suggest("/interaction_profiles/khr/simple_controller", {
             { s_Trigger, L "select/click" }, { s_Trigger, R "select/click" }, { s_Menu, L "menu/click" },
             { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC });
@@ -465,7 +456,7 @@ static bool Stick(int nSide, float* x, float* y)
     return true;
 }
 
-static struct { bool bThere, bRest, bLower[2], bUpper[2], bClick[2], bMenu; float fTrigger[2], fGrip[2], x[2], y[2]; } s_In;
+static struct { bool bThere, bLower[2], bUpper[2], bClick[2], bMenu; float fTrigger[2], fGrip[2], x[2], y[2]; } s_In;
 
 static bool Locate(XrSpace s, XrPosef* p)
 {
@@ -504,23 +495,15 @@ static void ReadHands()
         h.bGrip = Locate(h.Grip, &h.GripPose);
     }
     s_In.bMenu = Down(s_Menu, 0);
-    s_In.bRest = Down(s_Rest, 0);
-    if (s_In.bRest && !s_bHasRest)
-    {
-        s_bHasRest = true;
-        plat_Log("nolf: VR: the thumb rest is there");
-    }
 }
 
-static bool s_bChoose;                      // the right stick is for the weapons
 static bool s_bKick;                        // the right stick was (plat_VRKick)
-static int  s_nChosen;                      // the one before (-1), the next (1), until it is let go
 
 // The pad's buttons, for what the player has them bound to (XInput's bits).
 // The first list is what the hands do in play, the second what menus want.
 bool vr_ReadPad(VRPad* p, bool bInPlay)
 {
-    enum { UP = 1, DOWN = 2, RIGHT = 8, START = 0x10, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000,
+    enum { UP = 1, DOWN = 2, RIGHT = 8, START = 0x10, A = 0x1000, B = 0x2000, X = 0x4000,
            Y = 0x8000 };
     memset(p, 0, sizeof(*p));
     if (!vr_Running() || !s_In.bThere)
@@ -546,18 +529,7 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
     }
     if (bInPlay)
     {
-        // The left thumb on its rest: the right stick chooses the weapon, one at
-        // each push, and does not turn her until it was let go. The grips hold
-        // what is in the hands (p8_vr.cpp); with controllers that have no such
-        // rest, or do not say so, the left one does this while it holds nothing
-        bool bChoose = s_In.bRest || (!s_bHasRest && s_In.fGrip[0] > 0.6f && !s_nHolds);
-        float x = s_In.x[1];
-        if (fabsf(x) < 0.3f)
-            s_nChosen = 0;
-        else if (bChoose && !s_nChosen && fabsf(x) > 0.6f && fabsf(x) > fabsf(s_In.y[1]))
-            s_nChosen = x > 0 ? 1 : -1;
-        s_bChoose = bChoose || s_nChosen;
-        n |= s_nChosen < 0 ? LB : s_nChosen > 0 ? RB : 0;   // the weapon before, the next
+        // (M-P8-23: weapons are chosen on the watch, or drawn)
         n |= s_In.bClick[0] ? RIGHT : 0;    // bullet time
         n |= bHeld[0] ? Y : 0;             // reload
         s_bKick |= bHeld[2] && !s_bWasClick;
@@ -578,7 +550,7 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
         s_nMainWas = nMain;
         p->lt = s_In.fTrigger[1 - nMain];
         p->rt = s_bStaleTrigger ? 0 : s_In.fTrigger[nMain];
-        p->rx = s_bChoose ? 0 : s_In.x[1];
+        p->rx = s_In.x[1];
         p->ry = s_In.y[1];
     }
     p->lx = s_In.x[0];
@@ -1472,7 +1444,7 @@ extern "C" int plat_VRHead(float* p, int* pRecentred)
     p[2] = -s_Head.position.z;
     Rotation(s_Head.orientation, m);
     YawPitch(m, &p[3], &p[4]);
-    p[5] = s_bChoose ? 0 : s_In.x[1];
+    p[5] = s_In.x[1];
     p[6] = s_In.y[1];
     *pRecentred = s_nRecentred;
     return 1;

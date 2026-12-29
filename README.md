@@ -205,7 +205,6 @@ slowly. `nolf.log` says what each eye has.
 | Crouch, and up again | pull the right stick down; twice quickly to lie down |
 | Slide | run forward, and pull the right stick down |
 | Dive, in any direction | run, press A, and pull the right stick down in the air |
-| Next, previous weapon | left thumb on the thumb rest (beside X and Y), and push the right stick right, left |
 | Hold a gun, drop it, take it back | squeeze either grip, let go, squeeze again |
 | Throw a gun, and catch it | let go in a swing; squeeze either grip as it comes past |
 | Hold the gun with both hands | the other grip, at the front of the gun, or on the hand that holds it (you feel a tick there) |

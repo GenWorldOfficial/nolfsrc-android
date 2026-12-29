@@ -1598,7 +1598,10 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	memcpy(s_Gun.Left, aLeft, sizeof(aLeft));
 	if (h.h[1].bKnown)
 		Columns(nWorks ? aPose : aHand[1], s_Gun.Right);
-	float fOff = s_bLeftHas ? 1.0f : 0.0f;
+	// (M-P8-23: an empty one is where the controller is, not where an animation has it)
+	float fOff = s_bLeftHas || s_bEmpty || bMelee ? 1.0f : 0.0f;
+	if (bMelee && !s_pGun)
+		s_Gun.fRight = 1.0f;
 	s_Gun.fRight += fOff > s_Gun.fRight ? (float)__min(fStep, fOff - s_Gun.fRight) : -(float)__min(fStep, s_Gun.fRight - fOff);
 	// M-P5-44: a hand on the handlebars is theirs to show, and the watch is on it
 	s_Gun.nGone = 0;
@@ -1653,9 +1656,11 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_Gun.fPalm = c_fPalm;
 	s_Gun.fCuff = Var(s_vtCuff, 0.12f);
 	s_Gun.bEmpty = s_bEmpty;
-	// (a hand at rest has an animation of its own, which turns the wrist five
-	// degrees and back 18 times a second: it is not played)
-	s_Gun.bStill = bMelee && bIdle;
+	// (bare hands have animations of their own, to be drawn, to punch, and one at
+	// rest that turns the wrist five degrees and back 18 times a second: none is
+	// played, the player's own do what they do)
+	HMODELANIM hStill = bMelee ? g_pLTClient->GetAnimIndex(hObj, "Idle_0") : (HMODELANIM)-1;
+	s_Gun.nStill = !bMelee ? 0 : hStill == (HMODELANIM)-1 ? 1 : (int)hStill + 1;
 
 	// What the right hand touches the watch's panel with: its finger's end, which
 	// the renderer finds; or a pistol's muzzle, from the hand, in its axes, metres

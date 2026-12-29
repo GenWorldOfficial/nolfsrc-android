@@ -32,7 +32,7 @@ struct VRGun {
     float fPalm;                // from the wrist to the palm's middle, model units
     unsigned int hHead[8];      // what stays before the eyes: masks
     int   bEmpty;               // the weapon is let go of: only the hands are there
-    int   bStill;               // its animation stands still, at its beginning
+    int   nStill;               // 1 + the animation it stands still in, at its beginning; or 0
     // Joints that the player's hands moved, with what hangs on them: rows, in
     // the model's space
     int   nMoves;

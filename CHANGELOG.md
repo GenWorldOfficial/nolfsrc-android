@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Steady empty hands** in a headset: a hand that puts its gun away no longer shakes or shoots forward, and it is
+  exactly where your controller is. The left thumb rest no longer switches weapons with the right stick; use the
+  watch. (M-P8-23)
 - **World size** in a headset: the world, your hands and the guns look 10% larger, and a slider under Options,
   Controls, Controller sets it from 70 to 150. 100 is as it was. (M-P8-22)
 - **Guns on motorcycles and snowmobiles.** Keep your gun out while you ride: aim with the mouse or right stick,
@@ -52,8 +55,8 @@ Since the first public release:
 - **The gun in your hand** in a headset (Windows, `nolf -vr`): in the right one, at its
   real size, its handle where the controller's is. Shots go where its sights point. The
   right grip holds it; let go and it falls, squeeze and it is back. The left grip steadies
-  it, and what the hands touch is felt in the controllers. Weapons are chosen with the left
-  thumb on its rest and the right stick. `VRGunSize`, `VRGunPitch` and others adjust it.
+  it, and what the hands touch is felt in the controllers. Weapons are chosen on the
+  watch, or drawn. `VRGunSize`, `VRGunPitch` and others adjust it.
   (M-P8-02, M-P8-06)
 - **Punches, and bodies to take hold of** in a headset: a fist or a gun that is swung at
   somebody hits him as hard as it was swung, and a free hand's grip takes hold of a body, to

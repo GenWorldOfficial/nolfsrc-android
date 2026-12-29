@@ -619,6 +619,8 @@ WeaponState CWeaponModel::UpdateWeaponModel(LTRotation rCamRot, LTVector vCamPos
 #ifdef NOLF_NATIVE
 	if (P8VR_Empty() || P8VR_LeftHas())		// M-P8-06: she let go of it, or the left hand has it alone
 		bFire = LTFALSE;
+	if (P8VR_Hands() && IsMeleeWeapon())	// M-P8-23: a fist hits when it is swung, not by the trigger
+		bFire = LTFALSE;
 
 	// M-P8-03: it is not loaded, or not ready
 	static bool s_bClicked;

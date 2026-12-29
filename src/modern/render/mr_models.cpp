@@ -913,7 +913,7 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
     mr_PutHand(model, nNodes, g.nLeft, 1.0f, g.Left, g.fLeft);
     mr_PutHand(model, nNodes, g.nRight, -1.0f, g.Right, g.fRight);
     float h[3][4];
-    // (M-P8-19: in the mirror her left hand is the model's right one, and what is out of
+        // (M-P8-19: in the mirror her left hand is the model's right one, and what is out of
     // that one's back is out of this one's palm)
     const int* pWatch = g.bMirror ? g.nRight : g.nLeft;
     const float fOut = g.bMirror ? -1.0f : 1.0f;
@@ -1072,11 +1072,11 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         r.m_PrevFrame = r.m_CurFrame = 0;
         r.m_Percent = 0.0f;
     }
-    if (bReallyClose && g_VRGun.bStill && g_VRGun.hObj == (uint32_t)(uintptr_t)pInst && mr_InHand(pInst))
+    if (bReallyClose && g_VRGun.nStill > 0 && (uint32_t)g_VRGun.nStill <= nAnims && g_VRGun.hObj == (uint32_t)(uintptr_t)pInst && mr_InHand(pInst))
         for (uint32_t i = 0; i < tm.m_nTimeRefs && i < 8; i++)
         {
             AnimTimeRef& r = tm.m_TimeRefs[i];
-            r.m_CurAnim = r.m_PrevAnim;
+            r.m_CurAnim = r.m_PrevAnim = (uint16_t)(g_VRGun.nStill - 1);
             r.m_PrevFrame = r.m_CurFrame = 0;
             r.m_Percent = 0.0f;
         }
