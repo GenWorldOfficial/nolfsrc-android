@@ -35,7 +35,7 @@ Since the first public release:
   with them. Turning no longer pulls the bars off the bike, and its front stays out of walls. (M-P8-18)
 - **Choosing equipment:** at higher resolutions what you carry filled the page and hid what you could
   choose from. Both are on one page now. (M-P3-27)
-- **The Cassette Runner**, a figure of this project's own, for multiplayer: choose
+- **The Cassette Runner**, a new figure for multiplayer, made from a Ready Player Me avatar (CC BY-NC-SA 4.0): choose
   `CASSETTE,RUNNER` as the player model in Player setup, or as the figure of a bot. Players
   whose version does not know him see a UNITY agent (M-P6-20).
 - In VR, cut-scenes, motorcycles, snowmobiles, death and zoomed glasses are in full

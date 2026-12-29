@@ -68,7 +68,8 @@ cmake -S native/android -B $O/$MAIN -DNOLF_QUEST=${QUEST:-0} -G Ninja -DCMAKE_TO
 cmake --build $O/$MAIN -- -k 0
 
 # the app
-rm -rf $O/apk && mkdir -p $O/apk/lib/$ABI $O/classes
+rm -rf $O/apk && mkdir -p $O/apk/lib/$ABI $O/apk/assets $O/classes
+cp packaging/NOTICE.txt $O/apk/assets/
 BIN=$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 $BIN/llvm-strip -o $O/apk/lib/$ABI/libmain.so $O/$MAIN/libmain.so
 $BIN/llvm-strip -o $O/apk/lib/$ABI/libSDL2.so $(find $O/$MAIN -name libSDL2.so | head -1)
@@ -82,7 +83,7 @@ $TOOLS/aapt2 compile --dir native/android/res -o $O/res.zip
 $TOOLS/aapt2 link -I $PLATFORM/android.jar --manifest $MANIFEST --min-sdk-version 30 \
     --target-sdk-version 34 --version-code $(git rev-list --count HEAD) --version-name "$(cat VERSION)" \
     ${NOLF_DEBUGGABLE:+--debug-mode} -o $O/unsigned.apk $O/res.zip
-(cd $O/apk && zip -q -r $O/unsigned.apk classes.dex lib)
+(cd $O/apk && zip -q -r $O/unsigned.apk classes.dex lib assets)
 $TOOLS/zipalign -f 4 $O/unsigned.apk $O/aligned.apk
 sign $O/aligned.apk $O/$APP.apk
 if [ -n "$QUEST" ]; then ls -la $O/$APP.apk; exit; fi

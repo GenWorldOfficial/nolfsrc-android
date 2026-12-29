@@ -366,6 +366,10 @@ A guest from another game: choose **CASSETTE,RUNNER** as the player model under 
 as the figure of a bot. He moves and is hit as a UNITY agent is, and players with an older version,
 or with the original game, see him as one.
 
+He is made from an avatar created with [Ready Player Me](https://readyplayer.me), changed by GenWorldOfficial
+(recoloured, dressed anew, simplified and fitted to the game's skeleton). The figure is licensed under
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
 ### Bots
 
 Up to 15 bots join any game you host, so you can play alone or fill up a match with friends.
@@ -521,7 +525,8 @@ The scripts are `native/android/build.sh`, `native/linux/build.sh` and
 - The engine is the reconstruction by [nolffan/nolfsrc](https://github.com/nolffan/nolfsrc),
   which this is a fork of. Thank you to everyone who worked on it.
 - SDL 2 (zlib licence), FFmpeg's Bink, VP9 and Vorbis decoders (LGPL 2.1 or later), minimp3 (CC0), zlib,
-  the pistol model by Mateusz Sadek (CC0),
+  the pistol model by Mateusz Sadek (CC0), the Ready Player Me avatar the Cassette Runner is made from
+  ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)),
   stb_truetype (MIT or public domain) and the Roboto typeface (SIL Open Font License 1.1)
   belong to their authors.
 - All other names and trademarks belong to their owners, and are used only to say what this
@@ -787,6 +792,7 @@ This project builds on the work of others:
   place of Miles, with the miniaudio and TinySoundFont libraries it vendors.
 - **Mateusz Sadek** and **Poly Haven**, for
   [Service Pistol](https://polyhaven.com/a/service_pistol) (CC0), the new P38.
+- **Ready Player Me**, whose avatar the Cassette Runner is made from (CC BY-NC-SA 4.0).
 - **FFmpeg** (<https://ffmpeg.org>), on which the modern build's Bink player
   is built; **zlib**; and **Capstone**, which the tools use to read the
   retail machine code.

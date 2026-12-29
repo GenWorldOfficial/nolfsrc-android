@@ -68,5 +68,6 @@ BEGIN
     IDS_P6_VR_TEAMS                 "VR Team Elimination"
     IDS_P6_VR_ALL                   "VR playlist"
     IDS_P6_HOST_VR                  "Host VR game"
+    IDS_P6_HELP_FIGURE              "Cassette Runner: avatar by Ready Player Me, changed. CC BY-NC-SA 4.0, see NOTICE.txt"
     IDS_P6_HELP_HOST_VR             "Host a battle for headsets, with your own hands. People without one can join it too."
 END

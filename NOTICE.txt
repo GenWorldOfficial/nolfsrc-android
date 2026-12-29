@@ -40,6 +40,15 @@ WHAT THE PROGRAMS ARE MADE OF
   FFmpeg                its Bink movie decoders only. (C) the FFmpeg developers.
                         LGPL 2.1 or later. Source: https://ffmpeg.org, and how it is
                         built: native/tools/ffmpeg.sh.
+  The Cassette Runner   the multiplayer figure. Made from an avatar created with Ready
+                        Player Me, (C) Ready Player Me (formerly Wolf3D),
+                        https://readyplayer.me. Changed by GenWorldOfficial: recoloured
+                        and dressed anew, simplified, and fitted to the game's
+                        skeleton. The changed figure is under the same licence:
+                        Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+                        International, https://creativecommons.org/licenses/by-nc-sa/4.0/
+                        It comes without warranties, and Ready Player Me does not
+                        endorse this project.
   minimp3               CC0 (public domain).
   zlib                  (C) Jean-loup Gailly and Mark Adler. zlib licence.
   Mingw-w64, libstdc++  in the Windows and Linux programs, under their own licences

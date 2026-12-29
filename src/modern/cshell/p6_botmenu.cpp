@@ -292,7 +292,7 @@ LTBOOL CFolderBot::Build()
 	offset.x = nGap;
 	pGroup->AddControl(m_pEdit, offset, LTFALSE);
 
-	m_pFigureCtrl = AddCycleItem(IDS_PLAYER_MODEL, IDS_P6_HELP_BOT_FIGURE, nGap - 25, 25, &m_nFigure);
+	m_pFigureCtrl = AddCycleItem(IDS_PLAYER_MODEL, plat_FigureRead(LTNULL, 0, 0) > 0 ? IDS_P6_HELP_FIGURE : IDS_P6_HELP_BOT_FIGURE, nGap - 25, 25, &m_nFigure);
 	m_pFigureCtrl->NotifyOnChange(CMD_FIGURE, this);
 
 	pCycle = AddCycleItem(IDS_PLAYER_TEAM, IDS_P6_HELP_BOT_TEAM, nGap - 25, 25, &m_nTeam);

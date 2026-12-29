@@ -78,4 +78,7 @@
 #define IDS_P6_HOST_VR                  31562
 #define IDS_P6_HELP_HOST_VR             31563
 
+// M-P6-20: whose the Cassette Runner is
+#define IDS_P6_HELP_FIGURE              31564
+
 #endif // __P6_STRINGS_H__

@@ -4,7 +4,8 @@
 // name of his skin has two backslashes, which finds the same file. The renderer
 // (render/mr_figure.h) sees that name and draws him on the agent's joints.
 // What he looks like is native/media/runner.fig, where there was one when this
-// was built, and is in the program (native/plat/nolfplat_system.cpp).
+// was built, and is in the program (native/plat/nolfplat_system.cpp). It is made
+// from an avatar by Ready Player Me, changed: CC BY-NC-SA 4.0 (NOTICE.txt).
 
 #ifndef __FIGURE_H__
 #define __FIGURE_H__

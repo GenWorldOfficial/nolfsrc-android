@@ -46,6 +46,15 @@ WHAT THE PROGRAMS ARE MADE OF
                         the JsonCpp Authors, public domain or MIT; jnipp, (C) 2016
                         Mitchell Dowd, MIT; android-jni-wrappers, (C) Collabora, Ltd.,
                         Boost Software License 1.0.
+  The Cassette Runner   the multiplayer figure. Made from an avatar created with Ready
+                        Player Me, (C) Ready Player Me (formerly Wolf3D),
+                        https://readyplayer.me. Changed by GenWorldOfficial: recoloured
+                        and dressed anew, simplified, and fitted to the game's
+                        skeleton. The changed figure is under the same licence:
+                        Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+                        International, https://creativecommons.org/licenses/by-nc-sa/4.0/
+                        It comes without warranties, and Ready Player Me does not
+                        endorse this project.
   minimp3               CC0 (public domain).
   "Service Pistol"      by Mateusz Sadek, Poly Haven. CC0 (public domain). The model
                         drawn for the Walther P38.

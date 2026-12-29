@@ -169,10 +169,23 @@ public class StartActivity extends Activity {
         add(box, b1, r1).requestFocus();
         if (b2 != null)
             add(box, b2, r2);
+        add(box, "Credits and licences", this::credits);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(box);
         setContentView(scroll);
+    }
+
+    /** packaging/NOTICE.txt, which build.sh puts in the app. */
+    private void credits() {
+        String text = "";
+        try (java.util.Scanner s = new java.util.Scanner(getAssets().open("NOTICE.txt"), "UTF-8").useDelimiter("\\A")) {
+            text = s.hasNext() ? s.next() : "";
+        } catch (java.io.IOException e) {
+            text = "https://github.com/GenWorldOfficial/nolfsrc-android";
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Credits and licences").setMessage(text)
+            .setPositiveButton("Close", null).show();
     }
 
     private Button add(LinearLayout box, String label, Runnable r) {

@@ -179,6 +179,10 @@ LTBOOL CFolderPlayer::Build()
 #else
 	m_pModelCtrl = AddCycleItem(IDS_PLAYER_MODEL,IDS_HELP_PLAYER_MODEL,200,25,&m_nModNum);
 #endif
+#ifdef NOLF_NATIVE
+	if (plat_FigureRead(LTNULL, 0, 0) > 0)
+		m_pModelCtrl->SetHelpID(IDS_P6_HELP_FIGURE);		// M-P6-20: whose he is
+#endif
 	m_pModelCtrl->NotifyOnChange(CMD_MODEL_CHANGE,this);
 
 #ifdef NOLFSRC_MODERN
