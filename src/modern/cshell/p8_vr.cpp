@@ -101,6 +101,14 @@ namespace
 	int			s_nSeatCentred;
 
 	float Var(VarTrack& vt, float fDefault) { return vt.IsInitted() ? vt.GetFloat() : fDefault; }
+	// M-P8-22: the game's units in a metre of the room.  With 59 people are as
+	// tall as they are; with fewer all is larger, her hands and guns with it
+	const float	c_fLifeSize = 59.0f;
+	float Units()
+	{
+		float f = Var(s_vtScale, c_fLifeSize / 1.1f);
+		return f < 10.0f ? 10.0f : f;
+	}
 
 	// Whether she sees with her own eyes
 	// (a text to read or an answer to give, while she stands there, too)
@@ -329,7 +337,7 @@ namespace
 	}
 	void RoomPos(const float* p, LTVector& v)
 	{
-		float fScale = Var(s_vtScale, 59.0f), c = (float)cos(s_fBody), s = (float)sin(s_fBody);
+		float fScale = Units(), c = (float)cos(s_fBody), s = (float)sin(s_fBody);
 		float x = (p[0] * Side() - s_aHead[0]) * fScale, y = (p[1] - s_aHead[1]) * fScale, z = (p[2] - s_aHead[2]) * fScale;
 		g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &v);
 		v.x += x * c + z * s;
@@ -652,7 +660,7 @@ namespace
 				const float* p = s_hNow.h[1].Pos;
 				LTVector d(p[0] - s_aGunAt[0], p[1] - s_aGunAt[1], p[2] - s_aGunAt[2]);
 				LTVector v(d.Dot(s_vSteadyR), d.Dot(s_vSteadyU), d.Dot(s_vSteadyF));
-				if (d.Mag() < 0.14f && d.Mag() <= P8Reload_Near(v * (Var(s_vtScale, 59.0f) / s_fScale)))
+				if (d.Mag() < 0.14f && d.Mag() <= P8Reload_Near(v * (Units() / s_fScale)))
 				{
 					s_bLeftHas = s_bDrawn = false;
 					s_fTakes = 1.0f;
@@ -791,7 +799,7 @@ namespace
 		if (!P8Drop_Has(nDrop))
 			return 1000.0f;
 		RoomPos(pHand, v);
-		return P8Drop_Far(nDrop, v) / Var(s_vtScale, 59.0f);
+		return P8Drop_Far(nDrop, v) / Units();
 	}
 	float DropReach(int nDrop) { return P8Drop_Flies(nDrop) ? 0.32f : 0.26f; }
 
@@ -892,7 +900,7 @@ namespace
 				LTVector b[3] = { Column(to.Grip, 0), Column(to.Grip, 1), Column(to.Grip, 2) }, d;
 				P8Lies   l;
 				RoomPos(to.Pos, vHand);
-				d = ToBody(vAt - vHand) * (1.0f / Var(s_vtScale, 59.0f));
+				d = ToBody(vAt - vHand) * (1.0f / Units());
 				vF = ToBody(vF);
 				vU = ToBody(vU);
 				l.vAt.Init(d.Dot(b[0]), d.Dot(b[1]), d.Dot(b[2]));
@@ -909,7 +917,7 @@ namespace
 				if (k)
 					Flip(h);
 				RoomPos(h.h[1].Pos, vHand);
-				Comes(h, ToBody(vAt - vHand) * (1.0f / Var(s_vtScale, 59.0f)), ToBody(vF), ToBody(vU));
+				Comes(h, ToBody(vAt - vHand) * (1.0f / Units()), ToBody(vF), ToBody(vU));
 				P8Drop_End();
 			}
 			if (pWeapon->szSelectSound[0])
@@ -1229,7 +1237,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	// How the hand moves, for what it lets go of
 	if (fTime > 0.0f && !bAnew)
 	{
-		float f = 1.0f - (float)exp(-20.0f * fTime), fPer = Var(s_vtScale, 59.0f) / fTime;
+		float f = 1.0f - (float)exp(-20.0f * fTime), fPer = Units() / fTime;
 		LTVector v((h.h[1].Pos[0] - s_aWas[0]) * fPer, (h.h[1].Pos[1] - s_aWas[1]) * fPer, (h.h[1].Pos[2] - s_aWas[2]) * fPer);
 		LTVector t = Across(s_vSteadyWas, vF) * (1.0f / fTime);
 		s_vHandVel += (FromBody(v) - s_vHandVel) * f;
@@ -1251,7 +1259,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	if (fTime > 0.0f && !bAnew)
 	{
 		float fYaw = (vF - s_aRawWas[2]).Dot(s_aRawWas[0]) / fTime, fRoll = (vU - s_aRawWas[1]).Dot(s_aRawWas[0]) / fTime;
-		float fSide = s_vHandVel.Dot(FromBody(vR)) / Var(s_vtScale, 59.0f);
+		float fSide = s_vHandVel.Dot(FromBody(vR)) / Units();
 		fFlick = fYaw / 6.0f;
 		fFlick = fRoll / 7.0f > fFlick ? fRoll / 7.0f : fFlick;
 		s_fFlick += (fFlick - s_fFlick) * (1.0f - (float)exp(-30.0f * fTime));
@@ -1344,7 +1352,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	}
 	if (bLeft && s_pGun && !s_bEmpty && s_bRest && !P8Second_On() && Var(s_vtTwoHands, 1.0f) != 0.0f)
 	{
-		float fUnit = s_fScale / Var(s_vtScale, 59.0f);			// metres
+		float fUnit = s_fScale / Units();			// metres
 		LTVector v(vHands.Dot(vR), vHands.Dot(vU), vHands.Dot(vF));	// (from the handle, as it points)
 		if (bLong)
 		{
@@ -1425,7 +1433,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_vR = FromBody(vR);
 	s_vU = FromBody(vU);
 	s_vF = FromBody(vF);
-	float fCm = Var(s_vtScale, 59.0f) * 0.01f;
+	float fCm = Units() * 0.01f;
 	s_vAt += s_vR * (Var(s_vtX, 0.0f) * fCm) + s_vU * (Var(s_vtY, 0.0f) * fCm) + s_vF * (Var(s_vtZ, 0.0f) * fCm);
 
 	// M-P8-03: what the hands do to it, as it is held
@@ -1438,7 +1446,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	const int nWorks = s_bLeftHas ? 1 : 0;		// which hand is free to do something to it
 	r.nHand = nWorks;
 	r.bLeft = h.h[nWorks].bKnown != 0 && !P8Second_On();	// (M-P8-15: that hand is full)
-	r.fUnit = s_fScale / Var(s_vtScale, 59.0f);
+	r.fUnit = s_fScale / Units();
 	// (a hand's place and axes, held)
 	P8Pose aHand[2];
 	for (int i = 0; i < 2; i++)
@@ -1519,7 +1527,7 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	m.vFront = s_vAt + (s_vR * vBarrel.x + s_vU * vBarrel.y + s_vF * vBarrel.z) * s_fScale;
 	m.vBack = s_vAt + (s_vF * -0.45f - s_vU * 0.25f) * s_fScale;
 	m.fGrip = h.h[1].fGrip;
-	P8Fist_Update(aFists, Var(s_vtScale, 59.0f), fTime);
+	P8Fist_Update(aFists, Units(), fTime);
 
 	// a shot kicks: that is to be seen, the aim is the hand's
 	s_fKick *= (float)exp(-16.0f * fTime);
@@ -1860,7 +1868,7 @@ namespace
 
 		// Whether an eye is behind it: else nobody sees what it shows
 		LTVector vBack = vHead - vAt;
-		float    fFar = vBack.Mag(), fScale = Var(s_vtScale, 59.0f);
+		float    fFar = vBack.Mag(), fScale = Units();
 		float    fBehind = -vBack.Dot(s_vF1);
 		if (fFar > 0.75f * fScale || fBehind < 0.02f * fScale)
 			return;
@@ -2037,7 +2045,7 @@ static void Second(bool bPlay)
 	s.bBelt = P8Holster_Belt(vHand, s_fEyes);
 	s.vVel = s_vLeftVel;
 	s.vTurn = s_vLeftTurn;
-	s.fCm = Var(s_vtScale, 59.0f) * 0.01f;
+	s.fCm = Units() * 0.01f;
 	s.fTime = fTime;
 
 	if (s_bLeftSqueezed)
@@ -2173,7 +2181,7 @@ void P8VR_Init()
 	s_vtFlash.Init(g_pLTClient, "VRMuzzleFlash", LTNULL, 0.35f);
 	P8Ride_Init();
 	s_vtCuff.Init(g_pLTClient, "VRCuff", LTNULL, 0.12f);
-	s_vtScale.Init(g_pLTClient, "VRScale", LTNULL, 59.0f);
+	s_vtScale.Init(g_pLTClient, "VRScale", LTNULL, c_fLifeSize / 1.1f);
 	s_vtSnap.Init(g_pLTClient, "VRSnapTurn", LTNULL, 0.0f);
 	s_vtTurnSpeed.Init(g_pLTClient, "VRTurnSpeed", LTNULL, 120.0f);
 }
@@ -2220,7 +2228,7 @@ namespace
 	void Ask(const LTVector& vAt, const float* pHead, float fRoom)
 	{
 		GameState e = g_pInterfaceMgr->GetGameState();
-		float a[9] = { vAt.x, vAt.y, vAt.z, pHead[0], pHead[1], pHead[2], fRoom, Var(s_vtScale, 59.0f), e == GS_PLAYING ? 0.0f : 1.0f };
+		float a[9] = { vAt.x, vAt.y, vAt.z, pHead[0], pHead[1], pHead[2], fRoom, Units(), e == GS_PLAYING ? 0.0f : 1.0f };
 		memcpy(s_aAsk, a, sizeof(a));
 		s_bAsked = true;
 		plat_VRScene(s_aAsk);
@@ -2293,7 +2301,7 @@ namespace
 		// M-P8-18: she sits a little higher than the flat view has it
 		LTVector vEye = vPos;
 		if (nShot == SHOT_RIDE)
-			vEye.y += c_fSits * Var(s_vtScale, 59.0f);
+			vEye.y += c_fSits * Units();
 		Ask(vEye, s_aShotHead, s_fShotRoom);
 		s_bShot = true;
 
@@ -2308,7 +2316,7 @@ namespace
 			LTVector vOn(vPos.x + (float)sin(fTurn) * pOn[1], vPos.y + pOn[0], vPos.z + (float)cos(fTurn) * pOn[1]);
 			Before(s_Other, vOn, rRide, c_fLife);
 			s_Other.fCuff = Var(s_vtCuff, 0.12f);
-			P8Ride_Hands(s_Other, pRide->GetVehicleModel(), vEye, s_aShotHead, s_fShotRoom, Var(s_vtScale, 59.0f));
+			P8Ride_Hands(s_Other, pRide->GetVehicleModel(), vEye, s_aShotHead, s_fShotRoom, Units());
 			s_Other.hRide = (unsigned int)(size_t)s_hRide;
 			for (int i = 0; i < 3; i++)
 				s_Other.nRide[i] = s_hRide ? Node(s_hRide, s_aRideBars[i]) : -1;
@@ -2334,7 +2342,7 @@ namespace
 		else
 			Before(s_Other, vPos, rRot, 1.0f);
 		VRGun& g = s_Other;
-		float  fScale = Var(s_vtScale, 59.0f);
+		float  fScale = Units();
 		LTVector vAt = vPos + vF * (0.36f * fScale);
 		const LTVector* aRows[4] = { &vAt, &vR, &vU, &vF };
 		for (int i = 0; i < 4; i++)
@@ -2386,7 +2394,7 @@ void P8VR_Bars(CVehicleMgr* pRide)
 	g_pLTClient->SetObjectPos(hBars, &vOff, LTTRUE);
 	g_pLTClient->GetObjectPos(g_pGameClientShell->GetCamera(), &vEye);
 	P8Ride_May(MayRide(0), MayRide(1));
-	P8Ride_Hands(g, hBars, vEye, s_aHead, s_fBody, Var(s_vtScale, 59.0f));
+	P8Ride_Hands(g, hBars, vEye, s_aHead, s_fBody, Units());
 	s_vGripEye = s_vSeatEye;
 	s_fGripTurn = fTurn;
 
@@ -2419,6 +2427,10 @@ void P8VR_Bars(CVehicleMgr* pRide)
 	g_pLTClient->SetObjectRotation(hBars, &rRide);
 	g_pLTClient->SetObjectPos(hBars, &vAt, LTTRUE);
 }
+
+float P8VR_Metre() { return Units(); }
+int   P8VR_WorldSize() { return (int)floor(100.0f * c_fLifeSize / Units() + 0.5f); }
+float P8VR_ScaleOf(int nPercent) { return 100.0f * c_fLifeSize / (float)(nPercent < 10 ? 10 : nPercent); }
 
 void P8VR_Turned(float fHow)
 {
@@ -2474,7 +2486,7 @@ void P8VR_Behind(HLOCALOBJ hCamera, bool bFog)
 
 void P8VR_Camera(LTVector& vPos)
 {
-	float p[7], fScale = Var(s_vtScale, 59.0f);
+	float p[7], fScale = Units();
 	int   nCentred = 0;
 
 	s_bHead = false;

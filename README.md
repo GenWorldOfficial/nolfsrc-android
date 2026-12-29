@@ -240,7 +240,7 @@ simulated headset only so far.
 **Options > Controls > Controller** has **Smooth turning** (No: 45 degrees at each push) and
 **Turning speed**, **Grip toggles** (squeeze once to drop, once to take),
 **Reload by hand** (No: B does it all),
-**Gun tilt**, if the barrel sits too high or low in your hand, and **Steady aim**. If you like
+**World size**, if your hands, the guns and the world look too small or large, **Gun tilt**, if the barrel sits too high or low in your hand, and **Steady aim**. If you like
 the red dot, `VRAimDot 1` brings it back.
 
 ### Steam Deck and Linux

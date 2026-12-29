@@ -31,6 +31,8 @@ BEGIN
     IDS_P7_HELP_VRGRIP              "Yes: squeeze the right grip once to drop the gun, again to take it. No: the gun is held for as long as you squeeze."
     IDS_P7_VRSMOOTH                 "Smooth turning"
     IDS_P7_HELP_VRSMOOTH            "Yes: the right stick turns you smoothly. No: 45 degrees at each push."
+    IDS_P7_VRWORLD                  "World size"
+    IDS_P7_HELP_VRWORLD             "How large the world, your hands and the guns look. 110 is normal."
     IDS_P7_VRTURN                   "Turning speed"
     IDS_P7_HELP_VRTURN              "How fast smooth turning is with the stick all the way over, in degrees a second."
     IDS_P7_VRRELOAD                 "Reload by hand"

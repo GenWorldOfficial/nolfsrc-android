@@ -1020,7 +1020,7 @@ int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)
 				s_fRail = fOut < 0.0f ? 0.0f : fOut;
 			float fClick = 0.045f / h.fUnit;
 			fClick = fClick > fL * 0.45f ? fL * 0.45f : fClick;
-			float fPush = -ToWorld(vIn).Dot(h.vLeftVel) / 59.0f;		// metres a second, outwards
+			float fPush = -ToWorld(vIn).Dot(h.vLeftVel) / P8VR_Metre();		// metres a second, outwards
 			if (fOut > fL * 1.15f || fAside > 0.16f || !bCan)
 				s_eRail = NONE;
 			else if (s_fRail < fClick && (!s_bOld || fPush < 0.25f) || (fPush < -0.7f && s_fRail < fL * 0.75f))

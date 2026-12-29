@@ -59,7 +59,7 @@ the modern build.
 | `BulletTimeSpeed`, `BulletTimeLength` | 0.35, 7 | Bullet time (D-pad right, or V): how fast the game goes on, and how many seconds a full meter lasts. |
 | `PanelTimeSpeed` | 0.7 | Android, one screen: how fast the game goes on while the panel is open over it, in single player. 1: no slower. |
 | `ReloadKicks`, `KickTime` | 1, 0.8 | Whether Reload kicks when the weapon is full (0: no), and the least seconds between two kicks. |
-| `VRScale` | 59 | In a headset: how many of the game's units a metre is. More makes the world look smaller. |
+| `VRScale` | 53.6 | In a headset: how many of the game's units a metre is. More makes the world, hands and guns look smaller; 59 is life-size. Controller options: "World size" (59 is 100). |
 | `VRGunSize` | 1 | In a headset: how large the weapon and the hands are, times life. |
 | `VRGunPitch`, `VRGunYaw` | 0, 0 | In a headset: degrees the weapon points higher, and farther right, than a real one would in that hand (Controller options: Gun tilt). |
 | `VRSteady`, `VRRecoil` | 1, 1 | In a headset: how much of the hand's trembling is taken out of the aim (0: none; Controller options: Steady aim), and how much a shot kicks. The kick is only seen. |

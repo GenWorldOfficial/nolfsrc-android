@@ -33,7 +33,6 @@ namespace
 {
 	VarTrack	s_vtReach;					// metres; 0: X goes by the eyes alone
 
-	const float	c_fMetre = 59.0f;
 	const float	c_fNear = 12.0f;			// so far off the line a thing may be (20 cm)
 	const float	c_fWide = 0.21f;			// ..or so much of its distance (12 degrees)
 
@@ -43,7 +42,7 @@ namespace
 	HLOCALOBJ	s_hAt, s_hTook;				// what it points at; what was taken last
 	float		s_fTook;					// when
 
-	float Reach() { return (s_vtReach.IsInitted() ? s_vtReach.GetFloat() : 3.0f) * c_fMetre; }
+	float Reach() { return (s_vtReach.IsInitted() ? s_vtReach.GetFloat() : 3.0f) * P8VR_Metre(); }
 
 	LTBOOL FilterFn(HOBJECT hObj, void* pUserData)
 	{

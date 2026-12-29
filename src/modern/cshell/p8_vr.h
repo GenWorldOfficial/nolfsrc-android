@@ -15,6 +15,9 @@ bool P8VR_View();							// the player's view is the headset's now
 bool P8VR_Scene();							// the last scene was drawn for the headset, whoever's eyes it has
 bool P8VR_Rides();							// she drives something
 class CVehicleMgr;
+float P8VR_Metre();							// the game's units in a metre of the room
+int  P8VR_WorldSize();						// M-P8-22: the same as a size, percent, and back
+float P8VR_ScaleOf(int nPercent);
 void P8VR_Turned(float fHow);				// M-P5-44: the vehicle turned her by this
 void P8VR_Bars(CVehicleMgr* pRide);			// M-P5-44: its handlebars, this frame
 bool P8VR_HandGun(int nHand);				// ..whether that real hand, 0 left or 1 right, has a gun

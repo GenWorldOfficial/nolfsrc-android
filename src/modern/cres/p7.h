@@ -47,5 +47,7 @@
 #define IDS_P7_HELP_VRSMOOTH            31631
 #define IDS_P7_VRTURN                   31632
 #define IDS_P7_HELP_VRTURN              31633
+#define IDS_P7_VRWORLD                  31634
+#define IDS_P7_HELP_VRWORLD             31635
 
 #endif // __P7_STRINGS_H__

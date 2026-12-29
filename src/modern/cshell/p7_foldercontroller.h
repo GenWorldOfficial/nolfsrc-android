@@ -30,6 +30,7 @@ protected:
 	LTBOOL	m_bSmoothTurn;		// M-P8-01
 	int		m_nTurnSpeed;
 	int		m_nGunTilt;
+	int		m_nWorld, m_nWorldWas;	// M-P8-22: percent
 	int		m_nSteady;			// Rumble, in percent
 	LTBOOL	m_bInvertLook;		// PadInvertY
 	int		m_nLookDeadZone;	// PadLookDeadZone, in percent

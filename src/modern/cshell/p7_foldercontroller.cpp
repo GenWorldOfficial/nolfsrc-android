@@ -71,6 +71,12 @@ LTBOOL CFolderController::Build()
 #ifdef NOLF_NATIVE
 	if (P8VR_On())			// M-P8-01: the head looks, the stick turns
 	{
+		// M-P8-22: the world, and the hands and guns in it
+		pSlider = AddSlider(IDS_P7_VRWORLD, IDS_P7_HELP_VRWORLD, kGap, kWidth, &m_nWorld);
+		pSlider->SetSliderRange(70, 150);
+		pSlider->SetSliderIncrement(5);
+		pSlider->SetNumericDisplay(LTTRUE);
+
 		pToggle = AddToggle(IDS_P7_VRSMOOTH, IDS_P7_HELP_VRSMOOTH, kGap, &m_bSmoothTurn);
 		pToggle->SetOnString(IDS_YES);
 		pToggle->SetOffString(IDS_NO);
@@ -203,6 +209,7 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 		m_nTurnSpeed = (int)floor(GetConsoleFloat("VRTurnSpeed", 120.0f) + 0.5f);
 		m_nGunTilt = (int)floor(GetConsoleFloat("VRGunPitch", 0.0f) + 0.5f);
 		m_nSteady = Percent("VRSteady", 1.0f);
+		m_nWorld = m_nWorldWas = P8VR_WorldSize();
 		m_nLookDeadZone = Percent("PadLookDeadZone", 0.15f);
 		m_nMoveDeadZone = Percent("PadMoveDeadZone", 0.2f);
 
@@ -230,6 +237,8 @@ void CFolderController::OnFocus(LTBOOL bFocus)
 				WriteConsoleFloat("VRSnapTurn", 45.0f);
 			WriteConsoleFloat("VRTurnSpeed", (LTFLOAT)m_nTurnSpeed);
 			WriteConsoleFloat("VRGunPitch", (LTFLOAT)m_nGunTilt);
+			if (m_nWorld != m_nWorldWas)
+				WriteConsoleFloat("VRScale", P8VR_ScaleOf(m_nWorld));
 			WriteConsoleFloat("VRSteady", (LTFLOAT)m_nSteady / 100.0f);
 		}
 #endif

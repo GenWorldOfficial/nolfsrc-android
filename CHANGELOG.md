@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **World size** in a headset: the world, your hands and the guns look 10% larger, and a slider under Options,
+  Controls, Controller sets it from 70 to 150. 100 is as it was. (M-P8-22)
 - **Guns on motorcycles and snowmobiles.** Keep your gun out while you ride: aim with the mouse or right stick,
   drive with the keys or left stick. In a headset, one hand steers and the other shoots, or hold two guns and drive
   with the stick. Getting on and off is instant, and Jump leaps off at full speed while the bike rolls on.
