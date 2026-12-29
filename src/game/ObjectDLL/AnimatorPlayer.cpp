@@ -354,6 +354,19 @@ void CAnimatorPlayer::Update()
 	_ASSERT(m_eAniTrackerUpper != eAniTrackerInvalid);
 	_ASSERT(m_eAniTrackerLower != eAniTrackerInvalid);
 
+#ifdef NOLF_NATIVE
+	// M-P5-47: the bodies of single player have no animations for a ladder.  They
+	// were left as they are modelled, arms out: now they stand, and over the
+	// shoulder the client has them climb.
+	if ((m_eMain == eClimbing || m_eMain == eClimbingUp || m_eMain == eClimbingDown) &&
+	    m_apAniPlayerMains[m_eMain]->eAni == eAniInvalid)
+	{
+		m_eMain = eInvalid;
+		m_eMovement = eWalking;
+		m_eDirection = eNone;
+	}
+#endif
+
 	// Set the upper/lower or fully body anis
 
 	if ( m_eMain != eInvalid && m_eLastMain == eInvalid )

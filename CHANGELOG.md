@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **She climbs ladders** in third person, hand over hand, instead of hanging there with her arms out.
+  Shooting on a ladder takes one hand. (M-P5-47)
 - **New models for all the regular guns.** The Luger, .38 revolver, Contender, Sterling, AK-47, Dragunov,
   De Lisle, M79, crossbow and speargun join the P38 and the MPL, all made from nothing for this project.
   "New gun models" in the Display options turns them off. (M-P8-30)

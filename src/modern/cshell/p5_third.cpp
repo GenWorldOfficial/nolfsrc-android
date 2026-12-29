@@ -20,7 +20,8 @@
 //             as fast as she is, and a foot that is on the ground stays
 //             where it is (and on the ground: stairs, slopes).  The trunk
 //             turns back and bends until the gun points where she aims.
-//             She leans from the hips, and kicks.
+//             She leans from the hips, and kicks.  On a ladder (M-P5-47)
+//             her hands and feet take hold and stay there as she goes past.
 //
 //           The server is asked for the animations (plat_ThirdLegs), and
 //           has nothing else to do with it.
@@ -506,6 +507,13 @@ namespace
 		bool     bLooks;				// what she aims at is known:
 		LTVector vEye, vAt;
 		float    fSeen;
+		// M-P5-47: on a ladder, 0..1; how much of that the right hand has the gun;
+		// the way to what is climbed and how far that is; where that ends above
+		float    fClimb, fGun;
+		LTVector vWall;
+		float    fWall, fWallUp, fWallLow, fTop;	// (at her hands, at her feet: some lean)
+
+		BodyIn() { fClimb = fGun = fWall = fWallUp = fWallLow = 0.0f; fTop = 1.0e6f; vWall.Init(0, 0, 1); }
 	};
 
 	void NodeFn(HOBJECT hObj, HMODELNODE hNode, LTMatrix* pMat, void* pUser);
@@ -566,8 +574,17 @@ namespace
 		Mat3       m_mGrip;				// how that hand is turned to what it points at
 		bool       m_bGrip;
 
+		// M-P5-47
+		float      m_fClimb, m_fClimbYaw;	// how much she climbs, and how far she is turned for it
+		float      m_fHeadBack;				// ..and her head alone
+		float      m_aClimbArm[2];			// ..and each arm: the right one, the left one
+		LTVector   m_aClimbPole[2];			// the way her knees go
+		float      m_fClimbY, m_fClimbGo;	// where she was, and whether she moves
+
 		HMODELANIM m_aPoints[NUM_P];
 		HOBJECT    m_hPoints;
+
+		float Arm(int k) const { return m_fHands > 0.01f ? m_fHands : m_aClimbArm[k]; }
 
 		void Clear() { memset((void*)this, 0, sizeof(*this)); m_fTurn = m_fKick = -1.0f; }
 
@@ -594,23 +611,24 @@ namespace
 					case N_TORSO: Put(pMat, m_mTorso.Mul(r), v); break;
 					case N_CHEST: Put(pMat, m_mChest.Mul(r), v); break;
 					case N_NECK:  Put(pMat, m_mNeck.Mul(m_mHead.Mul(r)), v); break;
-					case N_HEAD:  Put(pMat, m_mHead.Mul(r), v); break;
+					case N_HEAD:  Put(pMat, m_fClimb > 0.0f ? m_mHead.Mul(About(LTVector(0, 1, 0), m_fHeadBack)).Mul(r) : m_mHead.Mul(r), v); break;
 					case N_ARML:
 					case N_ARMR:
-						if (m_fHands > 0.01f)
+						if (Arm(i == N_ARMR ? 0 : 1) > 0.01f)
 							Upper(i == N_ARMR ? 0 : 1, r, v, pMat);
 						else if (m_fLow > 0.0f)
 							Put(pMat, (i == N_ARMR ? m_mArms : m_mArmL).Mul(r), v);
 						break;
 					case N_ELBL:
 					case N_ELBR:
-						if (m_fHands > 0.01f)
+						if (Arm(i == N_ELBR ? 0 : 1) > 0.01f)
 						{
 							int      k = i == N_ELBR ? 0 : 1;
+							float    fArm = Arm(k);
 							LTVector vFore = m_aSnapRot[i].Transposed().Mul(m_aSnapPos[k ? N_HANDL : N_HANDR] - m_aSnapPos[i]);
 							LTVector vNow = Unit(r.Mul(vFore), LTVector(0, -1, 0));
 							LTVector vTo = Unit(m_aHand[k] - v, vNow);
-							Put(pMat, Align(vNow, Unit(vNow * (1.0f - m_fHands) + vTo * m_fHands, vNow)).Mul(r), v);
+							Put(pMat, Align(vNow, Unit(vNow * (1.0f - fArm) + vTo * fArm, vNow)).Mul(r), v);
 						}
 						break;
 					case N_HANDR:
@@ -632,6 +650,7 @@ namespace
 						LTVector vPole = m_mHips.Mul(m_aSnapPos[i + 1] - (m_aSnapPos[i] + m_aSnapPos[i + 2]) * 0.5f);
 						LTVector vFore = m_aFoot[nLeg].Mul(LTVector((float)sin(m_fYaw), 0, (float)cos(m_fYaw)));
 						vPole = (vPole + vFore * 6.0f) * (1.0f - m_fLow) + m_aPole[nLeg] * (m_fLow * 12.0f);
+						vPole = vPole * (1.0f - m_fClimb) + m_aClimbPole[nLeg] * (m_fClimb * 12.0f);
 						vPole = Unit(vPole - vDir * Dot(vPole, vDir), vFore);
 						float    c = (a * a + d * d - b * b) / (2.0f * a * d);
 						c = Clamp(c, -1.0f, 1.0f);
@@ -669,11 +688,13 @@ namespace
 			float    a = Len(m_aSnapPos[nE] - m_aSnapPos[nS]), b = Len(m_aSnapPos[nH] - m_aSnapPos[nE]);
 			LTVector vWay = m_aHand[k] - v, vDir = Unit(vWay, LTVector(0, -1, 0));
 			float    d = Clamp(Len(vWay), (float)fabs(a - b) + 1.0f, (a + b) * 0.998f);
-			LTVector vOut = LTVector((float)cos(m_fYaw), 0, -(float)sin(m_fYaw)) * (k ? -0.45f : 0.45f) - LTVector((float)sin(m_fYaw), 0, (float)cos(m_fYaw)) * 0.3f + LTVector(0, -1, 0);
+			float    fYaw = m_fYaw + m_fClimbYaw, fSide = 0.45f + 0.5f * m_fClimb;
+			LTVector vOut = LTVector((float)cos(fYaw), 0, -(float)sin(fYaw)) * (k ? -fSide : fSide) - LTVector((float)sin(fYaw), 0, (float)cos(fYaw)) * 0.3f + LTVector(0, -1, 0);
 			LTVector vPole = Unit(vOut - vDir * Dot(vOut, vDir), LTVector(0, -1, 0));
 			float    c = Clamp((a * a + d * d - b * b) / (2.0f * a * d), -1.0f, 1.0f);
 			LTVector vTo = vDir * c + vPole * (float)sqrt(1.0f - c * c), vNow = Unit(r.Mul(vUpper), LTVector(0, -1, 0));
-			Put(pMat, Align(vNow, Unit(vNow * (1.0f - m_fHands) + vTo * m_fHands, vNow)).Mul(r), v);
+			float    fArm = Arm(k);
+			Put(pMat, Align(vNow, Unit(vNow * (1.0f - fArm) + vTo * fArm, vNow)).Mul(r), v);
 		}
 
 		bool Snap(HOBJECT hBody)			// where the animation has it all
@@ -815,6 +836,63 @@ namespace
 			return m;
 		}
 
+		// M-P5-47: One hand and the other foot hold on while she goes past them, then
+		// go on to the next two rungs.  Where they are comes from how high she is, so
+		// that it is the same downwards, and nothing slides.
+		void Climb(const BodyIn& in, const LTVector& vPos, float fFloor, const Mat3& mYaw, float fTime)
+		{
+			const float c_fRungs = 32.0f;
+			LTVector    vIn = in.vWall, vSide(vIn.z, 0, -vIn.x), vUp(0, 1, 0);
+			float       f = m_fClimb, fV = fTime > 0.0001f ? (float)fabs(vPos.y - m_fClimbY) / fTime : 0.0f;
+
+			m_fClimbY = vPos.y;
+			m_fClimbGo = Near(m_fClimbGo, fV > 6.0f ? 1.0f : 0.0f, 10.0f, fTime);
+
+			// (she is as far off as she is thick: closer than that she looks right)
+			LTVector vBody = vIn * Clamp(in.fWall - 15.0f, -8.0f, 26.0f);
+			vBody.x += vPos.x - m_aSnapPos[N_BODY].x;
+			vBody.z += vPos.z - m_aSnapPos[N_BODY].z;
+			m_vBody = m_vBody + (vBody - m_vBody) * f;
+
+			for (int i = 0; i < 4; i++)			// left foot, right foot, right hand, left hand
+			{
+				bool  bHand = i >= 2, bRight = i == 1 || i == 2;
+				float q = vPos.y / c_fRungs + (i & 1 ? 0.5f : 0.0f), n = (float)floor(q), g = q - n, fLift = 0.0f;
+				if (g > 0.5f)
+				{
+					float h = (g - 0.5f) * 2.0f;
+					fLift = (float)sin(h * MATH_PI) * m_fClimbGo;
+					n += Smooth(h);
+				}
+				float    y = vPos.y + c_fRungs * (n - q) + c_fRungs * 0.25f;		// a quarter up or down
+				LTVector v = vPos + vIn * (bHand ? in.fWallUp : in.fWallLow) + vSide * ((bRight ? 1.0f : -1.0f) * (bHand ? 8.5f : 6.0f));
+
+				if (bHand)
+				{
+					v = v - vIn * (3.0f + 4.0f * fLift);
+					v.y = y + 41.0f;
+					if (v.y > in.fTop + 1.0f)		// (over the edge, up there)
+					{
+						v = v + vIn * 4.0f;
+						v.y = in.fTop + 1.0f;
+					}
+					int k = i - 2;
+					m_aHand[k] = v;
+					m_aClimbArm[k] = f * (k ? 1.0f : 1.0f - in.fGun);
+					continue;
+				}
+				v = v - vIn * (7.5f + 4.0f * fLift);
+				v.y = y - 38.0f;
+				if (v.y < fFloor + 3.0f)
+					v.y = fFloor + 3.0f;
+				m_aAnkle[i] = m_aAnkle[i] + (v - m_aAnkle[i]) * f;
+				m_aFoot[i] = About(vUp, m_fClimbYaw);
+				m_aClimbPole[i] = Unit(vSide * (bRight ? 0.6f : -0.6f) + vIn * 0.7f + vUp * 0.4f, vIn);
+				m_aFeet[i].bHeld = false;
+			}
+			m_fLegs = 1.0f;
+		}
+
 		void Pose(HOBJECT hBody, const BodyIn& in, float fTime)
 		{
 			int i, nAnim = -1;
@@ -850,12 +928,12 @@ namespace
 			}
 			float fHeading = bGoing ? Angle(m_bBackward ? fWay + MATH_PI : fWay) : 0.0f;
 			m_fHeading += Angle(fHeading - m_fHeading) * (1.0f - (float)exp(-11.0f * fTime));
-			m_nWay = !bLegs ? 0 : !bGoing ? 1 : m_bBackward ? 3 : 2;
+			m_nWay = !bLegs ? 0 : !bGoing || in.fClimb > 0.5f ? 1 : m_bBackward ? 3 : 2;
 			m_bRun = fSpeed > 185.0f;
 
 			LTAnimTracker* pLegs = Legs(hBody, &nAnim);
 			bool bKnown = pLegs != LTNULL;
-			bool bSteps = bKnown && nAnim != A_STAND && nAnim != A_CROUCH;
+			bool bSteps = bKnown && nAnim != A_STAND && nAnim != A_CROUCH && in.fClimb < 0.5f;
 			m_fHow = Near(m_fHow, bKnown && bLegs ? 1.0f : 0.0f, 12.0f, fTime);
 			if (m_fHow < 0.01f && !(bKnown && bLegs))
 			{
@@ -1015,6 +1093,16 @@ namespace
 			// (arms that hang come forward; fists are up as they are)
 			LTVector vArm = Unit(m_aSnapPos[N_HANDR] - m_aSnapPos[N_ARMR], vFore);
 			float fArms = Mix(-1.35f * Clamp(-vArm.y * 1.2f, 0.0f, 1.0f), fBend, m_fPoints);
+			// M-P5-47: on a ladder she is to it, and turns back only to shoot
+			float fHold = in.fClimb * (1.0f - in.fGun), fTurnTo = 0.0f;
+			if (in.fClimb > 0.0f)
+				fTurnTo = Angle((float)atan2(in.vWall.x, in.vWall.z) - fYaw) * in.fClimb;
+			m_fClimb = in.fClimb * m_fHow;
+			m_fClimbYaw = fTurnTo * m_fHow;
+			m_fPlanted *= 1.0f - in.fClimb;
+			fBend *= 1.0f - fHold;
+			fRoll *= 1.0f - in.fClimb;
+			fAside *= 1.0f - fHold;
 			fBend *= 1.0f - fSum;
 			fHips *= 1.0f - fSum;
 			fAside *= 1.0f - fSum;
@@ -1039,6 +1127,27 @@ namespace
 			LTVector vGun = mArms.Mul(m_aSnapPos[N_HANDL] - m_aSnapPos[N_ARMR]) - mLowChest.Mul(m_aSnapPos[N_ARML] - m_aSnapPos[N_ARMR]);
 			vGun = vHand + (vGun - vHand) * m_fLow;
 			m_mArmL = Align(Unit(vHand, vFore), Unit(vGun, vFore)).Mul(m_mArms);
+
+			if (m_fClimb > 0.0f)
+			{
+				float fAim = -Clamp(m_fClimbYaw, -1.5f, 1.5f) * in.fGun;
+				float fLook = -Clamp(m_fClimbYaw, -1.3f, 1.3f) * (1.0f - in.fGun) * 0.5f;
+				// (a gun held out has her trunk askew under a head that looks ahead: here
+				// it is square.  What is z of these nodes is the way to her left.)
+				float fSquare = m_fClimb * (1.0f - in.fGun), aSkew[3];
+				const int aOf[3] = { N_TORSO, N_CHEST, N_HEAD };
+				for (i = 0; i < 3; i++)
+				{
+					LTVector v = m_aSnapRot[aOf[i]].z * -1.0f;
+					aSkew[i] = Clamp((float)atan2(Dot(v, vFore), Dot(v, vRight)), -1.2f, 1.2f) * fSquare;
+				}
+				m_fHeadBack = aSkew[2] - aSkew[1];
+				mYaw = About(vUp, m_fClimbYaw).Mul(mYaw);
+				m_mHips = mYaw;
+				m_mTorso = m_mTorso.Mul(About(vUp, fAim * 0.4f + aSkew[0]));
+				m_mChest = m_mChest.Mul(About(vUp, fAim * 0.6f + aSkew[1] - aSkew[0]));
+				m_mHead = m_mHead.Mul(About(vUp, fLook));		// (the neck too)
+			}
 
 			// ---- feet ------------------------------------------------------------
 
@@ -1210,6 +1319,14 @@ namespace
 				}
 			}
 
+			if (m_fClimb > 0.0f)
+				Climb(in, vPos, vPos.y - vDims.y, mYaw, fTime);
+			else
+			{
+				m_aClimbArm[0] = m_aClimbArm[1] = m_fClimbGo = 0.0f;
+				m_fClimbY = vPos.y;
+			}
+
 			m_bWasLow = m_fLow > 0.0f;
 			m_bPosed = true;
 		}
@@ -1284,6 +1401,127 @@ void P5Third_Update(float fTime)
 	}
 }
 
+namespace
+{
+	// M-P5-47: what is climbed.  A ladder is a volume in the air before it, that
+	// does not say which way: so it is felt for, the way she looks first.
+	float    s_fClimb, s_fClimbGun, s_fShot, s_fWall = 24.0f, s_fWallUp = 24.0f, s_fWallLow = 24.0f, s_fTop = 1.0e6f;
+	float    s_fFelt, s_fFar;			// seconds since; and what was found then
+	LTVector s_vWall(0, 0, 1), s_vFound;
+	bool     s_bFound;
+
+	bool Feel(const LTVector& vPos, const LTVector& vWay, float* pFar, LTVector* pTo)
+	{
+		bool bAny = false;
+		for (int i = -4; i <= 4; i++)			// (some have nothing but rungs)
+		{
+			LTVector v = vPos + LTVector(0, i * 9.0f, 0), vPoint, vNormal;
+			if (!Ray(v, v + vWay * 55.0f, &vPoint, &vNormal) || (float)fabs(vNormal.y) > 0.6f)
+				continue;
+			float f = Len(vPoint - v);
+			vNormal.y = 0.0f;
+			vNormal = Unit(vNormal, vWay * -1.0f);
+			if (Dot(vNormal, vWay) > -0.9f || (bAny && f >= *pFar))
+				continue;
+			bAny = true;
+			*pFar = f * -Dot(vNormal, vWay);
+			*pTo = vNormal * -1.0f;
+		}
+		return bAny;
+	}
+
+	// how far it is about fHigh over her: the nearest of its rungs
+	float At(const LTVector& vPos, float fHigh, float fElse)
+	{
+		float fBest = 1.0e6f;
+		for (int i = -3; i <= 3; i++)
+		{
+			LTVector v = vPos - s_vWall * 20.0f + LTVector(0, fHigh + i * 5.0f, 0), vPoint;
+			if (Ray(vPos + LTVector(0, fHigh + i * 5.0f, 0), v, &vPoint, LTNULL))
+				v = vPoint + s_vWall * 0.5f;
+			if (Ray(v, v + s_vWall * (fElse + 60.0f), &vPoint, LTNULL) && Dot(vPoint - vPos, s_vWall) < fBest)
+				fBest = Dot(vPoint - vPos, s_vWall);
+		}
+		return fBest < 1.0e5f ? Clamp(fBest, fElse - 25.0f, fElse + 25.0f) : fElse;
+	}
+
+	void Climbs(BodyIn& in, const LTVector& vPos, bool bOn, float fTime)
+	{
+		bool bNew = bOn && s_fClimb < 0.02f;
+		s_fClimb = Near(s_fClimb, bOn ? 1.0f : 0.0f, 11.0f, fTime);
+		if (s_fClimb < 0.01f)
+			s_fClimb = 0.0f;
+		s_fShot = bOn && (s_bAim || g_pLTClient->IsCommandOn(COMMAND_ID_FIRING)) ? 1.0f : s_fShot - fTime;
+		s_fClimbGun = Near(s_fClimbGun, s_fShot > 0.0f ? 1.0f : 0.0f, 12.0f, fTime);
+		if (bOn)
+		{
+			LTVector vLook((float)sin(in.fYaw), 0, (float)cos(in.fYaw));
+			s_fFelt += fTime;
+			if (bNew || s_fFelt > 0.1f)
+			{
+				float fBest = 1.0e6f;
+				s_fFelt = 0.0f;
+				for (int i = 0; i < 16; i++)
+				{
+					float    a = in.fYaw + i * MATH_CIRCLE / 16.0f, f;
+					LTVector vWay((float)sin(a), 0, (float)cos(a)), vTo;
+					if (!Feel(vPos, vWay, &f, &vTo))
+						continue;
+					// (one climbs what one looks at, and goes on with it)
+					float fCost = f + 45.0f * (1.0f - Dot(vTo, vLook)) + (bNew ? 0.0f : 40.0f * (1.0f - Dot(vTo, s_vWall)));
+					if (fCost < fBest)
+					{
+						fBest = fCost;
+						s_fFar = f;
+						s_vFound = vTo;
+					}
+				}
+				s_bFound = fBest < (bNew ? 85.0f : 140.0f);
+			}
+			if (s_bFound)
+			{
+				float f = bNew ? 1.0f : 1.0f - (float)exp(-10.0f * fTime);
+				s_vWall = Unit(s_vWall + (s_vFound - s_vWall) * f, s_vFound);
+				s_fWall += (s_fFar - s_fWall) * f;
+			}
+			else if (bNew)
+			{
+				s_vWall = vLook;
+				s_fWall = 24.0f;
+			}
+			float f = bNew ? 1.0f : 1.0f - (float)exp(-14.0f * fTime);
+			s_fWallUp += (At(vPos, 41.0f, s_fWall) - s_fWallUp) * f;
+			s_fWallLow += (At(vPos, -36.0f, s_fWall) - s_fWallLow) * f;
+			// where it ends: what is under a place behind it, a little over her hands
+			LTVector vOver = vPos + s_vWall * (s_fWall + 5.0f) + LTVector(0, 62.0f, 0), vPoint, vNormal, vHere(vPos.x, vOver.y, vPos.z);
+			s_fTop = 1.0e6f;
+			if (!Ray(vHere, vOver, &vPoint, LTNULL) && Ray(vOver, vOver - LTVector(0, 90.0f, 0), &vPoint, &vNormal) && vNormal.y > 0.6f)
+				s_fTop = vPoint.y;
+		}
+		in.fClimb = Smooth(s_fClimb);
+		in.fGun = Smooth(s_fClimbGun);
+		in.vWall = s_vWall;
+		in.fWall = s_fWall;
+		in.fWallUp = s_fWallUp;
+		in.fWallLow = s_fWallLow;
+		in.fTop = s_fTop;
+	}
+
+	// what is in her right hand, of what is on her
+	bool IsHeld(HOBJECT hBody, HLOCALOBJ hObj)
+	{
+		HMODELSOCKET hSocket;
+		LTransform   tr;
+		LTVector     v;
+		if (g_pModelLT->GetSocket(hObj, "Flash", hSocket) == LT_OK)
+			return true;
+		if (g_pModelLT->GetSocket(hBody, "RightHand", hSocket) != LT_OK || g_pModelLT->GetSocketTransform(hBody, hSocket, tr, LTTRUE) != LT_OK)
+			return false;
+		g_pLTClient->GetObjectPos(hObj, &v);
+		return Len(v - tr.m_Pos) < 3.0f;
+	}
+}
+
 // Once a frame, when she is where she is drawn.
 void P5Third_Pose(float fTime)
 {
@@ -1318,8 +1556,10 @@ void P5Third_Pose(float fTime)
 	uint32    nThings = 0, nAll = 0;
 	g_pLTClient->SetObjectColor(hBody, 1, 1, 1, fSolid);
 	g_pLTClient->GetAttachments(hBody, aThings, 20, &nThings, &nAll);
+	// (climbing with both hands, she has put it away)
+	float fHeld = Clamp((0.75f - s_fClimb * (1.0f - s_fClimbGun)) * 4.0f, 0.0f, 1.0f);
 	for (int i = 0; i < (int)nThings; i++)
-		g_pLTClient->SetObjectColor(aThings[i], 1, 1, 1, fSolid);
+		g_pLTClient->SetObjectColor(aThings[i], 1, 1, 1, fHeld < 1.0f && IsHeld(hBody, aThings[i]) ? fSolid * fHeld : fSolid);
 
 	if (s_Me.m_hBody != hBody && !s_Me.Take(hBody))
 		return;
@@ -1329,6 +1569,18 @@ void P5Third_Pose(float fTime)
 	in.fPitch  = g_pGameClientShell->GetPitch();
 	in.bLegs   = !pMove->IsFreeMovement() && !pMove->IsBodyInLiquid() && !pMove->IsBodyOnLadder() && !pMove->IsZipCordOn();
 	in.bGround = pMove->P5HasGround() != LTFALSE;
+	{
+		// M-P5-47: (the bodies of multiplayer have animations for it)
+		LTVector vPos;
+		bool     bLadder = pMove->IsBodyOnLadder() && !pMove->IsZipCordOn() && g_pLTClient->GetAnimIndex(hBody, "ClU") == INVALID_MODEL_ANIM;
+		g_pLTClient->GetObjectPos(hBody, &vPos);
+		// (the game takes a ladder for ground)
+		LTVector vPoint;
+		if (bLadder)
+			in.bGround = Ray(vPos, vPos - LTVector(0, 60.0f, 0), &vPoint, LTNULL);
+		Climbs(in, vPos, bLadder && !in.bGround, fTime);
+		in.bLegs = in.bLegs || bLadder;
+	}
 	in.fLean   = P5Lean_Amount();
 	in.fProne  = P5Stance_Share(P5ST_PRONE);
 	in.fSlide  = P5Stance_Share(P5ST_SLIDE);

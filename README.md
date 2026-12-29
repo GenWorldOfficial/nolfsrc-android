@@ -302,7 +302,7 @@ She keeps her gun on what you aim at through all of it.
 | **On the ground** | She stays as she fell. Aim elsewhere and she rolls over to it, and can shoot from there. Duck crouches, jump stands up. |
 | **Lean** | Around corners, left and right, as in Rainbow Six Siege. |
 | **Kick** | Knocks enemies off their feet: they go back a little, fall as a ragdoll, and get up again. Bursts doors open, into whoever is behind them. |
-| **Third person** | Over the shoulder, and back, at any time. Swap shoulders with a button. |
+| **Third person** | Over the shoulder, and back, at any time. Swap shoulders with a button. She climbs ladders hand over hand. |
 | **Bullet time** | The world slows down, you aim at full speed. A meter refills it. |
 
 ## Gunfights
