@@ -94,6 +94,10 @@ void P1Window_SetMode(int nMode)
 {
 	WriteConsoleInt("Windowed", nMode != P1_WINDOW_FULLSCREEN ? 1 : 0);
 	WriteConsoleInt("WindowMode", nMode);
+#ifdef NOLF_NATIVE
+	if (plat_Handheld() == 2)
+		WriteConsoleInt("HeadsetWindow", nMode);	// M-P1-30: for the next start (native/main.cpp)
+#endif
 }
 
 // The desktop's own resolution -- not the screen's, which in full screen

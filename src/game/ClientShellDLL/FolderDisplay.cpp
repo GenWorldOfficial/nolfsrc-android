@@ -654,7 +654,7 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 #ifdef NOLF_NATIVE
 		// M-P8-01: the headset has a size of its own
 		m_pResolutionCtrl->Enable(P1ResolutionOn(m_nP1WindowMode));
-		m_pP1WindowModeCtrl->Enable(!P8VR_On() && !plat_Handheld());
+		m_pP1WindowModeCtrl->Enable(plat_Handheld() == 2 || (!P8VR_On() && !plat_Handheld()));	// M-P1-30
 #endif
 		m_bP1IntelFix = P1Config_IntelFixOn();
 #endif
@@ -765,6 +765,11 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 			{
 				P1Window_SetMode(m_nP1WindowMode);
 				m_bP1ForceModeSet = LTTRUE;
+#ifdef NOLF_NATIVE
+				// M-P1-30: the headset's picture is not started anew for it
+				if (plat_Handheld() == 2)
+					m_bP1ForceModeSet = LTFALSE;
+#endif
 			}
 #endif
 

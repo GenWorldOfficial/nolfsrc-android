@@ -222,11 +222,22 @@ static bool StartVR()
 // for the monitor, in the launcher or before. It is that from the first picture
 // on: another size later would start the headset's anew (p1_window.cpp). A full
 // screen is a borderless window here: the headset's software needs the focus too.
+extern "C" int plat_Handheld();
+static int Saved(const char* pName, int nMost);
 static std::string VRArgs(const std::string& picture)
 {
+    // M-P1-30: a headset by itself: Display options' "Window mode", full screen until
+    // the player takes another. (Not by Windowed: every start used to set that to 1)
+    if (plat_Handheld() == 2)
+    {
+        int n = Saved("HeadsetWindow", 2);
+        char b[200];
+        snprintf(b, sizeof(b), " ++windowed %d ++WindowMode %d ++screenwidth 1280 ++screenheight 720 ++bitdepth 32", n != 0, n);
+        plat_Log("nolf: window mode: %s", n == 2 ? "borderless" : n == 1 ? "windowed" : "full screen");
+        return b;
+    }
     SDL_DisplayMode dm = {};
     int w = 0, h = 0, nWindowed = 0, nMode = 1;
-#ifndef NOLF_QUEST
     if (sscanf(picture.c_str(), " ++windowed %d ++WindowMode %d ++screenwidth %d ++screenheight %d", &nWindowed, &nMode, &w, &h) != 4)
     {
         w = h = nWindowed = 0;
@@ -260,14 +271,9 @@ static std::string VRArgs(const std::string& picture)
         snprintf(b, sizeof(b), " ++windowed 1 ++WindowMode %d ++screenwidth %d ++screenheight %d ++bitdepth 32", nMode == 2 ? 2 : 1, w, h);
         return b;
     }
-#endif
     w = 1600, h = 900;
-#ifdef NOLF_QUEST
-    w = 1280, h = 720;
-#else
     if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && SDL_GetDesktopDisplayMode(0, &dm) == 0 && (dm.w < 1700 || dm.h < 1000))
         w = 1280, h = 720;
-#endif
     char b[200];
     snprintf(b, sizeof(b), " ++windowed 1 ++WindowMode 1 ++screenwidth %d ++screenheight %d ++bitdepth 32", w, h);
     return b;
@@ -312,21 +318,21 @@ static int Run(const char* pCmd) { return WinMain(GetModuleHandle(NULL), NULL, (
 extern "C" int plat_Handheld();
 extern "C" void plat_QualitySize(int nQuality, int* w, int* h);
 extern "C" void plat_VRQuality(int nQuality);
-static int Quality()
+static int Saved(const char* pName, int nMost)
 {
     int n = 0, r = 0;
-    if (!plat_Handheld())
-        return 0;
+    const size_t nName = strlen(pName);
     if (FILE* f = fopen(plat_Path("autoexec.cfg").c_str(), "rb"))
     {
         char line[512];
         while (fgets(line, sizeof(line), f))
-            if (!strncasecmp(line, "\"ScreenQuality\"", 15) && sscanf(line + 15, " \"%d", &n) == 1)
+            if (line[0] == '"' && !strncasecmp(line + 1, pName, nName) && sscanf(line + 1 + nName, "\" \"%d", &n) == 1)
                 r = n;
         fclose(f);
     }
-    return r >= 0 && r <= 3 ? r : 0;
+    return r >= 0 && r <= nMost ? r : 0;
 }
+static int Quality() { return plat_Handheld() ? Saved("ScreenQuality", 3) : 0; }
 
 static std::string ScreenArgs()
 {
@@ -454,7 +460,7 @@ int main(int argc, char** argv)
         cmd += picture;
     else if (bScreen)
         cmd += ScreenArgs();
-    if (bVR)
+    if (bVR || plat_Handheld() == 2)    // (the second without the first: for tests elsewhere)
         cmd += VRArgs(picture);
     if (const char* more = getenv("NOLF_ARGS"))
         cmd += std::string(" ") + more;

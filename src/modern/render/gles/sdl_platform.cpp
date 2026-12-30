@@ -73,7 +73,7 @@ void plat_OpenWindow(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool* pbWind
     SDL_Window* w = plat_SDLWindow();
     if (!w)
         return;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) && !defined(NOLF_QUEST)      // (M-P1-30: a headset has the choice)
     // M-P1-29: always the whole screen, whatever the settings (a PC's, copied
     // with the game's folder) say
     *pbWindowed = false;
