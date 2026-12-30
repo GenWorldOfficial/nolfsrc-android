@@ -316,6 +316,27 @@ void P5Drawing::Puff(const LTVector& vAt, float fHalf, float fTurn, const LTVect
 	if (fAlpha <= 0.004f)
 		return;
 
+	// M-P5-51: the sines of the corners are always the same, and those of this one's
+	// turn are added to them
+	static float s_aCos[3][c_nSides], s_aSin[3][c_nSides];
+	if (s_aCos[0][0] != 1.0f)
+		for (int n = 0; n < 3; n++)
+			for (int i = 0; i < c_nSides; i++)
+			{
+				s_aCos[n][i] = (float)cos((n + 1) * i * (MATH_CIRCLE / c_nSides));
+				s_aSin[n][i] = (float)sin((n + 1) * i * (MATH_CIRCLE / c_nSides));
+			}
+	const float fC1 = (float)cos(fTurn), fS1 = (float)sin(fTurn), fC3 = (float)cos(fTurn * 3.0f), fS3 = (float)sin(fTurn * 3.0f),
+		fC5 = (float)cos(fTurn * 5.0f), fS5 = (float)sin(fTurn * 5.0f);
+	LTVector aIn[c_nSides], aEdge[c_nSides];
+	for (int i = 0; i < c_nSides; i++)
+	{
+		float    r = fHalf * (1.0f + 0.16f * (s_aSin[1][i] * fC3 + s_aCos[1][i] * fS3) + 0.12f * (s_aSin[2][i] * fC5 - s_aCos[2][i] * fS5));
+		LTVector vOut = m_vRight * (s_aCos[0][i] * fC1 - s_aSin[0][i] * fS1) + m_vUp * (s_aSin[0][i] * fC1 + s_aCos[0][i] * fS1);
+		aIn[i] = vAt + vOut * (r * 0.55f);
+		aEdge[i] = vAt + vOut * r;
+	}
+
 	// thick in the middle, nothing at the edge, and not round; the inner part
 	// thins slowly, the outer fast
 	for (int nRing = 0; nRing < 2; nRing++)
@@ -325,10 +346,8 @@ void P5Drawing::Puff(const LTVector& vAt, float fHalf, float fTurn, const LTVect
 			Set(v[0], vAt, vColor, fAlpha);
 		for (int i = 0; i <= c_nSides; i++)
 		{
-			float    f = i * (MATH_CIRCLE / c_nSides);
-			float    r = fHalf * (1.0f + 0.16f * (float)sin(f * 2.0f + fTurn * 3.0f) + 0.12f * (float)sin(f * 3.0f - fTurn * 5.0f));
-			LTVector vOut = m_vRight * (float)cos(f + fTurn) + m_vUp * (float)sin(f + fTurn);
-			LTVector vIn = vAt + vOut * (r * 0.55f), vEdge = vAt + vOut * r;
+			const LTVector& vIn = aIn[i % c_nSides];
+			const LTVector& vEdge = aEdge[i % c_nSides];
 			if (!nRing)
 				Set(v[i + 1], vIn, vColor, fAlpha * 0.55f);
 			else if (i)

@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Blood, gore and debris cost less, and look the same.** After a long fight, all the stains together take a
+  few draws where each took its own, and one that has dried is left alone. (M-P5-51)
 - **The intro movies are before you in a headset.** The picture hung where the headset first took you to
   be as the game started, which could be far to a side, until the menu came. (M-P8-34)
 - **Menu screen size in VR.** Options, Display: how large the menus and the intro movies are. (M-P8-34)

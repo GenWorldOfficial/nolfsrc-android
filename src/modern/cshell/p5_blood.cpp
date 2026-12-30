@@ -55,6 +55,7 @@ namespace
 		LTParticle** ppParts;
 		Bit*         pBits;
 		int          nBits, nNext, nSeen;
+		bool         bShown;						// M-P5-51: there was something in it the last time
 	};
 
 	struct Stain
@@ -63,6 +64,7 @@ namespace
 		float     fWait, fAge, fGrow, fFrom, fTo, fLife;
 		float     fRun;							// how far it runs down the wall, or 0
 		LTVector  vTop;
+		bool      bStill;						// M-P5-51: it has spread, and does not fade yet
 	};
 
 	// Something of him.  It is two particles, so that it is no ball.
@@ -187,6 +189,7 @@ namespace
 
 		s.fFrom = fFrom; s.fTo = fTo; s.fGrow = fGrow; s.fWait = fWait; s.fLife = fLife;
 		s.fAge = 0.0f;
+		s.bStill = false;
 		s.fRun = fRun;
 		s.vTop = create.m_Pos;
 		return &s;
@@ -358,6 +361,13 @@ namespace
 	{
 		bool  bAny = false;
 		float fKeep = (float)exp(-fDrag * fTime);
+
+		// M-P5-51: (nothing in the air, and nothing to take away)
+		for (int k = 0; k < nAll && !bAny; k++)
+			bAny = c.pBits[k].fLeft > 0.0f;
+		if (!bAny && !c.bShown)
+			return;
+		c.bShown = bAny;
 
 		for (int i = 0; i < nAll; i++)
 		{
@@ -680,6 +690,11 @@ void P5Blood_Update(float fTime)
 		float    f = s.fGrow > 0.0f && fAge < s.fGrow ? 1.0f - fAge / s.fGrow : 0.0f;
 		float    fScale = s.fTo + (s.fFrom - s.fTo) * f * f;
 		float    fFade = (s.fLife - fAge) / 5.0f;
+
+		if (s.bStill && fFade >= 1.0f)
+			continue;			// (as it was)
+		s.bStill = f == 0.0f && fFade >= 1.0f;
+
 		LTVector vScale(fScale, fScale, 1.0f);
 
 		// one that runs: as wide as ever, longer and longer, from where it began

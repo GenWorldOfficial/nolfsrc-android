@@ -135,6 +135,16 @@ static SharedTexture* mr_SpriteFrame(LTObject* pObj)
     return ppFrame ? *ppFrame : NULL;
 }
 
+// M-P5-51: the picture of one that only darkens what is behind it (blood on a
+// wall), NULL for any other. In which order such are drawn makes no difference.
+const void* mr_StainPicture(LTObject* pObj)
+{
+    if (pObj->m_ObjectType != OT_SPRITE || !(pObj->m_Flags & FLAG_ROTATEABLESPRITE) || (pObj->m_Flags & FLAG_REALLYCLOSE) ||
+        !(pObj->m_Flags2 & FLAG2_MULTIPLY) || (pObj->m_Flags2 & FLAG2_ADDITIVE))
+        return NULL;
+    return mr_SpriteFrame(pObj);
+}
+
 // Draw one sprite with the camera currently loaded (the main camera, or the
 // sky's): pCam gives its position and axes.
 static void mr_DrawSpriteWith(LTObject* pObj, const MRCamera* pCam)
@@ -189,9 +199,25 @@ static void mr_DrawSpriteWith(LTObject* pObj, const MRCamera* pCam)
         M.m[2][3] = pObj->m_Pos.z;
         M.m[3][0] = M.m[3][1] = M.m[3][2] = 0.0f;
         M.m[3][3] = 1.0f;
+        if (!(pObj->m_Flags & FLAG_REALLYCLOSE))
+        {
+            // M-P5-51: the corners where they are in the world, not a matrix for each:
+            // so all with the same picture are one draw
+            const float aAt[4][4] = { { -W, H, u0, v0 }, { W, H, u1, v0 }, { W, -H, u1, v1 }, { -W, -H, u0, v1 } };
+            rd_Begin(RD_QUADS);
+            for (int k = 0; k < 4; k++)
+            {
+                float x = aAt[k][0], y = aAt[k][1];
+                rd_TexCoord2f(aAt[k][2], aAt[k][3]);
+                rd_Vertex3f(M.m[0][0] * x + M.m[0][1] * y + M.m[0][3], M.m[1][0] * x + M.m[1][1] * y + M.m[1][3],
+                            M.m[2][0] * x + M.m[2][1] * y + M.m[2][3]);
+            }
+            rd_End();
+        }
+        else
+        {
         rd_PushMatrix();
-        if (pObj->m_Flags & FLAG_REALLYCLOSE)
-            mr_LoadClose(pObj);
+        mr_LoadClose(pObj);
         mr_MultMatrix(M);
         rd_Begin(RD_QUADS);
         rd_TexCoord2f(u0, v0); rd_Vertex3f(-W, H, 0);
@@ -200,6 +226,7 @@ static void mr_DrawSpriteWith(LTObject* pObj, const MRCamera* pCam)
         rd_TexCoord2f(u0, v1); rd_Vertex3f(-W, -H, 0);
         rd_End();
         rd_PopMatrix();
+        }
     }
     else
     {

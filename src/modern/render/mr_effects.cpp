@@ -93,6 +93,8 @@ struct MREffectState {
     }
 };
 
+static MRFans s_Fans;
+
 // ---- particle systems ------------------------------------------------------------
 
 // r_DrawParticleSystem / r_DrawParticleBatch: each particle a screen-
@@ -134,10 +136,12 @@ void mr_DrawParticleSystem(LTObject* pObj)
 #endif
 
     rd_LoadIdentity();
-    rd_Begin(RD_QUADS);
     int nGuard = 0;
     for (const uint8_t* q = pFirst; q && q != pHead && nGuard < 100000; q = rd<const uint8_t*>(q, 0x20), nGuard++)
     {
+        // (one that has no size is not to be seen: blood's wait so for their turn)
+        if (rd<float>(q, 0x1c) == 0.0f)
+            continue;
         LTVector lp = rd<LTVector>(q, 0x24);
         LTVector w = { M.m[0][0] * lp.x + M.m[0][1] * lp.y + M.m[0][2] * lp.z + M.m[0][3],
                        M.m[1][0] * lp.x + M.m[1][1] * lp.y + M.m[1][2] * lp.z + M.m[1][3],
@@ -162,16 +166,19 @@ void mr_DrawParticleSystem(LTObject* pObj)
         float hx = fSize, hy = fSize * fAspect;
         LTVector col = rd<LTVector>(q, 0x0c);
         float a = rd<float>(q, 0x18) * fA;
-        rd_Color4ub((uint8_t)(col.x * fR > 255 ? 255 : col.x * fR < 0 ? 0 : col.x * fR),
-                   (uint8_t)(col.y * fG > 255 ? 255 : col.y * fG < 0 ? 0 : col.y * fG),
-                   (uint8_t)(col.z * fB > 255 ? 255 : col.z * fB < 0 ? 0 : col.z * fB),
-                   (uint8_t)(a > 255 ? 255 : a < 0 ? 0 : a));
-        rd_TexCoord2f(uv[0], uv[1]); rd_Vertex3f(c.x - hx, c.y + hy, c.z);
-        rd_TexCoord2f(uv[2], uv[1]); rd_Vertex3f(c.x + hx, c.y + hy, c.z);
-        rd_TexCoord2f(uv[2], uv[3]); rd_Vertex3f(c.x + hx, c.y - hy, c.z);
-        rd_TexCoord2f(uv[0], uv[3]); rd_Vertex3f(c.x - hx, c.y - hy, c.z);
+        uint8_t rgba[4] = { (uint8_t)(col.x * fR > 255 ? 255 : col.x * fR < 0 ? 0 : col.x * fR),
+                            (uint8_t)(col.y * fG > 255 ? 255 : col.y * fG < 0 ? 0 : col.y * fG),
+                            (uint8_t)(col.z * fB > 255 ? 255 : col.z * fB < 0 ? 0 : col.z * fB),
+                            (uint8_t)(a > 255 ? 255 : a < 0 ? 0 : a) };
+        auto* v = s_Fans.Add(4);
+        for (int k = 0; k < 4; k++)
+            memcpy(v[k].c, rgba, 4);
+        mr_Corner(v[0].p, v[0].uv, c.x - hx, c.y + hy, c.z, uv[0], uv[1]);
+        mr_Corner(v[1].p, v[1].uv, c.x + hx, c.y + hy, c.z, uv[2], uv[1]);
+        mr_Corner(v[2].p, v[2].uv, c.x + hx, c.y - hy, c.z, uv[2], uv[3]);
+        mr_Corner(v[3].p, v[3].uv, c.x - hx, c.y - hy, c.z, uv[0], uv[3]);
     }
-    rd_End();
+    s_Fans.Flush();
 }
 
 // ---- poly grids ---------------------------------------------------------------------
@@ -410,14 +417,13 @@ static LTRESULT __thiscall cd_DrawPrimitive(MRCustomDraw* pThis, const void* pVe
         return 1;                       // LT_ERROR
     // LTVertex: m_Vec, m_RHW, colour (b,g,r,a), specular, tu, tv -- 0x20 bytes.
     const uint8_t* v = (const uint8_t*)pVerts;
-    rd_Begin(RD_TRIANGLE_FAN);
-    for (uint32_t i = 0; i < nVerts; i++, v += 0x20)
+    auto* p = s_Fans.Add(nVerts);
+    for (uint32_t i = 0; i < nVerts; i++, v += 0x20, p++)
     {
-        rd_Color4ub(v[0x12], v[0x11], v[0x10], v[0x13]);
-        rd_TexCoord2f(rd<float>(v, 0x18), rd<float>(v, 0x1c));
-        rd_Vertex3f(rd<float>(v, 0), rd<float>(v, 4), rd<float>(v, 8));
+        p->c[0] = v[0x12]; p->c[1] = v[0x11]; p->c[2] = v[0x10]; p->c[3] = v[0x13];
+        memcpy(p->p, v, 12);
+        memcpy(p->uv, v + 0x18, 8);
     }
-    rd_End();
     return 0;                           // LT_OK
 }
 
@@ -425,6 +431,7 @@ static LTRESULT __thiscall cd_SetState(MRCustomDraw* pThis, uint32_t nState, uin
 {
     if (nState >= LTRS_COUNT)
         return 1;
+    s_Fans.Flush();                     // (what was drawn so far is as it was till now)
     pThis->m_States[nState] = nVal;
     mr_ApplyCanvasState(pThis, nState);
     return 0;
@@ -440,6 +447,7 @@ static LTRESULT __thiscall cd_GetState(MRCustomDraw* pThis, uint32_t nState, uin
 
 static LTRESULT __thiscall cd_SetTexture(MRCustomDraw* pThis, const char* pName)
 {
+    s_Fans.Flush();
     SharedTexture* pShared = pName ? g.pStruct->GetSharedTexture(pName) : NULL;
     pThis->m_pTex = mr_BindShared(pShared);
     mr_ApplyCanvasState(pThis, LTRS_TEXADDR);
@@ -492,6 +500,7 @@ void mr_DrawCanvas(LTObject* pObj)
     for (uint32_t i = 0; i < LTRS_COUNT; i++)
         mr_ApplyCanvasState(&draw, i);
     fn(&draw, pObj, rd<void*>(pObj, 0x1ac));
+    s_Fans.Flush();
     rd_PopAttrib();
 }
 

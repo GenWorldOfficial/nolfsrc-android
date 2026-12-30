@@ -83,10 +83,34 @@ static int mr_CompareTranslucent(const void* a, const void* b)
     return x->m_fKey > y->m_fKey ? -1 : x->m_fKey < y->m_fKey ? 1 : 0;
 }
 
+static int mr_CompareStains(const void* a, const void* b)
+{
+    const MRTranslucent* x = (const MRTranslucent*)a;
+    const MRTranslucent* y = (const MRTranslucent*)b;
+    uintptr_t p = (uintptr_t)mr_StainPicture(x->m_pObj), q = (uintptr_t)mr_StainPicture(y->m_pObj);
+    if (p != q)
+        return p < q ? -1 : 1;
+    return x->m_fKey > y->m_fKey ? -1 : x->m_fKey < y->m_fKey ? 1 : 0;
+}
+
+// M-P5-51: stains with nothing else between them, by their pictures: one draw for
+// each picture. (They multiply what is there, which is the same in any order.)
+static void mr_GatherStains(uint32_t nFrom, uint32_t nTo)
+{
+    for (uint32_t i = nFrom, k; i < nTo; i = k + 1)
+    {
+        for (k = i; k < nTo && mr_StainPicture(g_pTrans[k].m_pObj); k++)
+            ;
+        if (k - i > 2)
+            qsort(g_pTrans + i, k - i, sizeof(MRTranslucent), mr_CompareStains);
+    }
+}
+
 static void mr_DrawTranslucentRange(uint32_t nFrom, uint32_t nTo)
 {
     if (nFrom >= nTo)
         return;
+    mr_GatherStains(nFrom, nTo);
     rd_PushAttrib(RD_ATTR_COLOR | RD_ATTR_DEPTH);
     rd_Enable(RD_BLEND);
     rd_BlendFunc(RD_SRC_ALPHA, RD_ONE_MINUS_SRC_ALPHA);

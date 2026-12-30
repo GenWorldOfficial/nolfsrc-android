@@ -242,6 +242,12 @@ void rd_TexCoord4f(float s, float t, float r, float q);     // unit 0
 void rd_MultiTexCoord2f(int nUnit, float s, float t);
 void rd_Vertex2f(float x, float y);
 void rd_Vertex3f(float x, float y, float z);
+#ifdef NOLF_NATIVE
+// M-P5-51: many polygons at once, each a fan: what is a call for every colour,
+// place and corner otherwise. pEach: how many corners each has; LTNULL: three.
+struct RDVert { float p[3]; uint8_t c[4]; float uv[2]; };
+void rd_Polys(const RDVert* pVerts, const uint8_t* pEach, int nPolys);
+#endif
 inline void rd_Color4ubv(const uint8_t* c) { rd_Color4ub(c[0], c[1], c[2], c[3]); }
 inline void rd_Vertex3fv(const float* v) { rd_Vertex3f(v[0], v[1], v[2]); }
 

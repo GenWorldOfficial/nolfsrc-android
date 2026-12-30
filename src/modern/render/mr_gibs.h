@@ -8,8 +8,25 @@
 #include "../gibs.h"
 
 static int g_nGibVerts;
-static float g_aGibPos[3 * 12000];
-static uint8_t g_aGibCol[4 * 12000];
+static RDVert g_aGib[12000];            // M-P5-51: handed over at once
+static RDVert g_aGibSkin[1536];         // (whole triangles)
+static int    g_nGibSkin;
+
+static void gib_SkinOut(void)
+{
+    if (g_nGibSkin)
+        rd_Polys(g_aGibSkin, NULL, g_nGibSkin / 3);
+    g_nGibSkin = 0;
+}
+static inline void gib_SkinVert(const LTVector& p, uint8_t r, uint8_t g, uint8_t b, uint8_t a, float u, float v)
+{
+    if (g_nGibSkin == 1536)
+        gib_SkinOut();
+    RDVert& o = g_aGibSkin[g_nGibSkin++];
+    o.p[0] = p.x; o.p[1] = p.y; o.p[2] = p.z;
+    o.c[0] = r; o.c[1] = g; o.c[2] = b; o.c[3] = a;
+    o.uv[0] = u; o.uv[1] = v;
+}
 
 struct GibModel
 {
@@ -117,8 +134,8 @@ static void gib_Begin(const ModelView& model, const LTMatrix* pNodes, const LTVe
 
 static inline void gib_Vert(const LTVector& v, float r, float g, float b, float fLight)
 {
-    uint8_t* c = &g_aGibCol[g_nGibVerts * 4];
-    float*   p = &g_aGibPos[g_nGibVerts * 3];
+    uint8_t* c = g_aGib[g_nGibVerts].c;
+    float*   p = g_aGib[g_nGibVerts].p;
     r *= fLight; g *= fLight; b *= fLight;
     p[0] = v.x; p[1] = v.y; p[2] = v.z;
     c[0] = (uint8_t)(r > 255 ? 255 : r); c[1] = (uint8_t)(g > 255 ? 255 : g); c[2] = (uint8_t)(b > 255 ? 255 : b);
@@ -329,9 +346,8 @@ static void gib_Bitten(const GibCorner c[3], const bool* pUse, uint8_t nAlpha, f
                 for (int k = 0; k < 3; k++)
                 {
                     float n = t[k]->near_, w = n > 0.0f ? n * 0.9f : 0.0f;
-                    rd_Color4ub((uint8_t)(t[k]->c.r * (1.0f - w * 0.35f)), (uint8_t)(t[k]->c.g * (1.0f - w)), (uint8_t)(t[k]->c.b * (1.0f - w)), nAlpha);
-                    rd_TexCoord2f(t[k]->c.u, t[k]->c.v);
-                    rd_Vertex3f(t[k]->p.x, t[k]->p.y, t[k]->p.z);
+                    gib_SkinVert(t[k]->p, (uint8_t)(t[k]->c.r * (1.0f - w * 0.35f)), (uint8_t)(t[k]->c.g * (1.0f - w)), (uint8_t)(t[k]->c.b * (1.0f - w)), nAlpha,
+                                 t[k]->c.u, t[k]->c.v);
                 }
             }
     }
@@ -417,7 +433,7 @@ static void gib_Piece(const PieceLOD* pLOD, const float* pPos, uint8_t* pCol, ui
 
     // what is by the hole is soaked
     static float s_aLit[3];
-    rd_Begin(RD_TRIANGLES);
+    g_nGibSkin = 0;
     for (t = 0; t < pLOD->m_nTris; t++)
     {
         const ModelTri& tri = pLOD->m_Tris[t];
@@ -501,13 +517,9 @@ static void gib_Piece(const PieceLOD* pLOD, const float* pPos, uint8_t* pCol, ui
             continue;
         }
         for (k = 0; k < 3; k++)
-        {
-            rd_Color4ub((uint8_t)c[k].r, (uint8_t)c[k].g, (uint8_t)c[k].b, nAlpha);
-            rd_TexCoord2f(c[k].u, c[k].v);
-            rd_Vertex3f(c[k].p.x, c[k].p.y, c[k].p.z);
-        }
+            gib_SkinVert(c[k].p, (uint8_t)c[k].r, (uint8_t)c[k].g, (uint8_t)c[k].b, nAlpha, c[k].u, c[k].v);
     }
-    rd_End();
+    gib_SkinOut();
 }
 
 // The flesh, all of it at once.
@@ -525,14 +537,7 @@ static void gib_End()
         return;
     rd_CullBack(false);
     mr_SetBaseTexture(NULL);
-    rd_Begin(RD_TRIANGLES);
-    for (int v = 0; v < g_nGibVerts; v++)
-    {
-        rd_Color4ubv(&g_aGibCol[v * 4]);
-        rd_TexCoord2f(0.0f, 0.0f);
-        rd_Vertex3fv(&g_aGibPos[v * 3]);
-    }
-    rd_End();
+    rd_Polys(g_aGib, NULL, g_nGibVerts / 3);
     rd_CullBack(true);
 }
 #endif // NOLF_SDL

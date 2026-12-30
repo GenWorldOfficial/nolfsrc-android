@@ -2847,6 +2847,27 @@ static RDPrim   s_ePrim;
 static size_t   s_nFirst;               // of s_Verts, where the primitive being given begins
 static GUVertex s_Cur = { 0, 0, 0, { 255, 255, 255, 255 }, { 0, 0, 0, 1 }, { { 0, 0 }, { 0, 0 }, { 0, 0 } } };
 
+// Room for so many more corners of triangles or lines, in the draw before if it is the same.
+static uint32_t* gu_Indices(GLenum eMode, size_t nIndex)
+{
+    if (s_List.empty() || s_List.back().eMode != eMode || s_List.back().nMesh || !gu_SameDraw(s_List.back()))
+    {
+        s_List.emplace_back();
+        GUDraw& D = s_List.back();
+        gu_NoteDraw(D);
+        D.eMode = eMode;
+        D.nFirst = (uint32_t)s_Index.size();
+        D.nIndex = 0;
+        for (int u = 0; u < GU_UNITS; u++)
+            if (D.S.Units[u].bEnabled)
+                gu_UseTexture(D.S.Units[u].nTex);
+    }
+    s_List.back().nIndex += (uint32_t)nIndex;
+    size_t nOld = s_Index.size();
+    s_Index.resize(nOld + nIndex);
+    return &s_Index[nOld];
+}
+
 void rd_Begin(RDPrim ePrim)
 {
     s_ePrim = ePrim;
@@ -2870,23 +2891,8 @@ void rd_End(void)
         return;
     }
     s_Count.nPrims++;
-    if (s_List.empty() || s_List.back().eMode != eMode || s_List.back().nMesh || !gu_SameDraw(s_List.back()))
-    {
-        s_List.emplace_back();
-        GUDraw& D = s_List.back();
-        gu_NoteDraw(D);
-        D.eMode = eMode;
-        D.nFirst = (uint32_t)s_Index.size();
-        D.nIndex = 0;
-        for (int u = 0; u < GU_UNITS; u++)
-            if (D.S.Units[u].bEnabled)
-                gu_UseTexture(D.S.Units[u].nTex);
-    }
-    s_List.back().nIndex += (uint32_t)nIndex;
     uint32_t a = (uint32_t)s_nFirst;
-    size_t nOld = s_Index.size();
-    s_Index.resize(nOld + nIndex);
-    uint32_t* p = &s_Index[nOld];
+    uint32_t* p = gu_Indices(eMode, nIndex);
     switch (s_ePrim)
     {
     case RD_TRIANGLE_FAN:
@@ -2970,6 +2976,44 @@ void rd_MeshDraw(int nMesh, bool bTurned, const float* pParts, int nParts, const
         if (D.S.Units[u].bEnabled)
             gu_UseTexture(D.S.Units[u].nTex);
 }
+
+#ifdef NOLF_NATIVE
+void rd_Polys(const RDVert* pVerts, const uint8_t* pEach, int nPolys)
+{
+    size_t nV = 0, nI = 0, nFirst = s_Verts.size();
+    if (s_eglContext == EGL_NO_CONTEXT)
+        return;
+    for (int i = 0; i < nPolys; i++)
+    {
+        int n = pEach ? pEach[i] : 3;
+        nV += n;
+        nI += n > 2 ? (n - 2) * 3 : 0;
+    }
+    if (!nI)
+        return;
+    s_Count.nPrims += nPolys;
+    s_Verts.resize(nFirst + nV, s_Cur);
+    GUVertex* v = &s_Verts[nFirst];
+    for (size_t i = 0; i < nV; i++, v++, pVerts++)
+    {
+        v->x = pVerts->p[0], v->y = pVerts->p[1], v->z = pVerts->p[2];
+        memcpy(v->c, pVerts->c, 4);
+        v->t0[0] = pVerts->uv[0], v->t0[1] = pVerts->uv[1], v->t0[2] = 0.0f, v->t0[3] = 1.0f;
+    }
+    s_Cur = v[-1];
+    uint32_t* p = gu_Indices(GL_TRIANGLES, nI);
+    uint32_t  a = (uint32_t)nFirst;
+    for (int i = 0; i < nPolys; i++)
+    {
+        uint32_t n = pEach ? pEach[i] : 3;
+        for (uint32_t k = 2; k < n; k++, p += 3)
+            p[0] = a, p[1] = a + k - 1, p[2] = a + k;
+        a += n;
+    }
+    if (s_Verts.size() > 500000)
+        gu_Flush();
+}
+#endif
 
 static uint8_t gu_Byte(float f)
 {
