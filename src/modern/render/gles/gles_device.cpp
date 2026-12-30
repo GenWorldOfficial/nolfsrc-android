@@ -1435,15 +1435,9 @@ static bool gu_StartDirect(int nSamples)
     return false;
 }
 
-static void gu_StartVR(void)
+// What the eyes are drawn into, as large as they are
+static void gu_MakeEyes(void)
 {
-    if (!vr_Wanted())
-        return;
-    glFinish();
-    bool ok = vr_Start(s_nWidth, s_nHeight);
-    gu_ForgetGL();
-    if (!ok)
-        return;
     vr_EyeSize(&s_nEyeW, &s_nEyeH);
     s_bCopyImage = false;
     for (const char* p : { "glCopyImageSubData", "glCopyImageSubDataEXT", "glCopyImageSubDataOES" })
@@ -1454,14 +1448,11 @@ static void gu_StartVR(void)
     int nSamples = s_nSamples > 4 ? s_nSamples : 4;
     if (nSamples > nMax)
         nSamples = nMax;
-    glGenFramebuffers(1, &s_nGiveFBO);
     s_nEyeSamples = nSamples;
     s_bDirect = gu_StartDirect(nSamples);
     if (s_bDirect)
     {
         plat_Log("nolf: VR: %d samples, in place", nSamples);
-        vr_BeginFrame();
-        gu_ForgetGL();
         return;
     }
     glGenFramebuffers(1, &s_nEyeFBO);
@@ -1491,7 +1482,37 @@ static void gu_StartVR(void)
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, s_nMirrorColor);
     glBindRenderbuffer(GL_RENDERBUFFER, 0);
     plat_Log("nolf: VR: %d samples%s", nSamples, nStatus == GL_FRAMEBUFFER_COMPLETE ? "" : "; the target is not complete");
-    SDL_GL_SetSwapInterval(0);          // the headset sets the pace
+}
+
+// M-P1-28: ..and once more, when they have another size
+static void gu_RemakeEyes(void)
+{
+    GLuint fbos[3] = { s_nEyeFBO, s_nMirrorFBO, s_nPlainFBO };
+    GLuint rbs[4] = { s_nEyeColor, s_nEyeDepth, s_nMirrorColor, s_nPlainColor };
+    glDeleteFramebuffers(3, fbos);
+    glDeleteRenderbuffers(4, rbs);
+    s_nEyeFBO = s_nMirrorFBO = s_nPlainFBO = s_nEyeColor = s_nEyeDepth = s_nMirrorColor = s_nPlainColor = 0;
+    if (s_nSpare)
+        glDeleteTextures(1, &s_nSpare);
+    s_nSpare = 0;
+    s_bDirect = s_bHasImage = false;
+    s_nEye = -1;
+    gu_MakeEyes();
+}
+
+static void gu_StartVR(void)
+{
+    if (!vr_Wanted())
+        return;
+    glFinish();
+    bool ok = vr_Start(s_nWidth, s_nHeight);
+    gu_ForgetGL();
+    if (!ok)
+        return;
+    glGenFramebuffers(1, &s_nGiveFBO);
+    gu_MakeEyes();
+    if (!s_bDirect)
+        SDL_GL_SetSwapInterval(0);      // the headset sets the pace
     vr_BeginFrame();
     gu_ForgetGL();
 }
@@ -2178,6 +2199,8 @@ void rd_Present(void)
     s_bEyes = s_bLayer = false;
     if (vr_Wanted())
     {
+        if (vr_NewEyes())
+            gu_RemakeEyes();
         vr_BeginFrame();                // (waits for the headset)
         gu_ForgetGL();
     }

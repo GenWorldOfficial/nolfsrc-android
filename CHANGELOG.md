@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **A resolution choice on Android and Quest.** Options, Display, Resolution: Performance (720p), Quality
+  (1080p), Enhanced (1440p) or Automatic. It is kept for the next start. (M-P1-28)
 - **The grappling hook is easy to aim in VR.** A dot shows where it points, and turns large and green on
   what it will hold. It also catches what is a little beside your aim. (M-P5-50)
 - **The grappling hook reaches three times as far, and holds on to wood and ladders.** Metal, stone and

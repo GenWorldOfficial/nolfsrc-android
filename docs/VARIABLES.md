@@ -50,6 +50,7 @@ the modern build.
 | `UseGotyMenu` | 1 | Main-menu art: 1 Game of the Year, 0 the original release's. Interface options. |
 | `NoFunMenus` | 0 | 1 always shows the plain main menu. Otherwise it has a winter Cate from 15 to 31 December and a casual Cate on Fridays. |
 | `WindowMode` | 1 | Only applies when `Windowed` is 1: 2 is a borderless window at the desktop's resolution, anything else a framed window. Display options: "Window mode". |
+| `ScreenQuality` | 0 | Android and Quest: how finely the picture is drawn. 1 Performance (720p), 2 Quality (1080p), 3 Enhanced (1440p), 0 what the device asks for. Display options: "Resolution". |
 | `Windowed` | 0 | 1 runs in a window (retail variable; Display options now sets it). |
 | `OldMouseLook` | 0 | 1 uses retail's mouse look (DirectInput, re-centring the cursor) instead of raw mouse input. Mouse options: "Legacy mouse look". |
 | `NoRawInput` | 0 | 1 keeps the new mouse look but reads the cursor's movement instead of raw input. It is also used automatically when raw input is unavailable. |

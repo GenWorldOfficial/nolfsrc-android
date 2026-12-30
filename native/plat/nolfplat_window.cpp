@@ -1365,3 +1365,38 @@ extern "C" int plat_BigScreen()
     return SDL_GetDesktopDisplayMode(0, &m) == 0 && std::min(m.w, m.h) > 800;
 #endif
 }
+
+// ---- how fine the picture is (M-P1-28) --------------------------------------
+//
+// A phone, a handheld and a headset have no launcher: their choice is by name,
+// Performance, Quality or Enhanced, for 720, 1080 or 1440 lines (ScreenQuality 1,
+// 2, 3; 0: the screen's or the headset's own).
+
+// 1: such a device; 2: a headset by itself. (NOLF_HANDHELD: for tests elsewhere)
+extern "C" int plat_Handheld()
+{
+#if defined(NOLF_QUEST)
+    return 2;
+#elif defined(__ANDROID__)
+    return 1;
+#else
+    const char* p = getenv("NOLF_HANDHELD");
+    return p ? atoi(p) : 0;
+#endif
+}
+
+int plat_QualityLines(int nQuality) { return nQuality == 1 ? 720 : nQuality == 2 ? 1080 : nQuality == 3 ? 1440 : 0; }
+
+// What is drawn, in the proportions of the screen; it is scaled onto that
+extern "C" void plat_QualitySize(int nQuality, int* w, int* h)
+{
+    SDL_DisplayMode dm;
+    int nW = 1920, nH = 1080, n = plat_QualityLines(nQuality);
+    plat_InitSDL();
+    if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0)
+        nW = std::max(dm.w, dm.h), nH = std::min(dm.w, dm.h);
+    if (n)
+        nW = (int)((int64_t)n * nW / nH + 1) & ~1, nH = n;
+    *w = nW;
+    *h = nH;
+}

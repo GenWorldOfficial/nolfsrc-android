@@ -308,12 +308,30 @@ static int Run(const char* pCmd)
 static int Run(const char* pCmd) { return WinMain(GetModuleHandle(NULL), NULL, (char*)pCmd, SW_SHOWNORMAL); }
 #endif
 
+// M-P1-28: Display options' choice on a device without a launcher
+extern "C" int plat_Handheld();
+extern "C" void plat_QualitySize(int nQuality, int* w, int* h);
+extern "C" void plat_VRQuality(int nQuality);
+static int Quality()
+{
+    int n = 0, r = 0;
+    if (!plat_Handheld())
+        return 0;
+    if (FILE* f = fopen(plat_Path("autoexec.cfg").c_str(), "rb"))
+    {
+        char line[512];
+        while (fgets(line, sizeof(line), f))
+            if (!strncasecmp(line, "\"ScreenQuality\"", 15) && sscanf(line + 15, " \"%d", &n) == 1)
+                r = n;
+        fclose(f);
+    }
+    return r >= 0 && r <= 3 ? r : 0;
+}
+
 static std::string ScreenArgs()
 {
-    SDL_DisplayMode dm;
     int w = 1920, h = 1080;
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO) == 0 && SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0)
-        w = std::max(dm.w, dm.h), h = std::min(dm.w, dm.h);
+    plat_QualitySize(Quality(), &w, &h);
     char b[200];
     snprintf(b, sizeof(b), " ++windowed 0 ++screenwidth %d ++screenheight %d ++bitdepth 32", w, h);
     return b;
@@ -421,11 +439,13 @@ int main(int argc, char** argv)
 #elif defined(__ANDROID__)
     const bool bScreen = true;
 #else
-    const bool bScreen = argc < 2 && FirstRun() && !bVR;
+    const bool bScreen = (argc < 2 && FirstRun() && !bVR) || plat_Handheld() == 1;
 #endif
     KeepSettings();
     if (bVR && !StartVR())
         return 1;
+    if (bVR)
+        plat_VRQuality(Quality());
     cmd += Thief(cmd);
     std::string data = DataDir();
     if (!data.empty())

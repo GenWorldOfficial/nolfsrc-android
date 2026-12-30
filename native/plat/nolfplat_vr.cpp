@@ -671,6 +671,52 @@ static XrSpace MakeSpace(XrReferenceSpaceType e)
     return s;
 }
 
+// M-P1-28: Performance, Quality, Enhanced: an eye has as many pixels as a screen
+// of 1280x720, 1920x1080 or 2560x1440, in the headset's own proportions; 0: what
+// the headset asks for
+int plat_QualityLines(int nQuality);
+static int s_nQuality, s_nEyesOf;       // chosen; and what the eyes were made for
+static struct { int w, h, nMaxW, nMaxH; } s_Asks;
+extern "C" void plat_VRQuality(int nQuality) { s_nQuality = nQuality; }
+static void EyesFor(int nQuality, int* w, int* h)
+{
+    *w = s_Asks.w, *h = s_Asks.h;
+    int n = plat_QualityLines(nQuality);
+    if (!n || *w <= 0 || *h <= 0)
+        return;
+    float f = sqrtf((float)n * n * 16 / 9 / ((float)*w * *h));
+    f = std::min(f, std::min((float)s_Asks.nMaxW / *w, (float)s_Asks.nMaxH / *h));
+    *w = (int)(*w * f + 0.5f) & ~1, *h = (int)(*h * f + 0.5f) & ~1;
+}
+
+bool vr_NewEyes()
+{
+    if (s_nQuality == s_nEyesOf || !s_Session || s_bFrame || s_Chain[0].bHeld || s_Chain[1].bHeld)
+        return false;
+    int w, h, nWasW = s_Chain[0].w, nWasH = s_Chain[0].h_;
+    s_nEyesOf = s_nQuality;
+    EyesFor(s_nQuality, &w, &h);
+    if (w == nWasW && h == nWasH)
+        return false;
+    for (int nTry = 0; nTry < 2; nTry++)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            if (s_Chain[i].h)
+                DestroySwapchain_(s_Chain[i].h);
+            s_Chain[i].h = XR_NULL_HANDLE;
+        }
+        if (MakeChain(0, w, h) && MakeChain(1, w, h))
+            break;
+        w = nWasW, h = nWasH;               // (no room for them: as they were)
+    }
+#ifdef NOLF_QUEST
+    Foveate();
+#endif
+    plat_Log("nolf: VR: %dx%d for each eye now", s_Chain[0].w, s_Chain[0].h_);
+    return true;
+}
+
 bool vr_Start(int nWidth, int nHeight)
 {
     if (!s_bWanted || s_Session)
@@ -738,11 +784,15 @@ bool vr_Start(int nWidth, int nHeight)
     float fScale = getenv("NOLF_VR_SCALE") ? (float)atof(getenv("NOLF_VR_SCALE")) : 1;
     if (fScale > 0.2f && fScale < 3)
         w = (int)(w * fScale) & ~1, h = (int)(h * fScale) & ~1;
+    s_Asks = { w, h, (int)v[0].maxImageRectWidth, (int)v[0].maxImageRectHeight };
+    s_nEyesOf = s_nQuality;
+    if (s_nQuality)
+        EyesFor(s_nQuality, &w, &h);
     int nMips = 1;
 #ifndef NOLF_QUEST
     // no coarser than the resolution the player chose: at 3840x2160 an eye has 2160
     // lines at least, whatever the headset's software would do with
-    if (h < nHeight && !getenv("NOLF_VR_SCALE"))
+    if (h < nHeight && !s_nQuality && !getenv("NOLF_VR_SCALE"))
     {
         float f = std::min((float)nHeight / h, 2.0f);
         f = std::min(f, std::min((float)v[0].maxImageRectWidth / w, (float)v[0].maxImageRectHeight / h));
@@ -1553,6 +1603,8 @@ int vr_Mips(int) { return 1; }
 void vr_Stop() {}
 void vr_Leave() {}
 void vr_EyeSize(int*, int*) {}
+bool vr_NewEyes() { return false; }
+extern "C" void plat_VRQuality(int) {}
 void vr_BeginFrame() {}
 void vr_EndFrame() {}
 unsigned vr_Acquire(int) { return 0; }

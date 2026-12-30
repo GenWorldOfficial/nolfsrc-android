@@ -17,6 +17,7 @@ void vr_Stop();
 void vr_Leave();                        // the program ends
 bool vr_Running();                      // frames go to the headset
 void vr_EyeSize(int* w, int* h);
+bool vr_NewEyes();                      // between frames: they have another size now (M-P1-28)
 
 // A frame: vr_BeginFrame waits for the headset, and reads the head and hands.
 void vr_BeginFrame();

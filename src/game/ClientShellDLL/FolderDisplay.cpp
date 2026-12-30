@@ -99,6 +99,19 @@ CFolderDisplay::CFolderDisplay()
 #endif
 }
 
+#ifdef NOLF_NATIVE
+// M-P1-28: on a phone, a handheld (1) or a headset by itself (2) the
+// resolution is one of three by name, or the device's own (ScreenQuality)
+extern "C" int  plat_Handheld();
+extern "C" void plat_QualitySize(int nQuality, int* w, int* h);
+extern "C" void plat_VRQuality(int nQuality);
+static int P1Quality()
+{
+	int n = GetConsoleInt("ScreenQuality", 0);
+	return n < 0 || n > 3 ? 0 : n;
+}
+#endif
+
 CFolderDisplay::~CFolderDisplay()
 {
 
@@ -143,7 +156,11 @@ LTBOOL CFolderDisplay::Build()
 
 	// Add the "resolution" control
 #ifdef NOLFSRC_MODERN
+#ifdef NOLF_NATIVE
+    m_pResolutionCtrl = AddCycleItem(IDS_DISPLAY_RESOLUTION,plat_Handheld() ? IDS_P1_HELP_QUALITY : IDS_HELP_RESOLUTION,P3_MenuLen(175)-25,25,LTNULL, LTFALSE);
+#else
     m_pResolutionCtrl = AddCycleItem(IDS_DISPLAY_RESOLUTION,IDS_HELP_RESOLUTION,P3_MenuLen(175)-25,25,LTNULL, LTFALSE);
+#endif
 #else
     m_pResolutionCtrl = AddCycleItem(IDS_DISPLAY_RESOLUTION,IDS_HELP_RESOLUTION,150,25,LTNULL, LTFALSE);
 #endif
@@ -211,6 +228,18 @@ void CFolderDisplay::Escape()
 	CBaseFolder::Escape();
 }
 
+#ifdef NOLFSRC_MODERN
+// Whether there is a resolution to choose
+static LTBOOL P1ResolutionOn(int nWindowMode)
+{
+#ifdef NOLF_NATIVE
+	if (plat_Handheld())
+		return LTTRUE;
+#endif
+	return nWindowMode != P1_WINDOW_BORDERLESS && !P8VR_On();
+}
+#endif
+
 uint32 CFolderDisplay::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwParam2)
 {
 #ifdef NOLFSRC_MODERN
@@ -219,7 +248,7 @@ uint32 CFolderDisplay::OnCommand(uint32 dwCommand, uint32 dwParam1, uint32 dwPar
 	{
 		UpdateData();
 		if (m_pResolutionCtrl)
-			m_pResolutionCtrl->Enable(m_nP1WindowMode != P1_WINDOW_BORDERLESS && !P8VR_On());
+			m_pResolutionCtrl->Enable(P1ResolutionOn(m_nP1WindowMode));
 		return 1;
 	}
 #endif
@@ -233,6 +262,18 @@ void CFolderDisplay::SetupResolutionCtrl()
 	{
 		return;
 	}
+#ifdef NOLF_NATIVE
+	if (plat_Handheld())				// M-P1-28
+	{
+		m_pResolutionCtrl->RemoveAll();
+		m_pResolutionCtrl->AddString(IDS_P1_QUALITY_AUTO);
+		m_pResolutionCtrl->AddString(IDS_P1_QUALITY_PERFORMANCE);
+		m_pResolutionCtrl->AddString(IDS_P1_QUALITY_QUALITY);
+		m_pResolutionCtrl->AddString(IDS_P1_QUALITY_ENHANCED);
+		m_pResolutionCtrl->SetSelIndex(P1Quality());
+		return;
+	}
+#endif
 
 
 	// Get the selected renderer
@@ -456,6 +497,26 @@ LTBOOL CFolderDisplay::SetRenderer(int nRendererIndex, int nResolutionIndex)
 		newMode.m_Height = (uint32)nDeskH;
 	}
 #endif
+#ifdef NOLF_NATIVE
+	// M-P1-28: the size that the name stands for.  A headset's eyes take it by
+	// themselves; its flat picture stays as it is
+	if (plat_Handheld())
+	{
+		int nQuality = nResolutionIndex < 0 || nResolutionIndex > 3 ? 0 : nResolutionIndex, w, h;
+		WriteConsoleInt("ScreenQuality", nQuality);
+		if (g_pLTClient->GetRenderMode(&newMode) != LT_OK)
+			return LTFALSE;
+		newMode.m_pNext = LTNULL;
+		if (plat_Handheld() == 2)
+			plat_VRQuality(nQuality);
+		else
+		{
+			plat_QualitySize(nQuality, &w, &h);
+			newMode.m_Width  = (uint32)w;
+			newMode.m_Height = (uint32)h;
+		}
+	}
+#endif
 
 	// If the current renderer is the same as the one we are changing to, then don't set the renderer!
 	RMode currentMode;
@@ -592,8 +653,8 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 		m_pResolutionCtrl->Enable(m_nP1WindowMode != P1_WINDOW_BORDERLESS);
 #ifdef NOLF_NATIVE
 		// M-P8-01: the headset has a size of its own
-		m_pResolutionCtrl->Enable(m_nP1WindowMode != P1_WINDOW_BORDERLESS && !P8VR_On());
-		m_pP1WindowModeCtrl->Enable(!P8VR_On());
+		m_pResolutionCtrl->Enable(P1ResolutionOn(m_nP1WindowMode));
+		m_pP1WindowModeCtrl->Enable(!P8VR_On() && !plat_Handheld());
 #endif
 		m_bP1IntelFix = P1Config_IntelFixOn();
 #endif
@@ -620,6 +681,9 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 					SetupResolutionCtrl();
 
 					// Set the resolution index
+#ifdef NOLF_NATIVE
+					if (!plat_Handheld())	// (its list is another)
+#endif
 					m_pResolutionCtrl->SetSelIndex(i);
 				}
 			}
@@ -650,6 +714,9 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 					p1Mode = GetRendererModeStruct(n, i);
 					if (p1Mode.m_Width == currentMode.m_Width && p1Mode.m_Height == currentMode.m_Height)
 					{
+#ifdef NOLF_NATIVE
+						if (!plat_Handheld())	// (its list is another)
+#endif
 						m_pResolutionCtrl->SetSelIndex(i);
 						break;
 					}
@@ -657,6 +724,10 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 				break;
 			}
 		}
+#endif
+#ifdef NOLF_NATIVE
+		if (plat_Handheld())
+			m_pResolutionCtrl->SetSelIndex(P1Quality());
 #endif
 		m_bTexture32 = pSettings->GetBoolVar("32BitTextures");
 	
