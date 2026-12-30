@@ -207,7 +207,7 @@ namespace
 
 		if (!P5Third_Wanted() || !g_pGameClientShell->IsPlayerInWorld() || g_pGameClientShell->IsPlayerDead() ||
 			g_pGameClientShell->IsSpectatorMode() || g_pGameClientShell->IsUsingExternalCamera() ||
-			g_pGameClientShell->IsZoomed() || P8VR_On())
+			g_pGameClientShell->IsZoomed() || (P8VR_On() && !P6Tac_Outside()))
 			return false;
 		pMove = g_pGameClientShell->GetMoveMgr();
 		return pMove && pMove->GetObject() && !(pMove->GetVehicleMgr() && pMove->GetVehicleMgr()->IsVehiclePhysics());
@@ -238,7 +238,7 @@ bool P5Third_Wanted()
 		return false;
 	// (M-P6-18: a tactical game is nothing else)
 	// (M-P6-21: but not in a headset: there it is his own eyes)
-	return g_pGameClientShell->GetGameType() == SINGLE ? s_vtOn.GetFloat() != 0.0f : P6Tac_On() && !P6Tac_Watches() && !P8VR_On();
+	return g_pGameClientShell->GetGameType() == SINGLE ? s_vtOn.GetFloat() != 0.0f : P6Tac_On() && !P6Tac_Watches() && (!P8VR_On() || P6Tac_Outside());
 }
 
 void P5Third_Toggle()
@@ -269,7 +269,8 @@ bool P5Third_Zoom(int nCommand)
 {
 	if (nCommand == COMMAND_ID_ZOOM_OUT)
 		s_bAim = false;			// (M-P5-40: whatever she has in hand by now)
-	if (!P5Third_On() || Scoped())
+	// (M-P8-36: a scope would be before her own eyes: in a headset she aims without)
+	if (!P5Third_On() || (Scoped() && !P6Tac_Outside()))
 		return false;
 	s_bAim = nCommand == COMMAND_ID_ZOOM_IN || (nCommand != COMMAND_ID_ZOOM_OUT && !s_bAim);
 	return true;
@@ -407,6 +408,15 @@ bool P5Third_Look(LTVector& vFrom, LTVector& vDir)
 	s_fSeen = Len(vDir);
 	// (so near that it would be beside her: straight on)
 	vDir = Len(vDir) > 30.0f ? Unit(vDir, vForward) : vForward;
+	return true;
+}
+
+bool P5Third_At(LTVector& vAt)
+{
+	LTVector vFrom, vDir;
+	if (!P5Third_Look(vFrom, vDir))
+		return false;
+	vAt = vFrom + vDir * (s_fSeen > 10000.0f ? 10000.0f : s_fSeen);
 	return true;
 }
 

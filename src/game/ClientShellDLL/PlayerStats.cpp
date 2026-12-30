@@ -39,6 +39,7 @@
 // M-P5-10: the ammo HUD surface
 #include "cshell/p5_gameplay.h"
 #include "cshell/p5_hook.h"
+#include "cshell/p6_tactical.h"
 #endif
 
 extern CGameClientShell* g_pGameClientShell;
@@ -1468,7 +1469,7 @@ void CPlayerStats::DrawPlayerStats(HSURFACE hScreen, int nLeft, int nTop, int nR
 	// Draw the crosshair
 	LTBOOL bDrawCrosshair = m_bCrosshairEnabled && m_nCrosshairLevel;
 #ifdef NOLF_NATIVE
-	if (P8VR_View())				// M-P8-02: it is a dot in the world
+	if (P8VR_View() || P6Tac_Outside())	// M-P8-02, M-P8-36: it is a dot in the world
 		bDrawCrosshair = LTFALSE;
 #endif
 

@@ -24,6 +24,7 @@
 #include "cshell/p5_third.h"
 #include "cshell/p5_stance.h"
 #include "cshell/p6_tactical.h"
+#include "cshell/p8_vr.h"
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -72,6 +73,16 @@ bool P6Tac_Moves()
 {
 	return g_pGameClientShell && (g_pGameClientShell->GetGameType() == SINGLE ||
 		(P6Mode_Tactical(s_nMode) && g_pGameClientShell->GetPlayerState() == PS_ALIVE));
+}
+
+// M-P8-36: a game for headsets has [VR] before its name (P6Tac_Hosted), which
+// every client is told. Not known yet: as it is there
+bool P6Tac_Outside()
+{
+	if (!P8VR_On() || !P6Tac_On() || GetConsoleInt("VRTacticalThird", 1) == 0)
+		return false;
+	const char* pName = g_pGameClientShell->GetServerName();
+	return pName && pName[0] && strncmp(pName, "[VR]", 4) != 0;
 }
 
 bool P6Tac_Watches() { return P6Tac_On() && g_pGameClientShell->GetPlayerState() == PS_GHOST; }

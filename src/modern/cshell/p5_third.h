@@ -18,6 +18,7 @@ void  P5Third_Camera(LTVector& vPos, LTRotation& rRot);
 void  P5Third_Pose(float fTime);						// her body, before it is drawn
 bool  P5Third_Chain(HOBJECT hBody, NodeControlFn pFn, void* pUser);	// the game's own node control; whether it is taken
 void  P5Third_Kick();
+bool  P5Third_At(LTVector& vAt);						// M-P8-36: and where that is
 bool  P5Third_Look(LTVector& vFrom, LTVector& vDir);	// from her eyes to what the reticle is on
 bool  P5Third_Blocked(int nWidth, int nHeight, int* pX, int* pY);	// something is in the way of that: where on the screen
 LTVector P5Third_Eye();

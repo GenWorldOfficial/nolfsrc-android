@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Tactical games from behind her, in a headset.** In one that is not a [VR] game she is seen in third person,
+  in full 3D: the sticks move and aim, the head looks about. [VR] games are as they were. (M-P8-36)
 - **You see six times as far.** Many levels, most of all multiplayer ones, were cut off or lost in fog close
   by. Options, Performance, Display, View distance: Original, Far (3x) or Farthest (6x). (M-P1-31)
 - **Menus and item texts no longer vanish in VR.** When the headset lost its place for a single frame, they

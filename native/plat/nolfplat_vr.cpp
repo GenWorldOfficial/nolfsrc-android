@@ -508,6 +508,11 @@ static bool s_bKick;                        // the right stick was (plat_VRKick)
 
 // The pad's buttons, for what the player has them bound to (XInput's bits).
 // The first list is what the hands do in play, the second what menus want.
+// M-P8-36: seen from behind her (p6_tactical.cpp) they are a pad's: the right one
+// shoots, the left one aims, the grips change weapons, the left stick pressed ducks
+static bool s_bOutside;
+extern "C" void plat_VROutside(int b) { s_bOutside = b != 0; }
+
 bool vr_ReadPad(VRPad* p, bool bInPlay)
 {
     enum { UP = 1, DOWN = 2, RIGHT = 8, START = 0x10, A = 0x1000, B = 0x2000, X = 0x4000,
@@ -534,7 +539,21 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
         n |= bHeld[0] ? B : 0;             // back
         s_bKick = s_bWasClick = false;
     }
-    if (bInPlay)
+    if (bInPlay && s_bOutside)
+    {
+        enum { LB = 0x100, RB = 0x200 };
+        n |= s_In.bClick[0] ? B : 0;
+        n |= bHeld[0] ? Y : 0;             // reload
+        n |= s_In.fGrip[0] > 0.6f ? LB : 0;
+        n |= s_In.fGrip[1] > 0.6f ? RB : 0;
+        s_bKick |= bHeld[2] && !s_bWasClick;
+        s_bWasClick = bHeld[2];
+        p->lt = s_In.fTrigger[0];
+        p->rt = s_In.fTrigger[1];
+        p->rx = s_In.x[1];
+        p->ry = s_In.y[1];
+    }
+    else if (bInPlay)
     {
         // (M-P8-23: weapons are chosen on the watch, or drawn)
         n |= s_In.bClick[0] ? RIGHT : 0;    // bullet time
@@ -1648,6 +1667,7 @@ bool vr_Runtime(std::string*) { return false; }
 extern "C" int plat_VROn() { return 0; }
 extern "C" int plat_VRHead(float*, int*) { return 0; }
 extern "C" int plat_VRKick() { return 0; }
+extern "C" void plat_VROutside(int) {}
 extern "C" void plat_VRScene(const float*) {}
 extern "C" void plat_VRFade(float) {}
 extern "C" void plat_VRRoom(int) {}

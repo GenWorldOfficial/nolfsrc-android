@@ -53,6 +53,7 @@
 #include "cshell/p7_rumble.h"
 #include "cshell/p8_take.h"
 #include "cshell/p6_tactical.h"
+#include "cshell/p5_third.h"
 #include "cshell/p5_hook.h"
 #include "CommonUtilities.h"
 #include "vrgun.h"
@@ -67,6 +68,7 @@ extern CGameClientShell* g_pGameClientShell;
 extern "C" int  plat_VROn();						// native/plat/nolfplat_vr.cpp
 extern "C" int  plat_VRHead(float* p, int* pRecentred);
 extern "C" int  plat_VRKick();
+extern "C" void plat_VROutside(int b);
 extern "C" void plat_VRScene(const float* p);
 extern "C" void plat_VRFade(float f);
 extern "C" void plat_VRRoom(int b);
@@ -2415,6 +2417,23 @@ namespace
 		float fFar = 100.0f + 4000.0f * g_pGameClientShell->GetFrameTime();
 		bool  bCut = nShot != s_nShot || nCentred != s_nShotCentred ||
 			(nShot == SHOT_FILM && ((vPos - s_vShot).Mag() > fFar || fabs(Turn(fTurn - s_fShot)) > 0.6f));
+		// M-P8-36: a headset says that it is centred anew a little before it is so.
+		// From behind her there is no next cut to put that right: her head is where
+		// it is until then
+		static float s_fSettle;
+		static int   s_nSettle;
+		if (nCentred != s_nShotCentred)
+		{
+			s_fSettle = 1.0f;
+			s_nSettle = 12;
+		}
+		else
+		{
+			s_fSettle -= g_pGameClientShell->GetFrameTime();
+			s_nSettle -= s_nSettle > 0;
+		}
+		if (nShot == SHOT_FILM && P6Tac_Outside() && (s_fSettle > 0.0f || s_nSettle > 0))
+			bCut = true;
 		if (bCut)
 		{
 			memcpy(s_aShotHead, p, sizeof(s_aShotHead));
@@ -2435,6 +2454,18 @@ namespace
 			vEye.y += c_fSits * Units();
 		Ask(vEye, s_aShotHead, s_fShotRoom);
 		s_bShot = true;
+
+		// M-P8-36: a dot on what she would hit
+		LTVector vHit;
+		if (nShot == SHOT_FILM && P6Tac_Outside() && g_pInterfaceMgr->IsCrosshairOn() && P5Third_At(vHit))
+		{
+			Before(s_Other, vPos, rRot, 1.0f);
+			s_Other.bDot = 1;
+			for (int i = 0; i < 3; i++)
+				s_Other.Dot[i] = vHit[i];
+			s_Other.fDot = (vHit - vPos).Mag() * 0.006f;
+			plat_VRGun(&s_Other, 0);
+		}
 
 		if (nShot == SHOT_RIDE)
 		{
@@ -2707,6 +2738,28 @@ bool P8VR_Look(LTFLOAT* pYaw, LTFLOAT* pPitch, float* pOffsets)
 {
 	float p[7];
 	int   nCentred;
+
+	// M-P8-36: from behind her the right stick aims, as on a screen, and the head
+	// only looks about; to the sides in steps if the player has it so
+	const bool bOutside = P6Tac_Outside() && P5Third_On();
+	plat_VROutside(bOutside);
+	if (bOutside && plat_VRHead(p, &nCentred))
+	{
+		const float fStep = Var(s_vtSnap, 0.0f);
+		if (plat_VRKick())
+			P5Kick_Command();
+		if (fStep > 0.0f)
+		{
+			pOffsets[0] = 0.0f;
+			if (!s_bTurned && fabs(p[5]) > 0.7f && fabs(p[5]) > fabs(p[6]))
+			{
+				*pYaw += DEG2RAD(p[5] > 0.0f ? fStep : -fStep);
+				s_bTurned = true;
+			}
+			else if (fabs(p[5]) < 0.4f)
+				s_bTurned = false;
+		}
+	}
 
 	if (!P8VR_On() || !OwnEyes() || !plat_VRHead(p, &nCentred))
 	{

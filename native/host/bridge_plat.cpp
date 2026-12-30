@@ -208,6 +208,7 @@ extern "C" void  plat_VRMenuSize(int);
 extern "C" int   plat_BigScreen();
 extern "C" int   plat_VRHead(float* p, int* pRecentred);
 extern "C" int   plat_VRKick();
+extern "C" void  plat_VROutside(int);
 extern "C" void  plat_VRScene(const float* p);
 extern "C" void  plat_VRFade(float f);
 extern "C" void  plat_VRRoom(int b);
@@ -235,7 +236,7 @@ void* plat_Bink(const char* pProc)
 uint32_t bridge_XInput() { return image_LowFunction((void*)Thunk<&plat_XInputGetState>::Call); }
 
 static const Import s_List[] = {
-    IMPORT(plat_VROn), IMPORT(plat_Handheld), IMPORT(plat_QualitySize), IMPORT(plat_VRQuality), IMPORT(plat_VRMenuSize), IMPORT(plat_BigScreen), IMPORT(plat_VRHead), IMPORT(plat_VRKick), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRRoom), IMPORT(plat_VRHands), IMPORT(plat_VRWatch), IMPORT(plat_VRGun), IMPORT(plat_VRBuzz), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_Rumble), IMPORT(plat_KeysLook),
+    IMPORT(plat_VROn), IMPORT(plat_Handheld), IMPORT(plat_QualitySize), IMPORT(plat_VRQuality), IMPORT(plat_VROutside), IMPORT(plat_VRMenuSize), IMPORT(plat_BigScreen), IMPORT(plat_VRHead), IMPORT(plat_VRKick), IMPORT(plat_VRScene), IMPORT(plat_VRFade), IMPORT(plat_VRRoom), IMPORT(plat_VRHands), IMPORT(plat_VRWatch), IMPORT(plat_VRGun), IMPORT(plat_VRBuzz), IMPORT(plat_SetInPlay), IMPORT(plat_Typing), IMPORT(plat_TakeMouseMotion), IMPORT(plat_LookLog), IMPORT(plat_TakeGyro), IMPORT(plat_Rumble), IMPORT(plat_KeysLook),
     IMPORT(plat_SetTimeScale), IMPORT(plat_TimeScale), IMPORT(plat_GameClock),
     IMPORT(plat_ShotSet), IMPORT(plat_ShotGet), IMPORT(plat_ShotRulesSet), IMPORT(plat_ShotRulesGet), IMPORT(plat_SoundPiece),
     IMPORT(plat_BotEngineSet), IMPORT(plat_BotEngine),
