@@ -32,6 +32,7 @@
 #ifdef NOLF_NATIVE
 
 #include "GameClientShell.h"
+#include "CharacterFX.h"
 #include "ClientSoundMgr.h"
 #include "ClientUtilities.h"
 #include "CommonUtilities.h"
@@ -68,6 +69,7 @@ namespace
 	bool			s_bAtBelt;
 	LTVector		s_vF, s_vU, s_vWasF;	// without the hand's trembling
 	bool			s_bSteady;
+	LTVector		s_vShownAt, s_vShownR;	// where its handle is drawn, and its right
 	HLOCALOBJ		s_hObj;
 	HMODELANIM		s_nIdle, s_nFire;
 	struct Part { HLOCALOBJ hObj; HMODELSOCKET hSocket; LTVector vScale; bool bSilencer; };
@@ -111,7 +113,7 @@ namespace
 			g_pClientSoundMgr->PlaySoundLocal(pWeapon->szReloadSounds[n], SOUNDPRIORITY_PLAYER_HIGH);
 	}
 
-	HLOCALOBJ Model(const char* pFile, const char* pSkin, const LTVector& vAt)
+	HLOCALOBJ Model(const char* pFile, const char* pSkin, const LTVector& vAt, const char* pHands = LTNULL)
 	{
 		ObjectCreateStruct theStruct;
 		INIT_OBJECTCREATESTRUCT(theStruct);
@@ -121,7 +123,9 @@ namespace
 		theStruct.m_Pos = vAt;
 		theStruct.m_Rotation.Init();
 		SAFE_STRCPY(theStruct.m_Filename, pFile);
-		SAFE_STRCPY(theStruct.m_SkinName, pSkin);
+		SAFE_STRCPY(theStruct.m_SkinNames[0], pSkin);
+		if (pHands)
+			SAFE_STRCPY(theStruct.m_SkinNames[1], pHands);
 		return g_pLTClient->CreateObject(&theStruct);
 	}
 	void Remove()
@@ -150,7 +154,10 @@ namespace
 	}
 	void Create(WEAPON* pWeapon, const LTVector& vAt)
 	{
-		s_hObj = Model(pWeapon->szPVModel, pWeapon->szPVSkin, vAt);
+		// M-P8-32: with her hands (CWeaponModel::CreateWeaponModel)
+		CCharacterFX* pFX = g_pGameClientShell->GetMoveMgr()->GetCharacterFX();
+		s_hObj = Model(pWeapon->szPVModel, pWeapon->szPVSkin, vAt,
+			g_pModelButeMgr->GetHandsSkinFilename(pFX ? pFX->GetModelStyle() : eModelStyleDefault));
 		if (!s_hObj)
 			return;
 		s_nIdle = g_pLTClient->GetAnimIndex(s_hObj, "Idle_0");
@@ -419,6 +426,11 @@ void P8Second_Hide()
 }
 
 HOBJECT P8Second_Object() { return s_hObj; }
+void P8Second_Mirror(LTVector& vAt, LTVector& vR)
+{
+	vAt = s_vShownAt;
+	vR = s_vShownR;
+}
 
 void P8Second_End()
 {
@@ -550,6 +562,8 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 		vF = v;
 	}
 	Show(pWeapon, h, vAt, vR, vU, vF);
+	s_vShownAt = vAt;
+	s_vShownR = vR;
 
 	if (s_fFlash > 0.0f)
 	{

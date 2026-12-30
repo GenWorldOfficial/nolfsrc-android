@@ -49,6 +49,7 @@ void P8Second_Fall(const P8SecondHand& h);		// let go of
 void P8Second_Update(const P8SecondHand& h, bool bPlay);
 void P8Second_Hide();
 HOBJECT P8Second_Object();						// as it is seen: her own model of it, arms and all
+void P8Second_Mirror(LTVector& vAt, LTVector& vR);	// M-P8-32: the plane through its handle that parts left from right
 
 #endif
 

@@ -69,6 +69,11 @@ struct VRGun {
     // arms of that model are not drawn
     unsigned int hSecond;
     int   nSecond[2];
+    // M-P8-32: ..but when it is held by its handle, the right one is, turned over
+    // to a left one with the weapon: joints as nRight's; what the mirror goes
+    // through, and which way it looks
+    int   bHeld2, nHeld2[5];
+    float MirrorAt[3], Mirror[3];
     // M-P8-17: what she drives, in the world, and what of it is before her
     // already: joints that are not drawn, or -1
     unsigned int hRide;

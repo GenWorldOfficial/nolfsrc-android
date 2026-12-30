@@ -1027,8 +1027,11 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
     // that one's back is out of this one's palm)
     const int* pWatch = g.bMirror ? g.nRight : g.nLeft;
     const float fOut = g.bMirror ? -1.0f : 1.0f;
-    g_bLeftWrist = pWatch[0] >= 0 && mr_HandAt(pWatch, fOut, nNodes, h);
-    if (g_bLeftWrist)
+    // (M-P8-32: or it is on the hand that the other weapon has: mr_HoldSecond)
+    const bool bHere = !(g.hSecond && g.bHeld2);
+    if (bHere)
+        g_bLeftWrist = pWatch[0] >= 0 && mr_HandAt(pWatch, fOut, nNodes, h);
+    if (bHere && g_bLeftWrist)
     {
         const LTMatrix& W = g_Frame.m_HandWorld;
         const LTMatrix& J = g_pNodeXforms[pWatch[1]];
@@ -1060,6 +1063,50 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
         mr_Cuff(g.nLeft[0], g.nLeft[1], nNodes);
         mr_Cuff(g.nRight[0], g.nRight[1], nNodes);
     }
+}
+#endif
+
+#ifdef NOLF_NATIVE
+// M-P8-32: the weapon in the left hand is held as the right one holds it: her
+// right arm is on it, and all of it is the mirror's image. (What it is lit by too.)
+static void mr_HoldSecond(const ModelView& model, uint32_t nNodes, LTMatrix* pLight)
+{
+    const VRGun& g = g_VRGun;
+    const int aLeft[2] = { g.nSecond[0], -1 };
+    mr_OnlyHands(model, nNodes, aLeft, true);
+    LTMatrix R;
+    memset(&R, 0, sizeof(R));
+    R.m[3][3] = 1.0f;
+    const float* n = g.Mirror;
+    const float d = n[0] * g.MirrorAt[0] + n[1] * g.MirrorAt[1] + n[2] * g.MirrorAt[2];
+    for (int r = 0; r < 3; r++)
+    {
+        for (int c = 0; c < 3; c++)
+            R.m[r][c] = (r == c ? 1.0f : 0.0f) - 2.0f * n[r] * n[c];
+        R.m[r][3] = 2.0f * d * n[r];
+    }
+    for (uint32_t i = 0; i < nNodes; i++)
+        mat_Mul(&g_pNodeXforms[i], R, g_pNodeXforms[i]);
+    mat_Mul(pLight, R, *pLight);
+    // the watch goes with that hand
+    float h[3][4];
+    VRGun& w = g_VRGun;
+    const float fPalm = w.fPalm;
+    w.fPalm *= g.fScale;                // (these joints are in the world)
+    g_bLeftWrist = g.nHeld2[0] >= 0 && mr_HandAt(g.nHeld2, -1.0f, nNodes, h);
+    w.fPalm = fPalm;
+    if (g_bLeftWrist)
+    {
+        const LTMatrix& J = g_pNodeXforms[g.nHeld2[1]];
+        for (int r = 0; r < 3; r++)
+        {
+            g_LeftWrist[r] = J.m[r][3];
+            for (int k = 0; k < 3; k++)
+                g_LeftWrist[3 + k * 3 + r] = h[r][k];
+        }
+    }
+    if (g.fCuff < 1.0f)
+        mr_Cuff(g.nHeld2[0], g.nHeld2[1], nNodes);
 }
 #endif
 
@@ -1203,13 +1250,20 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         return;
     maker.ProcessNode(model.RootNode()->m_iNode, &world, 0);
 #ifdef NOLF_NATIVE
+    bool bSecond = false;
     if (bReallyClose && g_VRGun.hObj == (uint32_t)(uintptr_t)pInst && mr_InHand(pInst))
     {
         mr_PoseHands(model, nNodes);
         mr_TipBegin(model, nNodes);
     }
     else if (g_VRGun.hSecond && g_VRGun.hSecond == (uint32_t)(uintptr_t)pInst)      // M-P8-15
-        mr_OnlyHands(model, nNodes, g_VRGun.nSecond, true);
+    {
+        bSecond = g_VRGun.bHeld2 != 0;
+        if (bSecond)
+            mr_HoldSecond(model, nNodes, &lightWorld);
+        else
+            mr_OnlyHands(model, nNodes, g_VRGun.nSecond, true);
+    }
     if (bLitter)
     {
         // the object is where that joint is to be; it is lit from a little above
@@ -1308,7 +1362,7 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     // it the inside of a modelled-thick glass bottle drew over its label.
     rd_CullBack(true);
 #ifdef NOLF_NATIVE
-    const int nTurned = bReallyClose && g_VRGun.bMirror && mr_InHand(pInst) ? 2 : 0;     // M-P8-19: its front is what was its back
+    const int nTurned = bSecond || (bReallyClose && g_VRGun.bMirror && mr_InHand(pInst)) ? 2 : 0;     // M-P8-19: its front is what was its back
 #else
     const int nTurned = 0;
 #endif

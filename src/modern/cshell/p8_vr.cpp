@@ -554,6 +554,8 @@ namespace
 			float fRake = DEG2RAD(c_fRake - Var(s_vtPitch, 0.0f)), f = P8Second_From(fTime);
 			vF = a[2] * (float)cos(fRake) - a[1] * (float)sin(fRake);
 			vU = a[2] * (float)sin(fRake) + a[1] * (float)cos(fRake);
+			LTVector vR = Across(vU, vF);
+			Spin(vF, vR, -Var(s_vtYaw, 0.0f));	// (M-P8-32: as the right one's, the other way)
 			vF += (vLF - vF) * f;
 			vU += (vLU - vU) * f;
 			vAt *= f;
@@ -2189,6 +2191,29 @@ static void SendGun()
 	s_Gun.hSecond = (unsigned int)(size_t)hSecond;
 	s_Gun.nSecond[0] = hSecond ? Node(hSecond, c_LWrist) : -1;
 	s_Gun.nSecond[1] = hSecond ? Node(hSecond, c_RWrist) : -1;
+	// M-P8-32: held by its handle it has a hand of its own, and not the one that
+	// belongs to the other weapon
+	s_Gun.bHeld2 = 0;
+	if (hSecond && !P8Second_Long())
+	{
+		const char* const* aNames[5] = { c_RArm, c_RWrist, c_RMid, c_RPoint, c_RPinky };
+		LTVector vAt, vR;
+		s_Gun.bHeld2 = 1;
+		for (int i = 0; i < 5; i++)
+		{
+			s_Gun.nHeld2[i] = Node(hSecond, aNames[i]);
+			if (s_Gun.nHeld2[i] < 0)
+				s_Gun.bHeld2 = 0;
+		}
+		P8Second_Mirror(vAt, vR);
+		for (int i = 0; i < 3; i++)
+		{
+			s_Gun.MirrorAt[i] = vAt[i];
+			s_Gun.Mirror[i] = vR[i];
+		}
+		if (s_Gun.bHeld2)
+			s_Gun.nGone |= 1;
+	}
 	P8Drop_Update(g_pGameClientShell->GetFrameTime());
 	P8Knife_Show(&s_Gun);				// M-P8-25
 	s_Gun.nLitter = 0;

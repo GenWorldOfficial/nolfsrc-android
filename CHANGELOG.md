@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **With a gun in each hand, the left one is really held.** Her fingers close round its grip at the same
+  angle as the right hand's, instead of going through it. (M-P8-32)
 - **The new guns no longer slow the game down.** Their shapes stay on the graphics card instead of being
   worked out by the processor for every picture. Multiplayer may run at 90 frames a second instead of 60,
   and the frame rate limit has a 90. (M-P8-31)
