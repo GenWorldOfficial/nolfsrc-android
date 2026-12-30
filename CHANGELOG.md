@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The menu button works in VR again with Virtual Desktop.** With its setting that emulates Index
+  controllers on, the button on the left controller did nothing. (M-P8-33)
 - **Android always fills the whole screen.** The picture goes beside the camera too, where phones with a
   hole or notch had black bars all round it, and a "windowed" setting copied from a PC no longer
   counts. (M-P1-29)

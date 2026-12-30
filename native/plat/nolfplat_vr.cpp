@@ -111,6 +111,7 @@ static bool        s_bLasting;          // that one is shown still
 struct Hand { XrSpace Aim, Grip; XrPosef AimPose, GripPose; bool bAim, bGrip; };
 static Hand        s_Hands[2];
 static XrActionSet s_Set;
+static bool        s_bVirtualDesktop;      // whose runtime it is
 static XrAction    s_Trigger, s_Squeeze, s_Stick, s_Click, s_Lower, s_Upper, s_Menu, s_Aim, s_Hold, s_Buzz;
 static VRGun       s_Gun;               // M-P8-02: this frame's
 static int         s_nMain = 1;         // M-P8-19: the hand that has the weapon: 0 the left
@@ -319,8 +320,11 @@ const char* vr_Probe()
 #undef X
     XrInstanceProperties ip = { XR_TYPE_INSTANCE_PROPERTIES };
     if (ok && XR_SUCCEEDED(GetInstanceProperties_(s_Instance, &ip)))
+    {
+        s_bVirtualDesktop = !strncmp(ip.runtimeName, "VirtualDesktop", 14);
         plat_Log("nolf: VR: %s %u.%u.%u", ip.runtimeName, (unsigned)XR_VERSION_MAJOR(ip.runtimeVersion),
                  (unsigned)XR_VERSION_MINOR(ip.runtimeVersion), (unsigned)XR_VERSION_PATCH(ip.runtimeVersion));
+    }
     XrSystemGetInfo si = { XR_TYPE_SYSTEM_GET_INFO };
     si.formFactor = XR_FORM_FACTOR_HEAD_MOUNTED_DISPLAY;
     if (!ok || !Ok(GetSystem_(s_Instance, &si, &s_System), "xrGetSystem"))
@@ -400,6 +404,9 @@ static void MakeActions()
             { s_Click, L "thumbstick/click" }, { s_Click, R "thumbstick/click" }, { s_Lower, L "x/click" },
             { s_Lower, R "a/click" }, { s_Upper, L "y/click" }, { s_Upper, R "b/click" }, { s_Menu, L "menu/click" },
             { s_Aim, L "aim/pose" }, { s_Hold, L "grip/pose" }, { s_Aim, R "aim/pose" }, { s_Hold, R "grip/pose" }, HAPTIC });
+        // M-P8-33: not to Virtual Desktop. Set to emulate Index controllers it takes
+        // these for a Quest's, and has nothing there for the menu button
+        if (!s_bVirtualDesktop)
         Suggest("/interaction_profiles/valve/index_controller", {
             { s_Trigger, L "trigger/value" }, { s_Trigger, R "trigger/value" }, { s_Squeeze, L "squeeze/value" },
             { s_Squeeze, R "squeeze/value" }, { s_Stick, L "thumbstick" }, { s_Stick, R "thumbstick" },
