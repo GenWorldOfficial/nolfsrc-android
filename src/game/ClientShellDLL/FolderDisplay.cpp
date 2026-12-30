@@ -93,6 +93,7 @@ CFolderDisplay::CFolderDisplay()
 	// M-P1-06, M-P1-22, M-P1-10: the window mode, Intel graphics fix
 	m_nP1WindowMode		= P1_WINDOW_FULLSCREEN;
 	m_pP1WindowModeCtrl	= LTNULL;
+	m_nP8MenuSize		= 100;
 	m_bP1ForceModeSet	= LTFALSE;
 	m_bP1IntelFix		= LTFALSE;
 	m_pP1IntelFixCtrl	= LTNULL;
@@ -105,6 +106,12 @@ CFolderDisplay::CFolderDisplay()
 extern "C" int  plat_Handheld();
 extern "C" void plat_QualitySize(int nQuality, int* w, int* h);
 extern "C" void plat_VRQuality(int nQuality);
+extern "C" void plat_VRMenuSize(int nPercent);
+static int P8MenuSize()		// M-P8-34: how large the menus' picture is in a headset
+{
+	int n = GetConsoleInt("VRMenuSize", 100);
+	return n < 40 || n > 150 ? 100 : n;
+}
 static int P1Quality()
 {
 	int n = GetConsoleInt("ScreenQuality", 0);
@@ -181,6 +188,15 @@ LTBOOL CFolderDisplay::Build()
 	m_pP1WindowModeCtrl->AddString(IDS_P1_WINDOW_WINDOWED);
 	m_pP1WindowModeCtrl->AddString(IDS_P1_WINDOW_BORDERLESS);
 	m_pP1WindowModeCtrl->NotifyOnChange(FOLDER_CMD_UPDATE,this);
+#ifdef NOLF_NATIVE
+	if (P8VR_On())		// M-P8-34
+	{
+		CSliderCtrl* pSize = AddSlider(IDS_P1_MENUSIZE,IDS_P1_HELP_MENUSIZE,P3_MenuLen(175),200,&m_nP8MenuSize);
+		pSize->SetSliderRange(40,150);
+		pSize->SetSliderIncrement(10);
+		pSize->SetNumericDisplay(LTTRUE);
+	}
+#endif
 #endif
 #ifdef NOLFSRC_MODERN
 	CToggleCtrl *pToggle = AddToggle(IDS_DISPLAY_TEXTURE,IDS_HELP_TEXTUREDEPTH,P3_MenuLen(175),&m_bTexture32);
@@ -200,6 +216,10 @@ LTBOOL CFolderDisplay::Build()
 	
 #ifdef NOLFSRC_MODERN
 	// M-P1-10: Intel graphics fix, for d3d7.ren only (P1UpdateIntelFix)
+#ifdef NOLF_NATIVE
+	if (!P8VR_On())		// M-P8-34: (its place is needed there)
+	{
+#endif
 #ifdef NOLFSRC_MODERN
 	m_pP1IntelFixCtrl = AddToggle(IDS_P1_INTELFIX,IDS_P1_HELP_INTELFIX,P3_MenuLen(175),&m_bP1IntelFix);
 #else
@@ -207,6 +227,9 @@ LTBOOL CFolderDisplay::Build()
 #endif
 	m_pP1IntelFixCtrl->SetOnString(IDS_ON);
 	m_pP1IntelFixCtrl->SetOffString(IDS_OFF);
+#ifdef NOLF_NATIVE
+	}
+#endif
 #endif
 
 
@@ -650,6 +673,9 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 #ifdef NOLFSRC_MODERN
 		// M-P1-06, M-P1-22, M-P1-10: the window mode, Intel graphics fix
 		m_nP1WindowMode = P1Window_GetMode();
+#ifdef NOLF_NATIVE
+		m_nP8MenuSize = P8MenuSize();
+#endif
 		m_pResolutionCtrl->Enable(m_nP1WindowMode != P1_WINDOW_BORDERLESS);
 #ifdef NOLF_NATIVE
 		// M-P8-01: the headset has a size of its own
@@ -761,6 +787,15 @@ void CFolderDisplay::OnFocus(LTBOOL bFocus)
 			}
 			// M-P1-06, M-P1-22: the window mode takes effect by setting the
 			// mode again
+#ifdef NOLF_NATIVE
+			// M-P8-34: at once, as the page is left (a slider that moves under the
+			// hand that points at it cannot be set)
+			if (P8VR_On() && P8MenuSize() != m_nP8MenuSize)
+			{
+				WriteConsoleInt("VRMenuSize",m_nP8MenuSize);
+				plat_VRMenuSize(m_nP8MenuSize);
+			}
+#endif
 			if (P1Window_GetMode() != m_nP1WindowMode)
 			{
 				P1Window_SetMode(m_nP1WindowMode);

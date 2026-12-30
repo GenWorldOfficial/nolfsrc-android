@@ -880,6 +880,8 @@ void vr_Leave()
     s_Instance = XR_NULL_HANDLE;
 }
 
+static bool   s_bFocusedOnce;               // the headset has given the game to its player
+static Uint32 s_nUnsettled;                 // until then it may still find out where ahead is
 static int s_nRecentred;                    // how often the player had it put before him anew
 
 static void Events()
@@ -892,10 +894,12 @@ static void Events()
         if (PollEvent_(s_Instance, &e) != XR_SUCCESS)
             return;
         if (e.type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING)
-            s_nRecentred++;
+            s_nRecentred++, s_nUnsettled = SDL_GetTicks() + 1500;      // (it is told before it is so)
         if (e.type != XR_TYPE_EVENT_DATA_SESSION_STATE_CHANGED)
             continue;
         s_eState = ((XrEventDataSessionStateChanged*)&e)->state;
+        if (s_eState == XR_SESSION_STATE_FOCUSED && !s_bFocusedOnce)
+            s_bFocusedOnce = true, s_nUnsettled = SDL_GetTicks() + 1500;
         plat_Log("nolf: VR: %s", (unsigned)s_eState < 9 ? s_States[s_eState] : "?");
         if (s_eState == XR_SESSION_STATE_READY)
         {
@@ -944,13 +948,24 @@ static void YawPitch(const float m[9], float* pYaw, float* pPitch)
 }
 
 // The flat picture's place in the room: before the player, upright.
-static const float SCREEN_FAR = 2.4f, SCREEN_WIDE = 3.2f;
+static const float SCREEN_FAR = 2.4f, SCREEN_AS_EVER = 3.2f;
+// M-P8-34: how wide, in metres: the player's choice (VRMenuSize, a percentage)
+static float s_fScreenWide = SCREEN_AS_EVER;
+extern "C" void plat_VRMenuSize(int nPercent)
+{
+    s_fScreenWide = SCREEN_AS_EVER * (nPercent <= 0 ? 100 : std::min(std::max(nPercent, 40), 150)) / 100;
+}
 static struct { bool bSet; float x, y, z, fYaw; Uint32 nAway; int nRecentred; } s_Screen;
 
 static void PlaceScreen(bool bAnew)
 {
     if (!s_bHead)
         return;
+    // M-P8-34: as a game starts, the headset does not know yet where its player is and
+    // what is ahead: until it does, and a little longer, the picture stays before the eyes.
+    // It hung where they were thought to be, far to the side, for as long as the films ran
+    if (!s_bFocusedOnce || (int)(s_nUnsettled - SDL_GetTicks()) > 0)
+        bAnew = true;
     float m[9], fYaw, fPitch;
     Rotation(s_Head.orientation, m);
     YawPitch(m, &fYaw, &fPitch);
@@ -1206,12 +1221,12 @@ static void Point()
     int w = 1, hh = 1;
     if (plat_SDLWindow())
         SDL_GetWindowSize(plat_SDLWindow(), &w, &hh);
-    float fTall = SCREEN_WIDE * s_Chain[2].h_ / s_Chain[2].w;
+    float fTall = s_fScreenWide * s_Chain[2].h_ / s_Chain[2].w;
     // (the picture has its own shape in a window of another: plat_ToDraw)
     int rw = w, rh = (int)((int64_t)w * s_Chain[2].h_ / s_Chain[2].w);
     if (rh > hh)
         rh = hh, rw = (int)((int64_t)hh * s_Chain[2].w / s_Chain[2].h_);
-    float fx = u / SCREEN_WIDE + 0.5f, fy = 0.5f - v / fTall;
+    float fx = u / s_fScreenWide + 0.5f, fy = 0.5f - v / fTall;
     int x = (w - rw) / 2 + (int)(fx * rw), y = (hh - rh) / 2 + (int)(fy * rh);
     bool bIn = fx >= 0 && fy >= 0 && fx < 1 && fy < 1, bPull = s_In.fTrigger[s_nHand] > (s_bDown ? 0.3f : 0.6f);
     if (bPull != s_bDown && (bIn || s_bDown))
@@ -1408,7 +1423,7 @@ void vr_EndFrame()
         quad.subImage.swapchain = s_Chain[2].h;
         quad.subImage.imageRect.extent = { s_Chain[2].w, s_Chain[2].h_ };
         quad.pose.orientation.w = 1;
-        float fAspect = (float)s_Chain[2].h_ / s_Chain[2].w, fWide = SCREEN_WIDE;
+        float fAspect = (float)s_Chain[2].h_ / s_Chain[2].w, fWide = s_fScreenWide;
         if (bOver)
         {
             // over the view, far enough for the eyes to have it and what is aimed at together
@@ -1612,6 +1627,7 @@ void vr_Leave() {}
 void vr_EyeSize(int*, int*) {}
 bool vr_NewEyes() { return false; }
 extern "C" void plat_VRQuality(int) {}
+extern "C" void plat_VRMenuSize(int) {}
 void vr_BeginFrame() {}
 void vr_EndFrame() {}
 unsigned vr_Acquire(int) { return 0; }

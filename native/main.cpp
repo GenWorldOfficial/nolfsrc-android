@@ -230,9 +230,11 @@ static std::string VRArgs(const std::string& picture)
     // the player takes another. (Not by Windowed: every start used to set that to 1)
     if (plat_Handheld() == 2)
     {
-        int n = Saved("HeadsetWindow", 2);
+        // M-P8-34: the menus' and films' picture is as fine as "Resolution" says, as elsewhere
+        // (1280x720 whatever it said, before); Automatic: 1080 lines, which our own film has
+        int n = Saved("HeadsetWindow", 2), q = Saved("ScreenQuality", 3), h = q == 1 ? 720 : q == 3 ? 1440 : 1080;
         char b[200];
-        snprintf(b, sizeof(b), " ++windowed %d ++WindowMode %d ++screenwidth 1280 ++screenheight 720 ++bitdepth 32", n != 0, n);
+        snprintf(b, sizeof(b), " ++windowed %d ++WindowMode %d ++screenwidth %d ++screenheight %d ++bitdepth 32", n != 0, n, h * 16 / 9, h);
         plat_Log("nolf: window mode: %s", n == 2 ? "borderless" : n == 1 ? "windowed" : "full screen");
         return b;
     }
@@ -318,6 +320,7 @@ static int Run(const char* pCmd) { return WinMain(GetModuleHandle(NULL), NULL, (
 extern "C" int plat_Handheld();
 extern "C" void plat_QualitySize(int nQuality, int* w, int* h);
 extern "C" void plat_VRQuality(int nQuality);
+extern "C" void plat_VRMenuSize(int nPercent);
 static int Saved(const char* pName, int nMost)
 {
     int n = 0, r = 0;
@@ -451,7 +454,10 @@ int main(int argc, char** argv)
     if (bVR && !StartVR())
         return 1;
     if (bVR)
+    {
         plat_VRQuality(Quality());
+        plat_VRMenuSize(Saved("VRMenuSize", 150));
+    }
     cmd += Thief(cmd);
     std::string data = DataDir();
     if (!data.empty())

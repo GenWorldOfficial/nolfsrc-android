@@ -12,6 +12,11 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The intro movies are before you in a headset.** The picture hung where the headset first took you to
+  be as the game started, which could be far to a side, until the menu came. (M-P8-34)
+- **Menu screen size in VR.** Options, Display: how large the menus and the intro movies are. (M-P8-34)
+- **Sharper menus and movies on Quest.** They were 720p whatever you chose. They follow Resolution now, and
+  Automatic is 1080p. A change shows at the next start. (M-P8-34)
 - **Window mode can be chosen on Quest.** Options, Display, Window mode: Full screen (now the default),
   Windowed or Borderless. It was locked, and every start set it to Windowed. It is kept. (M-P1-30)
 - **The menu button works in VR again with Virtual Desktop.** With its setting that emulates Index

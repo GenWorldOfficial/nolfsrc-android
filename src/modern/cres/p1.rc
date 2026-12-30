@@ -45,4 +45,6 @@ BEGIN
     IDS_P1_QUALITY_QUALITY      "Quality (1080p)"
     IDS_P1_QUALITY_ENHANCED     "Enhanced (1440p)"
     IDS_P1_HELP_QUALITY         "Lower runs faster, higher is sharper. Automatic: the device's own."
+    IDS_P1_MENUSIZE             "Menu screen size"
+    IDS_P1_HELP_MENUSIZE        "How large the menus and the intro movies are in the headset. 100 is normal."
 END

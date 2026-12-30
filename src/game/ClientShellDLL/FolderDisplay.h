@@ -103,6 +103,7 @@ private:
 	// M-P1-06, M-P1-22: the window mode (P1_WINDOW_*)
 	int								m_nP1WindowMode;
 	CCycleCtrl*						m_pP1WindowModeCtrl;
+	int								m_nP8MenuSize;			// M-P8-34: in a headset, percent
 	LTBOOL							m_bP1ForceModeSet;		// set the mode even if unchanged
 	// M-P1-10: Intel graphics fix, for d3d7.ren only
 	LTBOOL							m_bP1IntelFix;
