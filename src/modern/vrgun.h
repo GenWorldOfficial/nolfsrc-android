@@ -51,6 +51,7 @@ struct VRGun {
     float Litter[16][12];
     int   bPort;                // an opening in the weapon's side, dark: its corners
     float Port[12];
+    int   bDotHolds;            // M-P5-50: (a green one: the zip cord would hold there)
     int   bDot;                 // a dot in the world: where it points
     float Dot[3], fDot;         // its place, and half its width
     int   bTake;                // M-P8-12: a dot on what the left hand would take

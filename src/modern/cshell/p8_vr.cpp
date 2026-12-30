@@ -2235,7 +2235,13 @@ static void SendGun()
 		return;
 	}
 	CWeaponModel* pWeapon = g_pGameClientShell->GetWeaponModel();
-	if (Var(s_vtDot, 0.0f) > 0.0f && !s_bEmpty && pWeapon && !pWeapon->IsDisabled() && !pWeapon->IsMeleeWeapon() && g_pInterfaceMgr->IsCrosshairOn())
+	// M-P5-50: the zip cord always has one, green and large where it would hold:
+	// nobody hits a hook that he cannot aim at
+	AMMO* pAmmo = pWeapon ? g_pWeaponMgr->GetAmmo(pWeapon->GetAmmoId()) : LTNULL;
+	const bool  bCord = pAmmo && pAmmo->eInstDamageType == DT_GADGET_ZIPCORD;
+	const float fDot = bCord && Var(s_vtDot, 0.0f) < 1.0f ? 1.0f : Var(s_vtDot, 0.0f);
+	s_Gun.bDotHolds = 0;
+	if (fDot > 0.0f && !s_bEmpty && pWeapon && !pWeapon->IsDisabled() && !pWeapon->IsMeleeWeapon() && (bCord || g_pInterfaceMgr->IsCrosshairOn()))
 	{
 		LTRotation rRot;
 		IntersectQuery q;
@@ -2254,15 +2260,14 @@ static void SendGun()
 		s_Gun.Dot[0] = vAt.x;
 		s_Gun.Dot[1] = vAt.y;
 		s_Gun.Dot[2] = vAt.z;
-		s_Gun.fDot = (vAt - vCam).Mag() * 0.006f * Var(s_vtDot, 0.0f);
-		// M-P5-50: a large one where the zip cord would hold
-		AMMO* pAmmo = g_pWeaponMgr->GetAmmo(pWeapon->GetAmmoId());
+		s_Gun.fDot = (vAt - vCam).Mag() * 0.006f * fDot;
 		P5HookSpot spot;
-		if (pAmmo && pAmmo->eInstDamageType == DT_GADGET_ZIPCORD && P5Hook_Find(q.m_From, s_vF, &spot))
+		if (bCord && !g_pGameClientShell->GetMoveMgr()->IsZipCordOn() && P5Hook_Find(q.m_From, s_vF, &spot))
 		{
+			s_Gun.bDotHolds = 1;
 			for (int k = 0; k < 3; k++)
 				s_Gun.Dot[k] = spot.vPoint[k];
-			s_Gun.fDot = (spot.vPoint - vCam).Mag() * 0.018f * Var(s_vtDot, 0.0f);
+			s_Gun.fDot = (spot.vPoint - vCam).Mag() * 0.018f * fDot;
 		}
 	}
 	Scope();			// M-P8-08

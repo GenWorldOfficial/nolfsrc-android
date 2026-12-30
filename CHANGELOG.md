@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The grappling hook is easy to aim in VR.** A dot shows where it points, and turns large and green on
+  what it will hold. It also catches what is a little beside your aim. (M-P5-50)
 - **The grappling hook reaches three times as far, and holds on to wood and ladders.** Metal, stone and
   everything else it still refuses. She climbs over an edge that is near, or hangs there until you fire or
   jump. It works in VR now, too. (M-P5-50)

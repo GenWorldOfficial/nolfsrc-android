@@ -1419,7 +1419,7 @@ static void mr_DrawDot(const float* pAt, float fDot, int nR, int nG, int nB, boo
 static void mr_DrawHandDot(void)
 {
     if (g_Frame.m_bHand && g_VRGun.bDot)
-        mr_DrawDot(g_VRGun.Dot, g_VRGun.fDot, 255, 70, 50, false);
+        mr_DrawDot(g_VRGun.Dot, g_VRGun.fDot, g_VRGun.bDotHolds ? 60 : 255, g_VRGun.bDotHolds ? 255 : 70, g_VRGun.bDotHolds ? 110 : 50, g_VRGun.bDotHolds != 0);
     if (g_Frame.m_bHand && g_VRGun.bTake)            // M-P8-12
         mr_DrawDot(g_VRGun.Take, g_VRGun.fTake, 255, 200, 60, true);    // (its middle is inside it)
 }

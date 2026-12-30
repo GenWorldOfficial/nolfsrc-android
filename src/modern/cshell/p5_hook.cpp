@@ -12,6 +12,12 @@
 //   - a wooden floor she lands on.
 // On a ladder she is let go, and climbs it.
 //
+// A hook is a hand's breadth wide and may be fifty metres off, and a beam not
+// much wider: what lies a little beside the aim counts too, the more so from a
+// hand in a headset.  The hooks first, then wood and ladders, the nearest to
+// the aim.  What was found as Fire was pressed is where the cord goes when the
+// weapon goes off, a little later.
+//
 // Native port only (NOLF_NATIVE).
 
 #ifdef NOLF_NATIVE
@@ -24,6 +30,7 @@
 #include "CommandIDs.h"
 #include "VarTrack.h"
 #include "cshell/p5_hook.h"
+#include "cshell/p8_vr.h"
 
 extern CGameClientShell* g_pGameClientShell;
 
@@ -42,6 +49,11 @@ namespace
 	LTVector	s_vTo, s_vOver;
 	float		s_fLeft, s_fStuck;			// how far it was, and since when no nearer
 	bool		s_bJump;					// Jump was up since
+	P5HookSpot	s_Kept;						// as Fire was pressed
+	float		s_fKept = -100.0f;
+	LTVector	s_vGood;					// how far beside the aim there was something: right, up
+	bool		s_bGood;
+	float		s_fFan = -100.0f;			// when it last looked all around the aim
 
 	LTBOOL OnlyLadders(HOBJECT hObj, void*)
 	{
@@ -115,10 +127,16 @@ void P5Hook_Init()
 	s_vtWood.Init(g_pLTClient, "ZipCordWood", LTNULL, 1.0f);
 }
 
-bool P5Hook_Find(const LTVector& vFrom, const LTVector& vDir, P5HookSpot* pSpot)
+static float Range()
 {
-	float fRange = s_vtRange.GetFloat(3.0f);
-	fRange = c_fRetail * (!(fRange > 0.1f) ? 0.1f : fRange > 10.0f ? 10.0f : fRange);
+	float f = s_vtRange.GetFloat(3.0f);
+	return c_fRetail * (!(f > 0.1f) ? 0.1f : f > 10.0f ? 10.0f : f);
+}
+
+// What is there, straight ahead?
+static bool Straight(const LTVector& vFrom, const LTVector& vDir, P5HookSpot* pSpot)
+{
+	float fRange = Range();
 	IntersectInfo info;
 	LTVector      vTo = vFrom + vDir * fRange;
 	float         fFar = fRange;
@@ -171,6 +189,127 @@ bool P5Hook_Find(const LTVector& vFrom, const LTVector& vDir, P5HookSpot* pSpot)
 	if (fFar < c_fNear)
 		pSpot->eIs = P5H_NONE;
 	return pSpot->eIs != P5H_NONE;
+}
+
+// The level's hook that is nearest to the aim, within this angle (its tangent)
+static bool NearHook(const LTVector& vFrom, const LTVector& vDir, float fWide, P5HookSpot* pSpot)
+{
+	enum { NUM_OBJECTS = 4096, NUM_HOOKS = 64 };
+	static HLOCALOBJ s_ahAll[NUM_OBJECTS];
+	HLOCALOBJ        ahHook[NUM_HOOKS];
+	int              nHooks = 0;
+	uint32           nOut = 0, nFound = 0;
+	LTVector         vCentre = vFrom;
+
+	if (g_pLTClient->FindObjectsInSphere(&vCentre, Range(), s_ahAll, NUM_OBJECTS, &nOut, &nFound) != LT_OK)
+		return false;
+	for (uint32 i = 0; i < nOut && i < NUM_OBJECTS && nHooks < NUM_HOOKS; i++)
+	{
+		uint32 dwUser = 0;
+		if (g_pLTClient->GetObjectType(s_ahAll[i]) != OT_MODEL)
+			continue;
+		g_pLTClient->GetObjectUserFlags(s_ahAll[i], &dwUser);
+		if ((dwUser & USRFLG_GADGET_ZIPCORD) && !(dwUser & USRFLG_CHARACTER))
+			ahHook[nHooks++] = s_ahAll[i];
+	}
+
+	bool bAny = false;
+	for (int i = 0; i < nHooks; i++)
+	{
+		LTVector vAt, vWay;
+		g_pLTClient->GetObjectPos(ahHook[i], &vAt);
+		vWay = vAt - vFrom;
+		float fAlong = vWay.Dot(vDir);
+		if (fAlong < 1.0f)
+			continue;
+		float fBeside = (vWay - vDir * fAlong).Mag() / fAlong;
+		P5HookSpot spot;
+		if (fBeside >= fWide)
+			continue;
+		vWay.Norm();
+		if (!Straight(vFrom, vWay, &spot) || spot.eIs != P5H_HOOK)
+			continue;						// something is before it
+		fWide = fBeside;
+		*pSpot = spot;
+		bAny = true;
+	}
+	return bAny;
+}
+
+bool P5Hook_Find(const LTVector& vFrom, const LTVector& vDir, P5HookSpot* pSpot, bool bAll)
+{
+	const bool bVR = P8VR_View();
+	const float fNow = g_pLTClient->GetTime();
+	P5HookSpot  spot;
+
+	bool bAhead = Straight(vFrom, vDir, pSpot);
+	if (bAhead && pSpot->eIs == P5H_HOOK)
+		return true;
+	if (NearHook(vFrom, vDir, bVR ? 0.09f : 0.03f, &spot))	// (5 degrees, or 1.7)
+	{
+		*pSpot = spot;
+		return true;
+	}
+	if (bAhead)
+	{
+		s_bGood = false;
+		return true;
+	}
+
+	LTVector vR = vDir.Cross(LTVector(0.0f, 1.0f, 0.0f)), vU;
+	if (vR.Mag() < 0.05f)
+		vR.Init(1.0f, 0.0f, 0.0f);
+	vR.Norm();
+	vU = vR.Cross(vDir);
+	if (s_bGood && !bAll)					// (it was there a moment ago)
+	{
+		LTVector v = vDir + vR * s_vGood.x + vU * s_vGood.y;
+		v.Norm();
+		if (Straight(vFrom, v, pSpot))
+			return true;
+	}
+	if (!bAll && fNow >= s_fFan && fNow - s_fFan < 0.1f)
+		return false;						// (all around is a lot to look at in every frame)
+	s_fFan = fNow;
+	s_bGood = false;
+	const int nRings = bVR ? 4 : 2;
+	for (int i = 1; i <= nRings; i++)
+	{
+		const float fOff = (bVR ? 0.0175f : 0.012f) * i;
+		const int   nOn = 6 + i * 2;
+		for (int k = 0; k < nOn; k++)
+		{
+			float a = MATH_CIRCLE * k / nOn;
+			LTVector o((float)sin(a) * fOff, (float)cos(a) * fOff, 0.0f), v = vDir + vR * o.x + vU * o.y;
+			v.Norm();
+			if (Straight(vFrom, v, pSpot))
+			{
+				s_vGood = o;
+				s_bGood = true;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool P5Hook_Press(const LTVector& vFrom, const LTVector& vDir)
+{
+	P5HookSpot spot;
+	if (!P5Hook_Find(vFrom, vDir, &spot, true))
+		return false;
+	s_Kept = spot;
+	s_fKept = g_pLTClient->GetTime();
+	return true;
+}
+
+bool P5Hook_Shot(P5HookSpot* pSpot)
+{
+	float f = g_pLTClient->GetTime() - s_fKept;
+	if (f < 0.0f || f > 1.0f)
+		return false;
+	*pSpot = s_Kept;
+	return true;
 }
 
 bool P5Hook_Fly(const P5HookSpot& spot)

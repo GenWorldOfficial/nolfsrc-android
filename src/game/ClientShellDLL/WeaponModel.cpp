@@ -3096,7 +3096,7 @@ void CWeaponModel::DoVector()
 	if (m_pAmmo->eInstDamageType == DT_GADGET_ZIPCORD)
 	{
 		P5HookSpot spot;
-		if (P5Hook_Find(m_vFirePos, m_vPath, &spot))
+		if (P5Hook_Shot(&spot))
 			HandleGadgetImpact(spot.hObj, spot.vPoint);
 		return;
 	}
@@ -3363,7 +3363,7 @@ void CWeaponModel::HandleGadgetImpact(HOBJECT hObj, LTVector vImpactPoint)
 			else if (!hObj)
 			{
 				P5HookSpot spot;		// M-P5-50 (DoVector)
-				if (P5Hook_Find(m_vFirePos, m_vPath, &spot) && !g_pGameClientShell->GetMoveMgr()->IsZipCordOn() && P5Hook_Fly(spot))
+				if (P5Hook_Shot(&spot) && !g_pGameClientShell->GetMoveMgr()->IsZipCordOn() && P5Hook_Fly(spot))
 					g_pGameClientShell->GetMoveMgr()->P5ZipTo(spot.vPoint);
 			}
 #endif
@@ -4745,8 +4745,7 @@ LTBOOL CWeaponModel::HandleZipCordFire()
 #ifdef NOLF_NATIVE
 	// M-P5-50: whether or not there is a crosshair (a headset has none)
 	LTVector vP5U, vP5R, vP5F, vP5At;
-	P5HookSpot spot;
-	if (!GetFireInfo(vP5U, vP5R, vP5F, vP5At) || !P5Hook_Find(vP5At, vP5F, &spot))
+	if (!GetFireInfo(vP5U, vP5R, vP5F, vP5At) || !P5Hook_Press(vP5At, vP5F))
 #else
 	else if (!pStats->DrawingActivateGadget())
 #endif
