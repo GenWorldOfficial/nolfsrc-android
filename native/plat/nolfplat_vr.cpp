@@ -1250,6 +1250,9 @@ void vr_BeginFrame()
         return;
     Events();
     s_bScene = false;
+    // M-P8-35: for the one frame only. vr_Room, which alone took it back, is not asked
+    // while there are scenes: after one without, the flat picture stayed away for good
+    s_bLasting = false;
     s_Ask.bAsked = false;
     s_Gun.bOn = 0;
     if (!s_bRunning || plat_bEnding)       // (at the end nothing waits for the headset's software)

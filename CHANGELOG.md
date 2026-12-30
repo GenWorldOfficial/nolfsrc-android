@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Menus and item texts no longer vanish in VR.** When the headset lost its place for a single frame, they
+  stayed invisible from then on, though the game was paused behind them. (M-P8-35)
 - **Blood, gore and debris cost less, and look the same.** After a long fight, all the stains together take a
   few draws where each took its own, and one that has dried is left alone. (M-P5-51)
 - **The intro movies are before you in a headset.** The picture hung where the headset first took you to
