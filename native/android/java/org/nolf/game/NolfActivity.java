@@ -40,6 +40,11 @@ public class NolfActivity extends SDLActivity {
         } catch (Exception e) {
             android.util.Log.e("nolf", "setenv", e);
         }
+        // M-P1-29: beside the camera too. Android keeps a strip free there
+        // otherwise, and the picture, in the whole screen's proportions, is
+        // made smaller to fit, with black all round it
+        getWindow().getAttributes().layoutInDisplayCutoutMode =
+            android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         super.onCreate(state);
     }
 

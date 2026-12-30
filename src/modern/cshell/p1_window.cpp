@@ -72,10 +72,17 @@ namespace
 
 #ifdef NOLF_NATIVE
 extern "C" int plat_VROn();		// native/plat/nolfplat_vr.cpp
+extern "C" int plat_Handheld();	// native/plat/nolfplat_window.cpp
 #endif
 
 int P1Window_GetMode()
 {
+#ifdef NOLF_NATIVE
+	// M-P1-29: a phone or a handheld has no windows
+	if (plat_Handheld() == 1)
+		return P1_WINDOW_FULLSCREEN;
+#endif
+
 	if (GetConsoleInt("Windowed", 0) != 1)
 		return P1_WINDOW_FULLSCREEN;
 

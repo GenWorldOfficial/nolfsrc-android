@@ -73,6 +73,11 @@ void plat_OpenWindow(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool* pbWind
     SDL_Window* w = plat_SDLWindow();
     if (!w)
         return;
+#ifdef __ANDROID__
+    // M-P1-29: always the whole screen, whatever the settings (a PC's, copied
+    // with the game's folder) say
+    *pbWindowed = false;
+#endif
     if (*pbWindowed)
     {
         SDL_SetWindowFullscreen(w, 0);
@@ -87,6 +92,10 @@ void plat_OpenWindow(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool* pbWind
 
 void plat_CloseWindow(void)
 {
+    // M-P1-29: not on Android, where this comes between two resolutions as well,
+    // and the system's bars would come and go over the game
+#ifndef __ANDROID__
     if (SDL_Window* w = plat_SDLWindow())
         SDL_SetWindowFullscreen(w, 0);
+#endif
 }

@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Android always fills the whole screen.** The picture goes beside the camera too, where phones with a
+  hole or notch had black bars all round it, and a "windowed" setting copied from a PC no longer
+  counts. (M-P1-29)
 - **A resolution choice on Android and Quest.** Options, Display, Resolution: Performance (720p), Quality
   (1080p), Enhanced (1440p) or Automatic. It is kept for the next start. (M-P1-28)
 - **The grappling hook is easy to aim in VR.** A dot shows where it points, and turns large and green on
