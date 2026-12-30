@@ -214,6 +214,7 @@ CAIHuman::CAIHuman() : CAI(), m_Nudge(this)
 #ifdef NOLF_NATIVE
 	m_vKick.Init();				// M-P5-27
 	m_nP5Doll = 0;				// M-P5-43
+	m_bP5Gut = LTFALSE;
 	m_afHurt[0] = m_afHurt[1] = -100.0f;
 	m_bKicking = LTFALSE;
 	m_fPace = 1.0f;

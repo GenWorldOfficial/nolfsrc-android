@@ -231,6 +231,7 @@ class CAIHuman : public CAI
 		void		P5Tell(int nDoll);
 		void		P5Settle();		// ..is somewhere else: he, too
 		int			m_nP5Doll;		// M-P5-43: the ragdoll he is (not saved)
+		LTBOOL		m_bP5Gut;		// M-P5-49: her foot put him there, not a fist or a door
 
 		LTVector	m_vKick;					// How fast a kick sends us back
 		LTFLOAT		m_fPace;					// How fast that animates

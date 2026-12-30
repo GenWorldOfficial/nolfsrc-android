@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **A kick hits everybody in front of you.** They take it in the stomach: they fold over the foot, fly back
+  about a metre and a half and land on their backs, instead of just lying down. `KickForce` sets how far.
+  (M-P5-49)
 - **With a gun in each hand, the left one is really held.** Her fingers close round its grip at the same
   angle as the right hand's, instead of going through it. (M-P8-32)
 - **The new guns no longer slow the game down.** Their shapes stay on the graphics card instead of being

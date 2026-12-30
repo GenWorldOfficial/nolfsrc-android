@@ -40,6 +40,7 @@ extern "C" int plat_RagdollLies(int nDoll, float* pLies, int bAsk);
 
 static const LTFLOAT c_fReach  = 100.0f;	// middle to middle; two who touch are 48 apart
 static const LTFLOAT c_fAcross = 0.7f;		// cosine: how far to the side
+enum { c_nMost = 8 };						// M-P5-49: so many at once
 
 static void Thud(LTVector vPos, LTBOOL bHard)
 {
@@ -64,12 +65,53 @@ static LTBOOL IsBlocked(HOBJECT hPlayer, const LTVector& vFrom, const LTVector& 
 	return g_pLTServer->IntersectSegment(&query, pInfo);
 }
 
+// One whom the foot meets
+static void Meet(CPlayerObj* pPlayer, HOBJECT hMet, const LTVector& vDir, bool bHeard)
+{
+	LTVector vAt;
+
+	g_pLTServer->GetObjectPos(hMet, &vAt);
+	if (IsPlayer(hMet))					// M-P6-18: another player
+	{
+		DamageStruct damage;
+		((CCharacter*)g_pLTServer->HandleToObject(hMet))->P5Booted();
+		damage.eType = DT_MELEE;
+		damage.fDamage = c_fP5KickPlayers;
+		damage.hDamager = pPlayer->m_hObject;
+		damage.vDir = vDir;
+		damage.DoDamage(pPlayer, hMet);
+		if (bHeard)
+			Thud(vAt, LTFALSE);
+		return;
+	}
+
+	CAI* pAI = (CAI*)g_pLTServer->HandleToObject(hMet);
+	if (IsKindOf(hMet, "CAIHuman"))
+	{
+		if (((CAIHuman*)pAI)->Kick(pPlayer, vDir) && bHeard)
+			Thud(vAt, LTFALSE);
+	}
+	else if (GetAlignement(pPlayer->GetCharacterClass(), pAI->GetCharacterClass()) == HATE)
+	{
+		DamageStruct damage;
+		damage.eType = DT_UNSPECIFIED;
+		damage.fDamage = c_fP5KickDamage;
+		damage.hDamager = pPlayer->m_hObject;
+		damage.vDir = vDir;
+		damage.DoDamage(pPlayer, hMet);
+		if (bHeard)
+			Thud(vAt, LTFALSE);
+	}
+}
+
 void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 {
 	LTVector      vPos, vFlat(vDir.x, 0.0f, vDir.z);
 	IntersectInfo info;
-	HOBJECT       hObj = LTNULL, hBest = LTNULL;
-	LTFLOAT       fBest = c_fReach, fMag = vDir.Mag();
+	HOBJECT       hObj = LTNULL, ahMet[c_nMost];
+	LTVector      avWay[c_nMost];
+	LTFLOAT       afFar[c_nMost], fMag = vDir.Mag();
+	int           nMet = 0, i;
 
 	// (a NaN fails too)
 	if (!pPlayer || !(fMag > 0.5f && fMag < 2.0f) || pPlayer->IsDead())
@@ -92,47 +134,34 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 			continue;
 		vWay.y = 0.0f;
 		LTFLOAT fFar = vWay.Mag();
-		if (fFar >= fBest || (fFar > 1.0f && vWay.Dot(vFlat) < fFar * c_fAcross) || IsBlocked(pPlayer->m_hObject, vPos, vAt, &info))
+		if (fFar >= c_fReach || (fFar > 1.0f && vWay.Dot(vFlat) < fFar * c_fAcross) || IsBlocked(pPlayer->m_hObject, vPos, vAt, &info))
 			continue;
-		fBest = fFar;
-		hBest = hObj;
+
+		// M-P5-49: everybody who is there, the nearest first
+		if (nMet == c_nMost && afFar[nMet - 1] <= fFar)
+			continue;
+		if (nMet < c_nMost)
+			nMet++;
+		for (i = nMet - 1; i > 0 && afFar[i - 1] > fFar; i--)
+		{
+			ahMet[i] = ahMet[i - 1];
+			avWay[i] = avWay[i - 1];
+			afFar[i] = afFar[i - 1];
+		}
+		ahMet[i] = hObj;
+		avWay[i] = fFar > 1.0f ? vWay * (1.0f / fFar) : vFlat;
+		afFar[i] = fFar;
 	}
 
-	if (hBest)
+	for (i = 0; i < nMet; i++)
 	{
-		LTVector vAt;
-
-		g_pLTServer->GetObjectPos(hBest, &vAt);
-		if (IsPlayer(hBest))				// M-P6-18: another player
-		{
-			DamageStruct damage;
-			damage.eType = DT_MELEE;
-			damage.fDamage = c_fP5KickPlayers;
-			damage.hDamager = pPlayer->m_hObject;
-			damage.vDir = vFlat;
-			damage.DoDamage(pPlayer, hBest);
-			Thud(vAt, LTFALSE);
-			return;
-		}
-
-		CAI*     pAI = (CAI*)g_pLTServer->HandleToObject(hBest);
-		if (IsKindOf(hBest, "CAIHuman"))
-		{
-			if (((CAIHuman*)pAI)->Kick(pPlayer, vFlat))
-				Thud(vAt, LTFALSE);
-		}
-		else if (GetAlignement(pPlayer->GetCharacterClass(), pAI->GetCharacterClass()) == HATE)
-		{
-			DamageStruct damage;
-			damage.eType = DT_UNSPECIFIED;
-			damage.fDamage = c_fP5KickDamage;
-			damage.hDamager = pPlayer->m_hObject;
-			damage.vDir = vFlat;
-			damage.DoDamage(pPlayer, hBest);
-			Thud(vAt, LTFALSE);
-		}
-		return;
+		// (each goes a little to his own side, and not through the next)
+		LTVector vGoes = vFlat * 0.65f + avWay[i] * 0.35f;
+		vGoes.Norm();
+		Meet(pPlayer, ahMet[i], vGoes, i < 2);
 	}
+	if (nMet)
+		return;
 
 	// Nobody there: the wall, or what else is before her.  Glass and crates
 	// take it as they do the chop.
@@ -354,6 +383,8 @@ LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage
 
 	LTBOOL bStaggered = WasStaggered();
 	eState = m_pHumanState->GetType();
+	if (bFalls == 2)					// M-P5-49: (Kick)
+		P5Booted();
 
 	DamageStruct damage;
 	damage.eType = DT_UNSPECIFIED;
@@ -386,7 +417,8 @@ LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage
 
 	Target(pPlayer->m_hObject);
 	m_vKick = vDir * (bStaggered && bFalls != 2 ? c_fP5KickSpeed * 0.7f : c_fP5KickSpeed) * fPush;
-	bFalls = bFalls == 2 || (bFalls && bStaggered);
+	LTBOOL bGut = bFalls == 2;
+	bFalls = bGut || (bFalls && bStaggered);
 	// (one who stumbles already goes on with that)
 	if (!bFalls && (!bStumbles || eState == CAIHumanState::eStateStunned))
 	{
@@ -399,8 +431,10 @@ LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage
 	if (bFalls)
 	{
 		SetState(CAIHumanState::eStateUnconscious);
+		m_bP5Gut = bGut;
 		if (m_pHumanState)
 			((CAIHumanStateUnconscious*)m_pHumanState)->SetKicked(HitFromFront(vDir));
+		m_bP5Gut = LTFALSE;
 	}
 	else
 	{
@@ -452,7 +486,9 @@ void CAIHuman::P5Tell(int nDoll)
 	g_pLTServer->WriteToMessageObject(hMessage, m_hObject);
 	g_pLTServer->WriteToMessageByte(hMessage, CFX_DOWN_MSG);
 	g_pLTServer->WriteToMessageDWord(hMessage, (uint32)nDoll);
-	g_pLTServer->WriteToMessageVector(hMessage, &m_vKick);
+	// (M-P5-49: up is not used, and says that it was her foot, in the stomach)
+	LTVector vPush(m_vKick.x, m_bP5Gut ? 1.0f : 0.0f, m_vKick.z);
+	g_pLTServer->WriteToMessageVector(hMessage, &vPush);
 	g_pLTServer->EndMessage2(hMessage, MESSAGE_GUARANTEED);
 }
 

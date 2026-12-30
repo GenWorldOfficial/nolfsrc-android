@@ -125,6 +125,7 @@ CCharacter::CCharacter() : GameBase(OT_MODEL)
 	m_eModelNodeLastHit			= eModelNodeInvalid;
 #ifdef NOLF_NATIVE
 	m_nP8Cut					= 0;
+	m_fP5Boot					= -100.0f;
 #endif
     m_bUsingHitDetection        = LTTRUE;
 	m_fBodyLifetime					= -1.0f;

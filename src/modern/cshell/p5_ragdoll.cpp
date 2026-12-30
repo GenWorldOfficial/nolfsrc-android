@@ -65,6 +65,7 @@ namespace
 {
 	VarTrack	s_vtRagdolls;
 	VarTrack	s_vtForce;
+	VarTrack	s_vtKick;				// M-P5-49
 	VarTrack	s_vtWeight;
 	VarTrack	s_vtMuscles;
 	VarTrack	s_vtLegs;
@@ -116,6 +117,15 @@ namespace
 
 	// what each point weighs, the other way round: the trunk leads, the limbs follow
 	const float s_aLight[NUM_P] = { 0.5f, 0.5f, 0.45f, 0.5f, 0.5f, 0.5f, 0.8f, 1.1f, 1.1f, 1.4f, 1.4f, 0.8f, 0.8f, 1.1f, 1.1f };
+
+	// M-P5-49: how fast a kick in the stomach sends each point back and up, and
+	// what folds him over it at first
+	const struct { float fBack, fUp, fFold; } s_aGut[NUM_P] =
+	{
+		{ 245, 140, 200 }, { 245, 140, 200 }, { 275, 150, 500 }, { 225, 135, 0 }, { 225, 135, 0 }, { 215, 130, -100 }, { 165, 120, -400 },
+		{ 160, 110, -200 }, { 160, 110, -200 }, { 100, 100, -400 }, { 100, 100, -400 },
+		{ 180, 125, 0 }, { 180, 125, 0 }, { 110, 110, -300 }, { 110, 110, -300 }
+	};
 
 	// the parts of a body a bullet meets, and the node each is
 	const struct { int a, b, nNode; float fRadius; } s_aParts[] =
@@ -332,6 +342,7 @@ private:
 	LTVector	m_vWound;
 	LTVector	m_vRight;				// which way his hips face
 	LTVector	m_vWay;					// where the shots push him
+	bool		m_bGut;					// M-P5-49: her foot, in his stomach
 	float		m_fTall, m_fAnkle;		// his hips above his feet, his feet above the floor
 	LTVector	m_aFoot[2], m_vStepFrom, m_vStepTo;
 	int			m_nStep, m_nSteps;		// the foot in the air, or -1; how many steps he has made
@@ -689,6 +700,9 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 	}
 	else
 	m_nDoll = plat_RagdollTake(&m_vObject.x, &vPush.x, szNode, sizeof(szNode), bRest);
+	m_bGut = !bRest && (m_bLives ? vPush.y > 0.5f : !_stricmp(szNode, "boot"));
+	if (m_bLives)
+		vPush.y = 0.0f;
 	m_fLoose = m_fSince = m_fSpine = 0.0f;
 	m_vPool = m_vSmear = m_vObject;
 
@@ -770,6 +784,26 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 	m_fTall = Middle(m_aPos).y - (m_aFoot[0].y + m_aFoot[1].y) * 0.5f;
 	m_vWay = LTVector(vPush.x, 0, vPush.z);
 	m_vWay = Unit(m_vWay, vForward * -1.0f);
+
+	// M-P5-49: a kick in the stomach: that goes first, off his feet and back,
+	// and head, arms and legs come after it.  Dead or alive
+	if (m_bGut)
+	{
+		float fHow = s_vtKick.GetFloat();
+		fHow = !(fHow > 0.0f) ? 0.0f : fHow > 3.0f ? 3.0f : fHow;
+		m_bLimp = false;
+		for (i = 0; i < NUM_P; i++)
+		{
+			float fBack = s_aGut[i].fBack * fHow, fUp = s_aGut[i].fUp * (0.5f + 0.5f * fHow);
+			m_aVel[i] = (pSeen ? pSeen->aVel[i] * 0.4f : LTVector(0, 0, 0)) + m_vWay * fBack + LTVector(0, fUp, 0);
+		}
+		if (m_bLives)
+		{
+			m_bPool = true;
+			Tell(0);
+		}
+		return g_pLTClient->ModelNodeControl(hBody, NodeFn, this) == LT_OK;
+	}
 
 	// M-P5-43: he lives: off his feet and back a little, and down
 	if (m_bLives)
@@ -1148,7 +1182,10 @@ void CP5Ragdoll::Step(float fTime)
 
 	Tame(fTime);
 	// (who is kicked goes over that way, however he was bent: his shoulders before his feet)
-	if (m_bLives && !m_bLimp && m_fSince < 0.4f)
+	if (m_bGut && m_fSince < 0.5f)
+		for (i = 0; i < NUM_P; i++)			// M-P5-49: folded over the foot, and then on his back
+			m_aVel[i] = m_aVel[i] + m_vWay * ((m_fSince < 0.12f ? s_aGut[i].fFold : i >= P_SHL && i <= P_HEAD ? 1000.0f : i >= P_KNEEL ? -300.0f : 0.0f) * fTime);
+	else if (m_bLives && !m_bLimp && !m_bGut && m_fSince < 0.4f)
 		for (i = 0; i < NUM_P; i++)
 		{
 			float f = i == P_SHL || i == P_SHR || i == P_NECK || i == P_HEAD ? 950.0f : i == P_WAIST ? 450.0f : i >= P_KNEEL ? -350.0f : 0.0f;
@@ -3049,6 +3086,7 @@ void P5Ragdoll_Init()
 {
 	s_vtRagdolls.Init(g_pLTClient, "Ragdolls", LTNULL, 1.0f);
 	s_vtForce.Init(g_pLTClient, "RagdollForce", LTNULL, 1.0f);
+	s_vtKick.Init(g_pLTClient, "KickForce", LTNULL, 1.0f);
 	s_vtWeight.Init(g_pLTClient, "RagdollWeight", LTNULL, 1.0f);
 	s_vtMuscles.Init(g_pLTClient, "RagdollMuscles", LTNULL, 1.0f);
 	s_vtLegs.Init(g_pLTClient, "RagdollLegs", LTNULL, 1.0f);
@@ -3271,21 +3309,16 @@ void P5Ragdoll_Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, f
 // M-P5-27: only the nearest before her
 bool P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir)
 {
-	CP5Ragdoll* pBest = LTNULL;
-	float       fBest = 0.0f;
+	bool bMet = false;
 
+	// (M-P5-49: all of them, not only the nearest)
 	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
-	{
-		float f = pDoll->Foot(vFrom, vDir);
-		if (f >= 0.0f && (!pBest || f < fBest))
+		if (pDoll->Foot(vFrom, vDir) >= 0.0f)
 		{
-			pBest = pDoll;
-			fBest = f;
+			pDoll->Boot(vFrom, vDir);
+			bMet = true;
 		}
-	}
-	if (pBest)
-		pBest->Boot(vFrom, vDir);
-	return pBest != LTNULL;
+	return bMet;
 }
 
 bool P5Ragdoll_Punch(const LTVector& vFrom, const LTVector& vTo, const LTVector& vDir, float fHow)

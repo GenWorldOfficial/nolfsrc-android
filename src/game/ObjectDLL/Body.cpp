@@ -520,6 +520,8 @@ void Body::Init(const BODYINITSTRUCT& bi)
 		// M-P5-27: or whether it was her foot
 		if (m_eDamageType == DT_UNSPECIFIED && !bi.pCharacter->P8WasCut() && pDest->GetLastDamager() && IsPlayer(pDest->GetLastDamager()))
 			pHit = "kick";
+		if ((m_eDamageType == DT_UNSPECIFIED || m_eDamageType == DT_MELEE) && bi.pCharacter->P5WasBooted())
+			pHit = "boot";					// M-P5-49
 
 		// M-P5-33: a bullet says how hard it was
 		char szHit[40];

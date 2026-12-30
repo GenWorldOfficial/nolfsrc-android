@@ -289,6 +289,8 @@ class CCharacter : public GameBase
 		// M-P8-26: a blade does this: 1, or 2: in his throat (not saved)
 		void			P8SetCut(int nCut)	{ m_nP8Cut = nCut; }
 		int				P8WasCut()	const	{ return m_nP8Cut; }
+		void			P5Booted()			{ m_fP5Boot = g_pLTServer->GetTime(); }	// M-P5-49: kicked in the stomach
+		LTBOOL			P5WasBooted() const	{ return g_pLTServer->GetTime() - m_fP5Boot < 0.7f; }
 #endif
         LTBOOL           UsingHitDetection()     const   { return m_bUsingHitDetection; }
 
@@ -458,6 +460,7 @@ class CCharacter : public GameBase
         LTBOOL				m_bCharacterHadShadow;			// character had shadow before stealth powerup
 		ModelNode			m_eModelNodeLastHit;			// The model node that was last hit
 #ifdef NOLF_NATIVE
+		LTFLOAT				m_fP5Boot;					// M-P5-49: when she kicked him
 		int					m_nP8Cut;
 #endif
         LTBOOL              m_bLeftFoot;                    // Left foot down?
