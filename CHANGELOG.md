@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **You see six times as far.** Many levels, most of all multiplayer ones, were cut off or lost in fog close
+  by. Options, Performance, Display, View distance: Original, Far (3x) or Farthest (6x). (M-P1-31)
 - **Menus and item texts no longer vanish in VR.** When the headset lost its place for a single frame, they
   stayed invisible from then on, though the game was paused behind them. (M-P8-35)
 - **Blood, gore and debris cost less, and look the same.** After a long fight, all the stains together take a

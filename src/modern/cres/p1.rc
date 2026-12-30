@@ -47,4 +47,9 @@ BEGIN
     IDS_P1_HELP_QUALITY         "Lower runs faster, higher is sharper. Automatic: the device's own."
     IDS_P1_MENUSIZE             "Menu screen size"
     IDS_P1_HELP_MENUSIZE        "How large the menus and the intro movies are in the headset. 100 is normal."
+    IDS_P1_VIEW                 "View distance"
+    IDS_P1_HELP_VIEW            "How far you can see. Lower it if large maps run slowly."
+    IDS_P1_VIEW_ORIGINAL        "Original"
+    IDS_P1_VIEW_FAR             "Far (3x)"
+    IDS_P1_VIEW_FARTHEST        "Farthest (6x)"
 END

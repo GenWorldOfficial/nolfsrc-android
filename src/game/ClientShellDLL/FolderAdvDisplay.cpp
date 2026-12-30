@@ -120,6 +120,7 @@ CFolderAdvDisplay::CFolderAdvDisplay()
 	m_bTripleBuffer = LTFALSE;
 #ifdef NOLF_NATIVE
 	m_bNewGuns = LTTRUE;
+	m_nP1View = m_nP1ViewShown = 2;
 #endif
 	m_bFixSparkleys = LTFALSE;
 	m_bTrilinear = LTFALSE;
@@ -194,6 +195,12 @@ LTBOOL CFolderAdvDisplay::Build()
 	pToggle = AddToggle(IDS_P8_NEWGUNS, IDS_P8_HELP_NEWGUNS, kTotalWidth, &m_bNewGuns );
 	pToggle->SetOnString(IDS_ON);
 	pToggle->SetOffString(IDS_OFF);
+
+	// M-P1-31: how far one sees
+	CCycleCtrl* pP1View = AddCycleItem(IDS_P1_VIEW,IDS_P1_HELP_VIEW,kHeaderWidth,kSpacerWidth,&m_nP1View);
+	pP1View->AddString(IDS_P1_VIEW_ORIGINAL);
+	pP1View->AddString(IDS_P1_VIEW_FAR);
+	pP1View->AddString(IDS_P1_VIEW_FARTHEST);
 #endif
 
 //	m_pOverdraw = AddToggle(IDS_OVERDRAW, IDS_HELP_OVERDRAW, kTotalWidth, &m_bFixSparkleys );
@@ -283,6 +290,8 @@ void CFolderAdvDisplay::OnFocus(LTBOOL bFocus)
         m_bFixSparkleys = (GetConsoleInt("FixSparkleys",0) > 0);
 #ifdef NOLF_NATIVE
 		m_bNewGuns = (GetConsoleInt("NewGuns",1) > 0);
+		float fP1View = GetConsoleFloat("ViewDistance",6.0f);
+		m_nP1View = m_nP1ViewShown = fP1View < 2.0f ? 0 : fP1View < 4.5f ? 1 : 2;
 #endif
         m_bTrilinear = (GetConsoleInt("Trilinear",0) > 0);
 #ifdef NOLFSRC_MODERN
@@ -318,6 +327,17 @@ void CFolderAdvDisplay::OnFocus(LTBOOL bFocus)
 		WriteConsoleInt("FixSparkleys",m_bFixSparkleys);
 #ifdef NOLF_NATIVE
 		WriteConsoleInt("NewGuns",m_bNewGuns ? 1 : 0);
+		if (m_nP1View != m_nP1ViewShown)
+		{
+			WriteConsoleInt("ViewDistance",m_nP1View == 0 ? 1 : m_nP1View == 1 ? 3 : 6);
+			if (g_pGameClientShell->IsInWorld())
+			{
+				// at once; (menus have no fog: the game's comes back as they close)
+				int nP1Fog = GetConsoleInt("FogEnable",0);
+				g_pGameClientShell->P1ResetFog();
+				WriteConsoleInt("FogEnable",nP1Fog);
+			}
+		}
 #endif
 #ifdef NOLFSRC_MODERN
 		// M-P1-09: texture filtering, written only when changed (so that

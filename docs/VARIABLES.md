@@ -51,6 +51,7 @@ the modern build.
 | `NoFunMenus` | 0 | 1 always shows the plain main menu. Otherwise it has a winter Cate from 15 to 31 December and a casual Cate on Fridays. |
 | `WindowMode` | 1 | Only applies when `Windowed` is 1: 2 is a borderless window at the desktop's resolution, anything else a framed window. Display options: "Window mode". |
 | `ScreenQuality` | 0 | Android and Quest: how finely the picture is drawn. 1 Performance (720p), 2 Quality (1080p), 3 Enhanced (1440p), 0 what the device asks for. Display options: "Resolution". |
+| `ViewDistance` | 6 | How many times as far you see as the level was made for, 1 to 10. Advanced display options: "View distance". |
 | `VRMenuSize` | 100 | VR: how large the menus and the intro movies are, 40 to 150 percent. Display options: "Menu screen size". |
 | `HeadsetWindow` | 0 | Quest: the window mode. 0 full screen, 1 windowed, 2 borderless. Display options: "Window mode". |
 | `Windowed` | 0 | 1 runs in a window (retail variable; Display options now sets it). |

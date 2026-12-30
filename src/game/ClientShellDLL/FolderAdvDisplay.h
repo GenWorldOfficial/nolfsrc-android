@@ -44,6 +44,8 @@ protected:
 	LTBOOL	m_bTrilinear;
 #ifdef NOLF_NATIVE
 	LTBOOL	m_bNewGuns;		// M-P8-21
+	int		m_nP1View;		// M-P1-31
+	int		m_nP1ViewShown;
 #endif
 
 	uint32	m_nSettingToConfirm;

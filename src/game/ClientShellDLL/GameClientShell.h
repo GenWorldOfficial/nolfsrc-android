@@ -126,6 +126,9 @@ class CGameClientShell : public IClientShell
         LTBOOL			IsUsingExternalCamera()	const	{ return m_bUsingExternalCamera; }
         LTBOOL          CanSaveGame()			const   { return (m_bInWorld && !m_bUsingExternalCamera); }
         LTBOOL          IsInWorld()				const   { return m_bInWorld; }
+#ifdef NOLF_NATIVE
+		void			P1ResetFog()	{ ResetGlobalFog(); }	// M-P1-31
+#endif
         LTBOOL          IsGamePaused()			const   { return m_bGamePaused; }
         LTBOOL          IsFirstUpdate()			const   { return m_bFirstUpdate; }
 		char*			GetCurrentWorldName()			{ return m_strCurrentWorldName; }

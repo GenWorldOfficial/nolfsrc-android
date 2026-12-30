@@ -28,6 +28,22 @@
 #include "CMoveMgr.h"
 #include "iltmath.h"
 #include "iltphysics.h"
+
+#ifdef NOLF_NATIVE
+// M-P1-31: ViewDistance, how many times as far as the level's maker had it: the
+// far limit (27 of the levels have one of 2500 to 20800) and the fog before it
+static float P1View_Times()
+{
+	float f = GetConsoleFloat("ViewDistance", 6.0f);
+	return f < 1.0f ? 1.0f : f > 10.0f ? 10.0f : f;
+}
+static float P1View_Far(float fFar)
+{
+	const float c_fMost = 100000.0f;	// (what the other levels have)
+	float f = fFar * P1View_Times();
+	return fFar >= c_fMost ? fFar : f > c_fMost ? c_fMost : f;
+}
+#endif
 #include "VarTrack.h"
 #include "GameButes.h"
 #include "LTWnd.h"
@@ -3732,6 +3748,12 @@ void CGameClientShell::UpdateContainerFX()
 				// should never overlap normal volume brushes)
 
 				CVolumeBrushFX* pFX = (CVolumeBrushFX*)m_sfxMgr.FindSpecialFX(SFX_WEATHER_ID, objList[0]);
+#ifdef NOLF_NATIVE
+				// M-P1-31: (weather is open air; water and the like stay as thick as they are)
+				const float fP1Times = pFX ? P1View_Times() : 1.0f;
+#else
+				const float fP1Times = 1.0f;
+#endif
 				if (!pFX)
 				{
 					pFX = (CVolumeBrushFX*)m_sfxMgr.FindSpecialFX(SFX_VOLUMEBRUSH_ID, objList[0]);
@@ -3755,10 +3777,10 @@ void CGameClientShell::UpdateContainerFX()
 						sprintf(buf, "FogEnable %d", (int)bFog);
                         g_pLTClient->RunConsoleString(buf);
 
-						sprintf(buf, "FogNearZ %d", (int)pFX->GetFogNearZ());
+						sprintf(buf, "FogNearZ %d", (int)(pFX->GetFogNearZ() * fP1Times));
                         g_pLTClient->RunConsoleString(buf);
 
-						sprintf(buf, "FogFarZ %d", (int)pFX->GetFogFarZ());
+						sprintf(buf, "FogFarZ %d", (int)(pFX->GetFogFarZ() * fP1Times));
                         g_pLTClient->RunConsoleString(buf);
 
                         LTVector vFogColor = pFX->GetFogColor();
@@ -7187,6 +7209,13 @@ void CGameClientShell::MirrorSConVar(char *pSVarName, char *pCVarName)
 	float fVal;
 
     fVal = g_pLTClient->GetServerConVarValueFloat(pSVarName);
+#ifdef NOLF_NATIVE
+	// M-P1-31: what the level says, and so many times as far
+	if (stricmp(pCVarName, "FarZ") == 0)
+		fVal = P1View_Far(fVal);
+	else if (stricmp(pCVarName, "FogNearZ") == 0 || stricmp(pCVarName, "FogFarZ") == 0)
+		fVal *= P1View_Times();
+#endif
 
 	// Special case, make all farz calls go through this function...
 	if (stricmp(pCVarName, "FarZ") == 0)
