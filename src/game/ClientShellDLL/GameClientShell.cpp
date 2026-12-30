@@ -1929,7 +1929,6 @@ void CGameClientShell::UpdatePlaying()
 	UpdateCamera();
 #ifdef NOLF_NATIVE
 	P5Kick_Update();		// M-P5-27
-	P5Seat_Update();		// M-P5-48
 #endif
 
 
@@ -7373,6 +7372,9 @@ void CGameClientShell::RenderCamera(LTBOOL bDrawInterface)
 	// Make sure the move-mgr models are updated before we render...
 
 	m_MoveMgr.UpdateModels();
+#ifdef NOLF_NATIVE
+	P5Seat_Update();		// M-P5-48: the vehicle goes with its bars
+#endif
 
 	// Update any client-side special effects...
 

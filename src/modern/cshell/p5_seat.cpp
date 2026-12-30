@@ -45,6 +45,7 @@ namespace
 	int			s_nTorso;
 	LTVector	s_vWaist;
 	uint8		s_aLegs[256];			// nodes that are drawn
+	float		s_fUp, s_fAhead;		// P5Seat_Bars
 
 	CVehicleMgr* Ride()
 	{
@@ -165,6 +166,19 @@ void P5Seat_Update()
 	HOBJECT hRide = Wanted() ? s_hRide : LTNULL;
 	HOBJECT hBody = g_pLTClient->GetClientObject();
 
+	// In a headset the bars stay upright, as her hands have them; the vehicle below
+	// leaned, and came after them
+	if (P8VR_Rides() && hBody && g_pGameClientShell->IsFirstPerson() && !g_pGameClientShell->IsPlayerDead())
+	{
+		LTVector   v;
+		LTRotation r;
+		g_pLTClient->GetObjectPos(g_pGameClientShell->GetMoveMgr()->GetObject(), &v);
+		g_pLTClient->SetupEuler(&r, 0.0f, g_pGameClientShell->GetPlayerYaw(), 0.0f);
+		g_pLTClient->SetObjectPos(hBody, &v, LTTRUE);
+		g_pLTClient->SetObjectRotation(hBody, &r);
+		g_pLTClient->ProcessAttachments(hBody);
+	}
+
 	s_hRide = LTNULL;
 	if (hRide != s_hShown)
 	{
@@ -182,17 +196,32 @@ void P5Seat_Update()
 	}
 
 	// Her body comes from the server, a little late: behind her at speed, and what
-	// hangs on it too.  To where she is, turned as the vehicle is, leaning as it leans
-	LTVector   vPos, vU, vR, vF;
-	LTRotation rRot;
+	// hangs on it too, and it leans by itself.  So it is put where the bars before
+	// her say: they and the vehicle are one thing, however they lean, turn and shake
+	LTVector   vPos, vEye, vAt, vOff, aCam[3], aIs[3], aW[3];
+	LTRotation rRot, rCam;
+	HOBJECT    hBars = Ride()->GetVehicleModel(), hCam = g_pGameClientShell->GetCamera();
+	if (!hBars)
+		return;
 	g_pLTClient->GetObjectPos(g_pGameClientShell->GetMoveMgr()->GetObject(), &vPos);
-	g_pLTClient->GetObjectRotation(hBody, &rRot);
-	g_pLTClient->GetRotationVectors(&rRot, &vU, &vR, &vF);
-	const float fTurn = g_pGameClientShell->GetPlayerYaw() - (float)atan2(vF.x, vF.z), c = (float)cos(fTurn), z = (float)sin(fTurn);
-	LTVector    vAhead(vF.x * c + vF.z * z, vF.y, vF.z * c - vF.x * z), vUp(vU.x * c + vU.z * z, vU.y, vU.z * c - vU.x * z);
-	g_pLTClient->AlignRotation(&rRot, &vAhead, &vUp);
+	g_pLTClient->GetObjectPos(hCam, &vEye);
+	g_pLTClient->GetObjectRotation(hCam, &rCam);
+	g_pLTClient->GetRotationVectors(&rCam, &aCam[1], &aCam[0], &aCam[2]);
+	g_pLTClient->GetObjectPos(hBars, &vAt);			// (in the camera's space)
+	g_pLTClient->GetObjectRotation(hBars, &rRot);
+	g_pLTClient->GetRotationVectors(&rRot, &aIs[1], &aIs[0], &aIs[2]);
+	for (int i = 0; i < 3; i++)
+		aW[i] = aCam[0] * aIs[i].x + aCam[1] * aIs[i].y + aCam[2] * aIs[i].z;
+	// from where the bars are at rest, in their own axes, eleven times as large
+	vOff = Ride()->GetVehicleOffset();
+	vAt = (aCam[0] * vAt.x + aCam[1] * vAt.y + aCam[2] * vAt.z -
+		aW[0] * vOff.x - aW[1] * (vOff.y + s_fUp) - aW[2] * (vOff.z + s_fAhead)) * 11.0f;
+	// her eyes stay, and what is below them goes about them
+	vPos = vEye + vAt - aW[1] * (vEye.y - vPos.y);
+	g_pLTClient->AlignRotation(&rRot, &aW[2], &aW[1]);
 	g_pLTClient->SetObjectPos(hBody, &vPos, LTTRUE);
 	g_pLTClient->SetObjectRotation(hBody, &rRot);
+	g_pLTClient->ProcessAttachments(hBody);
 
 	if (g_pGameClientShell->IsZoomed() || !Legs(Ride()->GetPhysicsModel()))
 	{
@@ -214,8 +243,8 @@ void P5Seat_Bars(float fPitch, float* pUp, float* pAhead)
 
 	f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
 	f = f * f * (3.0f - 2.0f * f) / 11.0f;		// (p8_vr.cpp: c_aOn, c_fLife)
-	*pUp = (bSnow ? -11.5f : -9.5f) * f;
-	*pAhead = (bSnow ? 3.0f : 3.5f) * f;
+	*pUp = s_fUp = (bSnow ? -11.5f : -9.5f) * f;
+	*pAhead = s_fAhead = (bSnow ? 3.0f : 3.5f) * f;
 }
 
 // With both hands on the bars the view was level, and what turns it steers.  Now it
