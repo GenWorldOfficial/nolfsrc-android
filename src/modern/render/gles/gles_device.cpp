@@ -227,8 +227,10 @@ static bool gu_CreateTargets(int nSamples)
 #ifdef NOLF_SDL
 static GLuint s_nOverlayProgram;
 #endif
+static void gu_ForgetMeshes(void);
 static void gu_DestroyContext(void)
 {
+    gu_ForgetMeshes();                  // they go with it
 #ifdef NOLF_SDL
     s_nOverlayProgram = 0;              // goes with the context
 #endif
@@ -525,8 +527,21 @@ struct GUDraw {
     GLenum   eMode;                     // 0: a clear, of nClear
     uint32_t nFirst, nIndex;            // of s_Index
     uint32_t nClear;
+    int      nMesh;                     // M-P8-31: 1 + which of s_Meshes, drawn with nParts at nPart; 0: none
+    int      nPart, nParts;
+    bool     bTurned;
+    float    Sides[24];
 };
 static std::vector<GUDraw> s_List;
+struct GUMesh { GLuint nVAO, nVBO, nIBO; int nIndex; };
+static std::vector<GUMesh> s_Meshes;    // on the card
+static int s_nMeshBase;                 // what the numbers of this device's begin after
+static std::vector<float> s_Parts;      // the list's matrices
+static void gu_ForgetMeshes(void)
+{
+    s_nMeshBase += (int)s_Meshes.size();
+    s_Meshes.clear();
+}
 static std::vector<uint32_t> s_TexUsed; // by texture name: the list that last drew with it
 static uint32_t s_nList = 1;            // this one
 static void gu_Flush(void);
@@ -604,6 +619,7 @@ static bool gu_SameDraw(GUDraw& D)
 
 static void gu_NoteDraw(GUDraw& D)
 {
+    D.nMesh = 0;
     D.S = s_S;
     D.MV = s_MV[s_nMV];
     D.P = s_P[s_nP];
@@ -665,7 +681,7 @@ struct GUProgram {
     GLuint   nProg;
     GLint    uMV, uP, uTexM[GU_UNITS];
     GLint    uNear, uDepthRange, uFogColor, uFog, uAlphaRef;
-    GLint    uWorld, uKey, uKeyColor, uRound;
+    GLint    uWorld, uKey, uKeyColor, uRound, uPart, uSide;
     uint32_t nMVSeen, nPSeen, TexSeen[GU_UNITS];
 };
 
@@ -702,9 +718,9 @@ static void gu_AppendOp(std::string& s, int nOp, const char* a0, const char* a1)
 // room is mirrored in the metal: not the real one, but one with a ceiling
 // lamp, brighter above than below, as bright as the light is where it is held.
 static const char* const s_pMetalVS =
-    "    vN = uWorld * vec3(aTex1, aTex2.x);\n"
+    "    vN = uWorld * nrm;\n"
     "    vec3 q = -transpose(mat3(uMV)) * uMV[3].xyz / dot(uMV[0].xyz, uMV[0].xyz);\n"
-    "    vV = uWorld * (q - aPos);\n"
+    "    vV = uWorld * (q - pos);\n"
     "    vUV = aTex0.xy;\n";
 static const char* const s_pMetalFS =
     "vec4 metal()\n{\n"
@@ -784,8 +800,20 @@ static void gu_MakeSource(const GUKey& k, std::string& vs, std::string& fs)
         }
     if (bMetal)
         vs += "uniform mat3 uWorld;\nout vec3 vN;\nout vec3 vV;\nout vec2 vUV;\n";
+    const bool bMesh = (k.nGlobal & 256) != 0;
+    if (bMesh)
+        vs += "uniform vec4 uPart[120];\nuniform vec4 uSide[6];\n";
     vs += "void main()\n{\n"
-          "    vec4 eye = uMV * vec4(aPos, 1.0);\n"
+          "    vec3 pos = aPos;\n";
+    if (bMetal)
+        vs += "    vec3 nrm = vec3(aTex1, aTex2.x);\n";
+    if (bMesh)
+        vs += "    int b = int(aTex2.y + 0.5) * 3;\n"
+              "    vec4 p1 = vec4(aPos, 1.0);\n"
+              "    pos = vec3(dot(uPart[b], p1), dot(uPart[b + 1], p1), dot(uPart[b + 2], p1));\n"
+              "    nrm = vec3(dot(uPart[b].xyz, nrm), dot(uPart[b + 1].xyz, nrm), dot(uPart[b + 2].xyz, nrm));\n"
+              "    nrm /= max(length(nrm), 0.000001);\n";
+    vs += "    vec4 eye = uMV * vec4(pos, 1.0);\n"
           "    vec4 clip = uP * eye;\n";
     if (nDepth == GU_DEPTH_CLAMP)
         vs += "    clip.z = clamp(clip.z, -clip.w, clip.w);\n";
@@ -814,6 +842,10 @@ static void gu_MakeSource(const GUKey& k, std::string& vs, std::string& fs)
           "    vFogZ = abs(eye.z);\n";
     if (bMetal)
         vs += s_pMetalVS;
+    if (bMesh)
+        vs += "    vec3 sq = vN * vN;\n"
+              "    vColor = sq.x * uSide[vN.x > 0.0 ? 0 : 1] + sq.y * uSide[vN.y > 0.0 ? 2 : 3] + sq.z * uSide[vN.z > 0.0 ? 4 : 5];\n"
+              "    vColor.a = uSide[0].a;\n";
     for (int u = 0; u < GU_UNITS; u++)
         if (k.Units[u] && !bMetal)
         {
@@ -960,6 +992,8 @@ static GUProgram* gu_Program(const GUKey& k)
             p.uKey = glGetUniformLocation(p.nProg, "uKey");
             p.uKeyColor = glGetUniformLocation(p.nProg, "uKeyColor");
             p.uRound = glGetUniformLocation(p.nProg, "uRound");
+            p.uPart = glGetUniformLocation(p.nProg, "uPart");
+            p.uSide = glGetUniformLocation(p.nProg, "uSide");
             for (int u = 0; u < GU_UNITS; u++)
             {
                 snprintf(name, sizeof(name), "uTexM%d", u);
@@ -1113,7 +1147,7 @@ static GUProgram* gu_ApplyDrawState(const GUDraw& D)
         k.Units[u] = u < g_RDCaps.nTextureUnits ? gu_UnitKey(S.Units[u]) : 0;
     k.nGlobal = (S.bAlphaTest ? 1u : 0u) | (S.bFog ? 2u : 0u) | (uint32_t)nDepth << 2 | (bClip ? 16u : 0u) |
                 (s_bLayer && (!S.bBlend || nDst == GL_ZERO) ? 32u : 0u) |
-                (s_bLayer && S.bBlend && nDst == GL_ONE_MINUS_SRC_COLOR ? 64u : 0u) | (S.nMetal ? 128u : 0u);
+                (s_bLayer && S.bBlend && nDst == GL_ONE_MINUS_SRC_COLOR ? 64u : 0u) | (S.nMetal ? 128u : 0u) | (D.nMesh ? 256u : 0u);
     GUProgram* p = gu_Program(k);
     if (!p->nProg)
         return NULL;
@@ -1163,6 +1197,11 @@ static GUProgram* gu_ApplyDrawState(const GUDraw& D)
         glUniform3fv(p->uKeyColor, 1, m.vKeyColor);
         glUniform3fv(p->uRound, 1, m.vRound);
     }
+    if (D.nMesh)
+    {
+        glUniform4fv(p->uPart, D.nParts * 3, &s_Parts[D.nPart]);
+        glUniform4fv(p->uSide, 6, D.Sides);
+    }
     return p;
 }
 
@@ -1174,6 +1213,24 @@ struct GUVertex {
     float   t0[4];
     float   t[GU_UNITS - 1][2];
 };
+
+// Where a vertex has its things, for the buffer that is bound.
+static void gu_Attribs(void)
+{
+    const GLsizei nStride = sizeof(GUVertex);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, nStride, (void*)offsetof(GUVertex, x));
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, nStride, (void*)offsetof(GUVertex, c));
+    glEnableVertexAttribArray(2);
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, nStride, (void*)offsetof(GUVertex, t0));
+    for (int u = 1; u < GU_UNITS; u++)
+    {
+        glEnableVertexAttribArray(2 + u);
+        glVertexAttribPointer(2 + u, 2, GL_FLOAT, GL_FALSE, nStride,
+                              (void*)(offsetof(GUVertex, t) + (u - 1) * 2 * sizeof(float)));
+    }
+}
 
 static std::vector<GUVertex> s_Verts;   // the list's vertices,
 static std::vector<uint32_t> s_Index;   // and its triangles and lines
@@ -1192,6 +1249,7 @@ static void gu_ForgetList(void)
     s_List.clear();
     s_Verts.clear();
     s_Index.clear();
+    s_Parts.clear();
     s_nList++;
 }
 
@@ -1904,19 +1962,7 @@ bool rd_CreateDevice(void* hWnd, uint32_t nWidth, uint32_t nHeight, bool bWindow
         glGenBuffers(1, &B.nIBO);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, B.nIBO);
         glBindBuffer(GL_ARRAY_BUFFER, B.nVBO);
-        const GLsizei nStride = sizeof(GUVertex);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, nStride, (void*)offsetof(GUVertex, x));
-        glEnableVertexAttribArray(1);
-        glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, nStride, (void*)offsetof(GUVertex, c));
-        glEnableVertexAttribArray(2);
-        glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, nStride, (void*)offsetof(GUVertex, t0));
-        for (int u = 1; u < GU_UNITS; u++)
-        {
-            glEnableVertexAttribArray(2 + u);
-            glVertexAttribPointer(2 + u, 2, GL_FLOAT, GL_FALSE, nStride,
-                                  (void*)(offsetof(GUVertex, t) + (u - 1) * 2 * sizeof(float)));
-        }
+        gu_Attribs();
     }
 
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -2752,6 +2798,18 @@ static void gu_Flush(void)
             glClearColor(D.S.ClearColor[0], D.S.ClearColor[1], D.S.ClearColor[2], D.S.ClearColor[3]);
             glClear(D.nClear);
         }
+        else if (D.nMesh)
+        {
+            const GUMesh& M = s_Meshes[D.nMesh - 1];
+            if (gu_ApplyDrawState(D))
+            {
+                glBindVertexArray(M.nVAO);
+                glDrawElements(GL_TRIANGLES, M.nIndex, GL_UNSIGNED_SHORT, (void*)(size_t)(D.bTurned ? M.nIndex * 2 : 0));
+                glBindVertexArray(s_Buf[s_nBuf].nVAO);
+                s_Count.nDraws++;
+                s_Count.nTris += M.nIndex / 3;
+            }
+        }
         else if (gu_ApplyDrawState(D))
         {
             glDrawElements(D.eMode, (GLsizei)D.nIndex, GL_UNSIGNED_INT, (void*)(D.nFirst * sizeof(uint32_t)));
@@ -2789,7 +2847,7 @@ void rd_End(void)
         return;
     }
     s_Count.nPrims++;
-    if (s_List.empty() || s_List.back().eMode != eMode || !gu_SameDraw(s_List.back()))
+    if (s_List.empty() || s_List.back().eMode != eMode || s_List.back().nMesh || !gu_SameDraw(s_List.back()))
     {
         s_List.emplace_back();
         GUDraw& D = s_List.back();
@@ -2824,6 +2882,70 @@ void rd_End(void)
     }
     if (s_Verts.size() > 500000)        // (a screen drawn on for ever without being shown)
         gu_Flush();
+}
+
+// ---- shapes that stay on the card (M-P8-31) ------------------------------------------
+
+int rd_MeshMake(const RDMeshVert* pVerts, int nVerts, const uint16_t* pIndex, int nIndex)
+{
+    if (s_eglContext == EGL_NO_CONTEXT || nVerts <= 0 || nVerts > 65535 || nIndex <= 0)
+        return 0;
+    std::vector<GUVertex> V((size_t)nVerts);
+    std::vector<uint16_t> I((size_t)nIndex * 2);    // ..and turned over, for a mirror's image
+    for (int i = 0; i < nVerts; i++)
+    {
+        const RDMeshVert& v = pVerts[i];
+        GUVertex& o = V[(size_t)i];
+        memset(&o, 0, sizeof(o));
+        o.x = v.p[0]; o.y = v.p[1]; o.z = v.p[2];
+        o.t0[0] = v.uv[0]; o.t0[1] = v.uv[1]; o.t0[3] = 1.0f;
+        o.t[0][0] = v.n[0]; o.t[0][1] = v.n[1];
+        o.t[1][0] = v.n[2]; o.t[1][1] = v.fPart;
+    }
+    for (int i = 0; i + 2 < nIndex; i += 3)
+        for (int k = 0; k < 3; k++)
+        {
+            I[(size_t)(i + k)] = pIndex[i + k];
+            I[(size_t)(nIndex + i + k)] = pIndex[i + 2 - k];
+        }
+    GUMesh M;
+    glGenVertexArrays(1, &M.nVAO);
+    glGenBuffers(1, &M.nVBO);
+    glGenBuffers(1, &M.nIBO);
+    glBindVertexArray(M.nVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, M.nVBO);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(V.size() * sizeof(GUVertex)), V.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, M.nIBO);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(I.size() * 2), I.data(), GL_STATIC_DRAW);
+    gu_Attribs();
+    glBindVertexArray(s_Buf[s_nBuf].nVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, s_Buf[s_nBuf].nVBO);
+    M.nIndex = nIndex;
+    s_Meshes.push_back(M);
+    return s_nMeshBase + (int)s_Meshes.size();
+}
+
+bool rd_MeshIs(int nMesh) { return nMesh > s_nMeshBase && nMesh <= s_nMeshBase + (int)s_Meshes.size(); }
+
+void rd_MeshDraw(int nMesh, bool bTurned, const float* pParts, int nParts, const float* pSides)
+{
+    if (!rd_MeshIs(nMesh) || !s_S.nMetal || nParts <= 0 || nParts > RD_MESHPARTS)
+        return;
+    s_Count.nPrims++;
+    s_List.emplace_back();
+    GUDraw& D = s_List.back();
+    gu_NoteDraw(D);
+    D.eMode = GL_TRIANGLES;
+    D.nFirst = D.nIndex = 0;
+    D.nMesh = nMesh - s_nMeshBase;
+    D.nPart = (int)s_Parts.size();
+    D.nParts = nParts;
+    D.bTurned = bTurned;
+    memcpy(D.Sides, pSides, sizeof(D.Sides));
+    s_Parts.insert(s_Parts.end(), pParts, pParts + nParts * 12);
+    for (int u = 0; u < GU_UNITS; u++)
+        if (D.S.Units[u].bEnabled)
+            gu_UseTexture(D.S.Units[u].nTex);
 }
 
 static uint8_t gu_Byte(float f)

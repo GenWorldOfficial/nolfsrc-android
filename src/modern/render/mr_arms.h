@@ -13,6 +13,8 @@ struct Arm
     int       nState;                   // 0: not looked for, 1: here, -1: there is none
     PieceLOD  aShape[2];                // as held by the player, as seen in the world
     ArmVert*  aVerts[2];
+    int       aMesh[2], anParts[2];     // M-P8-31: on the card, and how many parts it has
+    uint8_t   aPart[2][RD_MESHPARTS];   // ..and the joint of each
     MRTexture aTex[3];                  // colours, bumps, and shade, roughness, metal
 };
 static Arm g_Arms[ARMS_GUNS];           // the P38, the MPL (M-P8-29), the others (M-P8-30)
@@ -160,6 +162,21 @@ static int arm_Of(LTObject* pInst, uint32_t nNodes, float fFar)
     return g_Arm.nState == 1 || arm_Load() ? n : -1;
 }
 
+static bool arm_Mesh(int s);
+
+// M-P8-31: one of them made ready before each picture until all are: so as a level
+// begins, and not in the fight in which a gun is first seen
+void mr_ReadyArms(void)
+{
+    static uint32_t s_nNext;
+    Arm& A = g_Arms[s_nNext++ % ARMS_GUNS];
+    if (A.nState || !cvi(CV_NewGuns))
+        return;
+    g_pArm = &A;
+    if (arm_Load())
+        arm_Mesh(0), arm_Mesh(1);
+}
+
 struct ArmLight { ModelLighting L; RDMetal M; LTMatrix World; LTVector vAt; };
 
 // ..and what of it the metal needs.
@@ -221,6 +238,86 @@ static void arm_Light(LTObject* pInst, const ModelView& model, const LTMatrix& l
     A->vAt.z = I.m[2][3] = lightWorld.m[2][3];
     mr_SetupModelLight(pInst, model, lightWorld, I, &A->L);
     arm_Key(A);
+}
+
+// M-P8-31: the shape on the card, made when it is first drawn. False: it has to be
+// given a vertex at a time
+static bool arm_Mesh(int s)
+{
+    Arm& A = g_Arm;
+    if (rd_MeshIs(A.aMesh[s]))
+        return true;
+    if (A.aMesh[s] < 0)
+        return false;
+    const PieceLOD& S = A.aShape[s];
+    int aOf[256], n = 0;
+    memset(aOf, -1, sizeof(aOf));
+    RDMeshVert* pV = (RDMeshVert*)malloc(S.m_nVerts * sizeof(RDMeshVert));
+    uint16_t*   pI = (uint16_t*)malloc(S.m_nTris * 6);
+    bool bGood = pV && pI;
+    for (uint32_t v = 0; bGood && v < S.m_nVerts; v++)
+    {
+        const ArmVert& f = A.aVerts[s][v];
+        if (f.nNode > 255 || (aOf[f.nNode] < 0 && n == RD_MESHPARTS))
+        {
+            bGood = false;
+            break;
+        }
+        if (aOf[f.nNode] < 0)
+        {
+            A.aPart[s][n] = (uint8_t)f.nNode;
+            aOf[f.nNode] = n++;
+        }
+        memcpy(pV[v].p, f.lp, 12);
+        memcpy(pV[v].n, f.ln, 12);
+        memcpy(pV[v].uv, f.uv, 8);
+        pV[v].fPart = (float)aOf[f.nNode];
+    }
+    for (uint32_t t = 0; bGood && t < S.m_nTris; t++)
+        for (int k = 0; k < 3; k++)
+            pI[t * 3 + k] = (uint16_t)S.m_Tris[t].m_Indices[k];
+    A.anParts[s] = n;
+    A.aMesh[s] = bGood ? rd_MeshMake(pV, (int)S.m_nVerts, pI, (int)S.m_nTris * 3) : -1;
+    free(pV);
+    free(pI);
+    return rd_MeshIs(A.aMesh[s]);
+}
+
+// pOnly: the joints that are drawn, or all
+static void arm_DrawMesh(int s, const ArmLight& A, const LTMatrix* pNodes, uint32_t nNodes, uint8_t nAlpha, bool bTurned, const uint8_t* pOnly)
+{
+    const Arm& G = g_Arm;
+    float aParts[RD_MESHPARTS * 12], aSides[24];
+    const LTMatrix* pAt = NULL;
+    for (int i = 0; i < G.anParts[s] && !pAt; i++)
+        if (G.aPart[s][i] < nNodes && (!pOnly || pOnly[G.aPart[s][i]]))
+            pAt = &pNodes[G.aPart[s][i]];
+    if (!pAt)
+        return;
+    for (int i = 0; i < G.anParts[s]; i++)
+    {
+        const uint32_t n = G.aPart[s][i];
+        const LTMatrix& M = pNodes[n < nNodes ? n : 0];
+        const bool bSeen = !pOnly || pOnly[n];
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 4; c++)
+                aParts[i * 12 + r * 4 + c] = bSeen ? M.m[r][c] : c == 3 ? pAt->m[r][3] : 0.0f;
+    }
+    LTVector p = { pAt->m[0][3], pAt->m[1][3], pAt->m[2][3] };
+    p = mat_Apply(A.World, p);
+    for (int i = 0; i < 6; i++)
+    {
+        ModelVert m;
+        uint8_t   c[4];
+        const float f = i & 1 ? -1.0f : 1.0f;
+        memset(&m, 0, sizeof(m));
+        m.m_Normal.x = i < 2 ? f : 0.0f; m.m_Normal.y = i / 2 == 1 ? f : 0.0f; m.m_Normal.z = i > 3 ? f : 0.0f;
+        m.m_Vec.x = p.x - A.vAt.x; m.m_Vec.y = p.y - A.vAt.y; m.m_Vec.z = p.z - A.vAt.z;
+        mr_LightVertex(A.L, m, nAlpha, c);
+        for (int k = 0; k < 4; k++)
+            aSides[i * 4 + k] = c[k] / 255.0f;
+    }
+    rd_MeshDraw(G.aMesh[s], bTurned, aParts, G.anParts[s], aSides);
 }
 
 static float* g_pArmNormals;            // of each vertex, as it is drawn

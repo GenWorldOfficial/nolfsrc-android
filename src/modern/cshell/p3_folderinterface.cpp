@@ -23,7 +23,7 @@ namespace
 	int kWidth = 200;
 
 	// M-P1-25: the frame-rate limit's choices, FramerateLimit's values
-	const int s_aFramerates[] = { 60, 120, 144, 240, 0 };
+	const int s_aFramerates[] = { 60, 90, 120, 144, 240, 0 };
 	const int s_nFramerates = sizeof(s_aFramerates) / sizeof(s_aFramerates[0]);
 }
 
@@ -76,9 +76,10 @@ LTBOOL CFolderInterface::Build()
 	pSlider->SetNumericDisplay(LTTRUE);
 #endif
 
-	// M-P1-25: 60, 120, 144 or 240 frames a second, or no limit
+	// M-P1-25: 60, 90, 120, 144 or 240 frames a second, or no limit
 	CCycleCtrl *pFramerate = AddCycleItem(IDS_P3_FRAMERATE_LOCK, IDS_P3_HELP_FRAMERATE_LOCK, kGap - 25, 25, &m_nFramerate);
 	pFramerate->AddString(IDS_P1_FPS_60);
+	pFramerate->AddString(IDS_P1_FPS_90);
 	pFramerate->AddString(IDS_P1_FPS_120);
 	pFramerate->AddString(IDS_P1_FPS_144);
 	pFramerate->AddString(IDS_P1_FPS_240);

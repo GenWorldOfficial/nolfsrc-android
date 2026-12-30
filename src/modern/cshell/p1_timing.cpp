@@ -14,10 +14,10 @@
 //                    (the server's clock, the animations' milliseconds,
 //                    the engine clock, per-frame physics and effects), so
 //                    single player is held at FramerateLimit frames a
-//                    second (M-P1-25: 60, 120, 144, 240 -- the default --
+//                    second (M-P1-25: 60, 90, 120, 144, 240 -- the default --
 //                    or 0, none), for high refresh rate screens;
 //                    multiplayer, where weapons fire faster at a higher
-//                    frame rate, always at 60.  The loading screen
+//                    frame rate, at 60 (M-P8-31: ours at 90).  The loading screen
 //                    suspends it.
 //           M-P1-02  The hosting client tells its own server not to limit
 //                    as well (they share one loop).
@@ -33,7 +33,11 @@
 
 namespace
 {
+#ifdef NOLF_NATIVE
+	const int		kMultiplayerFPS		= 90;	// M-P8-31: a headset's, and no more than FramerateLimit
+#else
 	const int		kMultiplayerFPS		= 60;
+#endif
 
 	bool			s_bInit				= false;
 	LARGE_INTEGER	s_liFreq;			// counts per second (0: no counter)
@@ -83,7 +87,9 @@ void P1Timing_EndFrame(bool bMultiplayer)
 {
 	Init();
 
-	int nFPS = bMultiplayer ? kMultiplayerFPS : P1Config_FramerateLimit();
+	int nFPS = P1Config_FramerateLimit();
+	if (bMultiplayer && (nFPS <= 0 || nFPS > kMultiplayerFPS))
+		nFPS = kMultiplayerFPS;
 
 	if (!s_liFreq.QuadPart || s_nSuspended || nFPS <= 0)
 	{

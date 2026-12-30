@@ -1354,6 +1354,13 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
             continue;                   // (the game's MPL is in three pieces)
         if (bArm)
             pLOD = &g_Arm.aShape[nArm], bArmDrawn = true;
+        if (bArm && pLOD->m_nTris && !s_Tip.bOn && arm_Mesh(nArm))
+        {
+            arm_Begin(Arm_);
+            arm_DrawMesh(nArm, Arm_, g_pNodeXforms, nNodes, nAlpha, nTurned != 0, bLitter ? s_aLitter : NULL);
+            arm_End();
+            continue;
+        }
 #endif
         if (!pLOD || !pLOD->m_nTris || !mr_ReserveVerts(pLOD->m_nVerts))
             continue;

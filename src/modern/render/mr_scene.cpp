@@ -2039,6 +2039,8 @@ static LTBOOL mr_RenderView(SceneDesc* pScene, const float* pHead, const float* 
 LTBOOL mr_RenderScene(SceneDesc* pScene)
 {
 #ifdef NOLF_NATIVE
+    if (g.bContext)
+        mr_ReadyArms();                 // M-P8-31
     float p[12 + 2 * 16];
     int   w, h;
     if (pScene && g.bContext && pScene->m_DrawMode == DRAWMODE_NORMAL && rd_VREyes(p, &w, &h))

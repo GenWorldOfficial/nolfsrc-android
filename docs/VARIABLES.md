@@ -42,7 +42,7 @@ the modern build.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `FramerateLimit` | 240 | The most frames a second in single player; 0 is no limit. Multiplayer is always held at 60, and loading is never limited. Interface options: "Frame rate limit" (60, 120, 144, 240, unlimited). |
+| `FramerateLimit` | 240 | The most frames a second in single player; 0 is no limit. Multiplayer is held at 90 at most, and loading is never limited. Interface options: "Frame rate limit" (60, 90, 120, 144, 240, unlimited). |
 | `ShowFramerate` | 0 | 1 draws a frame-rate counter at the bottom left. Interface options. |
 | `UIScale` | 0.5 (native port: 0.75, on a handheld and in a headset 1) | HUD size, times the screen's height ratio (never smaller than retail, at most 4). Interface options: "HUD size". |
 | `UITextScale` | 0 (native port: 0.75, on a handheld and in a headset 1) | Text size, times the screen's height ratio (never smaller than retail, at most 4). Read when the game starts. Interface options: "Text size". 0: the retail letters, pixel for pixel. |

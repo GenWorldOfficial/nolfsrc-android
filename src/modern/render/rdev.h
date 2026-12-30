@@ -207,6 +207,15 @@ struct RDMetal
     float vRound[3];                    // the light that comes from everywhere
 };
 void rd_Metal(const RDMetal* p);
+// M-P8-31: a shape of rigid parts that stays on the graphics card. It is drawn
+// as things of metal are, with a matrix for each part (three rows of four) and
+// the light that falls from six sides (+x -x +y -y +z -z of the world; colour,
+// alpha). A shape made before the device was is there no longer: rd_MeshIs.
+struct RDMeshVert { float p[3], n[3], uv[2], fPart; };
+enum { RD_MESHPARTS = 40 };
+int  rd_MeshMake(const RDMeshVert* pVerts, int nVerts, const uint16_t* pIndex, int nIndex);    // 0: no
+bool rd_MeshIs(int nMesh);
+void rd_MeshDraw(int nMesh, bool bTurned, const float* pParts, int nParts, const float* pSides);
 #endif
 void rd_TexAniso(float fAniso);
 

@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The new guns no longer slow the game down.** Their shapes stay on the graphics card instead of being
+  worked out by the processor for every picture. Multiplayer may run at 90 frames a second instead of 60,
+  and the frame rate limit has a 90. (M-P8-31)
 - **Look down on a motorcycle or snowmobile** and it is there, with her legs on it. On a flat screen there was
   only the road. It leans and turns as one with the handlebars, in a headset too, and a long gun is not seen twice. `VehicleBody 0` is as it was. (M-P5-48)
 - **She climbs ladders** in third person, hand over hand, instead of hanging there with her arms out.
