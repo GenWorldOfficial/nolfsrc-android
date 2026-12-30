@@ -222,6 +222,17 @@ void P5Leg_Model(const char* pModel, const char* pSkin1, const char* pSkin2)
 	SAFE_STRCPY(s_aszSkins[1], pSkin2);
 }
 
+bool P5Leg_Wears(char* pModel, char* pSkin1, char* pSkin2)
+{
+	strncpy(pModel, s_szModel, MAX_CS_FILENAME_LEN - 1);
+	pModel[MAX_CS_FILENAME_LEN - 1] = '\0';
+	strncpy(pSkin1, s_aszSkins[0], MAX_CS_FILENAME_LEN - 1);
+	pSkin1[MAX_CS_FILENAME_LEN - 1] = '\0';
+	strncpy(pSkin2, s_aszSkins[1], MAX_CS_FILENAME_LEN - 1);
+	pSkin2[MAX_CS_FILENAME_LEN - 1] = '\0';
+	return s_szModel[0] != '\0';
+}
+
 void P5Leg_Start()
 {
 	P5Leg_End();

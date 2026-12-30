@@ -16,6 +16,7 @@ void  P5Kick_Reset();		// a world ends
 
 // M-P5-28: the leg, p5_kickleg.cpp
 void  P5Leg_Model(const char* pModel, const char* pSkin1, const char* pSkin2);	// what the player looks like
+bool  P5Leg_Wears(char* pModel, char* pSkin1, char* pSkin2);	// (MAX_CS_FILENAME_LEN each)
 void  P5Leg_Start();
 void  P5Leg_Update();
 void  P5Leg_End();

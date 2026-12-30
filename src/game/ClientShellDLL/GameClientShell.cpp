@@ -66,6 +66,7 @@
 #include "cshell/p7_panel.h"
 #include "cshell/p5_lean.h"
 #include "cshell/p5_kick.h"
+#include "cshell/p5_seat.h"
 #include "cshell/p5_third.h"
 #include "cshell/p5_stance.h"
 #include "cshell/p6_tactical.h"
@@ -1660,6 +1661,7 @@ void CGameClientShell::OnExitWorld()
 	P5Shots_Reset();						// M-P5-38
 	P5Debris_Reset();						// M-P5-39
 	P5Kick_Reset();							// M-P5-27
+	P5Seat_End();							// M-P5-48
 #endif
     m_PlayerCamera.AttachToObject(LTNULL);   // Detatch camera
 
@@ -1927,6 +1929,7 @@ void CGameClientShell::UpdatePlaying()
 	UpdateCamera();
 #ifdef NOLF_NATIVE
 	P5Kick_Update();		// M-P5-27
+	P5Seat_Update();		// M-P5-48
 #endif
 
 
@@ -2930,7 +2933,12 @@ void CGameClientShell::CalculateCameraRotation()
 #ifdef NOLF_NATIVE
 		// M-P5-44: she can, with a gun, or in a headset
 		if (m_MoveMgr.GetVehicleMgr()->FreeLook())
-			m_fPitch = m_fPitch > DEG2RAD(60.0f) ? DEG2RAD(60.0f) : m_fPitch;
+		{
+			const float fMost = DEG2RAD(P5Seat_On() ? 78.0f : 60.0f);	// M-P5-48: there is something to see
+			m_fPitch = m_fPitch > fMost ? fMost : m_fPitch;
+		}
+		else if (m_MoveMgr.GetVehicleMgr()->Action() && !P8VR_On())
+			m_fPitch = P5Seat_Glance(m_fPitch);		// M-P5-48
 		else if (!m_MoveMgr.GetVehicleMgr()->Action() || !P8VR_View())
 #endif
 		m_fPitch = 0.0f;
@@ -7492,7 +7500,7 @@ void CGameClientShell::HideShowAttachments(HOBJECT hObj)
             uint32 dwFlags = g_pLTClient->GetObjectFlags(attachList[i]);
 
 #ifdef NOLF_NATIVE
-			if (m_PlayerCamera.IsFirstPerson() && !P8VR_Vehicle(attachList[i]))	// M-P8-17
+			if (m_PlayerCamera.IsFirstPerson() && !P8VR_Vehicle(attachList[i]) && !P5Seat_Vehicle(attachList[i]))	// M-P8-17, M-P5-48
 #else
 			if (m_PlayerCamera.IsFirstPerson())
 #endif

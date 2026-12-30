@@ -22,6 +22,7 @@
 #define ARMS_EACH	0x02000000u
 #define ARMS_GUNS	12
 extern "C" unsigned plat_ArmsRead(void* pTo, unsigned nAt, unsigned nBytes);
+extern "C" int plat_RideIs(int* pNodes);			// M-P5-48
 
 #endif // NOLF_NATIVE
 

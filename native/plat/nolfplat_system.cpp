@@ -240,6 +240,23 @@ static std::atomic<int> s_nThirdLegs;
 extern "C" void plat_ThirdLegs(int nWay, int bRun) { s_nThirdLegs = nWay | (bRun ? 16 : 0); }
 extern "C" int  plat_ThirdLegsAre() { return s_nThirdLegs; }
 
+// M-P5-48: what she rides, on a flat screen, and its joints that are not drawn
+// (cshell/p5_seat.cpp; render/mr_models.cpp).
+static std::atomic<int> s_aRide[4];
+extern "C" void plat_Ride(int hObj, const int* pNodes)
+{
+    s_aRide[0] = 0;
+    for (int i = 0; i < 3 && hObj; i++)
+        s_aRide[i + 1] = pNodes[i];
+    s_aRide[0] = hObj;
+}
+extern "C" int plat_RideIs(int* pNodes)
+{
+    for (int i = 0; i < 3; i++)
+        pNodes[i] = s_aRide[i + 1];
+    return s_aRide[0];
+}
+
 // M-P5-36: half her height while she lies, slides or dives, in tenths; 0: as ever (cshell/p5_stance.cpp).
 static std::atomic<int> s_nStance;
 extern "C" void plat_Stance(float fDims) { s_nStance = (int)(fDims * 10 + .5f); }

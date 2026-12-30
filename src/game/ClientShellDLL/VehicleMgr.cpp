@@ -20,6 +20,7 @@
 #include "cshell/p7_pad.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p8_ride.h"
+#include "cshell/p5_seat.h"
 #endif
 
 #define MOTORCYCLE_SLIDE_TO_STOP_TIME	3.0f
@@ -1972,6 +1973,12 @@ void CVehicleMgr::UpdateVehicleModel()
 #ifdef NOLF_NATIVE
 	if (bRides)
 		vNewPos = m_vVehicleOffset;
+	else if (bAction)
+	{
+		float fUp, fAhead;				// M-P5-48
+		P5Seat_Bars(g_pGameClientShell->GetPitch(), &fUp, &fAhead);
+		vNewPos += vU * fUp + vF * fAhead;
+	}
 #endif
 
     g_pLTClient->SetObjectPos(m_hVehicleModel, &vNewPos, LTTRUE);

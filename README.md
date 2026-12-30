@@ -483,7 +483,7 @@ bring along keeps the keys you had.
 - **[Multiplayer](#multiplayer)** between all the versions, tactical games, and [bots](#bots).
 - **New gun models,** for all twelve regular guns, from the Walther P38 to the crossbow and the speargun. Public-domain art or made for
   this project; the originals are one switch away.
-- **Guns on motorcycles and snowmobiles,** and a leap off them at full speed.
+- **Guns on motorcycles and snowmobiles,** and a leap off them at full speed. Look down and you see the vehicle and Cate's legs on it.
 - **Ragdolls:** enemies stagger, hold the wound, grab at walls to stay up, and fall as they were hit. Bodies stay
   ragdolls: shots, explosions and your feet still move them.
 - **Blood:** mist, spray and pools. It follows the game's own Gore setting.

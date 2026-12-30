@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Look down on a motorcycle or snowmobile** and it is there, with her legs on it. On a flat screen there was
+  only the road. `VehicleBody 0` is as it was. (M-P5-48)
 - **She climbs ladders** in third person, hand over hand, instead of hanging there with her arms out.
   Shooting on a ladder takes one hand. (M-P5-47)
 - **New models for all the regular guns.** The Luger, .38 revolver, Contender, Sterling, AK-47, Dragunov,
