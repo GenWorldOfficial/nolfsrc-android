@@ -7,6 +7,7 @@
 #ifdef NOLF_NATIVE
 
 bool P5Seat_Vehicle(HOBJECT hObj);		// this hangs on her, and is to be seen in first person
+bool P5Seat_Is(HOBJECT hObj);			// a vehicle, of what hangs on her
 void P5Seat_Update();					// before a frame is drawn, once the bars are where they are
 bool P5Seat_On();						// she sees it
 void P5Seat_Bars(float fPitch, float* pUp, float* pAhead);	// how far the bars go down to it, in their units

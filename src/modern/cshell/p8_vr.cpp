@@ -32,6 +32,7 @@
 #include "cshell/p8_vr.h"
 #include "cshell/p5_bullettime.h"
 #include "cshell/p5_kick.h"
+#include "cshell/p5_seat.h"
 #include "cshell/p8_drop.h"
 #include "cshell/p8_fist.h"
 #include "cshell/p8_holster.h"
@@ -2537,12 +2538,7 @@ bool P8VR_Rides()	{ return P8VR_On() && Rides(); }
 // them is the one that others see her on
 bool P8VR_Vehicle(HOBJECT hObj)
 {
-	// (what else hangs on her is hers: no larger than she is)
-	LTVector vDims(0.0f, 0.0f, 0.0f);
-	if (!P8VR_Rides() || !FirstPerson())
-		return false;
-	g_pLTClient->Physics()->GetObjectDims(hObj, &vDims);
-	if (vDims.Mag() < 25.0f)
+	if (!P8VR_Rides() || !FirstPerson() || !P5Seat_Is(hObj))
 		return false;
 	s_hRide = hObj;
 	return true;

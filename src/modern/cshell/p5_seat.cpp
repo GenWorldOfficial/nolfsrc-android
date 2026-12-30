@@ -147,14 +147,18 @@ namespace
 	}
 }
 
+// Whether this is a vehicle: by what one has.  (By its size a long gun was one, and
+// the one that others see in her hand hung in the air by the bars)
+bool P5Seat_Is(HOBJECT hObj)
+{
+	static const char* const s_aBars[] = { "Handle", "cyl8", 0 };
+	static const char* const s_aHold[] = { "cyl97", "cube23", 0 };
+	return Node(hObj, s_aBars) >= 0 && Node(hObj, s_aHold) >= 0;
+}
+
 bool P5Seat_Vehicle(HOBJECT hObj)
 {
-	// (what else hangs on her is hers: no larger than she is)
-	LTVector vDims(0.0f, 0.0f, 0.0f);
-	if (!Wanted())
-		return false;
-	g_pLTClient->Physics()->GetObjectDims(hObj, &vDims);
-	if (vDims.Mag() < 25.0f)
+	if (!Wanted() || !P5Seat_Is(hObj))
 		return false;
 	s_hRide = hObj;
 	return true;
