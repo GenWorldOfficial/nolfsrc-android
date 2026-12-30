@@ -128,6 +128,9 @@ class CMoveMgr
     void        AllowMovement(LTBOOL b=LTTRUE) { m_bAllowMovement = b; }
 
 	void		TurnOnZipCord(HOBJECT hHookObj);
+#ifdef NOLF_NATIVE
+	void		P5ZipTo(const LTVector& vPos);	// M-P5-50: (p5_hook.cpp knows the way)
+#endif
 	void		TurnOffZipCord();
 
     void        UpdateStartMotion(LTBOOL bForce=LTFALSE);

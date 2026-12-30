@@ -34,6 +34,7 @@
 #include "cshell/p5_stance.h"
 #include "cshell/p5_kick.h"
 #include "cshell/p8_door.h"
+#include "cshell/p5_hook.h"
 #endif
 
 #define SPECTATOR_ACCELERATION			100000.0f
@@ -1535,6 +1536,14 @@ void CMoveMgr::UpdateNormalMotion()
 
 	// If zip cord is on, move us towards it the destination point...
 
+#ifdef NOLF_NATIVE
+	if (m_bZipCordOn && P5Hook_On() && !g_pGameClientShell->IsPlayerDead())	// M-P5-50
+	{
+		if (!P5Hook_Move(m_hObject, m_fZipCordVel, vel))
+			TurnOffZipCord();
+	}
+	else
+#endif
 	if (m_bZipCordOn && !g_pGameClientShell->IsPlayerDead())
 	{
         LTVector myPos;
@@ -2756,13 +2765,28 @@ LTFLOAT CMoveMgr::GetMovementPercent() const
 void CMoveMgr::TurnOnZipCord(HOBJECT hHookObj)
 {
 	if (!hHookObj) return;
+#ifdef NOLF_NATIVE
+    LTVector vPos;
+	P5Hook_Off();
+    g_pLTClient->GetObjectPos(hHookObj, &vPos);
+	g_pPhysicsLT->GetObjectDims(hHookObj, &m_vZipHookDims);
+	P5ZipTo(vPos);
+}
+
+void CMoveMgr::P5ZipTo(const LTVector& vPos)
+{
+#endif
 
 	if (!m_bZipCordOn)
 	{
         m_bZipCordOn = LTTRUE;
 
+#ifdef NOLF_NATIVE
+		m_vZipCordPos = vPos;
+#else
         g_pLTClient->GetObjectPos(hHookObj, &m_vZipCordPos);
 		g_pPhysicsLT->GetObjectDims(hHookObj, &m_vZipHookDims);
+#endif
 
 		// Tell the server the zipcord is  on...
 
@@ -2796,6 +2820,9 @@ void CMoveMgr::TurnOffZipCord()
 	if (m_bZipCordOn)
 	{
         m_bZipCordOn = LTFALSE;
+#ifdef NOLF_NATIVE
+		P5Hook_Off();		// M-P5-50
+#endif
 
 		// Tell the server the zipcord is no longer on...
 

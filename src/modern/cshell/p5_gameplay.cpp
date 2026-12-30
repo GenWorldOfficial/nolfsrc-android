@@ -32,6 +32,7 @@
 #include "cshell/p5_stance.h"
 #include "cshell/p8_vr.h"
 #include "cshell/p5_movement.h"
+#include "cshell/p5_hook.h"
 #include "CMoveMgr.h"
 #include "VehicleMgr.h"
 
@@ -80,6 +81,7 @@ void P5_OnEngineInitialized()
 	P5Shots_Init();		// M-P5-38
 	P5Debris_Init();	// M-P5-39
 	P5Kick_Init();		// M-P5-27
+	P5Hook_Init();		// M-P5-50
 	s_vtZoomHold.Init(g_pLTClient, "ZoomHold", NULL, 1.0f);	// M-P5-40
 	P5Stance_Init();		// M-P5-36
 	P5Third_Init();		// M-P5-34

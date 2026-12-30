@@ -87,6 +87,9 @@ class CWeaponModel
 
 		int GetWeaponId()	const { return m_nWeaponId; }
 		int GetAmmoId()		const { return m_nAmmoId; }
+#ifdef NOLF_NATIVE
+		LTBOOL P5Aim(LTVector & vFrom, LTVector & vDir) { LTVector vU, vR; return GetFireInfo(vU, vR, vDir, vFrom); }	// M-P5-50
+#endif
 		int GetAmmoInClip() const { return m_nAmmoInClip; }
 #ifdef NOLF_NATIVE
 		void P8SetClip(int n);		// M-P8-03

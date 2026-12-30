@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The grappling hook reaches three times as far, and holds on to wood and ladders.** Metal, stone and
+  everything else it still refuses. She climbs over an edge that is near, or hangs there until you fire or
+  jump. It works in VR now, too. (M-P5-50)
 - **A kick hits everybody in front of you.** They take it in the stomach: they fold over the foot, fly back
   about a metre and a half and land on their backs, instead of just lying down. `KickForce` sets how far.
   (M-P5-49)

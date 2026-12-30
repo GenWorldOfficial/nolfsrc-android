@@ -43,6 +43,7 @@
 #include "cshell/p5_shots.h"
 #include "cshell/p5_debris.h"
 #include "cshell/p7_rumble.h"	// M-P7-16
+#include "cshell/p5_hook.h"
 #endif
 
 extern CGameClientShell* g_pGameClientShell;
@@ -3090,6 +3091,17 @@ void CWeaponModel::DoVector()
 {
 	if (!m_hObject) return;
 
+#ifdef NOLF_NATIVE
+	// M-P5-50: to a hook, wood or a ladder, and further than it was
+	if (m_pAmmo->eInstDamageType == DT_GADGET_ZIPCORD)
+	{
+		P5HookSpot spot;
+		if (P5Hook_Find(m_vFirePos, m_vPath, &spot))
+			HandleGadgetImpact(spot.hObj, spot.vPoint);
+		return;
+	}
+#endif
+
 	IntersectInfo iInfo;
 	IntersectQuery qInfo;
 	qInfo.m_Flags = INTERSECT_OBJECTS | IGNORE_NONSOLID | INTERSECT_HPOLY;
@@ -3347,6 +3359,14 @@ void CWeaponModel::HandleGadgetImpact(HOBJECT hObj, LTVector vImpactPoint)
 					g_pGameClientShell->GetMoveMgr()->TurnOnZipCord(hObj);
 				}
 			}
+#ifdef NOLF_NATIVE
+			else if (!hObj)
+			{
+				P5HookSpot spot;		// M-P5-50 (DoVector)
+				if (P5Hook_Find(m_vFirePos, m_vPath, &spot) && !g_pGameClientShell->GetMoveMgr()->IsZipCordOn() && P5Hook_Fly(spot))
+					g_pGameClientShell->GetMoveMgr()->P5ZipTo(spot.vPoint);
+			}
+#endif
 			else
 			{
 				return;
@@ -4722,7 +4742,14 @@ LTBOOL CWeaponModel::HandleZipCordFire()
 
 		return LTFALSE;
 	}
+#ifdef NOLF_NATIVE
+	// M-P5-50: whether or not there is a crosshair (a headset has none)
+	LTVector vP5U, vP5R, vP5F, vP5At;
+	P5HookSpot spot;
+	if (!GetFireInfo(vP5U, vP5R, vP5F, vP5At) || !P5Hook_Find(vP5At, vP5F, &spot))
+#else
 	else if (!pStats->DrawingActivateGadget())
+#endif
 	{
 		// We're not targeting a zip hook so this fire message
 		// really didn't count...

@@ -53,6 +53,7 @@
 #include "cshell/p7_rumble.h"
 #include "cshell/p8_take.h"
 #include "cshell/p6_tactical.h"
+#include "cshell/p5_hook.h"
 #include "CommonUtilities.h"
 #include "vrgun.h"
 
@@ -2254,6 +2255,15 @@ static void SendGun()
 		s_Gun.Dot[1] = vAt.y;
 		s_Gun.Dot[2] = vAt.z;
 		s_Gun.fDot = (vAt - vCam).Mag() * 0.006f * Var(s_vtDot, 0.0f);
+		// M-P5-50: a large one where the zip cord would hold
+		AMMO* pAmmo = g_pWeaponMgr->GetAmmo(pWeapon->GetAmmoId());
+		P5HookSpot spot;
+		if (pAmmo && pAmmo->eInstDamageType == DT_GADGET_ZIPCORD && P5Hook_Find(q.m_From, s_vF, &spot))
+		{
+			for (int k = 0; k < 3; k++)
+				s_Gun.Dot[k] = spot.vPoint[k];
+			s_Gun.fDot = (spot.vPoint - vCam).Mag() * 0.018f * Var(s_vtDot, 0.0f);
+		}
 	}
 	Scope();			// M-P8-08
 	g_pInterfaceMgr->P8VR_Overlays(s_Gun.hHead, 8);

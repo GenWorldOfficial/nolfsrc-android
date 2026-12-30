@@ -38,6 +38,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P5-10: the ammo HUD surface
 #include "cshell/p5_gameplay.h"
+#include "cshell/p5_hook.h"
 #endif
 
 extern CGameClientShell* g_pGameClientShell;
@@ -3351,6 +3352,22 @@ void CPlayerStats::DrawCrosshair(HSURFACE hScreen, int nCenterX,
 
 	uint32 dwUsrflgs = 0;
 	LTFLOAT fDistAway = 100000.0f;
+
+#ifdef NOLF_NATIVE
+	// M-P5-50: what the zip cord would hold on to
+	AMMO* pP5Ammo = g_pWeaponMgr->GetAmmo(m_nCurrentAmmo);
+	if (pP5Ammo && pP5Ammo->eInstDamageType == DT_GADGET_ZIPCORD)
+	{
+		LTVector vP5F, vP5At;
+		P5HookSpot spot;
+		if (pWeapon->P5Aim(vP5At, vP5F) && P5Hook_Find(vP5At, vP5F, &spot))
+		{
+			m_bDrawingGadgetActivate = LTTRUE;
+			DrawSurfaceCrosshair(m_hActivateGadgetCrosshair, hScreen, nCenterX, nCenterY);
+			return;
+		}
+	}
+#endif
 
 	HOBJECT hObj = TestForActivationObject(dwUsrflgs, fDistAway);
 	if (hObj)
