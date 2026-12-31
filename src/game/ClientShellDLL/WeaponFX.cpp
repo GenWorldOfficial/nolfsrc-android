@@ -1396,6 +1396,11 @@ void CWeaponFX::CreateBloodSplatFX()
 
 			sc.pFilename = pBloodFiles[GetRandom(0,3)];
 
+#ifdef NOLF_NATIVE
+			// M-P5-52: with the other stains, where it stays
+			P5Blood_Splat(iInfo, sc.pFilename, sc.vInitialScale.x, sc.vInitialScale.x, true, sc.fLifeTime);
+			continue;
+#endif
 			pFX = psfxMgr->CreateSFX(SFX_SCALE_ID, &sc);
 			if (pFX) pFX->Update();
 		}

@@ -10,6 +10,7 @@
 
 #include "stdafx.h"
 #include "GibFX.h"
+#include "cshell/p5_blood.h"	// M-P5-52
 #include "iltclient.h"
 #include "ClientUtilities.h"
 #include "ClientServerShared.h"
@@ -671,6 +672,10 @@ void CGibFX::HandleBounce(int nIndex)
 		sc.pFilename = pBloodFiles[GetRandom(0,3)];
 
 
+#ifdef NOLF_NATIVE
+		P5Blood_Splat(m_info, sc.pFilename, sc.vInitialScale.x, sc.vFinalScale.x, false, sc.fLifeTime);	// M-P5-52
+		return;
+#endif
 		CSpecialFX* pFX = psfxMgr->CreateSFX(SFX_SCALE_ID, &sc);
 		if (pFX) pFX->Update();
 	}

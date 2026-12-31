@@ -112,6 +112,8 @@ the modern build.
 | `RagdollLegs` | 1 | How much a falling body holds its legs together (0: they are loose; at most 3). |
 | `RagdollSpine` | 1 | How firmly a body's hips, stomach and chest hold together (0: loose, as before 1.0.15; at most 3). |
 | `BloodAmount` | 1 | Mist, spray and stains from bullets (0: the original game's only; at most 4). |
+| `BloodStay` | 1 | Blood stays until the level ends. 0: it fades after a while, as before 1.0.92. |
+| `BloodStains` | 2000 | How many stains are kept before the oldest fade, 100 to 4000 (1000 on Quest and Android). |
 | `PistolGore` | 0 | 1: pistols tear bodies up as other guns do. 0: small holes, and nothing comes off. |
 | `GoreChunks` | 1 | How many bits bullets tear out (0: none; at most 3). |
 | `ProjectileBullets` | 1 | Bullets fly (0: they are there at once, as in the original); single player. |

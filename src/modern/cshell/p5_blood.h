@@ -16,6 +16,7 @@ void  P5Blood_Cut(const LTVector& vAt, const LTVector& vDir, float fHow);	// M-P
 void  P5Blood_Drip(const LTVector& vFrom);	// one drop falls
 void  P5Blood_Smear(const LTVector& vOver);	// what bleeds is dragged over the floor
 void  P5Blood_Hand(const LTVector& vAt, const LTVector& vOut);	// M-P5-41: a wet hand on a wall, or along it
+void  P5Blood_Splat(const IntersectInfo& info, const char* pFile, float fFrom, float fTo, bool bMultiply, float fLife);	// M-P5-52: one of the game's own
 void  P5Blood_Pool(const LTVector& vOver);	// under one that lies still
 void  P5Blood_Patch(int nPatch, const LTVector& vAt, float fSize);	// wet cloth: anew each frame
 int   P5Blood_NewPatch();

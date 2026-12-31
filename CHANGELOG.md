@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Blood stays.** Stains, splashes and pools no longer fade after a few seconds; they are there until the level
+  ends. Of very many the oldest fade for the new: 2000 are kept, 1000 on Quest and Android. (M-P5-52)
 - **Tactical games from behind her, in a headset.** In one that is not a [VR] game she is seen in third person,
   in full 3D: the sticks move and aim, the head looks about. [VR] games are as they were. (M-P8-36)
 - **You see six times as far.** Many levels, most of all multiplayer ones, were cut off or lost in fog close

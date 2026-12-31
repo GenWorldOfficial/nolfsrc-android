@@ -40,7 +40,7 @@ extern CGameClientShell* g_pGameClientShell;
 
 namespace
 {
-	const int c_nMist = 480, c_nDrops = 480, c_nPatches = 48, c_nStains = 192, c_nBits = 72;
+	const int c_nMist = 480, c_nDrops = 480, c_nPatches = 48, c_nStains = 4000, c_nBits = 72;
 
 	struct Bit
 	{
@@ -64,6 +64,7 @@ namespace
 		float     fWait, fAge, fGrow, fFrom, fTo, fLife;
 		float     fRun;							// how far it runs down the wall, or 0
 		LTVector  vTop;
+		bool      bPool;
 		bool      bStill;						// M-P5-51: it has spread, and does not fade yet
 	};
 
@@ -91,7 +92,7 @@ namespace
 	Stain       s_aStains[c_nStains];
 	int         s_nStain, s_nPatch;
 	float       s_fSinceBody = 10.0f;			// since a ragdoll was hit
-	VarTrack    s_vtAmount, s_vtChunks;
+	VarTrack    s_vtAmount, s_vtChunks, s_vtStay, s_vtStains;
 
 	float Rnd(float a, float b) { return GetRandom(a, b); }
 	LTVector RndVec(float f)				// (in a ball: a box is seen to be one)
@@ -154,26 +155,66 @@ namespace
 		s.hObj = LTNULL;
 	}
 
-	Stain* MakeStain(const IntersectInfo& info, float fFrom, float fTo, float fGrow, float fWait, float fLife, float fRun = 0.0f)
+	// M-P5-52: blood stays where it is. Only so many stains are kept: the oldest
+	// fade away for the new.
+	bool Stays()
 	{
+		if (!s_vtStay.IsInitted())
+			s_vtStay.Init(g_pLTClient, "BloodStay", NULL, 1.0f);
+		return s_vtStay.GetFloat() != 0.0f;
+	}
+
+	int Most()
+	{
+		if (!s_vtStains.IsInitted())
+#ifdef __ANDROID__
+			s_vtStains.Init(g_pLTClient, "BloodStains", NULL, 1000.0f);
+#else
+			s_vtStains.Init(g_pLTClient, "BloodStains", NULL, 2000.0f);
+#endif
+		int n = (int)s_vtStains.GetFloat();
+		return n < 100 ? 100 : n > c_nStains ? c_nStains : n;
+	}
+
+	Stain* MakeStain(const IntersectInfo& info, float fFrom, float fTo, float fGrow, float fWait, float fLife, float fRun = 0.0f,
+					 const char* pFile = LTNULL, bool bMultiply = true)
+	{
+		const int  nMost = Most();
+		const bool bPool = fLife >= 90.0f;
+
+		s_nStain %= nMost;
 		static const char* const s_aFiles[4] = { "Sfx\\Test\\Spr\\BloodL1.spr", "Sfx\\Test\\Spr\\BloodL2.spr",
 												 "Sfx\\Test\\Spr\\BloodL3.spr", "Sfx\\Test\\Spr\\BloodL4.spr" };
 		LTVector           vNormal = info.m_Plane.m_Normal;
 		ObjectCreateStruct create;
 
 		// M-P5-33: (a pool is not wiped away by the next few drops)
-		for (int i = 0; i < 48 && s_aStains[s_nStain].hObj && s_aStains[s_nStain].fLife >= 90.0f && s_aStains[s_nStain].fAge < 60.0f; i++)
-			s_nStain = (s_nStain + 1) % c_nStains;
+		for (int i = 0; i < 48 && s_aStains[s_nStain].hObj && s_aStains[s_nStain].bPool && s_aStains[s_nStain].fAge < 60.0f; i++)
+			s_nStain = (s_nStain + 1) % nMost;
 		Stain&             s = s_aStains[s_nStain];
 
-		s_nStain = (s_nStain + 1) % c_nStains;
+		s_nStain = (s_nStain + 1) % nMost;
 		Leave(s);
+		if (Stays())
+		{
+			fLife = 1.0e9f;
+			for (int i = 0; i < 24; i++)	// (those whose turn is next)
+			{
+				Stain& old = s_aStains[(s_nStain + i) % nMost];
+				float  fEnd = old.fAge - old.fWait + 5.0f;
+				if (old.hObj && old.fLife > fEnd && !(old.bPool && old.fAge < 60.0f))
+				{
+					old.fLife = fEnd;
+					old.bStill = false;
+				}
+			}
+		}
 
 		INIT_OBJECTCREATESTRUCT(create);
 		create.m_ObjectType = OT_SPRITE;
 		create.m_Flags = FLAG_ROTATEABLESPRITE | FLAG_NOLIGHT | FLAG_FOGDISABLE;
 		create.m_Pos = info.m_Point + vNormal * Rnd(0.5f, 1.5f);
-		SAFE_STRCPY(create.m_Filename, s_aFiles[GetRandom(0, 3)]);
+		SAFE_STRCPY(create.m_Filename, pFile ? pFile : s_aFiles[GetRandom(0, 3)]);
 		LTVector vUp(0, 1, 0);
 		g_pLTClient->AlignRotation(&create.m_Rotation, &vNormal, fRun > 0.0f ? &vUp : LTNULL);
 		if (fRun <= 0.0f)
@@ -185,11 +226,12 @@ namespace
 
 		uint32 dwFlags = 0;
 		g_pLTClient->Common()->GetObjectFlags(s.hObj, OFT_Flags2, dwFlags);
-		g_pLTClient->Common()->SetObjectFlags(s.hObj, OFT_Flags2, dwFlags | FLAG2_MULTIPLY);
+		g_pLTClient->Common()->SetObjectFlags(s.hObj, OFT_Flags2, bMultiply ? dwFlags | FLAG2_MULTIPLY : dwFlags & ~FLAG2_MULTIPLY);
 
 		s.fFrom = fFrom; s.fTo = fTo; s.fGrow = fGrow; s.fWait = fWait; s.fLife = fLife;
 		s.fAge = 0.0f;
 		s.bStill = false;
+		s.bPool = bPool;
 		s.fRun = fRun;
 		s.vTop = create.m_Pos;
 		return &s;
@@ -585,6 +627,11 @@ void P5Blood_Hand(const LTVector& vAt, const LTVector& vOut)
 
 	if (P5Blood_Amount() > 0.0f && Ray(vAt + vOut * 3.0f, vAt - vOut * 9.0f, &info))
 		MakeStain(info, 0.06f, Rnd(0.07f, 0.13f), 0.3f, 0.0f, Rnd(35.0f, 60.0f));
+}
+
+void P5Blood_Splat(const IntersectInfo& info, const char* pFile, float fFrom, float fTo, bool bMultiply, float fLife)
+{
+	MakeStain(info, fFrom, fTo, fFrom == fTo ? 0.0f : 3.0f, 0.0f, fLife, 0.0f, pFile, bMultiply);
 }
 
 void P5Blood_Pool(const LTVector& vOver)
