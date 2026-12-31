@@ -5,10 +5,10 @@
 
 #ifdef NOLF_NATIVE
 
-static MRTexture g_aMarkTex[5];         // (3 and 4: a blade, some and much)
+static MRTexture g_aMarkTex[6];         // (3 and 4: a blade, some and much; 5: a bruise)
 static bool      g_bMarkTex;
 static BodyMarks g_Marks;
-static struct { LTVector vAt, vAlong, vAcross, vOut; float fDeep; int nTex; } g_aMark[32];
+static struct { LTVector vAt, vAlong, vAcross, vOut; float fDeep; int nTex; float fAlpha, aTint[3]; } g_aMark[32];
 static int g_nMark;
 
 void mr_ForgetMarks(void) { memset(g_aMarkTex, 0, sizeof(g_aMarkTex)); g_bMarkTex = false; }
@@ -86,6 +86,18 @@ static void mark_Blade(int nKind, float u, float v, float* c)
     c[3] = 255 * k * (0.80f + 0.18f * fThick) * mark_Step(-1.0f, -0.80f, u);
 }
 
+// M-P8-38: a bruise: dark in the middle, blotched, reddish and then yellow at its rim
+static void mark_Bruise(int, float u, float v, float* c)
+{
+    const float n1 = mark_Noise(u * 2.6f + 7, v * 2.6f + 4, 61), n2 = mark_Noise(u * 8 + 3, v * 8 + 9, 67), n3 = mark_Noise(u * 30, v * 30, 71);
+    const float r = sqrtf(u * u + v * v) + (n1 - 0.5f) * 0.42f + (n2 - 0.5f) * 0.16f;
+    const float fIn = 1 - mark_Step(0.10f, 0.52f, r), fRim = 1 - mark_Step(0.42f, 0.76f, r), fOut = 1 - mark_Step(0.62f, 0.92f, r);
+    const float s = 0.88f + 0.24f * n3;
+    c[0] = (118 + (112 - 118) * fRim) * s; c[1] = (92 + (34 - 92) * fRim) * s; c[2] = (46 + (52 - 46) * fRim) * s;
+    c[0] += (66 * s - c[0]) * fIn; c[1] += (20 * s - c[1]) * fIn; c[2] += (62 * s - c[2]) * fIn;
+    c[3] = 255 * (1 - mark_Step(0.86f, 0.97f, sqrtf(u * u + v * v))) * (0.26f * fOut + 0.34f * fRim + 0.28f * fIn) * (0.82f + 0.36f * n2);
+}
+
 static void mark_Pictures(void)
 {
     const int N = 128;
@@ -93,13 +105,13 @@ static void mark_Pictures(void)
     g_bMarkTex = true;
     if (!p)
         return;
-    for (int k = 0; k < 5; k++)
+    for (int k = 0; k < 6; k++)
     {
         for (int y = 0; y < N; y++)
             for (int x = 0; x < N; x++)
             {
                 float c[4];
-                (k < 3 ? mark_Point : mark_Blade)(k, (x + 0.5f) * 2 / N - 1, (y + 0.5f) * 2 / N - 1, c);
+                (k < 3 ? mark_Point : k < 5 ? mark_Blade : mark_Bruise)(k, (x + 0.5f) * 2 / N - 1, (y + 0.5f) * 2 / N - 1, c);
                 for (int i = 0; i < 4; i++)
                     p[(y * N + x) * 4 + i] = (uint8_t)(c[i] < 0 ? 0 : c[i] > 255 ? 255 : c[i]);
             }
@@ -142,15 +154,25 @@ static bool mark_Begin(LTObject* pInst, const LTMatrix* pNodes, uint32_t nNodes)
     if (!plat_MarksOf((unsigned)(uintptr_t)pInst, &g_Marks))
         return false;
     // what ran first: the cuts are on top of it
-    for (int nPass = 0; nPass < 2; nPass++)
+    for (int nPass = 0; nPass < 3; nPass++)
         for (int i = 0; i < g_Marks.nMarks && i < 32; i++)
         {
             const BodyMark& b = g_Marks.a[i];
-            if ((b.nKind == MARK_RUNS) != (nPass == 0) || (uint32_t)b.nNode >= nNodes || (unsigned)b.nKind > 2)
+            if ((b.nKind == MARK_BRUISE ? 0 : b.nKind == MARK_RUNS ? 1 : 2) != nPass || (uint32_t)b.nNode >= nNodes || (unsigned)b.nKind > 3)
                 continue;
             auto& m = g_aMark[g_nMark];
             const LTMatrix& M = pNodes[b.nNode];
-            m.nTex = b.nKind;
+            m.nTex = b.nKind == MARK_BRUISE ? 5 : b.nKind;
+            m.fAlpha = m.aTint[0] = m.aTint[1] = m.aTint[2] = 1.0f;
+            if (b.nKind == MARK_BRUISE)
+            {
+                // red at first, and blue by and by
+                const float f = expf(-b.fAge * 0.45f);
+                m.fAlpha = 0.5f + 0.5f * b.fHow;
+                m.aTint[0] = 1.0f + 0.75f * f;
+                m.aTint[1] = 1.0f - 0.25f * f;
+                m.aTint[2] = 1.0f - 0.45f * f;
+            }
             m.vAt = mat_Apply(M, gv(b.aAt[0], b.aAt[1], b.aAt[2]));
             m.vAlong = mark_Turn(M, b.aAlong);
             m.vAcross = mark_Turn(M, b.aAcross);
@@ -226,8 +248,12 @@ static void mark_Piece(const PieceLOD* pLOD, const float* pPos, const uint8_t* p
                 const uint8_t* c = &pCol[q[k] * 4];
                 const int l = (c[0] + c[1] + c[2]) / 2;         // (a third, and half as much again)
                 o.p[0] = p[k].x + m.vOut.x * 0.05f; o.p[1] = p[k].y + m.vOut.y * 0.05f; o.p[2] = p[k].z + m.vOut.z * 0.05f;
-                o.c[0] = o.c[1] = o.c[2] = (uint8_t)(l > 255 ? 255 : l);
-                o.c[3] = nAlpha;
+                for (int j = 0; j < 3; j++)
+                {
+                    const float x = l * m.aTint[j];
+                    o.c[j] = (uint8_t)(x > 255 ? 255 : x);
+                }
+                o.c[3] = (uint8_t)(nAlpha * m.fAlpha);
                 o.uv[0] = u[k] * 0.5f + 0.5f;
                 o.uv[1] = v[k] * 0.5f + 0.5f;
             }

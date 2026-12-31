@@ -468,6 +468,12 @@ void P5Blood_Init()
 	s_vtChunks.Init(g_pLTClient, "GoreChunks", LTNULL, 1.0f);
 }
 
+bool P5Blood_Gore()
+{
+	CGameSettings* pSettings = g_pInterfaceMgr ? g_pInterfaceMgr->GetSettings() : LTNULL;
+	return pSettings && pSettings->Gore();
+}
+
 float P5Blood_Amount()
 {
 	CGameSettings* pSettings = g_pInterfaceMgr ? g_pInterfaceMgr->GetSettings() : LTNULL;

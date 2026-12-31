@@ -12,6 +12,11 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Bodies are heard, and show where they were hit.** They thud as they fall, by what they fall on and how hard;
+  punches, kicks and shots at bodies are heard. Punches and kicks leave bruises, worse where one hits twice. Everybody
+  can be punched at any time, also while he lies there, dead or not, and with one fist right after the other. (M-P8-38)
+- **The knife can be drawn through somebody it is stuck in.** The edge cuts on that way and hurts him, the cut grows
+  behind it, and he is pulled along; pulled out, he comes with it a little. (M-P8-38)
 - **The knife leaves its marks.** In a headset, slashes and stab wounds are seen where they went in, run down him
   and stay on his body; he bleeds from them, and the blade is bloody and drips. (M-P8-37)
 - **Blood stays.** Stains, splashes and pools no longer fade after a few seconds; they are there until the level

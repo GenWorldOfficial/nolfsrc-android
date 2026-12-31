@@ -30,6 +30,8 @@ bool P8Knife_Has(int nHand);					// ..or that hand's grip is still for it alone
 void P8Knife_Show(VRGun* pGun);
 bool P8Knife_Hand(int nHand, float* pColumns);	// M-P8-26: it is stuck, and that hand with it
 void P8Knife_Reset();
+bool P8Knife_Pulls(HOBJECT hObj);				// M-P8-38: he is pulled at by it (NodeController.cpp)
+void P8Knife_Node(HOBJECT hObj, HMODELNODE hNode, LTMatrix* pMat);
 LTVector P8Knife_Place();						// from her head, metres: the sheath
 
 #endif

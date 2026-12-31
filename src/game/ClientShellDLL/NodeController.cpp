@@ -21,6 +21,7 @@
 #include "cshell/p2_bighead.h"
 #include "cshell/p5_third.h"
 #include "cshell/p8_hold.h"
+#include "cshell/p8_knife.h"
 #endif
 
 VarTrack	g_vtLipSyncMaxRot;
@@ -271,7 +272,7 @@ void CNodeController::Update()
 	else
 #endif
 #ifdef NOLF_NATIVE
-	if ( bControl || P8Hold_Has(GetCFX()->GetServerObj()) )		// M-P8-07
+	if ( bControl || P8Hold_Has(GetCFX()->GetServerObj()) || P8Knife_Pulls(GetCFX()->GetServerObj()) )		// M-P8-07
 #else
 	if ( m_cNodeControls > 0 || P2BigHead_Factor() > 0.0f )
 #endif
@@ -1468,6 +1469,7 @@ void CNodeController::HandleNodeControl(HOBJECT hObj, HMODELNODE hNode, LTMatrix
 		*pGlobalMat = *pGlobalMat * pNode->matTransform;
 	}
 #ifdef NOLF_NATIVE
+	P8Knife_Node(GetCFX()->GetServerObj(), hNode, pGlobalMat);	// M-P8-38
 	P8Hold_Node(GetCFX()->GetServerObj(), hNode, pGlobalMat);	// M-P8-07 (hObj may be nobody)
 #endif
 #ifdef NOLFSRC_MODERN

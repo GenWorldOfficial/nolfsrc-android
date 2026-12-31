@@ -51,6 +51,9 @@
 #include "VarTrack.h"
 #include "CMoveMgr.h"
 #include "SFXMgr.h"
+#include "ClientSoundMgr.h"
+#include "SurfaceMgr.h"
+#include "SurfaceFunctions.h"
 #include "cshell/p2_bighead.h"
 #include "gibs.h"
 
@@ -66,6 +69,7 @@ namespace
 {
 	VarTrack	s_vtRagdolls;
 	VarTrack	s_vtForce;
+	VarTrack	s_vtHeard, s_vtBruises;	// M-P8-38
 	VarTrack	s_vtKick;				// M-P5-49
 	VarTrack	s_vtWeight;
 	VarTrack	s_vtMuscles;
@@ -243,6 +247,17 @@ namespace
 	}
 }
 
+// M-P8-38: how bodies sound
+static void BodyHeard(const char* pName, const LTVector& vAt, float fRadius, float fVolume, float fPitch)
+{
+	LTVector v = vAt;
+	fVolume *= s_vtHeard.IsInitted() ? s_vtHeard.GetFloat() : 1.0f;
+	if (fVolume < 3.0f || !pName || !pName[0])
+		return;
+	g_pClientSoundMgr->PlaySoundFromPos(v, (char*)pName, fRadius, SOUNDPRIORITY_MISC_MEDIUM, PLAYSOUND_CTRL_PITCH,
+		(uint8)(fVolume > 100.0f ? 100.0f : fVolume), fPitch);
+}
+
 static void MarksGo(HOBJECT hFrom, HOBJECT hTo);	// M-P8-37: hTo: LTNULL: they are no more
 
 class CP5Ragdoll
@@ -270,6 +285,7 @@ public:
 	bool Awake() const { return !m_bDone; }
 		float Reach(const LTVector& vFrom, const LTVector& vTo, int* pPart, float* pAlong) const;
 	void Punch(const LTVector& vAt, const LTVector& vDir, float fHow);
+	void Tug(int nPart, float t, const LTVector& vBy, float fTime);
 	void Held();
 	void Thrown(const LTVector& vVel, float fHow);
 	bool Has(int nPart) const { return Whole(s_aParts[nPart].a) && Whole(s_aParts[nPart].b); }
@@ -416,6 +432,18 @@ private:
 	int			m_nBite;
 
 	// M-P5-24: where he bleeds
+	// M-P8-38: the hardest it has met the world with, since that was last heard
+	void Bumps(int i, const LTVector& vPoint, const LTVector& vNormal)
+	{
+		float f = -Dot(m_aVel[i], vNormal);
+		if (f > m_fBump)
+			m_fBump = f, m_nBump = i, m_vBump = vPoint, m_vBumpOut = vNormal;
+	}
+	void Bump(float fTime);
+	float		m_fBump, m_fBumpWait, m_fQuiet;
+	int			m_nBump;
+	LTVector	m_vBump, m_vBumpOut;
+
 	enum { c_nWounds = 8 };
 	struct { int nNode, nPatch; LTVector vAt, vOut; float fAge; } m_aWounds[c_nWounds];
 	int			m_nWounds;
@@ -567,6 +595,9 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 	m_fNear = 0.0f;
 	memset(&m_Gibs, 0, sizeof(m_Gibs));
 	m_nBite = 0;
+	m_fBump = m_fBumpWait = 0.0f;
+	m_nBump = 0;
+	m_fQuiet = bRest ? 1.2f : 0.05f;		// (what lay there already lies down unheard)
 	for (i = 0; i < NUM_C; i++)
 		m_aOff[i].bOff = false;
 
@@ -971,6 +1002,66 @@ void CP5Ragdoll::Punch(const LTVector& vAt, const LTVector& vDir, float fHow)
 	Wake(0.25f);
 }
 
+// M-P8-38: something that is stuck in him is pulled at: that part goes along, as well as
+// flesh can, the rest hangs on it, and what is too heavy stays
+void CP5Ragdoll::Tug(int nPart, float t, const LTVector& vBy, float fTime)
+{
+	float f = Len(vBy);
+	if (f < 0.8f || !Has(nPart))
+		return;
+	LTVector    vWant = vBy * (13.0f * (f > 30.0f ? 30.0f / f : 1.0f)), vAt = Point(nPart, t);
+	const float fMost = c_fGravity * 6.0f * fTime;
+	for (int i = 0; i < NUM_P; i++)
+	{
+		// (what is near it comes too)
+		float    w = Len(m_aPos[i] - vAt) / 17.0f;
+		w = i == s_aParts[nPart].a || i == s_aParts[nPart].b ? 0.9f : (float)exp(-w * w);
+		if (w < 0.05f || !Whole(i))
+			continue;
+		LTVector v = vWant - m_aVel[i];
+		float    g = Len(v);
+		m_aVel[i] = m_aVel[i] + v * (w * (g > fMost ? fMost / g : 1.0f));
+	}
+	Wake(0.05f);
+}
+
+// How it falls: a trunk as the floor there has it, an arm lighter; as loud as it was fast
+void CP5Ragdoll::Bump(float fTime)
+{
+	static float s_fAny = -1.0f;
+	const float  f = m_fBump, fNow = g_pLTClient->GetTime();
+	const bool   bTrunk = m_nBump < c_nTrunk, bHead = m_nBump == P_HEAD;
+
+	m_fBump = 0.0f;
+	m_fQuiet -= fTime;
+	m_fBumpWait -= fTime;
+	if (f < (bTrunk ? 75.0f : 115.0f) || m_fQuiet > 0.0f || m_fBumpWait > 0.0f || (fNow >= s_fAny && fNow - s_fAny < 0.03f))
+		return;
+	ClientIntersectQuery query;
+	ClientIntersectInfo  info;
+	const char*          pName = LTNULL;
+	float                fRadius = 800.0f;
+	query.m_From     = m_vBump + m_vBumpOut * 4.0f;
+	query.m_To       = m_vBump - m_vBumpOut * 4.0f;
+	query.m_Flags    = INTERSECT_OBJECTS | IGNORE_NONSOLID | INTERSECT_HPOLY;
+	query.m_FilterFn = WorldOnly;
+	if (g_pLTClient->IntersectSegment(&query, &info))
+	{
+		SURFACE* pSurf = g_pSurfaceMgr ? g_pSurfaceMgr->GetSurface(GetSurfaceType(info)) : LTNULL;
+		if (pSurf && pSurf->szBodyFallSnd[0])
+		{
+			pName = pSurf->szBodyFallSnd;
+			fRadius = pSurf->fBodyFallSndRadius > 100.0f ? pSurf->fBodyFallSndRadius : 800.0f;
+		}
+	}
+	if (!pName)
+		pName = "Surface\\Snd\\BodyFall\\Hard.wav";
+	const float fVolume = (bTrunk ? 40.0f : bHead ? 34.0f : 22.0f) + (f - 75.0f) * (bTrunk ? 0.16f : 0.09f);
+	BodyHeard(pName, m_vBump, fRadius, fVolume, GetRandom(0.93f, 1.07f) * (bTrunk ? 1.0f : bHead ? 1.12f : 1.25f));
+	m_fBumpWait = bTrunk ? 0.20f : 0.13f;
+	s_fAny = fNow;
+}
+
 // He is in her hands: what strength was left goes
 void CP5Ragdoll::Held()
 {
@@ -1109,6 +1200,8 @@ void CP5Ragdoll::Update(float fTime)
 		Pose();
 		break;
 	}
+
+	Bump(fTime);
 
 	float fFastest = 0.0f;
 	for (i = 0; i < NUM_P; i++)
@@ -2263,6 +2356,14 @@ void CP5Ragdoll::Shot(const LTVector& vFrom, const LTVector& vDir, float fRange,
 	}
 	if (nBest < 0 || Ray(vFrom, vAt, &vNormal, &vPoint))
 		return;
+	{
+		// (what is shot at once, as from a shotgun, is one)
+		static float s_fHeard = -1.0f;
+		float fNow = g_pLTClient->GetTime();
+		if (fNow < s_fHeard || fNow - s_fHeard > 0.04f)
+			BodyHeard(GetRandom(0, 1) ? "Guns\\Snd\\impacts\\flesh\\impact1.wav" : "Guns\\Snd\\impacts\\flesh\\impact2.wav", vAt, 700.0f, 75.0f, GetRandom(0.92f, 1.08f));
+		s_fHeard = fNow;
+	}
 
 	float f = fDamage / 40.0f;
 	f = (f < 0.6f ? 0.6f : f > 2.0f ? 2.0f : f) * 170.0f * s_vtForce.GetFloat();
@@ -2506,6 +2607,7 @@ void CP5Ragdoll::Collide(int i, const LTVector& vWas)
 		if (fDepth <= 0.0f)
 			break;
 		m_aTouch[i] = true;
+		Bumps(i, vPoint, vNormal);
 		if (nPass == 2)
 		{
 			m_aPos[i] = vWas;
@@ -2523,6 +2625,7 @@ void CP5Ragdoll::Collide(int i, const LTVector& vWas)
 		float fDepth = fRad - Dot(m_aPos[i] - vPoint, vNormal);
 		if (fDepth > 0.0f)
 		{
+			Bumps(i, vPoint, vNormal);
 			m_aPos[i] = m_aPos[i] + vNormal * fDepth;
 			Rub(i, vWas, vNormal, fDepth);
 		}
@@ -3096,6 +3199,8 @@ void CP5Ragdoll::Node(HOBJECT hObj, HMODELNODE hNode, LTMatrix* pMat)
 void P5Ragdoll_Init()
 {
 	s_vtRagdolls.Init(g_pLTClient, "Ragdolls", LTNULL, 1.0f);
+	s_vtHeard.Init(g_pLTClient, "BodySounds", LTNULL, 1.0f);
+	s_vtBruises.Init(g_pLTClient, "Bruises", LTNULL, 1.0f);
 	s_vtForce.Init(g_pLTClient, "RagdollForce", LTNULL, 1.0f);
 	s_vtKick.Init(g_pLTClient, "KickForce", LTNULL, 1.0f);
 	s_vtWeight.Init(g_pLTClient, "RagdollWeight", LTNULL, 1.0f);
@@ -3327,6 +3432,8 @@ bool P5Ragdoll_Kick(const LTVector& vFrom, const LTVector& vDir)
 		if (pDoll->Foot(vFrom, vDir) >= 0.0f)
 		{
 			pDoll->Boot(vFrom, vDir);
+			if (!bMet && pDoll->Has(1))
+				P5Body_Struck(LTNULL, LTNULL, pDoll->Point(1, 0.5f), vDir, 0.8f, false, false, true);
 			bMet = true;
 		}
 	return bMet;
@@ -3340,7 +3447,7 @@ bool P5Ragdoll_Punch(const LTVector& vFrom, const LTVector& vTo, const LTVector&
 		float fAlong = 0.0f;
 		if (pDoll->Lives())
 			continue;
-		if (pDoll->Reach(vFrom, vTo, &nPart, &fAlong) < 4.0f)
+		if (pDoll->Reach(vFrom, vTo, &nPart, &fAlong) < 5.0f)
 		{
 			pDoll->Punch(pDoll->Point(nPart, fAlong), vDir, fHow);
 			return true;
@@ -3378,8 +3485,8 @@ namespace
 	{
 		HOBJECT   hObj;
 		bool      bBody;
-		float     fGone, fYoung, fDrip;
-		int       nNext, nNode;			// (one of ours: where he bleeds)
+		float     fGone, fYoung, fDrip, fBled;
+		int       nNext, anWhen[32], nNode;			// (one of ours: where he bleeds)
 		LTVector  vDrip;
 		BodyMarks m;
 	};
@@ -3401,15 +3508,29 @@ namespace
 		return !pOf && hObj && Nodes(hObj, pPos, pRot, pIs);
 	}
 
-	void Lay(Marked& k, int nNode, const LTVector& vO, const Mat3& r, int nKind, const LTVector& vAt, const LTVector& vAlong, const LTVector& vAcross, const LTVector& vOut)
+	int Lay(Marked& k, int nNode, const LTVector& vO, const Mat3& r, int nKind, const LTVector& vAt, const LTVector& vAlong, const LTVector& vAcross, const LTVector& vOut)
 	{
 		float fScale = Dot(r.x, r.x);
 		if (fScale < 0.0001f)
-			return;
-		BodyMark& b = k.m.a[k.nNext];
-		k.nNext = (k.nNext + 1) % 32;
-		if (k.m.nMarks < 32)
-			k.m.nMarks++;
+			return -1;
+		// a new one, or in the place of the oldest: bruises are ten at most
+		int n = -1, nBruises = 0;
+		for (int i = 0; nKind == MARK_BRUISE && i < k.m.nMarks; i++)
+			if (k.m.a[i].nKind == MARK_BRUISE)
+			{
+				nBruises++;
+				if (n < 0 || k.anWhen[i] < k.anWhen[n])
+					n = i;
+			}
+		if (nBruises < 10)
+		{
+			n = k.m.nMarks < 32 ? k.m.nMarks++ : 0;
+			for (int i = 0; k.m.nMarks == 32 && n == 0 && i < 32; i++)
+				if (k.anWhen[i] < k.anWhen[n])
+					n = i;
+		}
+		k.anWhen[n] = ++k.nNext;
+		BodyMark& b = k.m.a[n];
 		Mat3     t = r.Transposed();
 		LTVector a[4] = { t.Mul(vAt - vO) * (1.0f / fScale), t.Mul(vAlong) * (1.0f / fScale), t.Mul(vAcross) * (1.0f / fScale), t.Mul(vOut) * (1.0f / fScale) };
 		float*   p[4] = { b.aAt, b.aAlong, b.aAcross, b.aOut };
@@ -3418,7 +3539,14 @@ namespace
 		b.nNode = nNode;
 		b.nKind = nKind;
 		b.fAge = 0.0f;
+		b.fHow = 1.0f;
+		return n;
 	}
+
+	// the cut that grows: whose, which, and where it began
+	Marked*  s_pGrows;
+	int      s_nGrows, s_nGrowsWhen;
+	LTVector s_vGrows, s_vGrowsOff;
 }
 
 static void MarksGo(HOBJECT hFrom, HOBJECT hTo)
@@ -3436,13 +3564,15 @@ static void MarksGo(HOBJECT hFrom, HOBJECT hTo)
 
 void P5Marks_Reset()
 {
+	s_pGrows = LTNULL;
 	for (int i = 0; i < 24; i++)
 		MarksGo(s_aMarked[i].hObj, LTNULL);
 }
 
-void P5Marks_Add(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVector& vSquare, const LTVector* pOut,
-				 const LTVector& vHand, bool bStab, float fHow)
+static int Mark(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVector& vSquare, const LTVector* pOut,
+				const LTVector& vHand, int nKind, float fHow, Marked** ppMarked)
 {
+	const bool bStab = nKind == MARK_STAB, bBruise = nKind == MARK_BRUISE;
 	LTVector aPos[NUM_N];
 	Mat3     aRot[NUM_N];
 	int      aIs[NUM_N], i, nPart = -1;
@@ -3450,8 +3580,10 @@ void P5Marks_Add(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVe
 	float    fBest = 1.0e9f, fAlong = 0.0f;
 	LTVector vMid(0, 0, 0);
 
-	if (P5Blood_Amount() <= 0.0f || !JointsOf(hOf, pPin ? pPin->pDoll : LTNULL, &hObj, aPos, aRot, aIs))
-		return;
+	if (bBruise ? !P5Blood_Gore() || (s_vtBruises.IsInitted() && s_vtBruises.GetFloat() == 0.0f) : P5Blood_Amount() <= 0.0f)
+		return -1;
+	if (!JointsOf(hOf, pPin ? pPin->pDoll : LTNULL, &hObj, aPos, aRot, aIs))
+		return -1;
 
 	// which part of him, and the middle of that
 	for (i = 0; i < c_nParts; i++)
@@ -3464,7 +3596,7 @@ void P5Marks_Add(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVe
 			fBest = f, nPart = i, fAlong = t, vMid = a + u * t;
 	}
 	if (nPart < 0 || fBest > 12.0f)
-		return;
+		return -1;
 
 	const int   n = nPart == 0 && fAlong < 0.5f ? N_NECK : s_aParts[nPart].nNode;
 	const float fThick = nPart == 0 && fAlong < 0.5f ? 4.0f : s_aParts[nPart].fRadius;
@@ -3473,7 +3605,10 @@ void P5Marks_Add(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVe
 	LTVector    vAlong = Cross(vN, vOut), vOff = vAt - vMid;
 	float       f = Dot(vOff, vAlong), fMost = fThick * 0.5f;
 	f = f < -fMost ? -fMost : f > fMost ? fMost : f;
-	LTVector    vC = vMid + vAlong * f + vN * Dot(vOff, vN) + vOut * fThick;
+	float       fN = Dot(vOff, vN);
+	if (bBruise)
+		fN = fN < -fMost ? -fMost : fN > fMost ? fMost : fN;
+	LTVector    vC = vMid + vAlong * f + vN * fN + vOut * fThick;
 
 	Marked* p = LTNULL;
 	for (i = 0; i < 24 && !p; i++)
@@ -3481,16 +3616,46 @@ void P5Marks_Add(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVe
 			p = &s_aMarked[i];
 	for (i = 0; i < 24 && !p; i++)
 		if (!s_aMarked[i].hObj)
-			p = &s_aMarked[i], p->m.nMarks = p->nNext = 0;
+			p = &s_aMarked[i], p->m.nMarks = p->nNext = 0, p->fBled = 99.0f;
 	if (!p)
 	{
 		p = &s_aMarked[s_nMarked++ % 24];
 		MarksGo(p->hObj, LTNULL);
 		p->m.nMarks = p->nNext = 0;
+		p->fBled = 99.0f;
 	}
 	p->hObj = hObj;
 	p->bBody = pPin != LTNULL;
-	p->fGone = p->fYoung = p->fDrip = 0.0f;
+	p->fGone = p->fYoung = 0.0f;
+	if (ppMarked)
+		*ppMarked = p;
+	if (bBruise)
+	{
+		// the same place again: it is a worse one
+		const float fScale = Dot(aRot[n].x, aRot[n].x);
+		LTVector    vIn = fScale > 0.0001f ? aRot[n].Transposed().Mul(vC - aPos[n]) * (1.0f / fScale) : LTVector(0, 0, 0);
+		for (i = 0; i < p->m.nMarks; i++)
+		{
+			BodyMark& b = p->m.a[i];
+			if (b.nKind != MARK_BRUISE || b.nNode != aIs[n] || Len(LTVector(b.aAt[0], b.aAt[1], b.aAt[2]) - vIn) * (float)sqrt(fScale) > 3.0f)
+				continue;
+			if (b.fHow < 1.0f)
+				for (int k = 0; k < 3; k++)
+					b.aAlong[k] *= 1.1f, b.aAcross[k] *= 1.1f;
+			b.fHow = b.fHow + 0.25f + 0.3f * fHow > 1.0f ? 1.0f : b.fHow + 0.25f + 0.3f * fHow;
+			b.fAge *= 0.3f;
+			ShowMarks(*p);
+			return i;
+		}
+		const float fB = (n == N_HEAD || n == N_NECK ? 4.2f : fThick > 6.0f ? 6.0f : fThick * 1.15f) * (0.8f + 0.4f * fHow), a = GetRandom(0.0f, 3.1f);
+		i = Lay(*p, aIs[n], aPos[n], aRot[n], MARK_BRUISE, vC, (vAlong * (float)cos(a) + vN * (float)sin(a)) * fB,
+			(vN * (float)cos(a) - vAlong * (float)sin(a)) * (fB * GetRandom(0.8f, 1.0f)), vOut * (fThick + 1.0f));
+		if (i >= 0)
+			p->m.a[i].fHow = 0.25f + 0.6f * fHow;
+		ShowMarks(*p);
+		return i;
+	}
+	p->fDrip = p->fBled = 0.0f;
 	p->nNode = n;
 
 	const float fBig = 0.6f + 0.4f * fHow, fLong = bStab ? 3.2f : (fThick > 6.0f ? 9.5f : fThick * 1.5f) * fBig * GetRandom(0.9f, 1.15f);
@@ -3506,12 +3671,100 @@ void P5Marks_Add(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVe
 		Lay(*p, aIs[n], aPos[n], aRot[n], MARK_RUNS, vC - vDown * 1.2f, vDown * ((fThick > 6.0f ? 15.0f : 9.0f) * fBig),
 			vSide * (bStab ? 2.6f : 2.0f + (float)fabs(Dot(vAlong, vSide)) * fLong * 0.65f), vOut * (fThick + 1.0f));
 	}
-	Lay(*p, aIs[n], aPos[n], aRot[n], bStab ? MARK_STAB : MARK_SLASH, vC, vAlong * fLong, vN * fWide, vOut * (fThick + 1.0f));
+	const int nMark = Lay(*p, aIs[n], aPos[n], aRot[n], nKind, vC, vAlong * fLong, vN * fWide, vOut * (fThick + 1.0f));
 	{
 		float fScale = Dot(aRot[n].x, aRot[n].x);
 		p->vDrip = fScale > 0.0001f ? aRot[n].Transposed().Mul(vC - aPos[n]) * (1.0f / fScale) : LTVector(0, 0, 0);
 	}
 	ShowMarks(*p);
+	return nMark;
+}
+
+void P5Marks_Add(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVector& vSquare, const LTVector* pOut,
+				 const LTVector& vHand, bool bStab, float fHow)
+{
+	Mark(hOf, pPin, vAt, vSquare, pOut, vHand, bStab ? MARK_STAB : MARK_SLASH, fHow, LTNULL);
+}
+
+void P5Marks_Grow(HOBJECT hOf, const P5Pin* pPin, const LTVector& vFrom, const LTVector& vTo, const LTVector& vOut, bool bNew)
+{
+	LTVector aPos[NUM_N];
+	Mat3     aRot[NUM_N];
+	int      aIs[NUM_N], n;
+	HOBJECT  hObj;
+
+	if (P5Blood_Amount() <= 0.0f || !JointsOf(hOf, pPin ? pPin->pDoll : LTNULL, &hObj, aPos, aRot, aIs))
+		return;
+	for (int nTry = 0; nTry < 2; nTry++)
+	{
+		bool bMade = false;
+		if (bNew || !s_pGrows || s_pGrows->hObj != hObj || s_pGrows->anWhen[s_nGrows] != s_nGrowsWhen)
+		{
+			LTVector vDir = Unit(vTo - vFrom, LTVector(0, 1, 0));
+			s_pGrows = LTNULL;
+			s_nGrows = Mark(hOf, pPin, vFrom, Cross(vOut, vDir), &vOut, vFrom + vOut * 20.0f, MARK_SLASH, 0.35f, &s_pGrows);
+			if (s_nGrows < 0 || !s_pGrows)
+			{
+				s_pGrows = LTNULL;
+				return;
+			}
+			s_nGrowsWhen = s_pGrows->anWhen[s_nGrows];
+			bMade = true;
+		}
+		BodyMark& b = s_pGrows->m.a[s_nGrows];
+		for (n = 0; n < NUM_N && aIs[n] != b.nNode; n++)
+			;
+		if (n == NUM_N)
+			return;
+		const float fScale = Dot(aRot[n].x, aRot[n].x), fBig = (float)sqrt(fScale);
+		if (fScale < 0.0001f)
+			return;
+		const Mat3     t = aRot[n].Transposed();
+		const LTVector o(b.aOut[0], b.aOut[1], b.aOut[2]);
+		LTVector vIn = t.Mul(vTo - aPos[n]) * (1.0f / fScale);
+		if (bMade)
+		{
+			s_vGrows = LTVector(b.aAt[0], b.aAt[1], b.aAt[2]);
+			s_vGrowsOff = s_vGrows - t.Mul(vFrom - aPos[n]) * (1.0f / fScale);
+		}
+		bNew = false;
+		LTVector d = vIn + s_vGrowsOff - s_vGrows;
+		d = d - o * (Dot(d, o) / Dot(o, o));
+		const float fLong = Len(d) * fBig;
+		if (fLong > 15.0f)
+		{
+			bNew = true;					// (he is round: from here on it is another one)
+			continue;
+		}
+		LTVector u = fLong > 0.05f ? d * (1.0f / fLong) : LTVector(b.aAlong[0], b.aAlong[1], b.aAlong[2]);
+		if (fLong <= 0.05f)
+			u = u * (1.0f / (Len(u) * fBig));
+		LTVector w = Cross(o, u), vAt = s_vGrows + d * 0.5f, vA = u * (fLong * 0.5f + 1.1f);
+		w = w * ((fLong * 0.16f + 1.5f) / (Len(w) * fBig));
+		for (int k = 0; k < 3; k++)
+		{
+			b.aAt[k] = (&vAt.x)[k];
+			b.aAlong[k] = (&vA.x)[k];
+			b.aAcross[k] = (&w.x)[k];
+		}
+		ShowMarks(*s_pGrows);
+		return;
+	}
+}
+
+void P5Body_Struck(HOBJECT hObj, const P5Pin* pPin, const LTVector& vAt, const LTVector& vDir, float fHow, bool bGun, bool bHead, bool bHeard)
+{
+	if (bHeard)
+	{
+		BodyHeard(GetRandom(0, 1) ? "Guns\\Snd\\impacts\\hand\\gen\\impact1.wav" : "Guns\\Snd\\impacts\\hand\\gen\\impact2.wav", vAt, 800.0f,
+			58.0f + 42.0f * fHow, GetRandom(0.93f, 1.06f) * (bHead ? 1.08f : bGun ? 0.88f : 1.0f));
+		if (bGun || fHow > 0.5f)
+			BodyHeard("Guns\\Snd\\impacts\\flesh\\impact1.wav", vAt, 600.0f, 20.0f + 25.0f * fHow, GetRandom(0.8f, 0.9f));
+	}
+	if (!hObj && !pPin)
+		return;
+	LTVector vOut = vDir * -1.0f, vN = Cross(vDir, LTVector(0, 1, 0));
+	Mark(hObj, pPin, vAt, Len(vN) > 0.2f ? vN : LTVector(1, 0, 0), &vOut, vAt, MARK_BRUISE, fHow, LTNULL);
 }
 
 void P5Marks_Update(float fTime)
@@ -3545,17 +3798,32 @@ void P5Marks_Update(float fTime)
 		for (int m = 0; m < k.m.nMarks; m++)
 			k.m.a[m].fAge += fTime;
 		ShowMarks(k);
-		if ((k.fDrip -= fTime) <= 0.0f)
+		k.fBled += fTime;
+		if (k.fBled < 9.0f && (k.fDrip -= fTime) <= 0.0f)
 		{
 			LTVector aPos[NUM_N];
 			Mat3     aRot[NUM_N];
 			int      aIs[NUM_N];
 			HOBJECT  h;
-			k.fDrip = GetRandom(0.12f, 0.3f) * (1.0f + k.fYoung * 0.4f);
+			k.fDrip = GetRandom(0.12f, 0.3f) * (1.0f + k.fBled * 0.4f);
 			if (JointsOf(k.hObj, LTNULL, &h, aPos, aRot, aIs))
 				P5Blood_Drip(aPos[k.nNode] + aRot[k.nNode].Mul(k.vDrip));
 		}
 	}
+}
+
+void P5Ragdoll_Tug(const P5Pin& pin, const LTVector& vBy, float fTime)
+{
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		if (pDoll == pin.pDoll)
+			pDoll->Tug(pin.nPart, pin.fAlong, vBy, fTime);
+}
+
+void P5Ragdoll_PunchHim(HOBJECT hObj, const LTVector& vAt, const LTVector& vDir, float fHow)
+{
+	for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+		if (pDoll->Lives() && pDoll->Of(hObj) && !pDoll->IsRising())
+			pDoll->Punch(vAt, vDir, fHow * 0.7f);
 }
 
 bool P5Ragdoll_PinAt(const P5Pin& pin, LTVector* pAt, LTVector* pAxes)

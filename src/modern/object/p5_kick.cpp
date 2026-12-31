@@ -312,7 +312,8 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 			}
 			if (!((CAIHuman*)pAI)->IsAlert())
 				fDamage *= bHead && fHow > 0.45f ? 8.0f : 2.5f;
-			if (((CAIHuman*)pAI)->Blow(pPlayer, vFlat, fDamage, 0.25f + 0.45f * fHow, fHow > 0.3f, fHow > 0.55f))
+			if (((CAIHuman*)pAI)->Blow(pPlayer, vFlat, fDamage, 0.25f + 0.45f * fHow, fHow > 0.3f, fHow > 0.55f) &&
+				g_pGameServerShell->GetGameType() != SINGLE)		// (M-P8-38: alone, her own side has it heard)
 				Thud(vAt, LTFALSE);
 		}
 		else if (GetAlignement(pPlayer->GetCharacterClass(), pAI->GetCharacterClass()) == HATE)
@@ -377,10 +378,11 @@ LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage
 	CAIHumanState::AIHumanStateType eState;
 
 	if (!m_pHumanState || !GetAnimationContext() || m_damage.IsDead() || !m_damage.GetCanDamage() ||
-		m_pHumanState->DelayChangeState() ||
 		GetAlignement(pPlayer->GetCharacterClass(), GetCharacterClass()) != HATE || !P8Interrupt())
 		return LTFALSE;
 
+	// (M-P8-38: who is on his way for help is hurt as others are, but goes on)
+	const LTBOOL bGoesOn = m_pHumanState->DelayChangeState();
 	LTBOOL bStaggered = WasStaggered();
 	eState = m_pHumanState->GetType();
 	if (bFalls == 2)					// M-P5-49: (Kick)
@@ -397,7 +399,7 @@ LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage
 
 	// Who lies there stays there; and there are those who do not stumble:
 	// the two with fights of their own, and whoever flies, drives or dives
-	if (m_damage.IsDead() || !m_pHumanState || IsScuba() || IsParatrooper())
+	if (m_damage.IsDead() || !m_pHumanState || bGoesOn || IsScuba() || IsParatrooper())
 		return LTTRUE;
 	switch (eState)
 	{

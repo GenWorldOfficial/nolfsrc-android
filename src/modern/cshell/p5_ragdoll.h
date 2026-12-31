@@ -42,6 +42,13 @@ bool        P5Ragdoll_PinAt(const P5Pin& pin, LTVector* pAt, LTVector* pAxes);
 // through him, what its cut is square to, which way is out of him (LTNULL: to vHand)
 void        P5Marks_Add(HOBJECT hObj, const P5Pin* pPin, const LTVector& vAt, const LTVector& vSquare, const LTVector* pOut,
 						const LTVector& vHand, bool bStab, float fHow);
+// M-P8-38: the cut that a blade in him makes as it is drawn on, from where to where; vOut:
+// out of him; bNew: another one
+void        P5Marks_Grow(HOBJECT hObj, const P5Pin* pPin, const LTVector& vFrom, const LTVector& vTo, const LTVector& vOut, bool bNew);
+// ..who is hit with a fist, a foot, a weapon: how that sounds, and the bruise
+void        P5Body_Struck(HOBJECT hObj, const P5Pin* pPin, const LTVector& vAt, const LTVector& vDir, float fHow, bool bGun, bool bHead, bool bHeard);
+void        P5Ragdoll_PunchHim(HOBJECT hObj, const LTVector& vAt, const LTVector& vDir, float fHow);	// he lives, and lies there or hangs
+void        P5Ragdoll_Tug(const P5Pin& pin, const LTVector& vBy, float fTime);	// something stuck in him is pulled that far off
 void        P5Marks_Update(float fTime);
 void        P5Marks_Reset();
 void        P5Ragdoll_End(CP5Ragdoll* pDoll);				// the body goes

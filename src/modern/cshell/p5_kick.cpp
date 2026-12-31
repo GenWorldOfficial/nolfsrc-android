@@ -30,6 +30,7 @@
 #include "VarTrack.h"
 #include "ClientSoundMgr.h"
 #include "cshell/p5_ragdoll.h"
+#include "cshell/p8_fist.h"
 #include "cshell/p7_rumble.h"
 #include "cshell/p5_third.h"
 
@@ -148,6 +149,12 @@ static void Land()
 	g_pLTClient->WriteToMessageByte(hMessage, CP_KICK);
 	g_pLTClient->WriteToMessageVector(hMessage, &vForward);
 	g_pLTClient->EndMessage(hMessage);
+
+	// M-P8-38: a foot leaves a bruise too
+	P8Met    met;
+	LTVector vFoot = vPos - LTVector(0.0f, 30.0f, 0.0f);
+	if (P8Fist_Meets(vFoot, vFoot + vForward * 85.0f, 9.0f, &met))
+		P5Body_Struck(met.hObj, LTNULL, met.vAt, vForward, 1.0f, false, met.bHead, false);
 
 	bool bBody = P5Ragdoll_Kick(vPos, vForward);
 	P7Rumble_Kick(bBody || Meets(vPos, vForward));		// M-P7-16

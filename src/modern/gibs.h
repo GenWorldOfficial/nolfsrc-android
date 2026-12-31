@@ -23,7 +23,7 @@ extern "C" int  plat_GibsOf(unsigned nObject, Gibs* pGibs);			// 0: whole
 
 // M-P8-37: cuts a blade left on somebody, alive or not. The renderer lays them on
 // his skin (render/mr_marks.h). In the node's own space, as bites are
-enum { MARK_SLASH, MARK_STAB, MARK_RUNS };
+enum { MARK_SLASH, MARK_STAB, MARK_RUNS, MARK_BRUISE };
 struct BodyMark
 {
 	int   nNode, nKind;
@@ -32,6 +32,7 @@ struct BodyMark
 	float aAcross[3];		// half as wide
 	float aOut[3];			// out of him, as long as he is thick there
 	float fAge;
+	float fHow;				// M-P8-38: how much of a bruise it is
 };
 struct BodyMarks { int nMarks; BodyMark a[32]; };
 

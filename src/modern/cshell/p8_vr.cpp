@@ -1574,14 +1574,17 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	P8Fist aFists[2];
 	P8Fist &o = aFists[P8VR_Hand(0)], &m = aFists[P8VR_Hand(1)];
 	o.bKnown = bLeft;
-	o.bStrikes = o.bTakes = !s_bGrip && !P8Reload_Busy();
+	o.bStrikes = !s_bGrip;
+	o.bBusy = P8Reload_Busy();
+	o.bTakes = o.bStrikes && !o.bBusy;
 	o.bTakes = o.bTakes && !s_bNear && !P8Second_On() && (s_nLeftPlace == P8H_NONE || P8Holster_Has(s_nLeftPlace) == WMGR_INVALID_ID);
 	o.bGun = false;
 	o.vAt = vLeft;
 	o.vVel = s_vLeftVel;
 	o.fGrip = h.h[0].fGrip;
 	m.bKnown = true;
-	m.bStrikes = !s_bLeftHas || !P8Reload_Busy();
+	m.bStrikes = true;
+	m.bBusy = s_bLeftHas && P8Reload_Busy();
 	m.bTakes = bMelee && !s_bFromPlace && s_nWant < 0;	// (one that let go of its weapon: Grip)
 	m.bGun = s_pGun && !s_bEmpty && !s_bLeftHas;
 	m.vAt = vRight;

@@ -8,6 +8,7 @@
 void  P5Blood_Init();
 void  P5Blood_Update(float fTime);			// once a frame
 void  P5Blood_Reset();						// a level ends or begins
+bool  P5Blood_Gore();		// M-P8-38: whether the game shows any
 float P5Blood_Amount();						// 0: none is wanted
 void  P5Blood_Hit(const LTVector& vAt, const LTVector& vDir, bool bBody, float fDamage = 40.0f, bool bHead = false, bool bLight = false);	// a bullet, on its way along vDir; bBody: into a ragdoll
 void  P5Blood_Gib(const LTVector& vAt, const LTVector& vDir, float fBig);			// something comes off: 1 a limb

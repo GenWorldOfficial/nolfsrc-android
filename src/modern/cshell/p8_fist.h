@@ -12,6 +12,7 @@ struct P8Fist
 {
 	bool     bKnown;
 	bool     bStrikes;			// it has nothing better to do
+	bool     bBusy;				// M-P8-38: it has, at the weapon: only who is in its way is struck
 	bool     bTakes;			// it is free to take hold of something
 	bool     bGun;				// there is a weapon in it, from vBack to vFront
 	LTVector vAt, vVel;			// units a second

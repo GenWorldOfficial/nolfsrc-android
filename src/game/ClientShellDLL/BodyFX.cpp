@@ -294,6 +294,11 @@ void CBodyFX::OnModelKey(HLOCALOBJ hObj, ArgList *pArgs)
 
 	if ( bSlump || bLand )
 	{
+#ifdef NOLF_NATIVE
+		// M-P8-38: a ragdoll is heard where and when it falls
+		if (m_pRagdoll)
+			return;
+#endif
 		LTVector vPos;
         g_pLTClient->GetObjectPos(m_hServerObject, &vPos);
 

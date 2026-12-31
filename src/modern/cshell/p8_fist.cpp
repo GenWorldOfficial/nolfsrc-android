@@ -52,6 +52,7 @@ namespace
 	{
 		float fWait;			// until it can hit again
 		bool  bOut;				// it was drawn back, or slowed down, since it last did
+		LTVector vWay;			// ..and which way it went then
 		bool  bSqueezed, bHolds, bNear;
 		bool  bLives;			// ..and he whom it holds
 		bool  bDoor;			// M-P5-42: it is a door
@@ -179,7 +180,7 @@ namespace
 	}
 
 	// one point of what is swung; true: it hit something
-	bool Strike(int nHand, const LTVector& vAt, const LTVector& vVel, bool bGun, float fScale, float fTime)
+	bool Strike(int nHand, const LTVector& vAt, const LTVector& vVel, bool bGun, bool bBusy, float fScale, float fTime)
 	{
 		float fSpeed = vVel.Mag() / fScale, fFrom = Var(s_vtSpeed, 1.6f) * (bGun ? 1.3f : 1.0f);
 		if (fSpeed < fFrom || fSpeed > 25.0f)
@@ -190,16 +191,32 @@ namespace
 		int      nPart = 0;
 		fHow = fHow < 0.0f ? 0.0f : fHow > 1.0f ? 1.0f : fHow;
 
-		CCharacterFX* pFX = Meets(vFrom, vAt, &nPart, &vHit);
+		CCharacterFX* pFX = Meets(vFrom, vAt, &nPart, &vHit, bGun ? 3.5f : 5.0f);
+		P5Pin         pin;
+		LTVector      vPin;
+		// (a fist that is drawn back out of him strikes nobody)
+		if (pFX && (vHit - vFrom).Dot(vDir) < 0.0f)
+			return false;
 		if (pFX)
 		{
+			P5Ragdoll_PunchHim(pFX->GetServerObj(), vHit, vDir, fHow);
+			P5Body_Struck(pFX->GetServerObj(), LTNULL, vAt, vDir, fHow, bGun, c_aParts[nPart].bHead, true);
 			Tell(vHit, vDir, fHow, bGun, c_aParts[nPart].bHead);
 			// he gives where he was hit
 			ModelNode eNode = g_pModelButeMgr->GetSkeletonNode(pFX->GetModelSkeleton(), c_aParts[nPart].pGives);
 			if (eNode != eModelNodeInvalid)
 				pFX->P8Recoil(eNode, vDir * (5.0f + 5.0f * fHow));
 		}
-		else if (!P5Ragdoll_Punch(vFrom, vAt, vDir, fHow))
+		else if (P5Ragdoll_Pin(vFrom, vAt, 5.0f, LTNULL, &pin, &vPin))
+		{
+			if ((vPin - vFrom).Dot(vDir) < 0.0f)
+				return false;
+			P5Ragdoll_Punch(vFrom, vAt, vDir, fHow);
+			P5Body_Struck(LTNULL, &pin, vAt, vDir, fHow, bGun, pin.nPart == 0, true);
+		}
+		else if (bBusy)
+			return false;
+		else
 		{
 			// a window, a wall: for a fist that is meant
 			ClientIntersectQuery query;
@@ -406,22 +423,25 @@ void P8Fist_Update(const P8Fist* pHands, float fScale, float fTime)
 		float fSpeed = h.vVel.Mag() / fScale;
 		if (fSpeed < Var(s_vtSpeed, 1.6f) * 0.7f && (!h.bGun || h.vTurn.Mag() < 4.0f))
 			s.bOut = true;
+		if (h.vVel.Dot(s.vWay) < 0.0f)		// (one after the other: it need not rest between)
+			s.bOut = true;
 		if (!h.bStrikes || s.fWait > 0.0f || !s.bOut || Var(s_vtPunch, 1.0f) <= 0.0f || fTime <= 0.0f)
 			continue;
-		bool bHit = Strike(i, h.vAt, h.vVel, h.bGun, fScale, fTime);
+		bool bHit = Strike(i, h.vAt, h.vVel, h.bGun, h.bBusy, fScale, fTime);
 		if (h.bGun && !bHit)
 		{
 			const LTVector aAt[3] = { h.vFront, (h.vFront + h.vAt) * 0.5f, h.vBack };
 			for (int k = 0; k < 3 && !bHit; k++)
 			{
 				LTVector r = aAt[k] - h.vAt, w = h.vTurn;
-				bHit = Strike(i, aAt[k], h.vVel + LTVector(w.y * r.z - w.z * r.y, w.z * r.x - w.x * r.z, w.x * r.y - w.y * r.x), true, fScale, fTime);
+				bHit = Strike(i, aAt[k], h.vVel + LTVector(w.y * r.z - w.z * r.y, w.z * r.x - w.x * r.z, w.x * r.y - w.y * r.x), true, h.bBusy, fScale, fTime);
 			}
 		}
 		if (bHit)
 		{
 			s.bOut = false;
-			s.fWait = 0.18f;
+			s.vWay = h.vVel;
+			s.fWait = 0.13f;
 		}
 	}
 }
