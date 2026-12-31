@@ -150,6 +150,18 @@ static int arm_Of(LTObject* pInst, uint32_t nNodes, float fFar)
         { { 53, 7 }, { "guns\\skins_pv\\perfumeac_pv.dtx", "guns\\skins_hh\\perfumeac_hh.dtx" } },
         { { 53, 7 }, { "guns\\skins_pv\\bucklezip_pv.dtx", "guns\\skins_hh\\bucklezip_hh.dtx" } },
         { { 46, 1 }, { "guns\\skins_pv\\coin_pv.dtx", "guns\\skins_hh\\coin_hh.dtx" } },
+        // M-P8-41
+        { { 51, 3 }, { "guns\\skins_pv\\lipsticki_pv.dtx", "guns\\skins_hh\\lipsticki_hh.dtx" } },
+        { { 51, 3 }, { "guns\\skins_pv\\lipstickp_pv.dtx", "guns\\skins_hh\\lipstickp_hh.dtx" } },
+        { { 51, 3 }, { "guns\\skins_pv\\lipstickt_pv.dtx", "guns\\skins_hh\\lipstickt_hh.dtx" } },
+        { { 50, 3 }, { "guns\\skins_pv\\lighter_pv.dtx", "guns\\skins_hh\\lighter_hh.dtx" } },
+        { { 47, 2 }, { "guns\\skins_pv\\decay_pv.dtx", "guns\\skins_hh\\decay_hh.dtx" } },
+        { { 51, 3 }, { "guns\\skins_pv\\barret_pv.dtx", "guns\\skins_hh\\barret_hh.dtx" } },
+        { { 50, 2 }, { "guns\\skins_pv\\sunglasses_pv.dtx", "guns\\skins_hh\\sunglasses_hh.dtx" } },
+        { { 58, 6 }, { "guns\\skins_pv\\cameradis_pv.dtx", "guns\\skins_hh\\cameradis_hh.dtx" } },
+        { { 71, 10 }, { "guns\\skins_pv\\codedec_pv.dtx", "guns\\skins_hh\\codedec_hh.dtx" } },
+        { { 65, 5 }, { "guns\\skins_pv\\briefcase_pv.dtx", "guns\\skins_hh\\briefcase_hh.dtx" } },
+        { { 49, 6 }, { "guns\\skins_pv\\poodle_pv.dtx", "chars\\skins\\poodle_action.dtx" } },
     };
     bool bAny = false;
     for (int k = 0; k < ARMS_GUNS * 2 && !bAny; k++)

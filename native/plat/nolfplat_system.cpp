@@ -361,7 +361,9 @@ extern "C" unsigned plat_FigureClock(void) { return (unsigned)GetTickCount(); }
 #define ARM_FILE(name) ".balign 16\n.globl nolf_arm_" #name "\nnolf_arm_" #name ":\n.incbin \"" NOLF_ARMS "/" #name ".gun\"\n" \
     ".globl nolf_armend_" #name "\nnolf_armend_" #name ":\n.byte 0\n"
 #define ARM_ALL(X) X(p38) X(mpl) X(luger) X(revolver) X(contender) X(sterling) X(ak47) X(dragunov) X(delisle) X(m79) X(crossbow) X(speargun) \
-    X(laser) X(atomlaser) X(perfume_sleep) X(perfume_stun) X(perfume_acid) X(buckle) X(coin)    /* M-P8-40 */
+    X(laser) X(atomlaser) X(perfume_sleep) X(perfume_stun) X(perfume_acid) X(buckle) X(coin)    /* M-P8-40 */ \
+    X(lipstick_impact) X(lipstick_near) X(lipstick_timed) X(lighter) X(decay) X(barrette) \
+    X(sunglasses) X(cameradis) X(codedec) X(briefcase) X(poodle)    /* M-P8-41 */
 __asm__(
 #ifdef _WIN32
     ".section .rdata,\"dr\"\n"

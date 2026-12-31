@@ -21,7 +21,7 @@
 // M-P8-30: each gun begins at its number times that: the P38, the MPL, the others in
 // the order that render/mr_arms.h has them in.
 #define ARMS_EACH	0x02000000u
-#define ARMS_GUNS	19				// (M-P8-40: seven of them lasers and gadgets)
+#define ARMS_GUNS	30				// (M-P8-40, M-P8-41: 18 of them lasers and gadgets; 32 at most, for ARMS_KNIFE)
 extern "C" unsigned plat_ArmsRead(void* pTo, unsigned nAt, unsigned nBytes);
 extern "C" int plat_RideIs(int* pNodes);			// M-P5-48
 

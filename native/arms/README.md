@@ -25,7 +25,18 @@
 | `perfume_acid.gun` | the bottle of the acid | made from nothing for this project, by `perfume_acid.py` | as the rest of it |
 | `buckle.gun` | the belt's buckle with the hook | made from nothing for this project, by `buckle.py` | as the rest of it |
 | `coin.gun` | the coin | made from nothing for this project, by `coin.py` | as the rest of it |
-| `forge.py` and a `.py` for each of those (the bottles share `perfume.py`) | the tools they share, and each one's shape and skins | this project | as the rest of it |
+| `lipstick_impact.gun` | the lipstick that bursts where it hits | made from nothing for this project, by `lipstick_impact.py` | as the rest of it |
+| `lipstick_near.gun` | the lipstick that waits for somebody | made from nothing for this project, by `lipstick_near.py` | as the rest of it |
+| `lipstick_timed.gun` | the lipstick that bursts after a while | made from nothing for this project, by `lipstick_timed.py` | as the rest of it |
+| `lighter.gun` | the lighter that welds | made from nothing for this project, by `lighter.py` | as the rest of it |
+| `decay.gun` | the bottle of the decay powder | made from nothing for this project, by `decay.py` | as the rest of it |
+| `barrette.gun` | the barrette | made from nothing for this project, by `barrette.py` | as the rest of it |
+| `sunglasses.gun` | the sunglasses | made from nothing for this project, by `sunglasses.py` | as the rest of it |
+| `cameradis.gun` | the camera disabler | made from nothing for this project, by `cameradis.py` | as the rest of it |
+| `codedec.gun` | the code breaker | made from nothing for this project, by `codedec.py` | as the rest of it |
+| `briefcase.gun` | the briefcase that is a rocket launcher | made from nothing for this project, by `briefcase.py` | as the rest of it |
+| `poodle.gun` | the poodle that is a machine | made from nothing for this project, by `poodle.py` | as the rest of it |
+| `forge.py` and a `.py` for each of those (the bottles share `perfume.py`, the lipsticks `lipstick.py`) | the tools they share, and each one's shape and skins | this project | as the rest of it |
 | the other `_joints.json` | where the joints are that their parts move with | measured for this project | as the rest of it |
 | `knife.gun` | the knife and its sheath in a headset | made from nothing for this project, by `knife.py` | as the rest of it |
 | `knife.py` | makes `knife.gun`: its shape and its skins | this project | as the rest of it |

@@ -34,7 +34,7 @@ LOOK = {
     GLASS: ((22, 26, 34), .05, .12, 0.0, None, 0, 0),
     INSIDE: ((40, 41, 44), .30, .80, 1.0, None, 0, 0),
 }
-FONTS = '/usr/share/fonts/truetype/dejavu/'
+FONTS = os.environ.get('FORGE_FONTS', '/usr/share/fonts/truetype/dejavu/')
 CAPS = [np.array([0.0])]
 
 
@@ -515,6 +515,67 @@ class laid:
 UPRIGHT = ((1, 0, 0), (0, 0, 1), (0, -1, 0))        # what lay along z stands
 
 
+def along(a, b, up=(0, 1, 0)):
+    """with along(a, b): what is made along z goes from a towards b"""
+    a, b = np.array(a, float), np.array(b, float)
+    d = (b - a) / np.linalg.norm(b - a)
+    x = np.cross(up, d)
+    x = np.cross((1, 0, 0), d) if np.linalg.norm(x) < 1e-3 else x
+    x /= np.linalg.norm(x)
+    return laid(np.stack([x, np.cross(d, x), d], 1), a)
+
+
+def shell(line, top, thick, round_, mat, part, holes=(), to=ABOVE, step=.018, scale=1.0, under=None, dome=1.0):
+    """a bent sheet: line and holes in (a, b), top(a, b) the height of its middle; thicker
+    inside than at its edge, which is round"""
+    from scipy.spatial import Delaunay
+    from shapely import contains_xy, distance, points, prepare
+    G = Polygon(line, [np.asarray(h) for h in holes])
+    rim, pts = G.boundary, []
+    for d in (0.0, .04, .16, .36, .64, 1.0):
+        g = G.buffer(-d * round_, quad_segs=6) if d else G
+        for q in getattr(g, 'geoms', [g]):
+            for r in ([q.exterior, *q.interiors] if not q.is_empty else []):
+                n = max(int(r.length / (step * .6)), 12)
+                pts += [r.interpolate(i / n, True).coords[0] for i in range(n)]
+    x0, y0, x1, y1 = G.bounds
+    a, b = np.meshgrid(np.arange(x0, x1, step), np.arange(y0, y1, step * .87)); a[::2] += step / 2
+    q = np.stack([a.ravel(), b.ravel()], 1)
+    prepare(G)
+    q = q[contains_xy(G, q[:, 0], q[:, 1])]
+    q = q[distance(rim, points(q)) > round_ + step * .4]
+    q = np.unique(np.r_[np.array(pts), q].round(6), axis=0)
+    t = Delaunay(q).simplices
+    c = q[t].mean(1); t = t[contains_xy(G, c[:, 0], c[:, 1])]
+    d = np.clip(distance(rim, points(q)) / round_, 0, 1)
+    h = thick / 2 * np.sqrt(np.clip(1 - (1 - d) ** 2, 0, 1)) * dome
+    for sg in (1, -1):
+        def at(k):
+            return to(k[:, 0], k[:, 1], top(k[:, 0], k[:, 1]))
+        e = 1e-4
+        m = np.cross(at(q + [e, 0]) - at(q - [e, 0]), at(q + [0, e]) - at(q - [0, e])); m /= np.linalg.norm(m, axis=1, keepdims=True)
+        m *= np.sign((m * to(np.zeros(len(q)), np.zeros(len(q)), np.ones(len(q)))).sum(1))[:, None]
+        p = at(q) + sg * h[:, None] * m
+        n = np.zeros_like(p); f = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]); f *= np.sign((f * m[t[:, 0]]).sum(1))[:, None]
+        for k in range(3):
+            np.add.at(n, t[:, k], f)
+        add(p, n * sg, q * [sg, 1], np.where(d < .3, .8 * (1 - d / .3), 0), t, mat if sg > 0 or under is None else under, part, scale)
+
+
+def rod(a, b, r, mat, part, sides=16, cap=.25):
+    """from a to b, its ends a little round"""
+    l = float(np.linalg.norm(np.subtract(b, a))); c = r * cap
+    with along(a, b):
+        lathe([(0, 0.0), (0, r - c, .6), (c, r, .6), (l - c, r, .6), (l, r - c, .6), (l, 0.0)], mat, part, sides=sides)
+
+
+def screw(at, n, r, mat, part, sides=16):
+    """a screw's head at a place, looking along n"""
+    at, n = np.array(at, float), np.array(n, float)
+    with along(at - n * .006, at + n):
+        lathe([(0, r), (.008, r, .8), (.0105, r * .75, .5), (.011, 0.0)], mat, part, sides=sides)
+
+
 def vessel(line, plan, mat, part, sides=96, at=(0.0, 0.0), scale=1.0):
     """a bottle's side: line of (y, radius), plan(angle, y): how many times that; at (x, z)"""
     L = np.array(line, float)
@@ -733,8 +794,9 @@ class Skin:
             c.paint(smooth(.25, .8, t), tint, rough, metal)
 
 
-def finish(name, joints, detail, size=2048, loose=(), out=None, seed=5, look=None, wood=None, dark=1.0):
-    """lays it out, paints it and writes <name>.gun.  joints: {part: (joint in her hand, in the world)}"""
+def finish(name, joints, detail, size=2048, loose=(), out=None, seed=5, look=None, wood=None, dark=1.0, world=None):
+    """lays it out, paints it and writes <name>.gun.  joints: {part: (joint in her hand, in the world)}
+    world: {part: 4x4}, where a part is otherwise as it lies in the world"""
     global P, NOR, LUV, EDGE, MAT, CHART, TRI, PART
     here = os.path.dirname(os.path.abspath(__file__)) + '/'
     N = size
@@ -910,7 +972,12 @@ def finish(name, joints, detail, size=2048, loose=(), out=None, seed=5, look=Non
     J = json.load(open(here + name + '_joints.json'))
 
     def shape(w, which):
+        P, NOR = globals()['P'].copy(), globals()['NOR'].copy()
         W, one = np.array(J[which]['model']), np.ones((len(P), 1))
+        for part, M in (world or {}).items() if w else ():
+            k, M = PART == part, np.array(M, float)
+            P[k] = P[k] @ M[:3, :3].T + M[:3, 3]
+            NOR[k] = NOR[k] @ np.linalg.inv(M[:3, :3]); NOR[k] /= np.linalg.norm(NOR[k], axis=1, keepdims=True)
 
         def turned(M, a):
             a = a @ np.linalg.inv(M[:3, :3])

@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **New models for the other gadgets:** the three lipsticks, the lighter, the decay powder, the barrette, the
+  sunglasses, the camera disabler, the code breaker, the briefcase and the poodle. `NewGuns 0` has the game's own. (M-P8-41)
 - **New models for the lasers and gadgets:** the laser pistol and the atomic laser (also the space suit's), the belt
   buckle with the hook, the three perfume bottles and the coin. `NewGuns 0` has the game's own. (M-P8-40)
 - **Kicks work from the air.** A kick reaches whoever is in front of the foot or in a cone about where she looks, also
