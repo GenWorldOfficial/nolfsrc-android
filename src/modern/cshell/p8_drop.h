@@ -15,6 +15,7 @@ void P8Drop_Start(WEAPON* pWeapon, const LTVector& vPos, const LTVector& vRight,
 bool P8Drop_Left(bool bEnd);					// the left hand's lies there still
 // M-P8-19: 0 the weapon, 1 the other hand's
 bool P8Drop_Has(int n);
+HOBJECT P8Drop_Bare(int n);			// M-P8-39: the model that has arms, which are not to be seen
 bool P8Drop_Flies(int n);						// it is in the air
 void P8Drop_Where(int n, LTVector& vAt, LTVector& vF, LTVector& vU);
 float P8Drop_Far(int n, const LTVector& vHand);	// from it, units

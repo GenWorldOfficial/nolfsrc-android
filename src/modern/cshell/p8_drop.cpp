@@ -16,6 +16,7 @@
 
 #include "stdafx.h"
 #include "cshell/p8_drop.h"
+#include "cshell/p8_litter.h"
 
 #ifdef NOLF_NATIVE
 
@@ -37,6 +38,7 @@ namespace
 		int			nBounced;
 		float		fAge;
 		float		fReach;
+		const char*	pBare;				// M-P8-39: it is the model that was in the hand
 		int			nId, nAmmo, nClip;	// M-P8-19: whose it is, and what is in it
 	};
 	Fallen		s_a[2];					// the right hand's, and the left's (M-P8-15)
@@ -65,8 +67,29 @@ namespace
 
 	void Place()
 	{
-		// (these models lie on their side: their up is the weapon's right)
 		LTRotation rRot;
+		if (s_p->pBare)
+		{
+			// by the handle, as the hand had it (p8_second.cpp)
+			LTVector vNone(0.0f, 0.0f, 0.0f), vOne(1.0f, 1.0f, 1.0f), a[3], vTo;
+			const LTVector &R = s_p->vR, &U = s_p->vU, &F = s_p->vF;
+			const float f = P8VR_Scale();
+			rRot.Init();
+			g_pLTClient->SetObjectPos(s_p->hObj, &vNone, LTTRUE);
+			g_pLTClient->SetObjectRotation(s_p->hObj, &rRot);
+			g_pLTClient->SetObjectScale(s_p->hObj, &vOne);
+			if (P8VR_HeldBy(s_p->hObj, s_p->pBare, a, vTo))
+			{
+				LTVector vAt = s_p->vPos + (R * vTo.x + U * vTo.y + F * vTo.z) * f, vScale(f, f, f);
+				LTVector vUp = R * a[0].y + U * a[1].y + F * a[2].y, vAhead = R * a[0].z + U * a[1].z + F * a[2].z;
+				g_pLTClient->AlignRotation(&rRot, &vAhead, &vUp);
+				g_pLTClient->SetObjectScale(s_p->hObj, &vScale);
+				g_pLTClient->SetObjectRotation(s_p->hObj, &rRot);
+				g_pLTClient->SetObjectPos(s_p->hObj, &vAt, LTTRUE);
+			}
+			return;
+		}
+		// (these models lie on their side: their up is the weapon's right)
 		g_pLTClient->AlignRotation(&rRot, &s_p->vF, &s_p->vR);
 		g_pLTClient->SetObjectRotation(s_p->hObj, &rRot);
 		g_pLTClient->SetObjectPos(s_p->hObj, &s_p->vPos);
@@ -106,10 +129,31 @@ void P8Drop_Start(WEAPON* pWeapon, const LTVector& vPos, const LTVector& vRight,
 	theStruct.m_Flags2 = FLAG2_DYNAMICDIRLIGHT;
 	theStruct.m_Pos = vPos;
 	theStruct.m_Rotation.Init();
-	theStruct.m_Scale = pWeapon->vHHScale;
-	SAFE_STRCPY(theStruct.m_Filename, pWeapon->szHHModel);
-	SAFE_STRCPY(theStruct.m_SkinName, pWeapon->szHHSkin);
+	// M-P8-39: the same that was in the hand, and so as large.  Other people's, which
+	// it was, are made larger than life, each as much as somebody saw fit
+	SAFE_STRCPY(theStruct.m_Filename, pWeapon->szPVModel);
+	SAFE_STRCPY(theStruct.m_SkinName, pWeapon->szPVSkin);
+	s_p->pBare = LTNULL;
 	s_p->hObj = g_pLTClient->CreateObject(&theStruct);
+	if (s_p->hObj)
+	{
+		LTVector a[3], vTo;
+		HMODELANIM hAni = g_pLTClient->GetAnimIndex(s_p->hObj, "Idle_0");
+		if (hAni != INVALID_MODEL_ANIM)
+			g_pLTClient->SetModelAnimation(s_p->hObj, hAni);
+		g_pLTClient->SetModelLooping(s_p->hObj, LTFALSE);
+		if (P8VR_HeldBy(s_p->hObj, pWeapon->szPVModel, a, vTo))
+			s_p->pBare = pWeapon->szPVModel;
+		else
+			End();
+	}
+	if (!s_p->hObj)
+	{
+		theStruct.m_Scale = pWeapon->vHHScale;
+		SAFE_STRCPY(theStruct.m_Filename, pWeapon->szHHModel);
+		SAFE_STRCPY(theStruct.m_SkinName, pWeapon->szHHSkin);
+		s_p->hObj = g_pLTClient->CreateObject(&theStruct);
+	}
 	if (!s_p->hObj)
 		return;
 
@@ -117,7 +161,7 @@ void P8Drop_Start(WEAPON* pWeapon, const LTVector& vPos, const LTVector& vRight,
 	// as it was in the hand
 	HMODELSOCKET hSocket;
 	LTransform   tr;
-	if (g_pModelLT->GetSocket(s_p->hObj, "Flash", hSocket) == LT_OK && g_pModelLT->GetSocketTransform(s_p->hObj, hSocket, tr, LTTRUE) == LT_OK)
+	if (!s_p->pBare && g_pModelLT->GetSocket(s_p->hObj, "Flash", hSocket) == LT_OK && g_pModelLT->GetSocketTransform(s_p->hObj, hSocket, tr, LTTRUE) == LT_OK)
 	{
 		float f = (tr.m_Pos - vPos).Mag();
 		f = f > 1.0f ? fReach / f : 1.0f;
@@ -208,6 +252,8 @@ void P8Drop_Update(float fTime)
 		Falls(fTime);
 	}
 }
+
+HOBJECT P8Drop_Bare(int n) { return s_a[n].hObj && s_a[n].pBare ? s_a[n].hObj : LTNULL; }
 
 // M-P8-19: it is there for whichever hand takes it
 bool P8Drop_Has(int n) { return s_a[n].hObj != LTNULL; }

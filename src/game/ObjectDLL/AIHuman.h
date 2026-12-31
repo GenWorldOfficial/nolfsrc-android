@@ -108,7 +108,7 @@ class CAIHuman : public CAI
 #ifdef NOLF_NATIVE
 		// M-P5-27 (object/p5_kick.cpp)
 
-		LTBOOL Kick(CPlayerObj* pPlayer, const LTVector& vDir);
+		LTBOOL Kick(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fHow = 1.0f, LTBOOL bHead = LTFALSE);
 		LTBOOL Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage, LTFLOAT fPush, LTBOOL bStumbles, LTBOOL bFalls);	// M-P8-04
 		LTBOOL P8Take(CPlayerObj* pPlayer, LTBOOL bLeg);	// M-P8-07 (object/p8_hold.cpp)
 		LTBOOL P8Limp(CPlayerObj* pPlayer);		// M-P8-20

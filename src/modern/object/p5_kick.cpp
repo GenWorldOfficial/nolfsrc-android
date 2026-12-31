@@ -40,6 +40,9 @@ extern "C" int plat_RagdollLies(int nDoll, float* pLies, int bAsk);
 
 static const LTFLOAT c_fReach  = 100.0f;	// middle to middle; two who touch are 48 apart
 static const LTFLOAT c_fAcross = 0.7f;		// cosine: how far to the side
+static const LTFLOAT c_fOver   = 45.0f;		// M-P5-53: so far over his head her feet may be
+static const LTFLOAT c_fCone   = 130.0f;	// ..and how far she reaches where she looks
+static const LTFLOAT c_fWide   = 0.77f;		// cosine: 40 degrees about that
 enum { c_nMost = 8 };						// M-P5-49: so many at once
 
 static void Thud(LTVector vPos, LTBOOL bHard)
@@ -65,9 +68,41 @@ static LTBOOL IsBlocked(HOBJECT hPlayer, const LTVector& vFrom, const LTVector& 
 	return g_pLTServer->IntersectSegment(&query, pInfo);
 }
 
-// One whom the foot meets
-static void Meet(CPlayerObj* pPlayer, HOBJECT hMet, const LTVector& vDir, bool bHeard)
+// M-P5-53: whether the foot gets to him: in front of her, also when she is in the air
+// and a little over him, and anywhere in a cone about where she looks.  How far he is,
+// across, and where on him it lands, 0 his feet, 1 the top of his head
+static bool Reaches(const LTVector& vPos, LTFLOAT fHalf, const LTVector& vDir, const LTVector& vFlat, HOBJECT hObj, LTVector& vAt, LTFLOAT& fFar, LTFLOAT& fWhere)
 {
+	LTVector vDims, vWay;
+	g_pLTServer->GetObjectPos(hObj, &vAt);
+	g_pLTServer->GetObjectDims(hObj, &vDims);
+	vWay = vAt - vPos;
+	const LTFLOAT fDown = vWay.y;
+	vWay.y = 0.0f;
+	fFar = vWay.Mag();
+
+	LTFLOAT fAcross = (LTFLOAT)sqrt(vDir.x * vDir.x + vDir.z * vDir.z);
+	LTFLOAT fFoot = vPos.y + vDir.y * (fAcross > 0.2f ? fFar / fAcross : fFar * 5.0f);
+	if (fFoot > vAt.y + vDims.y) fFoot = vAt.y + vDims.y;
+	if (fFoot < vAt.y - vDims.y) fFoot = vAt.y - vDims.y;
+	fWhere = vDims.y > 1.0f ? (fFoot - vAt.y + vDims.y) / (2.0f * vDims.y) : 0.5f;
+
+	const LTFLOAT fOver = -fDown - fHalf - vDims.y, fUnder = fDown - vDims.y - fHalf;
+	const bool    bFront = fFar <= 1.0f || vWay.Dot(vFlat) >= fFar * c_fAcross;
+	if (fabs(fDown) <= 60.0f && fFar < c_fReach && bFront)
+		return true;
+	if (fOver <= c_fOver && fUnder <= 15.0f && fFar < c_fReach - (fOver > 0.0f ? fOver * 0.6f : 0.0f) && (bFront || (fOver > -12.0f && fFar < 34.0f)))
+		return true;
+	LTVector v(vWay.x, fFoot - vPos.y, vWay.z);
+	const LTFLOAT f = v.Mag();
+	return f < c_fCone && v.Dot(vDir) > f * c_fWide;
+}
+
+// One whom the foot meets
+static void Meet(CPlayerObj* pPlayer, HOBJECT hMet, const LTVector& vDir, bool bHeard, LTFLOAT fWhere)
+{
+	const LTBOOL  bHead = fWhere > 0.82f;
+	const LTFLOAT fHow = bHead ? 1.6f : fWhere < 0.28f ? 0.8f : 1.0f;		// M-P5-53: where it lands
 	LTVector vAt;
 
 	g_pLTServer->GetObjectPos(hMet, &vAt);
@@ -76,7 +111,7 @@ static void Meet(CPlayerObj* pPlayer, HOBJECT hMet, const LTVector& vDir, bool b
 		DamageStruct damage;
 		((CCharacter*)g_pLTServer->HandleToObject(hMet))->P5Booted();
 		damage.eType = DT_MELEE;
-		damage.fDamage = c_fP5KickPlayers;
+		damage.fDamage = c_fP5KickPlayers * fHow;
 		damage.hDamager = pPlayer->m_hObject;
 		damage.vDir = vDir;
 		damage.DoDamage(pPlayer, hMet);
@@ -88,14 +123,14 @@ static void Meet(CPlayerObj* pPlayer, HOBJECT hMet, const LTVector& vDir, bool b
 	CAI* pAI = (CAI*)g_pLTServer->HandleToObject(hMet);
 	if (IsKindOf(hMet, "CAIHuman"))
 	{
-		if (((CAIHuman*)pAI)->Kick(pPlayer, vDir) && bHeard)
+		if (((CAIHuman*)pAI)->Kick(pPlayer, vDir, fHow, bHead) && bHeard)
 			Thud(vAt, LTFALSE);
 	}
 	else if (GetAlignement(pPlayer->GetCharacterClass(), pAI->GetCharacterClass()) == HATE)
 	{
 		DamageStruct damage;
 		damage.eType = DT_UNSPECIFIED;
-		damage.fDamage = c_fP5KickDamage;
+		damage.fDamage = c_fP5KickDamage * fHow;
 		damage.hDamager = pPlayer->m_hObject;
 		damage.vDir = vDir;
 		damage.DoDamage(pPlayer, hMet);
@@ -110,17 +145,28 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 	IntersectInfo info;
 	HOBJECT       hObj = LTNULL, ahMet[c_nMost];
 	LTVector      avWay[c_nMost];
-	LTFLOAT       afFar[c_nMost], fMag = vDir.Mag();
+	LTFLOAT       afFar[c_nMost], afWhere[c_nMost], fMag = vDir.Mag();
 	int           nMet = 0, i;
 
 	// (a NaN fails too)
 	if (!pPlayer || !(fMag > 0.5f && fMag < 2.0f) || pPlayer->IsDead())
 		return;
 	if (vFlat.Mag() < 0.05f)
-		return;
+	{
+		// (straight down, at who is under her: the way she is turned)
+		LTRotation rRot;
+		LTVector   vUp, vRight;
+		g_pLTServer->GetObjectRotation(pPlayer->m_hObject, &rRot);
+		g_pLTServer->GetRotationVectors(&rRot, &vUp, &vRight, &vFlat);
+		vFlat.y = 0.0f;
+		if (vFlat.Mag() < 0.05f)
+			return;
+	}
 	vFlat.Norm();
 	vDir *= 1.0f / fMag;
+	LTVector vHers;
 	g_pLTServer->GetObjectPos(pPlayer->m_hObject, &vPos);
+	g_pLTServer->GetObjectDims(pPlayer->m_hObject, &vHers);
 
 	while ((hObj = g_pLTServer->GetNextObject(hObj)) != LTNULL)
 	{
@@ -128,14 +174,11 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 			continue;
 
 		LTVector vAt, vWay;
-		g_pLTServer->GetObjectPos(hObj, &vAt);
+		LTFLOAT  fFar, fWhere;
+		if (!Reaches(vPos, vHers.y, vDir, vFlat, hObj, vAt, fFar, fWhere) || IsBlocked(pPlayer->m_hObject, vPos, vAt, &info))
+			continue;
 		vWay = vAt - vPos;
-		if (fabs(vWay.y) > 60.0f)
-			continue;
 		vWay.y = 0.0f;
-		LTFLOAT fFar = vWay.Mag();
-		if (fFar >= c_fReach || (fFar > 1.0f && vWay.Dot(vFlat) < fFar * c_fAcross) || IsBlocked(pPlayer->m_hObject, vPos, vAt, &info))
-			continue;
 
 		// M-P5-49: everybody who is there, the nearest first
 		if (nMet == c_nMost && afFar[nMet - 1] <= fFar)
@@ -147,10 +190,12 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 			ahMet[i] = ahMet[i - 1];
 			avWay[i] = avWay[i - 1];
 			afFar[i] = afFar[i - 1];
+			afWhere[i] = afWhere[i - 1];
 		}
 		ahMet[i] = hObj;
 		avWay[i] = fFar > 1.0f ? vWay * (1.0f / fFar) : vFlat;
 		afFar[i] = fFar;
+		afWhere[i] = fWhere;
 	}
 
 	for (i = 0; i < nMet; i++)
@@ -158,7 +203,7 @@ void P5Kick_Do(CPlayerObj* pPlayer, LTVector vDir)
 		// (each goes a little to his own side, and not through the next)
 		LTVector vGoes = vFlat * 0.65f + avWay[i] * 0.35f;
 		vGoes.Norm();
-		Meet(pPlayer, ahMet[i], vGoes, i < 2);
+		Meet(pPlayer, ahMet[i], vGoes, i < 2, afWhere[i]);
 	}
 	if (nMet)
 		return;
@@ -353,9 +398,12 @@ void P8Punch_Do(CPlayerObj* pPlayer, LTVector vAt, LTVector vHow, uint8 nFlags)
 // ----------------------------------------------------------------------- //
 //	The one who is kicked
 
-LTBOOL CAIHuman::Kick(CPlayerObj* pPlayer, const LTVector& vDir)
+static LTBOOL s_bAtHead;		// M-P5-53: he does not fold over a foot that comes there
+
+LTBOOL CAIHuman::Kick(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fHow, LTBOOL bHead)
 {
-	return Blow(pPlayer, vDir, c_fP5KickDamage, 1.0f, LTTRUE, 2);		// (2: he need not stagger first)
+	s_bAtHead = bHead;
+	return Blow(pPlayer, vDir, c_fP5KickDamage * fHow, 1.0f, LTTRUE, 2);		// (2: he need not stagger first)
 }
 
 // M-P8-27: who talks to another, or plays a part in something the level has going on, was
@@ -433,7 +481,7 @@ LTBOOL CAIHuman::Blow(CPlayerObj* pPlayer, const LTVector& vDir, LTFLOAT fDamage
 	if (bFalls)
 	{
 		SetState(CAIHumanState::eStateUnconscious);
-		m_bP5Gut = bGut;
+		m_bP5Gut = bGut && !s_bAtHead;
 		if (m_pHumanState)
 			((CAIHumanStateUnconscious*)m_pHumanState)->SetKicked(HitFromFront(vDir));
 		m_bP5Gut = LTFALSE;

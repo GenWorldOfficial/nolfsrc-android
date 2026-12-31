@@ -186,6 +186,7 @@ namespace
 		{ "lasergun_pv", 1, { -1.000f, 0.000f, 0.000f }, { 0.000f, -1.000f, 0.000f }, { -0.000f, 0.594f, -0.357f }, { -0.003f, 0.053f, 1.269f } },
 		{ "SMGsky_pv", 1, { -1.000f, 0.000f, 0.000f }, { 0.000f, -1.000f, 0.000f }, { -0.048f, -0.298f, -0.084f }, { 0.002f, -0.511f, 1.864f } },
 		{ "Spacelaser_pv", 1, { -1.000f, 0.000f, 0.000f }, { 0.000f, -1.000f, 0.000f }, { 0.000f, 0.606f, -0.360f }, { 0.001f, 0.052f, 1.270f } },
+		{ "atomlaser2_pv", 1, { -1.000f, 0.000f, 0.000f }, { 0.000f, -1.000f, 0.000f }, { -0.000f, 0.605f, -0.360f }, { 0.001f, 0.016f, 1.436f } },
 		{ "Atomlaser_pv", 1, { -1.000f, 0.000f, 0.000f }, { 0.000f, -1.000f, 0.000f }, { -0.000f, 0.605f, -0.360f }, { 0.001f, 0.016f, 1.436f } },
 	};
 
@@ -390,8 +391,8 @@ namespace
 	const char* const c_RArm[]   = { "forearmR", "armR", "forearmR_1", "forearm_1", 0 };
 	const char* const c_RWrist[] = { "wristR", "wristR_1", 0 };
 	const char* const c_RMid[]   = { "middleR1", "middleR1_1", "middle5", 0 };
-	const char* const c_RPoint[] = { "pointerR1", "pointerR11", "pointer5", 0 };
-	const char* const c_RPinky[] = { "pinkyR1", "pinky5", 0 };
+	const char* const c_RPoint[] = { "pointerR1", "pointerR11", "pointer5", "pointerR1_1", 0 };
+	const char* const c_RPinky[] = { "pinkyR1", "pinky5", "pinkyR1_1", 0 };
 	int			s_nRMid;
 
 	// From the wrist through the first knuckle to the middle of the palm
@@ -408,6 +409,39 @@ namespace
 		}
 		v += vDir * c_fPalm;
 		return true;
+	}
+
+	// M-P8-39: how a right hand lies, whatever is in it: along the fingers, from the
+	// pointing to the little one, and out of its back; and the middle of what it is
+	// around (mr_HandAt in render/mr_models.cpp)
+	bool HandFrame(HOBJECT hObj, const int* pNodes, LTVector* h, LTVector& vPalm)
+	{
+		LTVector w, m, p1, p5;
+		if (!NodePos(hObj, pNodes[1], w) || !NodePos(hObj, pNodes[2], m) || !NodePos(hObj, pNodes[3], p1) || !NodePos(hObj, pNodes[4], p5))
+			return false;
+		h[0] = m - w;
+		h[1] = p5 - p1;
+		if (h[0].Mag() < 0.01f)
+			return false;
+		h[0].Norm();
+		h[1] -= h[0] * h[0].Dot(h[1]);
+		if (h[1].Mag() < 0.01f)
+			return false;
+		h[1].Norm();
+		h[2].Init(h[0].y * h[1].z - h[0].z * h[1].y, h[0].z * h[1].x - h[0].x * h[1].z, h[0].x * h[1].y - h[0].y * h[1].x);
+		vPalm = w + (h[0] + h[1] * 0.3f - h[2] * 0.35f) * c_fPalm;
+		return true;
+	}
+	// ..and how it is held: as the player's is, only bent up a little, as around a
+	// weapon's handle.  The gadgets' own hands are as they looked well on a flat screen,
+	// up to 118 degrees from there
+	float		s_fTilt = 30.0f;
+	void HandHeld(float fTilt, LTVector* t)
+	{
+		float a = DEG2RAD(c_fRake - Var(s_vtPitch, 0.0f) + fTilt), c = (float)cos(a), n = (float)sin(a);
+		t[0].Init(0.0f, -c, n);
+		t[1].Init(0.0f, -n, -c);
+		t[2].Init(1.0f, 0.0f, 0.0f);
 	}
 
 	// The smallest turn from one direction to another, for three axes
@@ -1007,6 +1041,14 @@ bool P8VR_HeldBy(HOBJECT hObj, const char* pModel, LTVector* pRows, LTVector& vT
 	return false;
 }
 
+// M-P8-39
+float P8VR_Scale() { float f = c_fLife * Var(s_vtSize, 1.0f); return f < 1.0f ? 1.0f : f; }
+void P8VR_Wrists(HOBJECT hObj, int* pTwo)
+{
+	pTwo[0] = Node(hObj, c_LWrist);
+	pTwo[1] = Node(hObj, c_RWrist);
+}
+
 // M-P8-07: how long it is, for where it belongs
 float P8VR_Length(const WEAPON* pWeapon)
 {
@@ -1251,7 +1293,19 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 		s_vRestPalm = vPalm - vObj;
 	}
 	bool bWrist = !bHeld && NodeAxes(hObj, s_Gun.nRight[1], aNow, vNow);
-	if (bWrist && s_bRest && !bMelee)
+	const bool bFist = bMelee && !pWeapon->szHHModel[0];	// (a barrette is a thing in the hand)
+	LTVector aHand0[3], vHand0;
+	const bool bItem = bWrist && !bFist && HandFrame(hObj, s_Gun.nRight, aHand0, vHand0);
+	if (bItem)
+	{
+		// M-P8-39
+		LTVector t[3], aThen[3], d = vHand0 - vNow;
+		HandHeld(s_fTilt, t);
+		for (int i = 0; i < 3; i++)
+			aThen[i] = t[0] * aHand0[0].Dot(aNow[i]) + t[1] * aHand0[1].Dot(aNow[i]) + t[2] * aHand0[2].Dot(aNow[i]);
+		HoldBy(aNow, vNow, aThen, LTVector(d.Dot(aNow[0]), d.Dot(aNow[1]), d.Dot(aNow[2])));
+	}
+	else if (bWrist && s_bRest && !bMelee)
 	{
 		LTVector d = vObj + s_vRestPalm;
 		LTVector vHandle;
@@ -1667,14 +1721,14 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	if (h.h[1].bKnown)
 		Columns(nWorks ? aPose : aHand[1], s_Gun.Right);
 	// (M-P8-23: an empty one is where the controller is, not where an animation has it)
-	float fOff = s_bLeftHas || s_bEmpty || bMelee ? 1.0f : 0.0f;
-	if (bMelee && !s_pGun)
+	float fOff = s_bLeftHas || s_bEmpty || (bMelee && !bItem) ? 1.0f : 0.0f;
+	if (bMelee && !s_pGun && !bItem)
 		s_Gun.fRight = 1.0f;
 	s_Gun.fRight += fOff > s_Gun.fRight ? (float)__min(fStep, fOff - s_Gun.fRight) : -(float)__min(fStep, s_Gun.fRight - fOff);
 	// M-P8-24: the fingers of a hand with nothing in it close as its grip is squeezed
 	for (int i = 0; i < 2; i++)
 	{
-		bool  bFree = i ? bMelee || s_bEmpty || s_bLeftHas : bLeft && !s_bLeftHas && !P8Second_On() && nDrawn == AS_IS && !s_bGrip;
+		bool  bFree = i ? (bMelee && !bItem) || s_bEmpty || s_bLeftHas : bLeft && !s_bLeftHas && !P8Second_On() && nDrawn == AS_IS && !s_bGrip;
 		if (i == nWorks && (nDrawn != AS_IS || P8Reload_Busy()))
 			bFree = false;						// (it has a magazine, or the slide)
 		float fTo = (h.h[i].fGrip - 0.08f) / 0.72f, fFree = bFree ? 1.0f : 0.0f;
@@ -1768,6 +1822,11 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	LTVector vMuzzle = vObj + s_vRestPalm + LTVector(0.0f, 0.15f, 0.7f);
 	if (s_pGun)
 		vMuzzle = vNow + aNow[0] * s_pGun->vMuzzle[0] + aNow[1] * s_pGun->vMuzzle[1] + aNow[2] * s_pGun->vMuzzle[2];
+	else if (bItem)
+	{
+		LTVector v = LTVector(0.0f, 0.15f, 0.7f) - s_vHeld;		// (before the fist, however it is turned)
+		vMuzzle = s_aHeld[0] * v.x + s_aHeld[1] * v.y + s_aHeld[2] * v.z;
+	}
 	float fMuzzle = vMuzzle.z > 1.0f ? vMuzzle.z : 1.0f;
 	s_Gun.fFlash = vFlashOffset.z > 1.0f ? fMuzzle / vFlashOffset.z : 0.2f;
 	s_Gun.fFlash *= Var(s_vtFlash, 0.35f);
@@ -2200,6 +2259,7 @@ static void SendGun()
 	// M-P8-32: held by its handle it has a hand of its own, and not the one that
 	// belongs to the other weapon
 	s_Gun.bHeld2 = 0;
+	s_Gun.bRight2 = !s_nMain;	// M-P8-39: (then what is not the weapon's hand is the right one)
 	if (hSecond && !P8Second_Long())
 	{
 		const char* const* aNames[5] = { c_RArm, c_RWrist, c_RMid, c_RPoint, c_RPinky };
@@ -2221,6 +2281,13 @@ static void SendGun()
 			s_Gun.nGone |= 1;
 	}
 	P8Drop_Update(g_pGameClientShell->GetFrameTime());
+	for (int i = 0; i < 2; i++)			// M-P8-39
+	{
+		HOBJECT hBare = P8Drop_Bare(i);
+		s_Gun.hBare[i] = (unsigned int)(size_t)hBare;
+		if (hBare)
+			P8VR_Wrists(hBare, s_Gun.nBare[i]);
+	}
 	P8Knife_Show(&s_Gun);				// M-P8-25
 	s_Gun.nLitter = 0;
 	P8Litter_Update(g_pGameClientShell->GetFrameTime(), s_bView && s_bHeld ? &s_Gun : LTNULL);	// M-P8-16

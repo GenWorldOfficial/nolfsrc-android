@@ -153,11 +153,19 @@ static void Land()
 	// M-P8-38: a foot leaves a bruise too
 	P8Met    met;
 	LTVector vFoot = vPos - LTVector(0.0f, 30.0f, 0.0f);
-	if (P8Fist_Meets(vFoot, vFoot + vForward * 85.0f, 9.0f, &met))
-		P5Body_Struck(met.hObj, LTNULL, met.vAt, vForward, 1.0f, false, met.bHead, false);
+	bool     bMet = false;
+	// (M-P5-53: from the air also at who is under it)
+	for (int i = 0; i < 6 && !bMet; i++)
+	{
+		LTVector vTo = vForward - LTVector(0.0f, 0.28f * i, 0.0f);
+		vTo.Norm();
+		bMet = P8Fist_Meets(vFoot, vFoot + vTo * (i ? 105.0f : 85.0f), 9.0f, &met);
+		if (bMet)
+			P5Body_Struck(met.hObj, LTNULL, met.vAt, vTo, 1.0f, false, met.bHead, false);
+	}
 
 	bool bBody = P5Ragdoll_Kick(vPos, vForward);
-	P7Rumble_Kick(bBody || Meets(vPos, vForward));		// M-P7-16
+	P7Rumble_Kick(bBody || bMet || Meets(vPos, vForward));		// M-P7-16
 }
 
 void P5Kick_Update()

@@ -12,6 +12,11 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Kicks work from the air.** A kick reaches whoever is in front of the foot or in a cone about where she looks, also
+  from a little over his head. Where it lands counts: the head hurts more, the legs less. (M-P5-53)
+- **Weapons that are let go of in a headset stay as large as they were in the hand,** all of them. (M-P8-39)
+- **Hands in a headset line up.** The right hand is a right one with whatever it draws while the left has a weapon; a
+  gadget is in a hand that is where the player's is; the coin's left hand and the P38's right thumb are mended. (M-P8-39)
 - **Bodies are heard, and show where they were hit.** They thud as they fall, by what they fall on and how hard;
   punches, kicks and shots at bodies are heard. Punches and kicks leave bruises, worse where one hits twice. Everybody
   can be punched at any time, also while he lies there, dead or not, and with one fist right after the other. (M-P8-38)

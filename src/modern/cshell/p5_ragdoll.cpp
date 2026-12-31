@@ -2494,10 +2494,15 @@ float CP5Ragdoll::Foot(const LTVector& vFrom, const LTVector& vDir)
 	for (int i = 0; i < NUM_P; i++)
 	{
 		LTVector v = m_aPos[i] - vFrom;
-		if (v.y < -125.0f || v.y > 40.0f)
+		// (M-P5-53: or in a cone about where she looks)
+		float fAll = Len(v);
+		bool  bCone = fAll < 160.0f && Dot(v, vDir) > fAll * 0.77f;
+		if (!bCone && (v.y < -150.0f || v.y > 40.0f))
 			continue;
 		v.y = 0.0f;
 		float f = Len(v);
+		if (bCone && (fBest < 0.0f || f < fBest))
+			fBest = f;
 		if (f < 85.0f && (f < 12.0f || Dot(v, vFlat) > f * 0.7f) && (fBest < 0.0f || f < fBest))
 			fBest = f;
 	}

@@ -999,9 +999,122 @@ static void mr_TipEnd(void)
     rd_VRTip(w);
 }
 
+// M-P8-39: hands that nobody was meant to see so.  On the P38 the tip of the right thumb
+// and that of a finger are one and the same point, which hangs on both: they touch there,
+// round the handle, and when she lets go it was drawn out from the one to the other.  It
+// is the finger's from now on, and the thumb's triangles take the next one of its own
+static int mr_Finger(int i) { return i < 1 || i > 19 ? 0 : i < 4 ? 1 : i / 4 + 1; }      // of the joints from the wrist on
+static void mr_PartFingers(const PieceLOD* L, int nWrist)
+{
+    for (uint32_t v = 0; v < L->m_nVerts; v++)
+    {
+        ModelVert& V = L->m_Verts[v];
+        if (V.m_nWeights != 2 || V.m_Weights[0].m_Vec[3] < 0.9f || V.m_Weights[1].m_Vec[3] < 0.9f)
+            continue;
+        const int nOff = (int)V.m_Weights[0].m_iNode - nWrist, a = mr_Finger(nOff), k_ = mr_Finger((int)V.m_Weights[1].m_iNode - nWrist);
+        if (!a || !k_ || a == k_)
+            continue;
+        // the nearest that is the first one's alone
+        int   nNext = -1;
+        float fNext = 1e9f;
+        for (uint32_t w = 0; w < L->m_nVerts; w++)
+        {
+            const ModelVert& W = L->m_Verts[w];
+            if (w == v || W.m_nWeights != 1 || (int)W.m_Weights[0].m_iNode - nWrist != nOff)
+                continue;
+            float d = 0.0f;
+            for (int k = 0; k < 3; k++)
+                d += (W.m_Weights[0].m_Vec[k] - V.m_Weights[0].m_Vec[k]) * (W.m_Weights[0].m_Vec[k] - V.m_Weights[0].m_Vec[k]);
+            if (d < fNext)
+                fNext = d, nNext = (int)w;
+        }
+        if (nNext < 0)
+            continue;
+        for (uint32_t t = 0; t < L->m_nTris; t++)
+        {
+            uint16_t* p = L->m_Tris[t].m_Indices;
+            int n = 0, nAt = -1;
+            for (int k = 0; k < 3; k++)
+            {
+                const ModelVert& W = L->m_Verts[p[k]];
+                if (p[k] == v)
+                    nAt = k;
+                else if (W.m_nWeights)
+                    n += mr_Finger((int)W.m_Weights[0].m_iNode - nWrist) == a;
+            }
+            if (nAt >= 0 && n)
+                p[nAt] = (uint16_t)nNext;
+        }
+        V.m_Weights[0] = V.m_Weights[1];
+        V.m_nWeights = 1;
+    }
+}
+
+// ..and the coin's left hand hangs on its joints as they never were, and was in shreds.
+// Both hands are the same shape, the one the other's image in a mirror, point for point:
+// it is made anew out of the right one
+static void mr_MendHands(const ModelView& model, uint32_t nNodes)
+{
+    enum { MOST = 400 };
+    static const void* s_apDone[64];
+    static uint32_t s_nDone;
+    static ModelVert* s_ap[2][MOST];
+    const VRGun& g = g_VRGun;
+    for (int i = 0; i < 64; i++)
+        if (s_apDone[i] == model.m_p)
+            return;
+    s_apDone[s_nDone++ % 64] = model.m_p;
+    const int aW[2] = { g.nLeft[1], g.nRight[1] };
+    if (aW[0] < 1 || aW[1] < 1 || (uint32_t)aW[0] + 21 > nNodes || (uint32_t)aW[1] + 21 > nNodes || abs(aW[0] - aW[1]) < 22)
+        return;
+    int   n[2] = { 0, 0 };
+    float fFar = 0.0f;
+    for (uint32_t q = 0; q < model.nPieces(); q++)
+    {
+        const PieceLOD* L = model.Pieces()[q];
+        for (int h = 0; L && h < 2; h++)
+            mr_PartFingers(L, aW[h]);
+        for (uint32_t v = 0; L && v < L->m_nVerts; v++)
+        {
+            ModelVert& V = L->m_Verts[v];
+            const int i = V.m_nWeights ? (int)V.m_Weights[0].m_iNode : -1;
+            for (int h = 0; h < 2; h++)
+                if (i >= aW[h] - 1 && i < aW[h] + 21)
+                {
+                    if (n[h] == MOST)
+                        return;
+                    s_ap[h][n[h]++] = &V;
+                    const float* x = V.m_Weights[0].m_Vec;
+                    if (!h && i > aW[0] && x[3] > 0.3f)
+                        fFar = __max(fFar, sqrtf(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) / x[3]);
+                }
+        }
+    }
+    // (a finger's joint is a few hundredths from what hangs on it)
+    if (n[0] != n[1] || n[0] < 100 || fFar < 0.8f)
+        return;
+    for (int k = 0; k < n[0]; k++)
+    {
+        const ModelVert &A = *s_ap[0][k], &B = *s_ap[1][k];
+        if (A.m_nWeights != B.m_nWeights)
+            return;
+        for (int e = 0; e < (int)A.m_nWeights; e++)
+            if ((int)A.m_Weights[e].m_iNode - aW[0] != (int)B.m_Weights[e].m_iNode - aW[1] || fabsf(A.m_Weights[e].m_Vec[3] - B.m_Weights[e].m_Vec[3]) > 0.02f)
+                return;
+    }
+    for (int k = 0; k < n[0]; k++)
+        for (int e = 0; e < (int)s_ap[0][k]->m_nWeights; e++)
+        {
+            float* x = s_ap[0][k]->m_Weights[e].m_Vec;
+            memcpy(x, s_ap[1][k]->m_Weights[e].m_Vec, sizeof(s_ap[0][k]->m_Weights[e].m_Vec));
+            x[2] *= -1.0f;
+        }
+}
+
 static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
 {
     const VRGun& g = g_VRGun;
+    mr_MendHands(model, nNodes);
     for (int i = 0; i < g.nMoves && i < 4; i++)
         if ((uint32_t)g.Move[i].nNode < nNodes)         // M-P8-03
         {
@@ -1029,7 +1142,7 @@ static void mr_PoseHands(const ModelView& model, uint32_t nNodes)
     const int* pWatch = g.bMirror ? g.nRight : g.nLeft;
     const float fOut = g.bMirror ? -1.0f : 1.0f;
     // (M-P8-32: or it is on the hand that the other weapon has: mr_HoldSecond)
-    const bool bHere = !(g.hSecond && g.bHeld2);
+    const bool bHere = !(g.hSecond && g.bHeld2 && !g.bRight2);
     if (bHere)
         g_bLeftWrist = pWatch[0] >= 0 && mr_HandAt(pWatch, fOut, nNodes, h);
     if (bHere && g_bLeftWrist)
@@ -1075,6 +1188,12 @@ static void mr_HoldSecond(const ModelView& model, uint32_t nNodes, LTMatrix* pLi
     const VRGun& g = g_VRGun;
     const int aLeft[2] = { g.nSecond[0], -1 };
     mr_OnlyHands(model, nNodes, aLeft, true);
+    if (g.bRight2)                      // M-P8-39: a right hand is one already
+    {
+        if (g.fCuff < 1.0f)
+            mr_Cuff(g.nHeld2[0], g.nHeld2[1], nNodes);
+        return;
+    }
     LTMatrix R;
     memset(&R, 0, sizeof(R));
     R.m[3][3] = 1.0f;
@@ -1265,6 +1384,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
         else
             mr_OnlyHands(model, nNodes, g_VRGun.nSecond, true);
     }
+    else if (!bReallyClose)
+        for (int i = 0; i < 2; i++)
+            if (g_VRGun.hBare[i] && g_VRGun.hBare[i] == (uint32_t)(uintptr_t)pInst)     // M-P8-39
+                mr_OnlyHands(model, nNodes, g_VRGun.nBare[i], true);
     if (bLitter)
     {
         // the object is where that joint is to be; it is lit from a little above
@@ -1363,7 +1486,7 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     // it the inside of a modelled-thick glass bottle drew over its label.
     rd_CullBack(true);
 #ifdef NOLF_NATIVE
-    const int nTurned = bSecond || (bReallyClose && g_VRGun.bMirror && mr_InHand(pInst)) ? 2 : 0;     // M-P8-19: its front is what was its back
+    const int nTurned = (bSecond && !g_VRGun.bRight2) || (bReallyClose && g_VRGun.bMirror && mr_InHand(pInst)) ? 2 : 0;     // M-P8-19: its front is what was its back
 #else
     const int nTurned = 0;
 #endif

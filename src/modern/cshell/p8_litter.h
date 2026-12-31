@@ -35,6 +35,8 @@ void P8Litter_End();
 // (p8_vr.cpp) how a model that stands at the world's origin, as it was made, is
 // to be turned and moved to be held straight, its handle there: rows
 bool P8VR_HeldBy(HOBJECT hObj, const char* pModel, LTVector* pRows, LTVector& vTo);
+float P8VR_Scale();								// M-P8-39: how large a weapon in the hand is
+void P8VR_Wrists(HOBJECT hObj, int* pTwo);
 
 #endif
 

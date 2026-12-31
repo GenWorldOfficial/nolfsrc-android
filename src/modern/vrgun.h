@@ -75,6 +75,12 @@ struct VRGun {
     // through, and which way it looks
     int   bHeld2, nHeld2[5];
     float MirrorAt[3], Mirror[3];
+    // M-P8-39: it is in the real right hand: nothing is turned over
+    int   bRight2;
+    // M-P8-39: weapons that lie or fly about as they were in the hand, and their
+    // wrists: the arms are not drawn
+    unsigned int hBare[2];
+    int   nBare[2][2];
     // M-P8-17: what she drives, in the world, and what of it is before her
     // already: joints that are not drawn, or -1
     unsigned int hRide;
