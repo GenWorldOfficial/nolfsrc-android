@@ -142,6 +142,14 @@ static int arm_Of(LTObject* pInst, uint32_t nNodes, float fFar)
         { { 60, 8 }, { "guns\\skins_pv\\m79_pv.dtx", "guns\\skins_hh\\m79_hh.dtx" } },
         { { 68, 12 }, { "guns\\skins_pv\\crossbow_pv.dtx", "guns\\skins_hh\\crossbow_hh.dtx" } },
         { { 67, 10 }, { "guns\\skins_pv\\speargun_pv.dtx", "guns\\skins_hh\\speargun_hh.dtx" } },
+        // M-P8-40 (the space suit's lasers have the same skins and joints)
+        { { 49, 6 }, { "guns\\skins_pv\\lasergun_pv.dtx", "guns\\skins_hh\\lasergun_hh.dtx" } },
+        { { 55, 7 }, { "guns\\skins_pv\\atomlaser_pv.dtx", "guns\\skins_hh\\atomlaser_hh.dtx" } },
+        { { 53, 7 }, { "guns\\skins_pv\\perfumesl_pv.dtx", "guns\\skins_hh\\perfumesl_hh.dtx" } },
+        { { 53, 7 }, { "guns\\skins_pv\\perfumest_pv.dtx", "guns\\skins_hh\\perfumest_hh.dtx" } },
+        { { 53, 7 }, { "guns\\skins_pv\\perfumeac_pv.dtx", "guns\\skins_hh\\perfumeac_hh.dtx" } },
+        { { 53, 7 }, { "guns\\skins_pv\\bucklezip_pv.dtx", "guns\\skins_hh\\bucklezip_hh.dtx" } },
+        { { 46, 1 }, { "guns\\skins_pv\\coin_pv.dtx", "guns\\skins_hh\\coin_hh.dtx" } },
     };
     bool bAny = false;
     for (int k = 0; k < ARMS_GUNS * 2 && !bAny; k++)

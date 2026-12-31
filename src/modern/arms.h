@@ -6,6 +6,7 @@
 // makes, is in the program (native/plat/nolfplat_system.cpp). M-P8-29: and that
 // of the Hampton MPL, made from nothing by native/arms/mpl.py: mpl.gun. M-P8-30:
 // and those of the other ten, each by the .py of its name there.
+// M-P8-40: and those of the lasers and of some gadgets.
 
 #ifndef __ARMS_H__
 #define __ARMS_H__
@@ -20,7 +21,7 @@
 // M-P8-30: each gun begins at its number times that: the P38, the MPL, the others in
 // the order that render/mr_arms.h has them in.
 #define ARMS_EACH	0x02000000u
-#define ARMS_GUNS	12
+#define ARMS_GUNS	19				// (M-P8-40: seven of them lasers and gadgets)
 extern "C" unsigned plat_ArmsRead(void* pTo, unsigned nAt, unsigned nBytes);
 extern "C" int plat_RideIs(int* pNodes);			// M-P5-48
 

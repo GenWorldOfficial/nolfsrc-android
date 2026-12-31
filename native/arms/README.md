@@ -18,7 +18,14 @@
 | `m79.gun` | the grenade launcher drawn in the place of the M79 | made from nothing for this project, by `m79.py` | as the rest of it |
 | `crossbow.gun` | the crossbow drawn in the place of the game's crossbow | made from nothing for this project, by `crossbow.py` | as the rest of it |
 | `speargun.gun` | the speargun drawn in the place of the game's speargun | made from nothing for this project, by `speargun.py` | as the rest of it |
-| `forge.py` and a `.py` for each of those ten | the tools they share, and each one's shape and skins | this project | as the rest of it |
+| `laser.gun` | the pistol drawn in the place of the laser | made from nothing for this project, by `laser.py` | as the rest of it |
+| `atomlaser.gun` | the pistol drawn in the place of the atomic laser | made from nothing for this project, by `atomlaser.py` | as the rest of it |
+| `perfume_sleep.gun` | the bottle of the sleeping gas | made from nothing for this project, by `perfume_sleep.py` | as the rest of it |
+| `perfume_stun.gun` | the bottle of the stunning gas | made from nothing for this project, by `perfume_stun.py` | as the rest of it |
+| `perfume_acid.gun` | the bottle of the acid | made from nothing for this project, by `perfume_acid.py` | as the rest of it |
+| `buckle.gun` | the belt's buckle with the hook | made from nothing for this project, by `buckle.py` | as the rest of it |
+| `coin.gun` | the coin | made from nothing for this project, by `coin.py` | as the rest of it |
+| `forge.py` and a `.py` for each of those (the bottles share `perfume.py`) | the tools they share, and each one's shape and skins | this project | as the rest of it |
 | the other `_joints.json` | where the joints are that their parts move with | measured for this project | as the rest of it |
 | `knife.gun` | the knife and its sheath in a headset | made from nothing for this project, by `knife.py` | as the rest of it |
 | `knife.py` | makes `knife.gun`: its shape and its skins | this project | as the rest of it |

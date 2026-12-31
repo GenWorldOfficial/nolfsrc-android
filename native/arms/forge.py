@@ -34,6 +34,7 @@ LOOK = {
     GLASS: ((22, 26, 34), .05, .12, 0.0, None, 0, 0),
     INSIDE: ((40, 41, 44), .30, .80, 1.0, None, 0, 0),
 }
+FONTS = '/usr/share/fonts/truetype/dejavu/'
 CAPS = [np.array([0.0])]
 
 
@@ -495,6 +496,66 @@ def cover(z0, z1, y0, y1, half, port, mat, part, thick=0.008, round_=0.045):
     plate(c if Polygon(c).exterior.is_ccw else c[::-1], z0 - .004, z0 + .012, mat, part, 0.004, to=FRONT)
 
 
+# ---- M-P8-40: things that stand upright, or lie askew ----------------------------------
+
+class laid:
+    """with laid(R, t): whatever is made in it is turned by R and put at t"""
+
+    def __init__(s, R, t=(0, 0, 0)):
+        s.R, s.t = np.array(R, float), np.array(t, float)
+
+    def __enter__(s):
+        s.n = len(P)
+
+    def __exit__(s, *_):
+        for i in range(s.n, len(P)):
+            P[i], NOR[i] = P[i] @ s.R.T + s.t, NOR[i] @ s.R.T
+
+
+UPRIGHT = ((1, 0, 0), (0, 0, 1), (0, -1, 0))        # what lay along z stands
+
+
+def vessel(line, plan, mat, part, sides=96, at=(0.0, 0.0), scale=1.0):
+    """a bottle's side: line of (y, radius), plan(angle, y): how many times that; at (x, z)"""
+    L = np.array(line, float)
+    l = np.r_[0, np.cumsum(np.hypot(*np.diff(L, axis=0).T))]
+    t = np.linspace(0, l[-1], max(int(l[-1] / .010), 12))
+    y, r = PchipInterpolator(l, L[:, 0])(t), PchipInterpolator(l, L[:, 1])(t)
+    a = np.linspace(0, 2 * np.pi, sides + 1)
+    R = r[:, None] * plan(a[None], y[:, None])
+    Q = np.stack([at[0] + R * np.cos(a), np.repeat(y[:, None], sides + 1, 1), at[1] + R * np.sin(a)], 2)
+    du = np.roll(Q[:, :-1], -1, 1) - np.roll(Q[:, :-1], 1, 1); du = np.concatenate([du, du[:, :1]], 1)
+    n = np.cross(du, np.gradient(Q, axis=0))
+    n *= np.sign((n * (Q - np.array([at[0], y.mean(), at[1]]))).sum())
+    grid(Q, np.stack([np.repeat(a[None] * r.max(), len(t), 0), np.repeat(t[:, None], sides + 1, 1)], 2), mat, part, 0, scale, n=n)
+
+
+def crystal(V, faces, mat, part, bevel=.05, scale=1.0):
+    """a cut stone: corners and faces (their numbers, in order round them), its edges broken"""
+    V = np.array(V, float); mid = V.mean(0)
+    N_, In = [], []
+    for f in faces:
+        f = list(f)
+        q = V[f]; c = q.mean(0); n = np.cross(q[1] - q[0], q[2] - q[0]); n /= np.linalg.norm(n); n *= np.sign(n @ (c - mid))
+        N_.append(n); In.append({v: c + (V[v] - c) * (1 - bevel) for v in f})
+        u = q[1] - q[0]; u /= np.linalg.norm(u); w = np.cross(n, u); p = np.array([In[-1][v] for v in f])
+        add(p, np.repeat(n[None], len(f), 0), np.stack([(p - c) @ u, (p - c) @ w], 1), 0, [(0, i, i + 1) for i in range(1, len(f) - 1)], mat, part, scale)
+    of = {}
+    for i, f in enumerate(faces):
+        for a, b in zip(f, [*f[1:], f[0]]):
+            of.setdefault((min(a, b), max(a, b)), []).append(i)
+    for (a, b), (i, j) in of.items():
+        p = np.array([In[i][a], In[i][b], In[j][a], In[j][b]]); n = np.array([N_[i], N_[i], N_[j], N_[j]])
+        l, k = np.linalg.norm(p[1] - p[0]), np.linalg.norm(p[2] - p[0])
+        add(p, n, [(0, 0), (l, 0), (0, k), (l, k)], .9, [(0, 1, 2), (1, 3, 2)], mat, part, scale)
+    for v in range(len(V)):
+        i = [k for k, f in enumerate(faces) if v in f]
+        p, n = np.array([In[k][v] for k in i]), np.array([N_[k] for k in i])
+        ax = n.sum(0); ax /= np.linalg.norm(ax); u = p[0] - p.mean(0); u -= ax * (ax @ u); u /= np.linalg.norm(u); w = np.cross(ax, u)
+        o = np.argsort(np.arctan2((p - p.mean(0)) @ w, (p - p.mean(0)) @ u)); p, n = p[o], n[o]
+        add(p, n, np.stack([(p - p.mean(0)) @ u, (p - p.mean(0)) @ w], 1), 1, [(0, k, k + 1) for k in range(1, len(p) - 1)], mat, part, scale)
+
+
 # ---- laid out flat, and painted ----------------------------------------------------
 
 @njit(cache=True)
@@ -655,7 +716,7 @@ class Skin:
 
     def write(c, text, z, y, high, sg, where, deep=.0022, tint=(150, 150, 146), rough=.85, metal=.25, font='DejaVuSansCondensed-Bold.ttf', gap=0, top=False):
         """sg 1: read from the right (the muzzle to the right), -1: from the left; top: from above"""
-        f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/' + font, 120)
+        f = ImageFont.truetype(FONTS + (font if os.path.exists(FONTS + font) else 'DejaVuSans-Bold.ttf'), 120)
         w = int(sum(f.getlength(k) + gap for k in text)) + 40
         im = Image.new('L', (w, 170), 0)
         dr, x = ImageDraw.Draw(im), 20
