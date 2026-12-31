@@ -70,7 +70,7 @@ static const Import s_List[] = {
     IMPORT(rd_Begin), IMPORT(rd_End), IMPORT(rd_Polys), IMPORT(rd_Color4ub), IMPORT(rd_Color4f), IMPORT(rd_TexCoord2f),
     IMPORT(rd_TexCoord4f), IMPORT(rd_MultiTexCoord2f), IMPORT(rd_Vertex2f), IMPORT(rd_Vertex3f),
     IMPORT(rd_ClearColor), IMPORT(rd_Clear), IMPORT(rd_ReadPixels), IMPORT(plat_EnumModes), IMPORT(plat_OpenWindow),
-    IMPORT(plat_CloseWindow), IMPORT(plat_GibsOf), IMPORT(plat_FigureRead), IMPORT(plat_ArmsRead), IMPORT(plat_FigureClock),
+    IMPORT(plat_CloseWindow), IMPORT(plat_GibsOf), IMPORT(plat_MarksOf), IMPORT(plat_FigureRead), IMPORT(plat_ArmsRead), IMPORT(plat_FigureClock),
     IMPORT_RAW(nolf_CreateDevice, g_CreateDevice), IMPORT_RAW(rd_PrintInfo, g_PrintInfo),
     { NULL, NULL }
 };

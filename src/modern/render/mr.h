@@ -137,6 +137,7 @@ void mr_TextureFromDXT(MRTexture* pTex, uint32_t nWidth, int nLevels, const uint
 void mr_ForgetFigure(void);             // mr_figure.h
 void mr_ForgetArms(void);               // mr_arms.h
 void mr_ReadyArms(void);
+void mr_ForgetMarks(void);              // mr_marks.h
 void mr_ForgetKnife(void);              // mr_knife.h
 void mr_DrawKnife(void);
 #endif

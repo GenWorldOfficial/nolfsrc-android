@@ -50,6 +50,7 @@
 #include "SFXMsgIds.h"
 #include "VarTrack.h"
 #include "CMoveMgr.h"
+#include "SFXMgr.h"
 #include "cshell/p2_bighead.h"
 #include "gibs.h"
 
@@ -242,9 +243,17 @@ namespace
 	}
 }
 
+static void MarksGo(HOBJECT hFrom, HOBJECT hTo);	// M-P8-37: hTo: LTNULL: they are no more
+
 class CP5Ragdoll
 {
 public:
+	void Joints(LTVector* pPos, Mat3* pRot, int* pIs) const
+	{
+		for (int i = 0; i < NUM_N; i++)
+			pPos[i] = m_aNodePos[i], pRot[i] = m_aNodeRot[i], pIs[i] = m_aNodeIs[i];
+	}
+	HOBJECT Body() const { return m_hBody; }
 	bool Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown = 0, const LTVector* pPush = LTNULL);	// nDown: he lives
 	bool Lives() const { return m_bLives; }
 	bool Of(HOBJECT hObj) const { return m_hBody == hObj; }
@@ -268,7 +277,7 @@ public:
 	void Update(float fTime);
 	void Shot(const LTVector& vFrom, const LTVector& vDir, float fRange, float fDamage, bool bLight);
 	CP5Ragdoll* m_pNext;
-	void End() { plat_GibsSet((unsigned)(uintptr_t)m_hBody, LTNULL); g_pLTClient->ModelNodeControl(m_hBody, LTNULL, LTNULL); plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, 1); }
+	void End() { if (!m_bLives) MarksGo(m_hBody, LTNULL); plat_GibsSet((unsigned)(uintptr_t)m_hBody, LTNULL); g_pLTClient->ModelNodeControl(m_hBody, LTNULL, LTNULL); plat_RagdollMoved(m_nDoll, &m_aPos[P_WAIST].x, 1); }
 
 private:
 	struct Bone { short a, b; float fMin, fMax, fWas; };	// fWas: in the pose it started from
@@ -590,6 +599,8 @@ bool CP5Ragdoll::Start(HOBJECT hBody, int nBodyState, bool bRest, int nDown, con
 		}
 		if (pSeen)
 		{
+			if (!m_bLives)
+				MarksGo(pSeen->hObj, hBody);
 			memcpy(m_aNodePos0, pSeen->aPos, sizeof(m_aNodePos0));
 			memcpy(m_aNodeRot0, pSeen->aRot, sizeof(m_aNodeRot0));
 		}
@@ -3357,6 +3368,194 @@ bool P5Ragdoll_Pin(const LTVector& vFrom, const LTVector& vTo, float fMost, HOBJ
 		}
 	}
 	return pPin->pDoll && P5Ragdoll_PinAt(*pPin, pAt, LTNULL);
+}
+
+// ---- M-P8-37: cuts ---------------------------------------------------------
+
+namespace
+{
+	struct Marked
+	{
+		HOBJECT   hObj;
+		bool      bBody;
+		float     fGone, fYoung, fDrip;
+		int       nNext, nNode;			// (one of ours: where he bleeds)
+		LTVector  vDrip;
+		BodyMarks m;
+	};
+	Marked s_aMarked[24];
+	int    s_nMarked;
+
+	void ShowMarks(const Marked& k) { plat_MarksSet((unsigned)(uintptr_t)k.hObj, &k.m); }
+
+	bool JointsOf(HOBJECT hObj, const CP5Ragdoll* pOf, HOBJECT* pObj, LTVector* pPos, Mat3* pRot, int* pIs)
+	{
+		for (CP5Ragdoll* pDoll = s_pFirst; pDoll; pDoll = pDoll->m_pNext)
+			if (pOf ? pDoll == pOf : pDoll->Of(hObj))
+			{
+				pDoll->Joints(pPos, pRot, pIs);
+				*pObj = pDoll->Body();
+				return true;
+			}
+		*pObj = hObj;
+		return !pOf && hObj && Nodes(hObj, pPos, pRot, pIs);
+	}
+
+	void Lay(Marked& k, int nNode, const LTVector& vO, const Mat3& r, int nKind, const LTVector& vAt, const LTVector& vAlong, const LTVector& vAcross, const LTVector& vOut)
+	{
+		float fScale = Dot(r.x, r.x);
+		if (fScale < 0.0001f)
+			return;
+		BodyMark& b = k.m.a[k.nNext];
+		k.nNext = (k.nNext + 1) % 32;
+		if (k.m.nMarks < 32)
+			k.m.nMarks++;
+		Mat3     t = r.Transposed();
+		LTVector a[4] = { t.Mul(vAt - vO) * (1.0f / fScale), t.Mul(vAlong) * (1.0f / fScale), t.Mul(vAcross) * (1.0f / fScale), t.Mul(vOut) * (1.0f / fScale) };
+		float*   p[4] = { b.aAt, b.aAlong, b.aAcross, b.aOut };
+		for (int i = 0; i < 4; i++)
+			p[i][0] = a[i].x, p[i][1] = a[i].y, p[i][2] = a[i].z;
+		b.nNode = nNode;
+		b.nKind = nKind;
+		b.fAge = 0.0f;
+	}
+}
+
+static void MarksGo(HOBJECT hFrom, HOBJECT hTo)
+{
+	for (int i = 0; i < 24; i++)
+		if (s_aMarked[i].hObj && s_aMarked[i].hObj == hFrom)
+		{
+			plat_MarksSet((unsigned)(uintptr_t)hFrom, LTNULL);
+			s_aMarked[i].hObj = hTo;
+			s_aMarked[i].bBody = true;
+			if (hTo)
+				ShowMarks(s_aMarked[i]);
+		}
+}
+
+void P5Marks_Reset()
+{
+	for (int i = 0; i < 24; i++)
+		MarksGo(s_aMarked[i].hObj, LTNULL);
+}
+
+void P5Marks_Add(HOBJECT hOf, const P5Pin* pPin, const LTVector& vAt, const LTVector& vSquare, const LTVector* pOut,
+				 const LTVector& vHand, bool bStab, float fHow)
+{
+	LTVector aPos[NUM_N];
+	Mat3     aRot[NUM_N];
+	int      aIs[NUM_N], i, nPart = -1;
+	HOBJECT  hObj;
+	float    fBest = 1.0e9f, fAlong = 0.0f;
+	LTVector vMid(0, 0, 0);
+
+	if (P5Blood_Amount() <= 0.0f || !JointsOf(hOf, pPin ? pPin->pDoll : LTNULL, &hObj, aPos, aRot, aIs))
+		return;
+
+	// which part of him, and the middle of that
+	for (i = 0; i < c_nParts; i++)
+	{
+		LTVector a = aPos[s_aPointNode[s_aParts[i].a]], u = aPos[s_aPointNode[s_aParts[i].b]] - a, w = vAt - a;
+		float    uu = Dot(u, u), t = uu > 0.001f ? Dot(w, u) / uu : 0.0f;
+		t = t < 0.0f ? 0.0f : t > (i ? 1.0f : 1.5f) ? (i ? 1.0f : 1.5f) : t;
+		float    f = Len(w - u * t) - s_aParts[i].fRadius;
+		if (f < fBest)
+			fBest = f, nPart = i, fAlong = t, vMid = a + u * t;
+	}
+	if (nPart < 0 || fBest > 12.0f)
+		return;
+
+	const int   n = nPart == 0 && fAlong < 0.5f ? N_NECK : s_aParts[nPart].nNode;
+	const float fThick = nPart == 0 && fAlong < 0.5f ? 4.0f : s_aParts[nPart].fRadius;
+	LTVector    vN = Unit(vSquare, LTVector(0, 1, 0)), vOut = pOut ? *pOut : vHand - vMid;
+	vOut = Unit(vOut - vN * Dot(vOut, vN), Unit(Cross(vN, LTVector(0.3f, 0.2f, 1.0f)), LTVector(1, 0, 0)));
+	LTVector    vAlong = Cross(vN, vOut), vOff = vAt - vMid;
+	float       f = Dot(vOff, vAlong), fMost = fThick * 0.5f;
+	f = f < -fMost ? -fMost : f > fMost ? fMost : f;
+	LTVector    vC = vMid + vAlong * f + vN * Dot(vOff, vN) + vOut * fThick;
+
+	Marked* p = LTNULL;
+	for (i = 0; i < 24 && !p; i++)
+		if (s_aMarked[i].hObj == hObj)
+			p = &s_aMarked[i];
+	for (i = 0; i < 24 && !p; i++)
+		if (!s_aMarked[i].hObj)
+			p = &s_aMarked[i], p->m.nMarks = p->nNext = 0;
+	if (!p)
+	{
+		p = &s_aMarked[s_nMarked++ % 24];
+		MarksGo(p->hObj, LTNULL);
+		p->m.nMarks = p->nNext = 0;
+	}
+	p->hObj = hObj;
+	p->bBody = pPin != LTNULL;
+	p->fGone = p->fYoung = p->fDrip = 0.0f;
+	p->nNode = n;
+
+	const float fBig = 0.6f + 0.4f * fHow, fLong = bStab ? 3.2f : (fThick > 6.0f ? 9.5f : fThick * 1.5f) * fBig * GetRandom(0.9f, 1.15f);
+	const float fWide = bStab ? 3.2f : fLong * 0.45f + 0.6f;
+
+	// what runs down from it, unless he lies on his back
+	LTVector vDown = LTVector(0, -1, 0);
+	vDown = vDown - vOut * Dot(vDown, vOut);
+	if (Len(vDown) > 0.4f)
+	{
+		vDown = Unit(vDown, vAlong);
+		LTVector vSide = Cross(vOut, vDown);
+		Lay(*p, aIs[n], aPos[n], aRot[n], MARK_RUNS, vC - vDown * 1.2f, vDown * ((fThick > 6.0f ? 15.0f : 9.0f) * fBig),
+			vSide * (bStab ? 2.6f : 2.0f + (float)fabs(Dot(vAlong, vSide)) * fLong * 0.65f), vOut * (fThick + 1.0f));
+	}
+	Lay(*p, aIs[n], aPos[n], aRot[n], bStab ? MARK_STAB : MARK_SLASH, vC, vAlong * fLong, vN * fWide, vOut * (fThick + 1.0f));
+	{
+		float fScale = Dot(aRot[n].x, aRot[n].x);
+		p->vDrip = fScale > 0.0001f ? aRot[n].Transposed().Mul(vC - aPos[n]) * (1.0f / fScale) : LTVector(0, 0, 0);
+	}
+	ShowMarks(*p);
+}
+
+void P5Marks_Update(float fTime)
+{
+	CSpecialFXList* pList = LTNULL;
+	for (int i = 0; i < 24; i++)
+	{
+		Marked& k = s_aMarked[i];
+		if (!k.hObj)
+			continue;
+		if (!k.bBody)
+		{
+			bool bThere = false;
+			if (!pList)
+				pList = g_pGameClientShell->GetSFXMgr()->GetFXList(SFX_CHARACTER_ID);
+			for (int c = 0; pList && c < pList->GetSize() && !bThere; c++)
+				bThere = (*pList)[c] && (*pList)[c]->GetServerObj() == k.hObj;
+			if (!bThere)
+			{
+				// (his body may be about to be there)
+				if (k.fGone == 0.0f)
+					plat_MarksSet((unsigned)(uintptr_t)k.hObj, LTNULL);
+				if ((k.fGone += fTime) > 1.0f)
+					k.hObj = LTNULL;
+				continue;
+			}
+		}
+		if (k.fYoung > 9.0f)
+			continue;
+		k.fYoung += fTime;
+		for (int m = 0; m < k.m.nMarks; m++)
+			k.m.a[m].fAge += fTime;
+		ShowMarks(k);
+		if ((k.fDrip -= fTime) <= 0.0f)
+		{
+			LTVector aPos[NUM_N];
+			Mat3     aRot[NUM_N];
+			int      aIs[NUM_N];
+			HOBJECT  h;
+			k.fDrip = GetRandom(0.12f, 0.3f) * (1.0f + k.fYoung * 0.4f);
+			if (JointsOf(k.hObj, LTNULL, &h, aPos, aRot, aIs))
+				P5Blood_Drip(aPos[k.nNode] + aRot[k.nNode].Mul(k.vDrip));
+		}
+	}
 }
 
 bool P5Ragdoll_PinAt(const P5Pin& pin, LTVector* pAt, LTVector* pAxes)

@@ -79,6 +79,60 @@ static bool knife_Load(void)
     return true;
 }
 
+// M-P8-37: the blood on it is a picture of its own over the steel, which has a light
+// that a colour in it does not come through
+static void knife_Blood(float fBlood, float fUnits)
+{
+    if (!g_bMarkTex)
+        mark_Pictures();
+    rd_Metal(NULL);
+    for (int u = 2; u > 0; u--)
+    {
+        rd_ActiveTexture(u);
+        rd_Disable(RD_TEXTURE_2D);
+    }
+    rd_ActiveTexture(0);
+    rd_PushAttrib(RD_ATTR_COLOR | RD_ATTR_DEPTH);
+    rd_Enable(RD_BLEND);
+    rd_BlendFunc(RD_SRC_ALPHA, RD_ONE_MINUS_SRC_ALPHA);
+    rd_DepthMask(false);
+    rd_DepthFunc(RD_LEQUAL);
+    const uint16_t* t = g_Knife.aTris[0];
+    for (int k = 0; k < 2; k++)
+    {
+        float a = k ? (fBlood - 0.35f) / 0.6f : fBlood / 0.35f;
+        a = a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a;
+        if (a <= 0.0f)
+            continue;
+        mr_SetBaseTexture(&g_aMarkTex[3 + k]);
+        rd_Begin(RD_TRIANGLES);
+        for (uint32_t i = 0; i + 2 < g_Knife.nTris[0] * 3; i += 3)
+        {
+            const KnifeVert* f[3] = { &g_Knife.aVerts[0][t[i]], &g_Knife.aVerts[0][t[i + 1]], &g_Knife.aVerts[0][t[i + 2]] };
+            if (f[0]->p[2] < 0.064f && f[1]->p[2] < 0.064f && f[2]->p[2] < 0.064f)
+                continue;
+            for (int j = 0; j < 3; j++)
+            {
+                const uint32_t v = t[i + j];
+                const uint8_t* c = &g_pColors[v * 4];
+                const float*   p = &g_pSkinned[v * 3];
+                // (a little nearer to the eye than the steel)
+                const LTVector& E = g_Frame.m_Cam.m_Pos;
+                const float    n[3] = { E.x - p[0], E.y - p[1], E.z - p[2] };
+                const int      l = 40 + (c[0] + c[1] + c[2]) / 2;
+                const uint8_t  b = (uint8_t)(l > 255 ? 255 : l);
+                const float    e = 0.0006f * fUnits / (sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) + 0.01f);
+                rd_Color4ub(b, b, b, (uint8_t)(255 * a));
+                // (the two sides are not alike)
+                rd_TexCoord2f((f[j]->p[2] - 0.064f) / 0.168f, 0.5f + f[j]->p[1] / 0.044f * (f[0]->n[0] < 0.0f ? -1.0f : 1.0f));
+                rd_Vertex3f(p[0] + n[0] * e, p[1] + n[1] * e, p[2] + n[2] * e);
+            }
+        }
+        rd_End();
+    }
+    rd_PopAttrib();
+}
+
 // Q: its place, its side, its edge, its blade
 static void knife_Draw(int nShape, const float* Q, float fUnits, float fBlood)
 {
@@ -126,16 +180,6 @@ static void knife_Draw(int nShape, const float* Q, float fUnits, float fBlood)
         m.m_Normal.x = n[0]; m.m_Normal.y = n[1]; m.m_Normal.z = n[2];
         uint8_t* c = &g_pColors[v * 4];
         mr_LightVertex(L, m, 255, c);
-        if (fBlood > 0.0f && !nShape && f.p[2] > 0.064f)
-        {
-            // from the point down, in runs
-            const float t = (0.232f - f.p[2]) / 0.170f + 0.10f * sinf(f.p[1] * 700.0f + f.p[2] * 90.0f) + 0.06f * sinf(f.p[1] * 1900.0f);
-            float b = (fBlood * 1.15f - t) * 7.0f;
-            b = b < 0.0f ? 0.0f : b > 1.0f ? 1.0f : b;
-            c[0] = (uint8_t)(c[0] * (1.0f - 0.38f * b));
-            c[1] = (uint8_t)(c[1] * (1.0f - 0.94f * b));
-            c[2] = (uint8_t)(c[2] * (1.0f - 0.94f * b));
-        }
     }
     rd_Metal(&A.M);
     rd_Begin(RD_TRIANGLES);
@@ -152,6 +196,8 @@ static void knife_Draw(int nShape, const float* Q, float fUnits, float fBlood)
         rd_Vertex3fv(&g_pSkinned[v * 3]);
     }
     rd_End();
+    if (fBlood > 0.0f && !nShape)
+        knife_Blood(fBlood, fUnits);
 }
 
 void mr_DrawKnife(void)
@@ -179,10 +225,10 @@ void mr_DrawKnife(void)
         rd_BindTexture(g_Knife.aTex[u].m_Id);
     }
     rd_ActiveTexture(0);
-    if (G.nKnife & 1)
-        knife_Draw(0, G.Knife, G.fKnife, G.fKnifeBlood);
     if (G.nKnife & 2)
         knife_Draw(1, G.Sheath, G.fKnife, 0.0f);
+    if (G.nKnife & 1)
+        knife_Draw(0, G.Knife, G.fKnife, G.fKnifeBlood);
     rd_Metal(NULL);
     for (int u = 2; u > 0; u--)
     {

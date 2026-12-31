@@ -38,6 +38,12 @@ void        P5Ragdoll_Let(int nHand, const LTVector& vVel);
 struct P5Pin { CP5Ragdoll* pDoll; int nPart; float fAlong; };
 bool        P5Ragdoll_Pin(const LTVector& vFrom, const LTVector& vTo, float fMost, HOBJECT hObj, P5Pin* pPin, LTVector* pAt);
 bool        P5Ragdoll_PinAt(const P5Pin& pin, LTVector* pAt, LTVector* pAxes);
+// M-P8-37: what a blade leaves on him, alive (hObj) or a body (pPin): where it went
+// through him, what its cut is square to, which way is out of him (LTNULL: to vHand)
+void        P5Marks_Add(HOBJECT hObj, const P5Pin* pPin, const LTVector& vAt, const LTVector& vSquare, const LTVector* pOut,
+						const LTVector& vHand, bool bStab, float fHow);
+void        P5Marks_Update(float fTime);
+void        P5Marks_Reset();
 void        P5Ragdoll_End(CP5Ragdoll* pDoll);				// the body goes
 
 #endif

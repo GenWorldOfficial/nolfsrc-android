@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The knife leaves its marks.** In a headset, slashes and stab wounds are seen where they went in, run down him
+  and stay on his body; he bleeds from them, and the blade is bloody and drips. (M-P8-37)
 - **Blood stays.** Stains, splashes and pools no longer fade after a few seconds; they are there until the level
   ends. Of very many the oldest fade for the new: 2000 are kept, 1000 on Quest and Android. (M-P5-52)
 - **Tactical games from behind her, in a headset.** In one that is not a [VR] game she is seen in third person,

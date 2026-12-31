@@ -289,6 +289,32 @@ extern "C" int plat_GibsOf(unsigned nObject, Gibs* pGibs)
     return 1;
 }
 
+// M-P8-37: and what a blade left on whom
+static std::map<unsigned, BodyMarks> s_Marks;
+static std::atomic<int> s_nMarks;
+
+extern "C" void plat_MarksSet(unsigned nObject, const BodyMarks* pMarks)
+{
+    std::lock_guard<std::mutex> lock(s_GibLock);
+    if (pMarks)
+        s_Marks[nObject] = *pMarks;
+    else
+        s_Marks.erase(nObject);
+    s_nMarks = (int)s_Marks.size();
+}
+
+extern "C" int plat_MarksOf(unsigned nObject, BodyMarks* pMarks)
+{
+    if (!s_nMarks)
+        return 0;
+    std::lock_guard<std::mutex> lock(s_GibLock);
+    auto it = s_Marks.find(nObject);
+    if (it == s_Marks.end())
+        return 0;
+    *pMarks = it->second;
+    return 1;
+}
+
 // ---- M-P6-20: the figure of this project's own (src/modern/figure.h) ----------
 
 #ifdef NOLF_FIGURE

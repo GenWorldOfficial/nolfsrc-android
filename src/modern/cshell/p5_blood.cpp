@@ -27,6 +27,7 @@
 
 #include "stdafx.h"
 #include "cshell/p5_blood.h"
+#include "cshell/p5_ragdoll.h"
 
 #ifdef NOLF_NATIVE
 
@@ -685,6 +686,7 @@ void P5Blood_Update(float fTime)
 	int i;
 
 	s_fSinceBody += fTime;
+	P5Marks_Update(fTime);		// M-P8-37
 	s_fMuch *= (float)exp(-12.0f * fTime);
 	MovePieces(fTime);
 
@@ -764,6 +766,8 @@ void P5Blood_Update(float fTime)
 void P5Blood_Reset()
 {
 	int i;
+
+	P5Marks_Reset();
 
 	for (i = 0; i < c_nStains; i++)
 		Leave(s_aStains[i]);

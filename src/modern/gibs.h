@@ -21,4 +21,21 @@ struct Gibs
 extern "C" void plat_GibsSet(unsigned nObject, const Gibs* pGibs);	// LTNULL: it is whole, or no more
 extern "C" int  plat_GibsOf(unsigned nObject, Gibs* pGibs);			// 0: whole
 
+// M-P8-37: cuts a blade left on somebody, alive or not. The renderer lays them on
+// his skin (render/mr_marks.h). In the node's own space, as bites are
+enum { MARK_SLASH, MARK_STAB, MARK_RUNS };
+struct BodyMark
+{
+	int   nNode, nKind;
+	float aAt[3];			// its middle, on the skin; of what runs down: the top
+	float aAlong[3];		// half as long as it is (what runs: all of it)
+	float aAcross[3];		// half as wide
+	float aOut[3];			// out of him, as long as he is thick there
+	float fAge;
+};
+struct BodyMarks { int nMarks; BodyMark a[32]; };
+
+extern "C" void plat_MarksSet(unsigned nObject, const BodyMarks* pMarks);	// LTNULL: none
+extern "C" int  plat_MarksOf(unsigned nObject, BodyMarks* pMarks);
+
 #endif // __GIBS_H__

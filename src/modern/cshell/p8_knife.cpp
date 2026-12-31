@@ -277,7 +277,7 @@ namespace
 		s_hIn = LTNULL;
 		s_bPin = s_bIn = s_bWorld = false;
 		s_fBack = 0.0f;
-		s_fBlood *= 0.25f;					// (it is wiped)
+		s_fBlood *= 0.6f;					// (it is wiped, more or less)
 		if (bHeard)
 			Heard("Guns\\Snd\\Barrette\\deselect.wav", s_vSheath, 300.0f, 80);
 	}
@@ -508,8 +508,19 @@ namespace
 			Out(Unit(s_aMoves[2], s_vZ * -1.0f));
 	}
 
+	float s_fWet, s_fDrip;		// M-P8-37: it drips for a while
+
 	void Cuts(const P8KnifeHand& h, float fTime)
 	{
+		if (s_fWet > 0.0f)
+		{
+			s_fWet -= fTime;
+			if ((s_fDrip -= fTime) <= 0.0f)
+			{
+				P5Blood_Drip(Along(c_fTip));
+				s_fDrip = GetRandom(0.08f, 0.2f) + (7.0f - s_fWet) * 0.09f;
+			}
+		}
 		// the hand, the middle of the blade, its point
 		static const float s_aAt[3] = { 0.0f, 0.150f, c_fTip };
 		LTVector aWorld[3];
@@ -558,6 +569,9 @@ namespace
 				LTVector vDir = Unit(s_aMoves[2], s_vY), vSide = s_vX * (vDir.Dot(s_vX) < 0.0f ? -1.0f : 1.0f);
 				P8Fist_Cut(met, vDir, 1.0f, P8F_BLADE);
 				s_fBlood = 1.0f;
+				s_fWet = 7.0f;
+				LTVector vFront = s_vY * -1.0f;
+				P5Marks_Add(met.hObj, LTNULL, met.vAt, s_vX, &vFront, s_vAt, false, 1.0f);
 				P5Blood_Cut(met.vAt + s_vY * -4.0f, Unit(vSide - s_vY * 0.7f, vDir), 1.0f);
 				P5Blood_Spurt(met.vAt + s_vY * -4.0f, s_vY * -1.0f, 2.2f);
 				Flesh(met.vAt);
@@ -580,8 +594,11 @@ namespace
 						Flesh(aWorld[2]);
 					}
 					s_vWound = aWorld[2];
-					s_fBlood = Clamp01(s_fBlood + 0.55f);
-					P5Blood_Cut(aWorld[2], s_vZ * -1.0f, 0.35f + 0.5f * fHow);
+					s_fBlood = Clamp01(s_fBlood + 0.7f);
+					s_fWet = 7.0f;
+					LTVector vBack = s_vZ * -1.0f;
+					P5Marks_Add(bHe ? met.hObj : LTNULL, bHe ? LTNULL : &pin, aWorld[2], s_vX, &vBack, s_vAt, true, fHow);
+					P5Blood_Cut(aWorld[2], s_vZ * -1.0f, 0.5f + 0.5f * fHow);
 					P7Rumble_Hand(s_nHand, 0.7f + 0.3f * fHow, 110);
 					bool bStuck = bHe && StickIn(met.hObj, met.pNode);
 					if (!bHe)
@@ -633,8 +650,11 @@ namespace
 						P5Ragdoll_Punch(s_aWorldWas[i], aWorld[i], vDir, 0.15f + 0.4f * fHow);
 						Flesh(aWorld[i]);
 					}
-					s_fBlood = Clamp01(s_fBlood + 0.25f);
-					P5Blood_Cut(aWorld[i], vDir, 0.25f + 0.75f * fHow);
+					s_fBlood = Clamp01(s_fBlood + 0.4f);
+					s_fWet = 7.0f;
+					P5Marks_Add(bHe ? met.hObj : LTNULL, bHe ? LTNULL : &pin, aWorld[i], Across(s_vZ, vDir), LTNULL, s_vAt, false, fHow);
+					P5Blood_Cut(aWorld[i], vDir, 0.5f + 0.5f * fHow);
+					P5Blood_Spurt(aWorld[i], Unit(s_vAt - aWorld[i], vDir), 0.5f + 0.7f * fHow);
 					P7Rumble_Hand(s_nHand, 0.5f + 0.5f * fHow, 60);
 					s_fWait = 0.24f;
 					break;
@@ -697,7 +717,9 @@ namespace
 					Flesh(vHit);
 				}
 				P5Blood_Cut(vHit - vWay * 3.0f, vWay * -1.0f, 0.4f + 0.5f * fHow);
-				s_fBlood = Clamp01(s_fBlood + 0.5f);
+				s_fBlood = Clamp01(s_fBlood + 0.7f);
+				LTVector vBack = vWay * -1.0f;
+				P5Marks_Add(bHe ? met.hObj : LTNULL, bHe ? LTNULL : &pin, vHit, s_vX, &vBack, vFrom, true, fHow);
 				if (fSpeed > 3.5f && s_vZ.Dot(vWay) > -0.45f)
 				{
 					// it goes in point first (as good as she is with it)

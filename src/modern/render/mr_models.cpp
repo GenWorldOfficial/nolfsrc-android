@@ -666,6 +666,7 @@ static LTMatrix* g_pNodeXforms;
 static uint32_t g_nNodeAlloc;
 
 #include "mr_gibs.h"
+#include "mr_marks.h"
 #include "mr_figure.h"
 #include "mr_arms.h"
 #include "mr_knife.h"
@@ -1387,6 +1388,7 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     const bool bFigure = false;
 #endif
 #ifdef NOLF_NATIVE
+    const bool bMarks = !bReallyClose && mark_Begin(pInst, g_pNodeXforms, nNodes);      // M-P8-37
     // M-P8-21: a weapon with a shape of ours: in the place of its first piece
     const int nArm = bFigure || bGibs ? -1 : arm_Of(pInst, nNodes, fFar);
     ArmLight Arm_;
@@ -1500,6 +1502,10 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
                 rd_Disable(RD_BLEND);
             mr_SetBaseTexture(pTex);
             gib_Piece(pLOD, g_pSkinned, g_pColors, nAlpha);
+#ifdef NOLF_NATIVE
+            if (bMarks)
+                mark_Piece(pLOD, g_pSkinned, g_pColors, nAlpha, g_pGibOf);
+#endif
             continue;
         }
 #endif
@@ -1567,6 +1573,8 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
 #ifdef NOLF_NATIVE
         if (bFigure)
             fig_Glow(pLOD, g_pSkinned, nAlpha);
+        if (bMarks)
+            mark_Piece(pLOD, g_pSkinned, g_pColors, nAlpha, NULL);
 #endif
     }
 #ifdef NOLF_SDL
