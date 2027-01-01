@@ -70,6 +70,7 @@ cmake --build $O/$MAIN -- -k 0
 # the app
 rm -rf $O/apk && mkdir -p $O/apk/lib/$ABI $O/apk/assets $O/classes
 cp packaging/NOTICE.txt $O/apk/assets/
+grep -o '"[0-9a-f]*"' native/plat/update_key.h | tr -d '"\n' > $O/apk/assets/update.key      # M-P1-43: whom Updater.java believes
 BIN=$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 $BIN/llvm-strip -o $O/apk/lib/$ABI/libmain.so $O/$MAIN/libmain.so
 $BIN/llvm-strip -o $O/apk/lib/$ABI/libSDL2.so $(find $O/$MAIN -name libSDL2.so | head -1)

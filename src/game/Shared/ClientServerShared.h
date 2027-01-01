@@ -265,7 +265,11 @@ enum HitLocation
 // M-P6-15: the native port has no cshell.dll to compare.  Where the original
 // sends its file's CRC, this says plainly what it is, the same on Android,
 // Windows and Linux.  A new number whenever what goes over the network changes.
-#define P6_NATIVE_SHELL	0x4E4C4634		// "NLF4": M-P6-21's, M-P5-42's messages
+// M-P6-22: and with it the oldest version that plays online: the list of servers
+// shows only those with the same, and the updater says that it is needed
+// (packaging/update.sh reads it here).
+#define P6_NATIVE_SHELL	0x4E4C4635		// "NLF5": 1.0.98
+#define P6_ONLINE_VERSION	"1.0.98"
 #endif
 
 inline void P6_MaskPassword(char* pBuf, int nLen, uint32 nMask)

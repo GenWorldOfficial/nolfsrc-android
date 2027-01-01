@@ -20,6 +20,8 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "LegalCopyright" "All rights to the game reserved to their holders"
 
 Var Game
+Var Update   ; M-P1-43: /S /UPDATE [/START] /D=<where>: only the program, for one that is there
+Var Start
 !define UN "Software\Microsoft\Windows\CurrentVersion\Uninstall\nolfsrc-android"
 
 !define MUI_ICON "..\..\native\windows\nolf.ico"
@@ -69,6 +71,103 @@ Function .onInit
   ${If} $Game == ""
     StrCpy $Game "C:\Program Files (x86)\Fox\No One Lives Forever"
   ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  ${IfNot} ${Errors}
+    StrCpy $Update 1
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/START" $1
+  ${IfNot} ${Errors}
+    StrCpy $Start 1
+  ${EndIf}
+FunctionEnd
+
+; the program's own files, all of them unpacked before the first is changed
+!macro Swap NAME
+  ${If} $0 == ""
+    Delete "$INSTDIR\${NAME}.old"
+    ClearErrors
+    Rename "$INSTDIR\${NAME}" "$INSTDIR\${NAME}.old"
+    ClearErrors
+    Rename "$INSTDIR\update\new\${NAME}" "$INSTDIR\${NAME}"
+    ${If} ${Errors}
+      StrCpy $0 1
+    ${EndIf}
+  ${EndIf}
+!macroend
+!macro Back NAME
+  ${If} ${FileExists} "$INSTDIR\${NAME}.old"
+    Delete "$INSTDIR\${NAME}"
+    Rename "$INSTDIR\${NAME}.old" "$INSTDIR\${NAME}"
+  ${EndIf}
+!macroend
+!macro All DO
+  !insertmacro ${DO} "nolf.exe"
+  !insertmacro ${DO} "libnolf_engine.so"
+  !insertmacro ${DO} "libnolf_cshell.so"
+  !insertmacro ${DO} "libnolf_object.so"
+  !insertmacro ${DO} "libnolf_render.so"
+  !insertmacro ${DO} "NOTICE.txt"
+!macroend
+!macro Gone NAME
+  Delete "$INSTDIR\${NAME}.old"
+!macroend
+
+Function DoUpdate
+  ${IfNot} ${FileExists} "$INSTDIR\libnolf_engine.so"
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+  ; the game that started this has to end first
+  StrCpy $2 0
+  ${Do}
+    ClearErrors
+    FileOpen $1 "$INSTDIR\nolf.exe" a
+    ${IfNot} ${Errors}
+      FileClose $1
+      ${ExitDo}
+    ${EndIf}
+    IntOp $2 $2 + 1
+    ${If} $2 > 120
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The update was not installed: the game is still running. Close it and try again."
+      SetErrorLevel 4
+      Abort
+    ${EndIf}
+    Sleep 250
+  ${Loop}
+  RMDir /r "$INSTDIR\update\new"
+  ClearErrors
+  SetOutPath "$INSTDIR\update\new"
+  File "${PROGRAM}\nolf.exe"
+  File "${PROGRAM}\libnolf_engine.so"
+  File "${PROGRAM}\libnolf_cshell.so"
+  File "${PROGRAM}\libnolf_object.so"
+  File "${PROGRAM}\libnolf_render.so"
+  File "..\NOTICE.txt"
+  SetOutPath "$INSTDIR"
+  StrCpy $0 ""
+  ${If} ${Errors}
+    StrCpy $0 1
+  ${Else}
+    !insertmacro All Swap
+  ${EndIf}
+  ${If} $0 == ""
+    !insertmacro All Gone
+    ReadRegStr $1 HKCU "Software\nolfsrc-android" "Dir"
+    ${If} $1 == $INSTDIR
+      WriteUninstaller "$INSTDIR\uninstall.exe"
+      WriteRegStr HKCU "${UN}" "DisplayVersion" "${VERSION}"
+    ${EndIf}
+  ${Else}
+    !insertmacro All Back
+    SetErrorLevel 3
+    MessageBox MB_OK|MB_ICONEXCLAMATION "The update could not be installed. The version you had is still there. Is there enough room on the disk?"
+  ${EndIf}
+  RMDir /r "$INSTDIR\update\new"
+  ${If} $Start == 1
+    Exec '"$INSTDIR\nolf.exe"'
+  ${EndIf}
 FunctionEnd
 
 Function LeaveGame
@@ -92,6 +191,10 @@ Function LeaveDir
 FunctionEnd
 
 Section
+  ${If} $Update == 1
+    Call DoUpdate
+    Return
+  ${EndIf}
   ${IfNot} ${FileExists} "$Game\NOLF.REZ"
     SetErrorLevel 2
     Abort "There is no NOLF.REZ in $Game"

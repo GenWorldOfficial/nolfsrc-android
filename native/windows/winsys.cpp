@@ -7,6 +7,7 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <timeapi.h>
+#include <winhttp.h>
 
 #include <errno.h>
 #include <mutex>
@@ -339,6 +340,75 @@ void win_CatchCrashes(void (*fn)(unsigned, uintptr_t, const uintptr_t*, int, boo
     s_pCrash = fn;
     AddVectoredExceptionHandler(1, OnException);
     SetUnhandledExceptionFilter(OnUnhandled);
+}
+
+// ---- a newer version (nolfplat_update.cpp) ------------------------------------------------------------------
+
+bool win_Fetch(const char* pUrl, const char* pTo, uint32_t nMost, bool (*pProgress)(uint64_t))
+{
+    wchar_t url[1024], host[256] = L"", path[1024] = L"";
+    if (!MultiByteToWideChar(CP_UTF8, 0, pUrl, -1, url, 1024))
+        return false;
+    URL_COMPONENTS u = {};
+    u.dwStructSize = sizeof(u);
+    u.lpszHostName = host; u.dwHostNameLength = 256;
+    u.lpszUrlPath = path; u.dwUrlPathLength = 1024;
+    if (!WinHttpCrackUrl(url, 0, 0, &u))
+        return false;
+    bool bGood = false;
+    HINTERNET s = WinHttpOpen(L"NOLF", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (s)
+        WinHttpSetTimeouts(s, 6000, 6000, 15000, 15000);
+    HINTERNET c = s ? WinHttpConnect(s, host, u.nPort, 0) : NULL;
+    // (the redirections it follows by itself never go from https to http)
+    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", path, NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                         u.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0) : NULL;
+    DWORD nStatus = 0, n = sizeof(nStatus);
+    if (r && WinHttpSendRequest(r, WINHTTP_NO_ADDITIONAL_HEADERS, 0, NULL, 0, 0, 0) && WinHttpReceiveResponse(r, NULL) &&
+        WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, NULL, &nStatus, &n, NULL) && nStatus == 200)
+        if (FILE* f = fopen(pTo, "wb"))
+        {
+            static char b[1 << 16];
+            uint64_t nAll = 0;
+            for (;;)
+            {
+                if (!WinHttpReadData(r, b, sizeof(b), &n))
+                    break;
+                if (!n)
+                {
+                    bGood = true;
+                    break;
+                }
+                nAll += n;
+                if (nAll > nMost || fwrite(b, 1, n, f) != n || !pProgress(nAll))
+                    break;
+            }
+            bGood = fclose(f) == 0 && bGood;
+        }
+    if (r) WinHttpCloseHandle(r);
+    if (c) WinHttpCloseHandle(c);
+    if (s) WinHttpCloseHandle(s);
+    return bGood;
+}
+void* win_Hold(const char* pPath)
+{
+    HANDLE h = CreateFileA(pPath, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    return h == INVALID_HANDLE_VALUE ? NULL : (void*)h;
+}
+bool win_Start(const char* pCommand)
+{
+    char cmd[2048];
+    if (strlen(pCommand) >= sizeof(cmd))
+        return false;
+    strcpy(cmd, pCommand);
+    STARTUPINFOA si = {};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
+        return false;
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return true;
 }
 
 // ---- sockets ------------------------------------------------------------------------------------------------

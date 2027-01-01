@@ -1014,11 +1014,19 @@ void CFolderJoin::JoinCurGame(LTBOOL bPasswordSet)
 	}
 
 	char sVer[16];
+#ifdef NOLF_NATIVE
+	strcpy(sVer, P6_ONLINE_VERSION);	// M-P6-22
+#else
 	sprintf(sVer,"%d.%.3d",GAME_HANDSHAKE_VER_MAJOR,(GAME_HANDSHAKE_VER_MINOR-1));
+#endif
 	char* sGameVer = pGame->GetStringValue("gamever");
 	if (sGameVer && stricmp(sVer,sGameVer)!=0)
 	{
+#ifdef NOLF_NATIVE
+        HSTRING hString = g_pLTClient->FormatString(IDS_P6_DISCON_ORIGINAL);	// M-P6-22
+#else
         HSTRING hString = g_pLTClient->FormatString(IDS_SERVER_WRONGVERSION);
+#endif
 		g_pInterfaceMgr->ShowMessageBox(hString,LTMB_OK,LTNULL,LTNULL,g_pInterfaceResMgr->IsEnglish());
 		g_pLTClient->FreeString(hString);
 		return;
@@ -1703,7 +1711,11 @@ void CFolderJoin::UpdateServers(LTBOOL bForce)
 	int nPopFilter  = GetPopFilter();
 
 	char sVer[16];
+#ifdef NOLF_NATIVE
+	strcpy(sVer, P6_ONLINE_VERSION);	// M-P6-22
+#else
 	sprintf(sVer,"%d.%.3d",GAME_HANDSHAKE_VER_MAJOR,(GAME_HANDSHAKE_VER_MINOR-1));
+#endif
 
 
 	// Get the previous selected item...

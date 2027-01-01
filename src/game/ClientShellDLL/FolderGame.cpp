@@ -12,6 +12,7 @@
 #ifdef NOLFSRC_MODERN
 // M-P5-12, M-P5-19: quick switch and crouch toggle strings
 #include "cres/p5.h"
+#include "cres/p1.h"
 #include "cshell/p3_ui.h"
 #include "cshell/p8_vr.h"
 #endif
@@ -22,6 +23,12 @@ namespace
 	int kGap = 0;
 	int kWidth = 0;
 }
+
+#ifdef NOLF_NATIVE
+// M-P1-43: in a headset at a PC the settings are others than those the launcher reads
+extern "C" int plat_Handheld();
+static LTBOOL Updates() { return !P8VR_On() || plat_Handheld(); }
+#endif
 
 extern VarTrack	g_vtSubtitles;
 extern VarTrack g_vtHUDLayout;
@@ -52,6 +59,7 @@ CFolderGame::CFolderGame()
 	m_nBlood = 100;
 	m_nMagazines = 120;
 	m_nHandling = 100;
+	m_bUpdates = LTTRUE;
 #endif
 
 }
@@ -173,6 +181,15 @@ LTBOOL CFolderGame::Build()
 	pToggle->SetOnString(IDS_YES);
 	pToggle->SetOffString(IDS_NO);
 #endif
+#ifdef NOLF_NATIVE
+	// M-P1-43
+	if (Updates())
+	{
+		pToggle = AddToggle(IDS_P1_UPDATES, IDS_P1_HELP_UPDATES, kGap, &m_bUpdates );
+		pToggle->SetOnString(IDS_YES);
+		pToggle->SetOffString(IDS_NO);
+	}
+#endif
 	// Make sure to call the base class
 	if (! CBaseFolder::Build()) return LTFALSE;
 
@@ -220,6 +237,7 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		m_bCrouchToggle = ( GetConsoleInt("CrouchToggle",0) > 0 );
 		// M-P5-20
 		m_bLeanToggle = ( GetConsoleInt("LeanToggle",1) > 0 );
+		m_bUpdates = ( GetConsoleInt("UpdateCheck",1) > 0 );
 		m_nBlood = (int)(100.0f * GetConsoleFloat("BloodAmount",1.0f) + 0.5f);
 		m_nMagazines = (int)GetConsoleFloat("VRMagazineTime",120.0f);
 		m_nMagazines = m_nMagazines < 30 ? 30 : m_nMagazines > 600 ? 600 : m_nMagazines;
@@ -256,6 +274,8 @@ void CFolderGame::OnFocus(LTBOOL bFocus)
 		// M-P5-20
 		WriteConsoleInt("LeanToggle",(int)m_bLeanToggle);
 #ifdef NOLF_NATIVE
+		if (Updates())
+			WriteConsoleInt("UpdateCheck",(int)m_bUpdates);
 		WriteConsoleFloat("BloodAmount",(LTFLOAT)m_nBlood / 100.0f);
 		if (P8VR_On())
 		{

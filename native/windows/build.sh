@@ -60,7 +60,7 @@ rule cc
 rule rc
   command = $C-windres -I $W -I $O \$in \$out
 rule link
-  command = $C-g++ -static -mwindows -Wl,--high-entropy-va,--dynamicbase,--nxcompat -o \$out \$in $O/sdl/lib/libSDL2.a $O/ffmpeg/lib/libavformat.a $O/ffmpeg/lib/libavcodec.a $O/ffmpeg/lib/libavutil.a -lws2_32 -lbcrypt -lsetupapi -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luser32 -lshell32 -ladvapi32 -luuid -lcfgmgr32
+  command = $C-g++ -static -mwindows -Wl,--high-entropy-va,--dynamicbase,--nxcompat -o \$out \$in $O/sdl/lib/libSDL2.a $O/ffmpeg/lib/libavformat.a $O/ffmpeg/lib/libavcodec.a $O/ffmpeg/lib/libavutil.a -lws2_32 -lwinhttp -lbcrypt -lsetupapi -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luser32 -lshell32 -ladvapi32 -luuid -lcfgmgr32
 EOF
 # this project's own logo, where there is one (nolfplat_bink.cpp)
 [ -f "$N/media/intro.webm" ] && FLAGS+=("-DNOLF_INTRO=\"$N/media/intro.webm\"")

@@ -52,4 +52,6 @@ BEGIN
     IDS_P1_VIEW_ORIGINAL        "Original"
     IDS_P1_VIEW_FAR             "Far (3x)"
     IDS_P1_VIEW_FARTHEST        "Farthest (6x)"
+    IDS_P1_UPDATES                  "Look for updates"
+    IDS_P1_HELP_UPDATES             "Yes: each time the game starts, it looks for a newer version and asks before it gets it."
 END

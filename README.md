@@ -333,6 +333,14 @@ while the game is not running:
 | `BulletTimeBullets` | 0.4 | lower: slower still in bullet time |
 | `DebrisAmount` | 1 | 0: the original's; 3: the most. Lower it if long bursts slow the game down |
 
+## Updates
+
+When the game starts it looks for a newer version on this project's releases page. If there is
+one it asks: **Update now** gets and installs it, **Not now** asks again tomorrow. Android and the
+Quest may ask once whether the app may install updates, and once more before they install. An
+update that is not signed with this project's key is not taken. To turn it off: Options > Game >
+Look for updates. Versions before 1.0.98 do not have this: install one by hand once.
+
 ## Multiplayer
 
 Android, Windows, Linux and the Steam Deck build play with each other, and any of them can
@@ -342,8 +350,8 @@ host.
 - **Same network:** Multiplayer > Join LAN > Find servers.
 - **Over the internet:** Multiplayer > Join Internet, or Join LAN > Join address with the
   host's address. The host's router must forward UDP port 27888.
-- **Everybody needs the same version.** The original game, and the servers that run it,
-  cannot be joined.
+- **Everybody needs version 1.0.98 or newer,** the host too. The original game, and the servers
+  that run it, cannot be joined, nor can they join.
 
 ### Tactical games
 

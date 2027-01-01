@@ -8,12 +8,13 @@
 # The game folder you point it to is only read.
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 TITLE="No One Lives Forever"
-GAME= DIR= YES=
+GAME= DIR= YES= ONLY=
 while [ $# -gt 0 ]; do
     case $1 in
     --game) GAME=$2; shift 2;;
     --dir) DIR=$2; shift 2;;
     --yes) YES=1; shift;;
+    --update) YES=1; ONLY=1; shift;;     # M-P1-43: only the program, for one that is there (--dir)
     *) sed -n '2,8s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"; exit 1;;
     esac
 done
@@ -63,7 +64,10 @@ is_game() { [ -n "$(find_in "$1" nolf.rez -size +100M)" ]; }
 
 : "${DIR:=$HOME/Games/NOLF}"
 UPDATE=
-if is_game "$DIR"; then
+if [ -n "$ONLY" ]; then
+    [ -f "$DIR/libnolf_engine.so" ] || fail "There is nothing to update in $DIR."
+    UPDATE=1 GAME=$DIR
+elif is_game "$DIR"; then
     UPDATE=1
     [ -n "$GAME" ] || GAME=$DIR
 fi
@@ -78,7 +82,7 @@ You need your own copy of the game (Game of the Year Edition). Next, choose the 
     [ -n "$GAME" ] || exit 1
 fi
 GAME=${GAME%/}
-is_game "$GAME" || fail "There is no game in this folder:
+[ -n "$ONLY" ] || is_game "$GAME" || fail "There is no game in this folder:
 
 $GAME
 
@@ -116,9 +120,13 @@ fi
 
 # ---- the program
 for f in nolf libnolf_engine.so libnolf_cshell.so libnolf_object.so libnolf_render.so libSDL2-2.0.so.0 nolf.png NOTICE.txt; do
-    cp "$HERE/program/$f" "$DIR/$f.new" && mv -f "$DIR/$f.new" "$DIR/$f" || fail "Cannot write to $DIR."
+    cp "$HERE/program/$f" "$DIR/$f.new" || { rm -f "$DIR"/*.new; fail "Cannot write to $DIR."; }
 done
-chmod +x "$DIR/nolf"
+chmod +x "$DIR/nolf.new"
+for f in nolf libnolf_engine.so libnolf_cshell.so libnolf_object.so libnolf_render.so libSDL2-2.0.so.0 nolf.png NOTICE.txt; do
+    mv -f "$DIR/$f.new" "$DIR/$f" || fail "Cannot write to $DIR."
+done
+[ -z "$ONLY" ] || exit 0
 
 MENU=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$MENU"

@@ -820,8 +820,8 @@ void CGameServerShell::ProcessHandshake(HCLIENT hClient, HMESSAGEREAD hMessage)
 			nCShellCRC ^= nXORMask;
 			nClientCRC = g_pLTServer->ReadFromMessageDWord(hMessage);
 #ifdef NOLF_NATIVE
-			// M-P6-15: the port's own, or the original game as this one's files have it
-			if (nCShellCRC != nClientCRC && nClientCRC != (P6_NATIVE_SHELL ^ nXORMask))
+			// M-P6-15: the port's own; M-P6-22: and from P6_ONLINE_VERSION on, nobody else
+			if (nClientCRC != (P6_NATIVE_SHELL ^ nXORMask))
 #else
 			if (nCShellCRC != nClientCRC)
 #endif
@@ -3952,7 +3952,11 @@ LTBOOL CGameServerShell::InitGameSpy()
 
 	// Init the game spy manager.
 	char sVer[16];
+#ifdef NOLF_NATIVE
+	strcpy(sVer, P6_ONLINE_VERSION);	// M-P6-22
+#else
 	sprintf(sVer,"%d.%.3d",GAME_HANDSHAKE_VER_MAJOR,(GAME_HANDSHAKE_VER_MINOR-1));
+#endif
 	if (m_GameSpyMgr.Init(GAMESPY_GAME_NAME, sVer, GAMESPY_SECRET_KEY, 0, wPort, (wPort+166), GSMF_USEGAMEPORTFORHEARTBEAT))
 	{
 		m_GameSpyMgr.SetSendHandler(&m_SendHandler);

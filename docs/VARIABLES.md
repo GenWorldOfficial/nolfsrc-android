@@ -54,6 +54,7 @@ the modern build.
 | `VRTacticalThird` | 1 | VR: tactical games that are not [VR] are in third person. 0: first person, as before 1.0.91. |
 | `ViewDistance` | 6 | How many times as far you see as the level was made for, 1 to 10. Advanced display options: "View distance". |
 | `VRMenuSize` | 100 | VR: how large the menus and the intro movies are, 40 to 150 percent. Display options: "Menu screen size". |
+| `UpdateCheck` | 1 | 0: does not look for a newer version when it starts. Game options: "Look for updates". |
 | `HeadsetWindow` | 0 | Quest: the window mode. 0 full screen, 1 windowed, 2 borderless. Display options: "Window mode". |
 | `Windowed` | 0 | 1 runs in a window (retail variable; Display options now sets it). |
 | `OldMouseLook` | 0 | 1 uses retail's mouse look (DirectInput, re-centring the cursor) instead of raw mouse input. Mouse options: "Legacy mouse look". |

@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The game updates itself.** When it starts it looks at this project's releases page, and asks before it gets a newer
+  version. What it gets has to be signed with this project's key. Game options: "Look for updates". (M-P1-43)
+- **Online games need 1.0.98 or newer,** the host and everybody who joins. (M-P6-22)
 - **New models for the other gadgets:** the three lipsticks, the lighter, the decay powder, the barrette, the
   sunglasses, the camera disabler, the code breaker, the briefcase and the poodle. `NewGuns 0` has the game's own. (M-P8-41)
 - **New models for the lasers and gadgets:** the laser pistol and the atomic laser (also the space suit's), the belt

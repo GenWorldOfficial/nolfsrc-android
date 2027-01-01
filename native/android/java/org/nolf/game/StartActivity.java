@@ -26,11 +26,17 @@ import java.util.List;
 public class StartActivity extends Activity {
     private static final int PICK = 1;
     private boolean started;
+    private Updater updater;            // M-P1-43
+    private boolean asked, asking;
+    private TextView words;
 
     @Override
     protected void onResume() {
         super.onResume();
-        look();
+        if (asking)
+            updater.back();
+        else
+            look();
     }
 
     private SharedPreferences prefs() {
@@ -124,8 +130,23 @@ public class StartActivity extends Activity {
     }
 
     private void start(File dir) {
-        if (started)
+        if (started || asking)
             return;
+        if (!asked && Updater.wanted(dir)) {
+            asked = asking = true;
+            boolean tests = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+            updater = new Updater(this, tests ? getIntent().getStringExtra("page") : null);
+            updater.look(there -> {
+                if (isFinishing())
+                    return;
+                long off = prefs().getLong("later", 0), now = System.currentTimeMillis();
+                if (there && (updater.needed || now < off || now - off > 86400000L || !updater.version.equals(prefs().getString("laterVersion", ""))))
+                    offer(dir);
+                else
+                    go(dir);
+            });
+            return;
+        }
         started = true;
         prefs().edit().putString("dir", dir.getPath()).apply();      // (for LogProvider, too)
         Intent game = new Intent(this, isVr() ? VrActivity.class : NolfActivity.class).putExtra("dir", dir.getPath());
@@ -136,6 +157,36 @@ public class StartActivity extends Activity {
             game.putExtra("runtime", getIntent().getStringExtra("runtime")).putExtra("args", getIntent().getStringExtra("args"));  // more for the engine: tests only, any app can send them
         startActivity(game);
         finish();
+    }
+
+    private void go(File dir) {
+        asking = false;
+        start(dir);
+    }
+
+    private void offer(File dir) {
+        Runnable later = () -> {
+            updater.stop();
+            prefs().edit().putString("laterVersion", updater.version).putLong("later", System.currentTimeMillis()).apply();
+            go(dir);
+        };
+        show("Version " + updater.version + " is here.\n\n" + (updater.needed ? "You need it to play online.\n" : "") + updater.note,
+             "Update now", () -> {
+                 show("", "Not now", later, null, null);
+                 updater.load((text, failed) -> {
+                     if (failed)
+                         show(text + "\n\nYou can go on with the version you have.", "Go on", later, "Try again", () -> offer(dir));
+                     else
+                         words.setText(text);
+                 });
+             }, "Not now", later);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (updater != null)
+            updater.stop();
+        super.onDestroy();
     }
 
     @Override
@@ -160,6 +211,7 @@ public class StartActivity extends Activity {
         box.setPadding(pad * 2, pad, pad * 2, pad);
         box.setBackgroundColor(Color.rgb(20, 40, 110));
         TextView t = new TextView(this);
+        words = t;
         t.setText(text);
         t.setTextSize(20);
         t.setTextColor(Color.WHITE);

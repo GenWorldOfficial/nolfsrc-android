@@ -4,6 +4,7 @@
 //   nolf [arguments]         run in the game directory (or NOLF_DIR=<dir>)
 //   nolf -vr [arguments]     in a headset, with settings of its own (autoexec-vr.cfg)
 //   nolf -flat [arguments]   on the monitor
+//   nolf -update             only puts a newer version in its place, if there is one
 //
 // On Windows `nolf` alone asks which (plat/nolfplat_launcher.cpp).
 //
@@ -56,6 +57,7 @@ std::string plat_Path(const char* pWin);
 void plat_Log(const char* pFormat, ...);
 std::string plat_ExeDir();                      // the program's
 #include "plat/nolfplat_vr.h"
+#include "plat/nolfplat_update.h"
 void plat_ForgetPaths();                        // (the working directory changed)
 
 // nolfcmds.txt as one line, without the program's name it may start with.
@@ -397,6 +399,9 @@ int main(int argc, char** argv)
 #endif
     std::string picture;                // what the launcher says of it
 #ifndef __ANDROID__
+    bool bAsked = false;                // M-P1-43: for a newer version
+    if (argc > 1 && !strcasecmp(argv[1], "-update"))
+        return update_Now(NOLF_VERSION);
     if (argc > 1 && !strcasecmp(argv[1], "-vr"))
     {
         bVR = true;
@@ -418,7 +423,10 @@ int main(int argc, char** argv)
         if (eChoice == LAUNCH_QUIT)
             return 0;
         bVR = eChoice == LAUNCH_VR;
+        bAsked = true;
     }
+    if (!bAsked && argc < 2 && plat_UpdatePage(NOLF_VERSION, bVR ? "-vr" : "-flat"))
+        return 0;
 #endif
     std::string cmd;
     for (int i = 1; i < argc; i++)

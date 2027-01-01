@@ -37,6 +37,11 @@ void win_CatchCrashes(void (*fn)(unsigned nCode, uintptr_t nAddress, const uintp
 bool win_Module(uintptr_t n, char* pBuf, size_t nBuf);      // "name.dll+0x12"
 // Where another thread is, and after a 0 what in its stack looks like code; how many
 int  win_Where(int nThread, uintptr_t* pAt, int nMost);
+// ---- a newer version (nolfplat_update.cpp): a file from the web, up to nMost bytes; a file that
+// nobody changes until this program ends; a program that goes on without this one
+bool  win_Fetch(const char* pUrl, const char* pTo, uint32_t nMost, bool (*pProgress)(uint64_t));
+void* win_Hold(const char* pPath);
+bool  win_Start(const char* pCommand);
 void win_End(int nCode) __attribute__((noreturn));          // at once: no library is asked
 
 // ---- sockets, with Linux's numbers, which the game's code was built with

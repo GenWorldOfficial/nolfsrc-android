@@ -14,6 +14,7 @@
 #if !defined(__ANDROID__)
 
 #include "nolfplat.h"
+#include "nolfplat_update.h"
 #include <SDL.h>
 #include <algorithm>
 #include <math.h>
@@ -484,6 +485,158 @@ bool LoadArt(Page& p)
            two.Get("INTERFACE/FONTS/FONT_SMALL_0", b) && p.small.Load(b) && two.Get("INTERFACE/FONTS/FONT_TITLE", b) && p.heading.Load(b);
 }
 
+// ---- M-P1-43: a newer version ----------------------------------------------
+
+void Show(SDL_Window* pWin, Canvas& c)
+{
+    SDL_Surface* pTo = SDL_GetWindowSurface(pWin);
+    SDL_Surface* pFrom = SDL_CreateRGBSurfaceWithFormatFrom(c.px.data(), c.w, c.h, 32, c.w * 4, SDL_PIXELFORMAT_RGB888);
+    if (pTo && pFrom)
+        SDL_BlitSurface(pFrom, NULL, pTo, NULL);
+    SDL_FreeSurface(pFrom);
+    SDL_UpdateWindowSurface(pWin);
+}
+
+// Over the page: whether the player wants it, and then how far it is. True: this program is to end.
+bool AskUpdate(SDL_Window* pWin, Page& p, std::vector<SDL_GameController*>& pads)
+{
+    enum { ASK, LOAD, PUT, BAD } eStep = ASK;
+    const float X = 130, Y = 96, W = 650, H = 288, BY = Y + H - 66;
+    const UpdateInfo u = update_Info();
+    const std::vector<Color> under = p.c.px;
+    int nOn = 0, nSeen = -1;
+    bool bDraw = true;
+    auto Left = [&](int i) { return X + (i ? 344.0f : 36.0f); };
+    for (;;)
+    {
+        if (eStep == LOAD && update_State() == UPDATE_FAILED)
+            eStep = BAD, bDraw = true;
+        if (eStep == LOAD && update_State() == UPDATE_READY)
+            eStep = PUT, bDraw = true;
+        if (eStep == LOAD && update_Percent() != nSeen)
+            nSeen = update_Percent(), bDraw = true;
+        if (bDraw)
+        {
+            Canvas& c = p.c;
+            c.px = under;
+            c.Poly({ { 0, 0 }, { WIDE, 0 }, { WIDE, TALL }, { 0, TALL } }, INK, 0.55f);
+            c.Poly({ { X + 5, Y + 7 }, { X + W + 5, Y + 1 }, { X + W - 3, Y + H + 5 }, { X + 11, Y + H + 7 } }, INK, 0.5f);
+            c.Poly({ { X, Y + 2 }, { X + W, Y - 4 }, { X + W - 8, Y + H }, { X + 6, Y + H + 2 } }, BLUE);
+            c.Poly({ { X, Y + 2 }, { X + W, Y - 4 }, { X + W - 1, Y + 2 }, { X, Y + 8 } }, SKY);
+            c.Text(p.heading, "VERSION " + u.version, X + 36, Y + 24, 0.95f, WHITE);
+            std::string t = eStep == BAD ? "It was not installed: " + update_Why() + ". You can go on with the version you have." :
+                            eStep == PUT ? "Installing..." : eStep == LOAD ? "Downloading..." : u.note;
+            float y = Y + 76;
+            if (eStep == ASK)
+            {
+                c.Text(p.medium, u.bNeeded ? "You need it to play online." : "A newer version is there. Yours is " + p.version + ".", X + 36, y, 0.85f, u.bNeeded ? LIGHT : WHITE);
+                y += 32;
+            }
+            for (size_t i = 0; i < t.size() && y < BY - 18; y += 22)   // as many words as fit
+            {
+                size_t e = i, n = i;
+                while (n < t.size())
+                {
+                    size_t k = std::min(t.find(' ', n + 1), t.size());
+                    if (p.medium.Width(t.substr(i, k - i), 0.75f) > W - 76 && e > i)
+                        break;
+                    e = n = k;
+                }
+                c.Text(p.medium, t.substr(i, e - i), X + 36, y, 0.75f, WHITE);
+                i = e + 1;
+            }
+            if (eStep == LOAD)
+            {
+                const float f = update_Percent() / 100.0f, bx = X + 36, bw = W - 76;
+                c.Poly({ { bx, Y + 128 }, { bx + bw, Y + 128 }, { bx + bw, Y + 150 }, { bx, Y + 150 } }, 0x14406a);
+                c.Poly({ { bx, Y + 128 }, { bx + bw * f, Y + 128 }, { bx + bw * f, Y + 150 }, { bx, Y + 150 } }, PLATE);
+                c.Text(p.medium, std::to_string(update_Percent()) + " %", bx, Y + 160, 0.75f, WHITE);
+            }
+            for (int i = 0; i < (eStep == ASK ? 2 : eStep == PUT ? 0 : 1); i++)
+            {
+                const float l = Left(i);
+                const char* pText = eStep == ASK ? (i ? "Not now" : "Update now") : eStep == LOAD ? "Stop" : "Go on";
+                c.Poly({ { l, BY + 2 }, { l + 268, BY - 2 }, { l + 264, BY + 42 }, { l + 4, BY + 40 } }, nOn == i ? ORANGE : PLATE);
+                c.Text(p.large, pText, l + 22, BY + 8, 0.8f, nOn == i ? WHITE : INK);
+            }
+            Show(pWin, c);
+            bDraw = false;
+        }
+        if (eStep == PUT)
+        {
+            if (update_Install(true))
+                return true;
+            eStep = BAD;
+            bDraw = true;
+            continue;
+        }
+        SDL_Event e;
+        if (!SDL_WaitEventTimeout(&e, 100))
+            continue;
+        int nW = 1, nH = 1, nPress = -1;
+        SDL_GetWindowSize(pWin, &nW, &nH);
+        auto At = [&](int px, int py) {
+            const float x = (float)px * WIDE / nW, y = (float)py * TALL / nH;
+            for (int i = 0; i < (eStep == ASK ? 2 : 1); i++)
+                if (x >= Left(i) && x < Left(i) + 268 && y >= BY - 2 && y < BY + 42)
+                    return i;
+            return -1;
+        };
+        int nGo = -1;
+        switch (e.type)
+        {
+        case SDL_QUIT: nPress = 1; break;
+        case SDL_WINDOWEVENT: bDraw = true; break;
+        case SDL_MOUSEMOTION: nGo = At(e.motion.x, e.motion.y); break;
+        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) nPress = At(e.button.x, e.button.y); break;
+        case SDL_KEYDOWN:
+            switch (e.key.keysym.sym)
+            {
+            case SDLK_LEFT: nGo = 0; break;
+            case SDLK_RIGHT: nGo = 1; break;
+            case SDLK_TAB: nGo = !nOn; break;
+            case SDLK_RETURN: case SDLK_KP_ENTER: case SDLK_SPACE: nPress = nOn; break;
+            case SDLK_ESCAPE: nPress = 1; break;
+            }
+            break;
+        case SDL_CONTROLLERDEVICEADDED:
+            if (SDL_GameController* c = SDL_GameControllerOpen(e.cdevice.which))
+                pads.push_back(c);
+            break;
+        case SDL_CONTROLLERBUTTONDOWN:
+            switch (e.cbutton.button)
+            {
+            case SDL_CONTROLLER_BUTTON_DPAD_LEFT: nGo = 0; break;
+            case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: nGo = 1; break;
+            case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: nPress = nOn; break;
+            case SDL_CONTROLLER_BUTTON_B: nPress = 1; break;
+            }
+            break;
+        }
+        if (nGo >= 0 && nGo != nOn && eStep == ASK)
+            nOn = nGo, bDraw = true;
+        if (nPress < 0)
+            continue;
+        if (eStep == ASK && nPress == 0)
+        {
+            update_Load();
+            eStep = LOAD, nOn = 0, nSeen = -1, bDraw = true;
+            continue;
+        }
+        if (eStep == LOAD)                              // (it ends by itself, a moment later)
+        {
+            update_Stop();
+            for (int i = 0; i < 100 && update_State() == UPDATE_LOADING; i++)
+                SDL_Delay(50);
+        }
+        if (eStep != BAD)
+            update_Later();
+        p.c.px = under;
+        return false;
+    }
+}
+
+
 } // namespace
 
 LauncherChoice plat_Launcher(std::string* pArgs, const char* pVersion)
@@ -534,7 +687,8 @@ LauncherChoice plat_Launcher(std::string* pArgs, const char* pVersion)
         return LAUNCH_FLAT;
     }
     std::vector<SDL_GameController*> pads;
-    bool bDraw = true, bBack = true;
+    update_Look(pVersion, true);                        // M-P1-43
+    bool bDraw = true, bBack = true, bEnd = false, bAsked = false;
     int nPick = -1;
     while (nPick < 0)
     {
@@ -560,8 +714,16 @@ LauncherChoice plat_Launcher(std::string* pArgs, const char* pVersion)
             bDraw = false;
         }
         SDL_Event e;
-        if (!SDL_WaitEvent(&e))
-            break;
+        if (!bAsked && update_State() == UPDATE_THERE)
+        {
+            if ((bEnd = AskUpdate(pWin, p, pads)))
+                break;
+            update_Stop();
+            bAsked = bBack = bDraw = true;
+            continue;
+        }
+        if (!SDL_WaitEventTimeout(&e, 200))
+            continue;
         do
         {
             int nMove = 0, nSide = 0, nWinW = 1, nWinH = 1;
@@ -643,6 +805,9 @@ LauncherChoice plat_Launcher(std::string* pArgs, const char* pVersion)
         SDL_GameControllerClose(c);
     SDL_DestroyWindow(pWin);
     SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER);
+    if (bEnd)
+        update_Restart(NULL);
+    update_Stop();
     if (nPick == LEAVE || nPick < 0)
         return LAUNCH_QUIT;
     if (FILE* f = fopen(plat_Path("launcher.cfg").c_str(), "w"))
@@ -673,6 +838,50 @@ LauncherChoice plat_Launcher(std::string* pArgs, const char* pVersion)
             remove(tmp.c_str());
     }
     return nPick == HEADSET ? LAUNCH_VR : LAUNCH_FLAT;
+}
+
+// M-P1-43: for a start without the launcher (Linux; nolf -vr): a moment to look,
+// and a window only if there is a newer version
+bool plat_UpdatePage(const char* pVersion, const char* pArg)
+{
+    update_Look(pVersion, true);
+    for (int i = 0; i < 60 && update_State() == UPDATE_LOOKING; i++)
+        SDL_Delay(50);
+    if (update_State() != UPDATE_THERE)
+    {
+        update_Stop();
+        return false;
+    }
+    Page p;
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0)
+        return false;
+    bool bEnd = false;
+    if (LoadArt(p))
+    {
+        p.version = pVersion;
+        SDL_Rect use = { 0, 0, 1280, 720 };
+        SDL_GetDisplayUsableBounds(0, &use);
+        const float s = std::max(1.0f, std::min(use.h * 0.64f / TALL, use.w * 0.72f / WIDE));
+        if (SDL_Window* pWin = SDL_CreateWindow("No One Lives Forever (unofficial)", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, (int)(WIDE * s),
+                                                (int)(TALL * s), SDL_WINDOW_ALLOW_HIGHDPI))
+        {
+            SDL_Surface* pTo = SDL_GetWindowSurface(pWin);
+            p.c.w = pTo ? pTo->w : (int)(WIDE * s);
+            p.c.h = pTo ? pTo->h : (int)(TALL * s);
+            p.c.s = std::min((float)p.c.w / WIDE, (float)p.c.h / TALL);
+            p.c.px.assign((size_t)p.c.w * p.c.h, BLUE);
+            p.c.Picture(p.title, (WIDE - 640) / 2.0f, 0, 1);
+            std::vector<SDL_GameController*> pads;
+            bEnd = AskUpdate(pWin, p, pads);
+            for (SDL_GameController* c : pads)
+                SDL_GameControllerClose(c);
+            SDL_DestroyWindow(pWin);
+        }
+    }
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER);
+    if (bEnd)
+        update_Restart(pArg);
+    return bEnd;
 }
 
 #else
