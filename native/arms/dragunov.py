@@ -51,9 +51,19 @@ def build():
         pin(z, y_, r, 0.0775, BLUED, 'frame', 0.004)
     # the magazine
     line = fillet([(0.832, 0.380, .004), (0.826, 0.120, .10), (0.846, -0.118, .012), (1.258, -0.050, .012), (1.238, 0.140, .12), (1.270, 0.380, .004)], 10)
-    plate(line, -0.0450, 0.0450, BLUED, 'magazine', 0.009, k=3)
+    plate(line, -0.0600, 0.0600, BLUED, 'magazine', 0.009, k=3)
     line = fillet([(0.832, -0.112, .008), (0.838, -0.140, .010), (1.268, -0.068, .010), (1.270, -0.042, .008)])
-    plate(line, -0.0520, 0.0520, BLUED, 'magazine', 0.005)
+    plate(line, -0.0660, 0.0660, BLUED, 'magazine', 0.005)
+    # M-P8-42: open above, its lips, its lug; the well
+    top, down, ahead = (0, .380, 1.051), (0, -1, 0), (0, 0, 1)
+    pit(('magazine',), (0, .380, 1.0375), down, ahead, .1930, .0525, .150)
+    lips(top, down, ahead, .210, .0600, .031, BLUED, 'magazine')
+    plate(fillet([(.805, .330, .005), (.834, .338, .003), (.834, .285, .003), (.811, .294, .005)]), -.0190, .0190, BLUED, 'magazine', .004)
+    n, ahead = np.array((0, .99914, -.0415)), np.array((0, .0415, .99914))        # (it is not level there)
+    pit(('frame',), (0, .3346, 1.051), n, ahead, .2280, .0650, .146)
+    ring = lambda h, g, r: fillet([(-h, -g, r), (h, -g, r), (h, g, r), (-h, g, r)])
+    with laid(np.stack([(1, 0, 0), n, ahead], 1), (0, .3346, 1.051)):
+        plate(ring(.0770, .2400, .012), -.0100, .0060, BLUED, 'frame', .0035, holes=(ring(.0650, .2280, .006),), to=ABOVE)
     # what the scope stands on: a rail on the left, a clamp, two feet
     flat(fillet([(0.780, 0.480, .01), (1.226, 0.480, .01), (1.226, 0.392, .012), (0.780, 0.392, .012)]), -1, 0.0700, 0.1120, BLUED, 'scope', 0.006)
     flat(fillet([(0.800, 0.460, .01), (0.905, 0.460, .01), (0.905, 0.760, .02), (0.800, 0.760, .02)]), -1, 0.0560, 0.1020, BLUED, 'scope', 0.008)
@@ -102,7 +112,7 @@ def detail(c):
         w = ba & (c.Z > 3.99) & (np.hypot(c.X, c.Y - BORE) > .045)
         c.put(w, -.010 * smooth(0, .004, d))
         c.paint(np.where(w, smooth(.002, .005, d), 0), (12, 12, 13), .9, 1)
-    mg = c.of('magazine') & c.side() & (np.abs(c.X) < .047)
+    mg = c.of('magazine') & c.side() & (np.abs(c.X) < .0615) & (np.abs(c.X) > .0570)
     for p, q in (((.885, .300), (1.200, .060)), ((.885, .060), (1.205, .300)), ((.880, .180), (1.215, .180)), ((1.045, .310), (1.045, -.02))):
         c.line(mg, c.Z, c.Y, p, q, .012, -.0034)
     c.panel(mg, c.Z, c.Y, .875, 1.215, .020, .322, .0014, .02)

@@ -1560,6 +1560,37 @@ static void mr_DrawRounds(void)
         const float* z = g.Round[n].Along;
         float w = g.Round[n].fWide, l = g.Round[n].fLong, b = g.Round[n].fBullet, fCase = l - b;
         const float* pTip = s_aTip[g.Round[n].nTip >= 0 && g.Round[n].nTip < 5 ? g.Round[n].nTip : 0];
+        if (g.Round[n].nTip == VRGUN_FOLLOWER)      // M-P8-42: a plate of steel, a little round above
+        {
+            const float* u = g.Round[n].Up;
+            const float  s[3] = { u[1] * z[2] - u[2] * z[1], u[2] * z[0] - u[0] * z[2], u[0] * z[1] - u[1] * z[0] };
+            static const float s_aTop[6][2] = { { -1.0f, -1.0f }, { -1.0f, 0.25f }, { -0.6f, 0.9f }, { 0.6f, 0.9f }, { 1.0f, 0.25f }, { 1.0f, -1.0f } };
+            LTVector vMid = { g.Round[n].At[0], g.Round[n].At[1], g.Round[n].At[2] };
+            float aLit[3];
+            mr_LightGridSample(vMid, aLit);
+            float fLit = (aLit[0] + aLit[1] + aLit[2]) / (3.0f * 120.0f);
+            fLit = fLit < 0.40f ? 0.40f : fLit > 1.0f ? 1.0f : fLit;
+            auto Put = [&](int i, float e, float f) {
+                float p[3];
+                for (int j = 0; j < 3; j++)
+                    p[j] = g.Round[n].At[j] + s[j] * s_aTop[i][0] * w + u[j] * s_aTop[i][1] * b * 0.5f + z[j] * e * l * 0.5f;
+                rd_Color4ub((uint8_t)(104 * f), (uint8_t)(106 * f), (uint8_t)(112 * f), 255);
+                LTVector c;
+                mr_LensPoint(p, &c);
+                rd_Vertex3fv(&c.x);
+            };
+            for (int i = 0; i < 5; i++)
+            {
+                const float f = fLit * (i == 2 ? 1.0f : i == 1 || i == 3 ? 0.78f : 0.45f);
+                Put(i, -1, f), Put(i + 1, -1, f), Put(i + 1, 1, f), Put(i, -1, f), Put(i + 1, 1, f), Put(i, 1, f);
+                Put(i + 1, -1, f), Put(i, -1, f), Put(i + 1, 1, f), Put(i + 1, 1, f), Put(i, -1, f), Put(i, 1, f);
+            }
+            for (int e = -1; e < 2; e += 2)
+                for (int i = 1; i < 5; i++)
+                    Put(0, (float)e, 0.5f * fLit), Put(i, (float)e, 0.5f * fLit), Put(i + 1, (float)e, 0.5f * fLit),
+                    Put(0, (float)e, 0.5f * fLit), Put(i + 1, (float)e, 0.5f * fLit), Put(i, (float)e, 0.5f * fLit);
+            continue;
+        }
         // two axes across it, the second as far up as it goes
         float y[3], x[3], fY = fabsf(z[1]) > 0.95f ? 0.0f : 1.0f, fX = 1.0f - fY;
         float d = z[1] * fY + z[0] * fX;

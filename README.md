@@ -146,12 +146,14 @@ into that hand, ready to fire with the next pull.
 - A second pistol hangs at your left hip. If you own only one pistol, you get a matching pair.
 - Throw them both and catch them crossed over, if you like.
 - Holding a rifle by its front? Draw a pistol with your other hand, and the rifle stays where it is.
-- With both hands full, touch a gun to the front of your belt to reload it.
+- With both hands full, touch a gun to the front of your belt to reload it. **Y** drops the left gun's
+  magazine or opens a revolver, **B** does it for the right one.
 
 **The menu is on your watch.** Press **Y** and it opens over the watch on your left hand: weapons,
 ammunition, objectives, messages, a keyboard, quick save and load. Touch it with the fingertip of
 your right hand (or your pistol's muzzle) and drag to scroll, or point at it and pull the trigger. The game slows down
-meanwhile. Y or the ✕ closes it. The watch itself shows your health and armor.
+meanwhile. Y or the ✕ closes it. While your left hand holds a gun, Y reloads that gun instead.
+The watch itself shows your health and armor.
 
 **You pick things up with your left hand.** Point it at intelligence, a weapon, ammunition or whatever
 else lies about, up to three metres away, and press **X**. You need not look, and roughly is good
@@ -165,7 +167,7 @@ the HUD back, press **HUD is off** at the bottom of that menu, or see **Options 
 
 **You reload by hand** (said for a gun in your right hand; in your left it is the other way round):
 
-1. Press **B**: the magazine slides out and falls. If your left hand is squeezing the pistol, or
+1. Press **B** (for a gun in your left hand, **Y** works too): the magazine slides out and falls. If your left hand is squeezing the pistol, or
    the magazine itself, it comes down in that hand. (The revolver, the grenade launcher and
    the single-shot pistol open instead. The crossbow and the spear gun skip this step.)
 2. Put your left hand at your waist and squeeze its grip: there is the new one.

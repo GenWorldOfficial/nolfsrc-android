@@ -1378,6 +1378,24 @@ static void mr_DrawModelWith(LTObject* pInst, bool bReallyClose)
     }
     else if (g_VRGun.hSecond && g_VRGun.hSecond == (uint32_t)(uintptr_t)pInst)      // M-P8-15
     {
+        if (g_VRGun.nSecondSwing >= 0 && (uint32_t)g_VRGun.nSecondSwing < nNodes)
+        {
+            LTMatrix T;
+            memset(&T, 0, sizeof(T));
+            memcpy(&T, g_VRGun.SecondSwing, sizeof(g_VRGun.SecondSwing));
+            T.m[3][3] = 1.0f;
+            mr_MoveNodes(model, (uint32_t)g_VRGun.nSecondSwing, T, 0);
+        }
+        if (g_VRGun.nSecondOut >= 0 && (uint32_t)g_VRGun.nSecondOut < nNodes && nNodes <= 256)  // M-P8-42: its magazine is out
+        {
+            uint8_t Marks[256];
+            memset(Marks, 0, sizeof(Marks));
+            mr_MarkNodes(model.Nodes()[g_VRGun.nSecondOut], Marks, nNodes, 0);
+            for (uint32_t n = 0; n < nNodes; n++)
+                for (int r = 0; Marks[n] && r < 3; r++)
+                    for (int c = 0; c < 3; c++)
+                        g_pNodeXforms[n].m[r][c] = 0.0f;
+        }
         bSecond = g_VRGun.bHeld2 != 0;
         if (bSecond)
             mr_HoldSecond(model, nNodes, &lightWorld);

@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage
 from shapely.geometry import Polygon, box
 import mapbox_earcut as earcut
+import forge                                # (M-P8-42: pit)
 
 N = 2048
 STEEL, BRIGHT, PLASTIC, INSIDE, MAGAZINE = range(5)
@@ -404,8 +405,8 @@ def build():
     plate(line, -0.0560, 0.0560, STEEL, FRAME, 0.0095, k=3)
     # ..with a lip round its mouth
     lip = [(-0.0615, 0.446, .014), (0.0615, 0.446, .014), (0.0615, 0.666, .014), (-0.0615, 0.666, .014)]
-    plate(fillet(lip), 0.066, 0.094, STEEL, FRAME, 0.0055, to=ABOVE)
-    plate(fillet([(-0.047, 0.465, .012), (0.047, 0.465, .012), (0.047, 0.646, .012), (-0.047, 0.646, .012)]), 0.060, 0.0662, INSIDE, FRAME, 0.0005, to=ABOVE, scale=0.3)
+    plate(fillet(lip), 0.066, 0.094, STEEL, FRAME, 0.0055, to=ABOVE, holes=(fillet([(-0.0455, 0.4640, .006), (0.0455, 0.4640, .006), (0.0455, 0.6470, .006), (-0.0455, 0.6470, .006)]),))
+    forge.pit((FRAME,), (0, 0.074, 0.5555), (0, 1, 0), (0, 0, 1), 0.0915, 0.0455, 0.290, reach=.004, mat=INSIDE, G=globals())
     # the catch, behind it
     plate(fillet([(0.398, 0.118, .008), (0.412, 0.108, .006), (0.438, 0.112, .003), (0.438, 0.215, .003), (0.424, 0.215, .006), (0.416, 0.150, .02)]), -0.026, 0.026, STEEL, FRAME, 0.004)
     # the guard: a strip bent round the trigger
@@ -458,9 +459,10 @@ def build():
             lathe(L[::sg], BRIGHT, FRAME, (y, z), 'x', 16)
 
     # the magazine
-    body = [(-0.0415, 0.471, .013), (0.0415, 0.471, .013), (0.0415, 0.638, .022), (-0.0415, 0.638, .022)]
+    body = [(-0.0415, 0.468, .013), (0.0415, 0.468, .013), (0.0415, 0.6415, .011), (-0.0415, 0.6415, .011)]
     plate(fillet(body), -0.640, 0.228, MAGAZINE, MAG, (0.001, 0.003), to=ABOVE, ends=(0, 1))
     plate(fillet([(-0.047, 0.4620, .012), (0.047, 0.4620, .012), (0.047, 0.652, .014), (-0.047, 0.652, .014)]), -0.661, -0.636, MAGAZINE, MAG, 0.005, to=ABOVE)
+    forge.pit((MAG,), (0, 0.2275, 0.5548), (0, -1, 0), (0, 0, 1), 0.0803, 0.0355, 0.180, mat=INSIDE, G=globals())
     for sg in (1, -1):                      # its lips
         lip = [(sg * 0.0415, 0.226, .002), (sg * 0.0415, 0.246, .010), (sg * 0.0235, 0.258, .003), (sg * 0.0205, 0.251, .003), (sg * 0.0345, 0.241, .006), (sg * 0.0345, 0.226, .002)]
         plate(fillet(lip), 0.480, 0.592, MAGAZINE, MAG, 0.0016, to=FRONT, scale=0.8)
@@ -746,7 +748,7 @@ H += np.where(plastic, 0.00030 * fine + 0.00012 * grain, 0)
 # what is stamped in, and painted
 def write(text, z, y, high, side, deep=0.0022, font='DejaVuSansCondensed-Bold.ttf', gap=0):
     """side 1: read from the right (the muzzle to the right), -1: from the left"""
-    f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/' + font, 120)
+    f = ImageFont.truetype(forge.FONTS + font, 120)
     w = int(sum(f.getlength(c) + gap for c in text)) + 40
     im = Image.new('L', (w, 170), 0)
     dr, x = ImageDraw.Draw(im), 20
@@ -870,7 +872,7 @@ def texture(im, kind, size, normal=False):
     return struct.pack('<4I', size * 2 << (levels - 1), levels, len(b), kind == 'DXT5') + b
 
 
-JOINTS = json.load(open(__file__.rsplit('/', 1)[0] + '/mpl_joints.json'))
+JOINTS = json.load(open(forge.os.path.join(forge.os.path.dirname(forge.os.path.abspath(__file__)), 'mpl_joints.json')))
 
 
 def shape(which):

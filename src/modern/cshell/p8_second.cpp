@@ -66,6 +66,10 @@ namespace
 	float			s_fShot, s_fKick;
 	float			s_fLoads;			// it is being loaded: seconds yet
 	bool			s_bDraws;			// M-P8-28: it was drawn, and not heard yet
+	bool			s_bShed;			// M-P8-42: its magazine is out, or its rounds
+	bool			s_bOpens;			// ..and it is open
+	float			s_fOpens, s_aSwing[12];	// how far, and how that is
+	int				s_nSwing = -1;
 	bool			s_bAtBelt;
 	LTVector		s_vF, s_vU, s_vWasF;	// without the hand's trembling
 	bool			s_bSteady;
@@ -437,8 +441,51 @@ void P8Second_End()
 	P8Second_Hide();
 	s_nId = WMGR_INVALID_ID;
 	s_bLong = false;
+	s_bShed = s_bOpens = false;
+	s_fOpens = 0.0f;
 	s_nClip = 0;
 }
+
+void P8Second_Button(const P8SecondHand& h)
+{
+	WEAPON* pWeapon = Weapon();
+	if (!pWeapon || s_bLong || s_fLoads > 0.0f || P8Reload_Loads(pWeapon) < 0)
+		return;
+	LTVector vF = h.vF, vU = h.vU;
+	const LTVector aAxes[3] = { Across(vU, vF), vU, vF };
+	float aRows[12];
+	if (P8Reload_Swung(pWeapon, 1.0f, h.vAt, aAxes, h.fScale, aRows) >= 0)
+	{
+		// a revolver, and what else opens: the button opens it and shuts it again
+		s_bOpens = !s_bOpens;
+		P8Sound_Play(pWeapon, s_bOpens ? P8S_OPEN : P8S_SHUT, h.vAt);
+		P7Rumble_Hand(P8VR_Hand(0), 0.5f, 35);
+		if (s_bOpens)
+		{
+			s_nClip = 0;
+			s_bShed = true;
+		}
+		return;
+	}
+	if (s_bShed)
+		return;
+	P8Reload_Shed(pWeapon, h.vAt, aAxes, h.fScale, s_nClip, s_nAmmo);
+	if (!P8Sound_Play(pWeapon, P8S_OUT, h.vAt))
+		ItsSound(pWeapon, 0);
+	P7Rumble_Hand(P8VR_Hand(0), 0.5f, 35);
+	s_nClip = 0;			// (they are counted with all the others: none is lost)
+	s_bShed = true;
+}
+
+int P8Second_Swing(float* pRows)
+{
+	if (!P8Second_On() || s_nSwing < 0)
+		return -1;
+	memcpy(pRows, s_aSwing, sizeof(s_aSwing));
+	return s_nSwing;
+}
+
+int P8Second_Out() { WEAPON* p = s_bShed ? Weapon() : LTNULL; return p ? P8Reload_Loads(p) : -1; }
 
 void P8Second_Fall(const P8SecondHand& h)
 {
@@ -495,6 +542,7 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 				if (!P8Sound_Play(pWeapon, P8S_SHUT, h.vAt, 1.0f, 230) && s_nClip <= 0)
 					P8Sound_Play(pWeapon, P8S_HOME, h.vAt, 1.0f, 230);
 				s_nClip = Full(pWeapon, s_nAmmo);
+				s_bShed = s_bOpens = false;
 				P7Rumble_Hand(P8VR_Hand(0), 0.7f, 50);
 			}
 		}
@@ -512,7 +560,8 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 			if (s_nClip < Full(pWeapon, s_nAmmo))
 			{
 				const LTVector aAxes[3] = { vR, vU, vF };
-				P8Reload_Shed(pWeapon, h.vAt, aAxes, h.fScale, s_nClip, s_nAmmo);		// M-P8-16
+				if (!s_bShed)
+					P8Reload_Shed(pWeapon, h.vAt, aAxes, h.fScale, s_nClip, s_nAmmo);		// M-P8-16
 				s_fLoads = 0.45f;
 				if (P8Sound_Play(pWeapon, P8S_OUT, h.vAt) || P8Sound_Play(pWeapon, P8S_OPEN, h.vAt))
 					P8Sound_Play(pWeapon, P8S_TOUCH, h.vAt, 1.0f, 340);
@@ -529,7 +578,7 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 		if (fLeast > 0.4f)	fLeast = 0.4f;
 		// (what has a magazine like that goes on by itself; and loads itself at the belt)
 		const bool bAuto = pWeapon->nShotsPerClip >= 20 && s_nClip > 0;
-		if (bPulled && (!s_bPulled || (bAuto && s_bFires)) && s_fLoads <= 0.0f)
+		if (bPulled && (!s_bPulled || (bAuto && s_bFires)) && s_fLoads <= 0.0f && !s_bOpens)
 		{
 			if (s_nClip <= 0)
 			{
@@ -562,6 +611,12 @@ void P8Second_Update(const P8SecondHand& h, bool bPlay)
 		vF = v;
 	}
 	Show(pWeapon, h, vAt, vR, vU, vF);
+	s_fOpens += s_bOpens ? 7.0f * h.fTime : -7.0f * h.fTime;
+	s_fOpens = s_fOpens < 0.0f ? 0.0f : s_fOpens > 1.0f ? 1.0f : s_fOpens;
+	{
+		const LTVector aNow[3] = { vR, vU, vF };
+		s_nSwing = s_fOpens > 0.0f ? P8Reload_Swung(pWeapon, s_fOpens, vAt, aNow, h.fScale, s_aSwing) : -1;
+	}
 	s_vShownAt = vAt;
 	s_vShownR = vR;
 

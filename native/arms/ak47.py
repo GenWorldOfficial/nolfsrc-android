@@ -44,7 +44,11 @@ def build():
     limb([(-0.100, 0.444, .070, .074), (-0.170, 0.442, .071, .078), (-0.420, 0.412, .076, .088), (-0.760, 0.338, .080, .136), (-1.080, 0.262, .083, .196), (-1.285, 0.216, .084, .238)], WOOD, 'stock', 2.9, 44, tilt=[0, 0, 0, 0, -2, -4], dome=.2)
     line = fillet([(-1.310, 0.455, .03), (-1.284, 0.462, .02), (-1.300, -0.028, .02), (-1.330, -0.022, .03)])
     plate(line, -0.0780, 0.0780, BLUED, 'stock', 0.010, k=3)
-    limb([(0.066, 0.372, .044, .066), (0.050, 0.300, .049, .070), (0.010, 0.170, .053, .074), (-0.030, 0.040, .055, .078), (-0.066, -0.080, .055, .082), (-0.086, -0.150, .053, .084)], WOOD, 'grip', 2.8, 36, tilt=[-72, -72, -72, -73, -74, -75], ends=(0, 1))
+    # (M-P8-42: a throat under the receiver, a swell for the palm behind, a foot that flares)
+    limb([(0.060, 0.380, .046, .092), (0.050, 0.320, .048, .082), (0.030, 0.245, .052, .073), (0.002, 0.160, .059, .075), (-0.024, 0.075, .0635, .080), (-0.047, -0.005, .0625, .078), (-0.066, -0.080, .0585, .078), (-0.083, -0.135, .0590, .089), (-0.091, -0.166, .0600, .097)],
+         WOOD, 'grip', [3.2, 2.7, 2.35, 2.25, 2.25, 2.35, 2.5, 2.7, 2.8], 48, tilt=[-80, -76, -73, -72, -72, -72, -73, -75, -77], ends=(0, 1), dome=.35)
+    with laid(np.array(((1, 0, 0), (0, -.225, .974), (0, -.974, -.225)), float).T, (0, -0.170, -0.092)):      # the screw in its foot
+        lathe([(-.006, .0190), (.0120, .0190, .8), (.0145, .0160, .6), (.0150, 0.0)], BLUED, 'grip', sides=24)
     # the guard and the catch before it, the trigger
     ribbon([(0.216, 0.362, 0), (0.222, 0.190, .09), (0.330, 0.164, .06), (0.440, 0.164, .06), (0.540, 0.195, .07), (0.556, 0.362, 0)], 0.0070, 0.0260, BLUED, 'frame')
     plate(fillet([(0.545, 0.362, .004), (0.548, 0.270, .02), (0.556, 0.160, .012), (0.584, 0.150, .010), (0.596, 0.205, .03), (0.612, 0.300, .02), (0.612, 0.362, .004)]), -0.0190, 0.0190, BLUED, 'frame', 0.006)
@@ -72,14 +76,25 @@ def build():
     th = np.linspace(np.pi + .245, np.pi + .770, 26)
     def rim(d):
         return np.stack([c0[0] + (R0 + d) * np.cos(th), c0[1] + (R0 + d) * np.sin(th)], 1)
-    back, fore = rim(.150), rim(-.150)
+    back, fore = rim(.156), rim(-.156)
     line = np.r_[fore, back[::-1]]
-    plate(line if Polygon(line).exterior.is_ccw else line[::-1], -0.0490, 0.0490, BLUED, 'magazine', 0.010, k=3)
+    plate(line if Polygon(line).exterior.is_ccw else line[::-1], -0.0580, 0.0580, BLUED, 'magazine', 0.010, k=3)
     e = np.array([np.cos(th[-1] + .010), np.sin(th[-1] + .010)]); f = np.array([-e[1], e[0]])
     o = c0 + e * R0
-    line = np.array([o + e * .162 - f * .004, o - e * .162 - f * .004, o - e * .162 + f * .026, o + e * .162 + f * .026])
+    line = np.array([o + e * .168 - f * .004, o - e * .168 - f * .004, o - e * .168 + f * .026, o + e * .168 + f * .026])
     line = line if Polygon(line).exterior.is_ccw else line[::-1]
-    plate(fillet([(*p, .010) for p in line]), -0.0570, 0.0570, BLUED, 'magazine', 0.006)
+    plate(fillet([(*p, .010) for p in line]), -0.0660, 0.0660, BLUED, 'magazine', 0.006)
+    # M-P8-42: open above, with its lips and the two lugs that hold it; and the well it goes into
+    a = .245; down, ahead = np.array([0, -np.cos(a), np.sin(a)]), np.array([0, np.sin(a), np.cos(a)])
+    top = np.array([0, c0[1] - R0 * np.sin(a), c0[0] - R0 * np.cos(a)])
+    pit(('magazine',), top, down, ahead, .1490, .0510, .210)
+    lips(top, down, ahead, .149, .0580, .029, BLUED, 'magazine')
+    with laid(np.stack([np.cross(-down, ahead), -down, ahead], 1), top):
+        plate(fillet([(-.190, -.052, .006), (-.150, -.046, .004), (-.150, -.088, .004), (-.184, -.080, .006)]), -.0170, .0170, BLUED, 'magazine', .004)
+        plate(fillet([(.150, -.030, .004), (.172, -.034, .005), (.172, -.056, .005), (.150, -.064, .004)]), -.0200, .0200, BLUED, 'magazine', .004)
+    pit(('frame',), (0, .366, .8120), (0, 1, 0), (0, 0, 1), .1780, .0640, .138)
+    ring = lambda h, g, r: fillet([(-h, .8120 - g, r), (h, .8120 - g, r), (h, .8120 + g, r), (-h, .8120 + g, r)])
+    plate(ring(.0745, .1900, .012), .3560, .3720, BLUED, 'frame', .0035, holes=(ring(.0640, .1780, .006),), to=ABOVE)
 
 
 build()
@@ -101,14 +116,19 @@ def detail(c):
     rr, tt = np.hypot(c.Z - 2.545, c.Y - .830) - 1.790, np.arctan2(c.Y - .830, c.Z - 2.545)
     tt = np.where(tt < 0, tt + 2 * np.pi, tt) - np.pi
     for q in (-.090, -.030, .030, .090):
-        c.panel(mg & c.side() & (np.abs(c.X) < .050), tt * 1.79, rr, .600, 1.300, q - .012, q + .012, -.0032, .011, .007)
+        c.panel(mg & c.side() & (np.abs(c.X) < .0590) & (np.abs(c.X) > .0560), tt * 1.79, rr, .600, 1.300, q - .012, q + .012, -.0032, .011, .007)
     for q in (.560, .590):
         c.groove(mg & (np.abs(c.N[..., 0]) < .4) & (rr > .1), tt * 1.79 - q, .004, .002)
     c.ribs(c.of('lever') & (c.X > .098), c.Z, .0058, .0016)
     c.ribs(fr & (c.N[..., 1] > .6) & (c.Y > .725) & (c.Z > 1.06), c.Z, .0200, .0012, .55, .8)
-    gr = c.of('grip')
-    a = (.36 - c.Y) * .955 + (.07 - c.Z) * .295
-    b = (c.Z - .06) * .955 - (.36 - c.Y) * -.295
+    gr = c.of('grip') & c.kind(WOOD)        # its sides are checkered where the hand lies
+    a = (.372 - c.Y) * .958 + (.062 - c.Z) * .287
+    b = (c.Z - .062) * .958 + (.372 - c.Y) * .287
+    field = c.inbox(a, b + .010 * np.sin((a - .10) * 7), .165, .485, -.047, .047, .030)
+    flank = smooth(.45, .75, np.abs(c.N[..., 0]))
+    c.checks(np.where(gr, smooth(.004, .008, field) * flank, 0), b, a, .0125, .0030, .70)
+    c.groove(gr & (flank > .3), field - .001, .0022, .0026)
+    c.put(c.of('grip') & c.kind(BLUED) & (c.N[..., 1] < -.8) & (np.abs(c.X) < .0030), -.004)
     for z in (1.470, 1.640):
         c.panel(c.of('fore') & c.side(), c.Z, c.Y, z - .055, z + .055, .592, .612, .0060, .009, .004)
     c.panel(c.of('fore') & c.side() & (c.Y < .54), c.Z, c.Y, 1.300, 1.880, .438, .474, .0032, .017, .010)

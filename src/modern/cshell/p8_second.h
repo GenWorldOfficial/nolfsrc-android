@@ -48,6 +48,9 @@ void P8Second_End();
 void P8Second_Fall(const P8SecondHand& h);		// let go of
 void P8Second_Update(const P8SecondHand& h, bool bPlay);
 void P8Second_Hide();
+void P8Second_Button(const P8SecondHand& h);	// M-P8-42: its magazine falls out
+int  P8Second_Out();							// ..and is: the joint of it, or -1
+int  P8Second_Swing(float* pRows);				// ..it has swung open: the joint that did, and how, in the world
 HOBJECT P8Second_Object();						// as it is seen: her own model of it, arms and all
 void P8Second_Mirror(LTVector& vAt, LTVector& vR);	// M-P8-32: the plane through its handle that parts left from right
 

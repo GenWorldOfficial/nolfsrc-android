@@ -289,6 +289,8 @@ namespace
 	// has it the room is seen in a mirror, from Hands() until it goes out into
 	// the world (RoomDir, RoomPos, FromBody).  Places on her body are real ones
 	int			s_nMain = 1;
+	float		s_fEjects;				// M-P8-42: until when a press for the left hand's gun waits
+	bool		s_bLeftUpper;
 	float		s_fAlone;			// how long the other hand has had the only weapon
 	struct Down { bool bDown; float fSince; };
 	Down		s_aDown[2];			// the real hands' grips
@@ -1840,6 +1842,14 @@ bool P8VR_Hold(HOBJECT hObj, WEAPON* pWeapon, bool bIdle, bool bMelee, bool bRel
 	s_bHeld = true;
 	s_Gun.bOn = 1;
 	s_Gun.bMirror = !s_nMain;
+	// M-P8-42: the left hand has a gun: its upper button is that gun's
+	s_Gun.bLeftGun = P8Second_On() || (!s_nMain && s_pGun && !s_bEmpty) ? 1 : -1;
+	if (s_fEjects > 0.0f && !s_nMain && s_pGun && !s_bEmpty && P8Reload_Can())
+	{
+		if (g_pLTClient->GetTime() < s_fEjects)
+			P8Reload_Button(false);			// (it was pressed while the gun was on its way to being the weapon)
+		s_fEjects = 0.0f;
+	}
 	if (RidesFree())
 		P8Ride_May(MayRide(0), MayRide(1));
 	plat_VRGun(&s_Gun, s_bNear || s_bGrip || P8Second_On() || P8Ride_At(0) || (!s_nMain && s_pGun && !s_bEmpty));
@@ -2201,6 +2211,16 @@ static void Second(bool bPlay)
 	s.fCm = Units() * 0.01f;
 	s.fTime = fTime;
 
+	// M-P8-42: its own button, as the other gun has one
+	if (h.bLeftUpper && !s_bLeftUpper && s_nMain)
+	{
+		if (s_pGun && !s_bEmpty)
+			P8Second_Button(s);
+		else
+			s_fEjects = fNow + 2.0f;		// (alone, it is the weapon in a moment: Who)
+	}
+	s_bLeftUpper = h.bLeftUpper != 0;
+
 	if (s_bLeftSqueezed)
 		s_bLeftLoose = false;
 	if ((bToggle ? bPressed : !s_bLeftSqueezed && !s_bLeftLoose) && s_nBack < 0)
@@ -2256,6 +2276,8 @@ static void SendGun()
 	s_Gun.hSecond = (unsigned int)(size_t)hSecond;
 	s_Gun.nSecond[0] = hSecond ? Node(hSecond, c_LWrist) : -1;
 	s_Gun.nSecond[1] = hSecond ? Node(hSecond, c_RWrist) : -1;
+	s_Gun.nSecondOut = hSecond ? P8Second_Out() : -1;
+	s_Gun.nSecondSwing = hSecond ? P8Second_Swing(s_Gun.SecondSwing) : -1;
 	// M-P8-32: held by its handle it has a hand of its own, and not the one that
 	// belongs to the other weapon
 	s_Gun.bHeld2 = 0;
@@ -2302,7 +2324,7 @@ static void SendGun()
 	s_hRide = LTNULL;
 	if (!s_bView || !s_bHeld)
 	{
-		s_Gun.bOn = 0;
+		s_Gun.bOn = s_Gun.bLeftGun = 0;
 		plat_VRGun(&s_Gun, 0);
 		return;
 	}
@@ -2344,6 +2366,7 @@ static void SendGun()
 	}
 	Scope();			// M-P8-08
 	g_pInterfaceMgr->P8VR_Overlays(s_Gun.hHead, 8);
+	s_Gun.bLeftGun = 0;					// (said once a picture: P8VR_Hold)
 	plat_VRGun(&s_Gun, -1);
 }
 

@@ -53,6 +53,8 @@ bool P8Reload_Busy();							// the left hand has something, or something to do
 bool P8Reload_Can();							// this weapon, in this hand
 bool P8Reload_Blocks();							// it does not fire as it is
 void P8Reload_Click();							// the trigger was pulled all the same
+int  P8Reload_Loads(WEAPON* pWeapon);			// M-P8-42: the joint of its magazine, or of what it is loaded with; or -1
+int  P8Reload_Swung(WEAPON* pWeapon, float f, const LTVector& vGun, const LTVector* pAxes, float fWorld, float* pRows);
 bool P8Reload_Button(bool bAll);				// the magazine out, the slide home; false: nothing to do
 
 #endif

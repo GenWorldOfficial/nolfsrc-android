@@ -20,7 +20,7 @@ def build():
     plate(fillet([(0.548, 0.354, .004), (0.552, 0.300, .012), (0.300, 0.292, .02), (-0.100, 0.292, .03), (-0.196, 0.316, .02), (-0.206, 0.354, .004)]), -0.0500, 0.0500, BLUED, 'frame', 0.006)
     # what it is held by: two shells of wood
     grip = fillet([slant(0.268, 0.066) + (.02,), slant(0.285, -0.030) + (.03,), slant(0.200, -0.105) + (.03,), slant(0.05, -0.115) + (.15,), slant(-0.275, -0.128) + (.018,), slant(-0.290, 0.092) + (.018,), slant(0.05, 0.080) + (.2,)])
-    both(lambda sg: flat(grip, sg, 0.030, 0.0720, WOOD, 'frame', (0.001, 0.026) if sg > 0 else (0.026, 0.001), k=5, ends=(sg < 0, sg > 0)))
+    both(lambda sg: flat(grip, sg, 0.0365, 0.0720, WOOD, 'frame', (0.001, 0.026) if sg > 0 else (0.026, 0.001), k=5, ends=(sg < 0, sg > 0)))
     both(lambda sg: pin(*slant(-0.225, -0.018), 0.0135, 0.0705, BRIGHT, 'frame', 0.0035, both_=sg))
     # the guard, the trigger
     ribbon([(0.520, 0.280, 0), (0.500, 0.180, .06), (0.425, 0.117, .07), (0.260, 0.128, .08), (0.130, 0.262, 0)], 0.0062, 0.0235, BLUED, 'frame')
@@ -60,12 +60,20 @@ def build():
     a = np.linspace(0, 2 * np.pi, 21)[:-1]
     tube(np.stack([0.030 * np.cos(a), 0.300 + 0.018 * np.sin(a), -0.216 + 0 * a], 1), 0.0050, STEEL, 'frame', True)
     # the magazine
-    body = [slant(0.318, 0.052) + (.012,), slant(0.300, -0.050) + (.012,), slant(-0.318, -0.050) + (.004,), slant(-0.318, 0.052) + (.004,)]
-    plate(fillet(body), -0.0265, 0.0265, MAGAZINE_, 'magazine', 0.007)
+    # (M-P8-42: as long as its cartridges, level above, open there; and its well in the handle)
+    at = lambda b: (.326 - .024 + .4311 * b) / .9023
+    body = [slant(at(0.062), 0.062) + (.003,), slant(at(-0.100), -0.100) + (.003,), slant(-0.318, -0.100) + (.004,), slant(-0.318, 0.062) + (.004,)]
+    plate(fillet(body), -0.0325, 0.0325, MAGAZINE_, 'magazine', 0.006)
+    z, y = slant(at(-.019), -.019)
+    down, fore = np.array((0, -MAG_UP[1], -MAG_UP[0])), np.array((0, MAG_FORE[1], MAG_FORE[0]))
+    pit(('magazine',), (0, y, z), down, fore, .0755, .0268, .170)
+    lips((0, y, z), (0, -1, 0), (0, 0, 1), .084, .0325, .0245, MAGAZINE_, 'magazine', thick=.0057)
+    z, y = slant(-.300, -.019)
+    pit(('frame',), (0, y, z), -down, fore, .0840, .0345, .640, reach=.05)
     z, y = slant(-0.330, 0.000)
     L = [(-0.0500, 0.0), (-0.0500, 0.0080, .3), (-0.0475, 0.0110), (-0.0475, 0.0300, .2), (-0.0440, 0.0350, 1), (0.0440, 0.0350, 1), (0.0475, 0.0300, .2), (0.0475, 0.0110), (0.0500, 0.0080, .3), (0.0500, 0.0)]
     lathe(L, ALLOY, 'magazine', (y, z), 'x', 32)
-    plate(fillet([slant(-0.300, 0.058) + (.004,), slant(-0.300, -0.058) + (.004,), slant(-0.330, -0.050) + (.008,), slant(-0.330, 0.050) + (.008,)]), -0.0300, 0.0300, ALLOY, 'magazine', 0.004)
+    plate(fillet([slant(-0.304, 0.069) + (.004,), slant(-0.304, -0.107) + (.004,), slant(-0.332, -0.098) + (.008,), slant(-0.332, 0.060) + (.008,)]), -0.0360, 0.0360, ALLOY, 'magazine', 0.004)
 
 
 MAGAZINE_ = BLUED

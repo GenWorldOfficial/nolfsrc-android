@@ -22,7 +22,9 @@ void P8Thing_Falls(P8Thing& t, float fTime);
 
 // A cartridge on it: its middle, from what is held, in the thing's axes; its
 // bullet points along the third of them (vrgun.h has the rest)
-struct P8LitterRound { LTVector vAt; float fLong, fBullet, fWide; int nTip; bool bNeck; };
+// (M-P8-42: or as its magazine has them, vAlong, with the plate under them: VRGUN_FOLLOWER)
+enum { P8LITTER_ROUNDS = 5 };
+struct P8LitterRound { LTVector vAt; float fLong, fBullet, fWide; int nTip; bool bNeck; LTVector vAlong, vUp; };
 
 void P8Litter_Init();
 // A magazine: the joint of that weapon's model, with what hangs on it; where on

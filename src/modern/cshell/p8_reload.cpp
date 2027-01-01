@@ -113,6 +113,10 @@ namespace
 		float vTop[3], fBeside;
 		float vBarrel[3];
 		float fPort, zFrom, zTo, yFrom, yTo;
+		// M-P8-42: the magazine is open, and deep: where its cartridges point, and the
+		// way it goes up; vTop is the middle between the two rows then
+		bool  bDeep;
+		float vAlong[3], vStack[3];
 	};
 	const Rounds c_aRounds[] =
 	{
@@ -133,15 +137,16 @@ namespace
 	// M-P8-29: the MPL's works are where they were; its rounds are seen through
 	// an opening that the shape has, before a bolt that is in it
 	// (M-P8-30: and the others; what they have in the barrel lies before the bolt)
+	// (M-P8-42: measured on the magazines as native/arms makes them, which are open above)
 	const Rounds c_aNewRounds[] =
 	{
-		{ "WaltherSMG_pv", 0.158f, 0.052f, 0.0245f, false, { 0.000f, 0.236f, 0.555f }, 0.012f, { 0.000f, 0.431f, 0.797f }, 0 },
-		{ "SMGsky_pv",     0.158f, 0.052f, 0.0245f, false, { 0.028f, 0.116f, 0.535f }, 0.012f, { 0.022f, 0.311f, 0.777f }, 0 },
-		{ "luger_pv",      0.160f, 0.052f, 0.0245f, false, { 0.000f, 0.345f, 0.200f }, 0.000f, { 0.000f, 0.412f, 0.388f }, 0 },
-		{ "AK47_pv",       0.290f, 0.090f, 0.0290f, true,  { 0.012f, 0.395f, 0.778f }, 0.024f, { 0.010f, 0.584f, 0.957f }, 0 },
-		{ "Sterling_pv",   0.160f, 0.052f, 0.0245f, false, { -0.075f, 0.462f, 0.548f }, 0.020f, { 0.030f, 0.455f, 0.678f }, 0 },
-		{ "Dragunov_pv",   0.380f, 0.120f, 0.0330f, true,  { 0.006f, 0.396f, 1.048f }, 0.020f, { 0.012f, 0.546f, 1.294f }, 0 },
-		{ "delisle_pv",    0.158f, 0.056f, 0.0310f, false, { 0.002f, 0.246f, 0.565f }, 0.010f, { 0.002f, 0.415f, 0.988f }, 0 },
+		{ "WaltherSMG_pv", 0.158f, 0.052f, 0.0245f, false, { 0.0000f, 0.2360f, 0.5548f }, 0.0108f, { 0.000f, 0.431f, 0.797f }, 0, 0, 0, 0, 0, true, { 0.0000f, 0.0000f, 1.0000f }, { 0.0000f, 1.0000f, 0.0000f } },
+		{ "SMGsky_pv",     0.158f, 0.052f, 0.0245f, false, { 0.0280f, 0.1160f, 0.5348f }, 0.0108f, { 0.022f, 0.311f, 0.777f }, 0, 0, 0, 0, 0, true, { 0.0000f, 0.0000f, 1.0000f }, { 0.0000f, 1.0000f, 0.0000f } },
+		{ "luger_pv",      0.160f, 0.052f, 0.0245f, false, { 0.0000f, 0.3360f, 0.1667f }, 0.0000f, { 0.000f, 0.412f, 0.388f }, 0, 0, 0, 0, 0, true, { 0.0000f, 0.0000f, 1.0000f }, { 0.0000f, 0.9023f, 0.4311f } },
+		{ "AK47_pv",       0.290f, 0.090f, 0.0290f, true,  { 0.0000f, 0.4055f, 0.8060f }, 0.0200f, { 0.010f, 0.584f, 0.957f }, 0, 0, 0, 0, 0, true, { 0.0000f, 0.2425f, 0.9701f }, { 0.0000f, 0.9701f, -0.2425f } },
+		{ "Sterling_pv",   0.160f, 0.052f, 0.0245f, false, { -0.1000f, 0.4615f, 0.5450f }, 0.0195f, { 0.030f, 0.455f, 0.678f }, 0, 0, 0, 0, 0, true, { 0.0000f, 0.0000f, 1.0000f }, { 1.0000f, 0.0000f, 0.0000f } },
+		{ "Dragunov_pv",   0.380f, 0.120f, 0.0310f, true,  { 0.0000f, 0.3920f, 1.0375f }, 0.0205f, { 0.012f, 0.546f, 1.294f }, 0, 0, 0, 0, 0, true, { 0.0000f, 0.0000f, 1.0000f }, { 0.0000f, 1.0000f, 0.0000f } },
+		{ "delisle_pv",    0.158f, 0.056f, 0.0310f, false, { 0.0020f, 0.2505f, 0.5530f }, 0.0040f, { 0.002f, 0.415f, 0.988f }, 0, 0, 0, 0, 0, true, { 0.0000f, 0.0000f, 1.0000f }, { 0.0000f, 0.9949f, 0.1005f } },
 	};
 	// its bolt has its handle where the other's had none
 	const Works  c_NewDragunov = { "Dragunov_pv", MAGAZINE, 14, { 0, -0.15f, 1.05f }, { 0, 1, 0 }, { 0, 0, 1 }, 27, { 0.15f, 0.54f, 1.22f }, 0.35f, 0, 0.28f };
@@ -332,8 +337,24 @@ namespace
 		return 0;
 	}
 	// The topmost two of a magazine's rounds: their middles, held
-	LTVector TopRound(int i)
+	// (M-P8-42: with a deep one as many as are seen, in two rows that lie in each
+	// other's gaps, or in one; each as far down as the last lets it)
+	enum { SEEN = 4 };
+	float Pitch()
 	{
+		const LTVector vA = Vec(s_pRounds->vAlong), vS = Vec(s_pRounds->vStack);
+		const float w = s_pRounds->fWide * 2.0f, b = s_pRounds->fBeside * 2.0f, f = (vS - vA * vA.Dot(vS)).Mag();
+		return (float)sqrt(w * w - b * b) / (f > 0.3f ? f : 0.3f);
+	}
+	int Seen(int nRounds) { int n = s_pRounds->bDeep ? SEEN : 2; return nRounds < n ? nRounds : n; }
+	LTVector AlongRound() { return s_pRounds->bDeep ? Vec(s_pRounds->vAlong) : LTVector(0.0f, 0.0f, 1.0f); }
+	LTVector TopRound(int i, bool bMiddle = false)
+	{
+		if (s_pRounds->bDeep)
+		{
+			const LTVector vS = Vec(s_pRounds->vStack), vSide = Across(vS, Vec(s_pRounds->vAlong));
+			return Vec(s_pRounds->vTop) - vS * (Pitch() * i) + vSide * (bMiddle ? 0.0f : i & 1 ? -s_pRounds->fBeside : s_pRounds->fBeside);
+		}
 		LTVector v = Vec(s_pRounds->vTop), vInto = Vec(s_p->vIn), vSide = Across(vInto, LTVector(0.0f, 0.0f, 1.0f));
 		return v + vSide * (i ? -s_pRounds->fBeside : s_pRounds->fBeside * 0.5f) - vInto * (i * s_pRounds->fWide * 1.75f);
 	}
@@ -343,16 +364,32 @@ namespace
 	{
 		if (s_p->eKind == LAID)
 			return;
-		P8LitterRound a[2];
+		P8LitterRound a[P8LITTER_ROUNDS];
 		int n = 0;
-		for (; s_p->eKind == MAGAZINE && s_pRounds && n < 2 && n < nRounds; n++)
+		const bool bHas = s_p->eKind == MAGAZINE && s_pRounds;
+		const LTVector vAlong = bHas ? AlongRound() : LTVector(0.0f, 0.0f, 1.0f), vUp = bHas && s_pRounds->bDeep ? Vec(s_pRounds->vStack) : LTVector(0.0f, 1.0f, 0.0f);
+		for (int nMost = bHas ? Seen(nRounds) : 0; n < nMost; n++)
 		{
+			a[n].vAlong = vAlong;
+			a[n].vUp = vUp;
 			a[n].vAt = (TopRound(n) - Vec(s_p->vLoad)) * s_h.fWorld;
 			a[n].fLong = s_pRounds->fLong * s_h.fWorld;
 			a[n].fBullet = s_pRounds->fBullet * s_h.fWorld;
 			a[n].fWide = s_pRounds->fWide * s_h.fWorld;
 			a[n].nTip = Tip(nAmmo);
 			a[n].bNeck = s_pRounds->bNeck;
+		}
+		if (bHas && s_pRounds->bDeep && n < SEEN)
+		{
+			a[n].vAlong = vAlong;
+			a[n].vUp = vUp;
+			a[n].vAt = (TopRound(n, true) - Vec(s_p->vLoad)) * s_h.fWorld;
+			a[n].fLong = s_pRounds->fLong * 0.95f * s_h.fWorld;
+			a[n].fBullet = s_pRounds->fWide * 0.9f * s_h.fWorld;
+			a[n].fWide = (s_pRounds->fWide + s_pRounds->fBeside) * 0.97f * s_h.fWorld;
+			a[n].nTip = VRGUN_FOLLOWER;
+			a[n].bNeck = false;
+			n++;
 		}
 		P8Litter_Magazine(s_Mag, pWeapon, s_p->nLoad, Vec(s_p->vLoad), s_h.fWorld, a, n);
 		s_Mag.bOn = false;
@@ -766,10 +803,25 @@ void P8Reload_Rounds(VRGun* g)
 	int nIn = s_bOut ? s_nHas : nClip - (bIn ? 1 : 0);
 	if (s_bMagSeen && (s_bOut || s_fSlide > 0.03f))
 	{
-		LTVector vAlong = ToWorld(s_aMag.Of(vForward) - s_aMag.t);
-		for (int i = 0; i < 2 && i < nIn; i++)
+		LTVector vAlong = ToWorld(s_aMag.Of(AlongRound()) - s_aMag.t);
+		const int nSeen = Seen(nIn > 0 ? nIn : 0);
+		for (int i = 0; i < nSeen; i++)
 		{
 			Round(g, s_h.vGun + ToWorld(s_aMag.Of(TopRound(i))) * s_h.fWorld, vAlong);
+		}
+		// M-P8-42: the plate that pushes them up, under the last of them
+		if (s_pRounds->bDeep && nSeen < SEEN && g->nRounds < (int)(sizeof(g->Round) / sizeof(g->Round[0])))
+		{
+			auto&    o = g->Round[g->nRounds++];
+			LTVector v = s_h.vGun + ToWorld(s_aMag.Of(TopRound(nSeen, true))) * s_h.fWorld, vUp = ToWorld(s_aMag.Of(Vec(s_pRounds->vStack)) - s_aMag.t);
+			o.At[0] = v.x;			o.At[1] = v.y;			o.At[2] = v.z;
+			o.Along[0] = vAlong.x;	o.Along[1] = vAlong.y;	o.Along[2] = vAlong.z;
+			o.Up[0] = vUp.x;		o.Up[1] = vUp.y;		o.Up[2] = vUp.z;
+			o.fLong = s_pRounds->fLong * 0.95f * s_h.fWorld;
+			o.fBullet = s_pRounds->fWide * 0.9f * s_h.fWorld;
+			o.fWide = (s_pRounds->fWide + s_pRounds->fBeside) * 0.97f * s_h.fWorld;
+			o.nTip = VRGUN_FOLLOWER;
+			o.bNeck = 0;
 		}
 	}
 	// before the slide or the bolt: the one from the barrel, or on its way there
@@ -977,6 +1029,51 @@ void P8Reload_Shed(WEAPON* pWeapon, const LTVector& vGun, const LTVector* pAxes,
 	s_p = pWas;
 	s_pRounds = pRoundsWas;
 	s_h = hWas;
+}
+
+// M-P8-42: the joint of this weapon's magazine, or -1: it has none that comes out
+int P8Reload_Loads(WEAPON* pWeapon)
+{
+	const Works*  pWas = s_p;
+	const Rounds* pRoundsWas = s_pRounds;
+	Find(pWeapon->szPVModel);
+	const int n = s_p && s_p->eKind != LAID ? s_p->nLoad : -1;
+	s_p = pWas;
+	s_pRounds = pRoundsWas;
+	return n;
+}
+
+// ..and the joint that opens, if it is one that does, or -1: how it is moved then, in
+// the world (rows); f: how far, 0 to 1; the rest as P8Reload_Shed has it
+int P8Reload_Swung(WEAPON* pWeapon, float f, const LTVector& vGun, const LTVector* a, float fWorld, float* pRows)
+{
+	const Works*  pWas = s_p;
+	const Rounds* pRoundsWas = s_pRounds;
+	const float   fWas = s_fOpen;
+	int n = -1;
+	Find(pWeapon->szPVModel);
+	if (s_p && s_p->eKind == OPENS)
+	{
+		n = s_p->nSlide;
+		s_fOpen = f * f * (3.0f - 2.0f * f);
+		const Place p = Opened();
+		LTVector b[3] = { a[0], a[1], a[2] };
+		LTVector vTo = vGun + (a[0] * p.t.x + a[1] * p.t.y + a[2] * p.t.z) * fWorld;
+		for (int r = 0; r < 3; r++)
+		{
+			// (out of the world into the hand, turned there, and back)
+			const LTVector v = p.a[0] * b[0][r] + p.a[1] * b[1][r] + p.a[2] * b[2][r];
+			const LTVector w = a[0] * v.x + a[1] * v.y + a[2] * v.z;
+			pRows[r * 4] = w.x;
+			pRows[r * 4 + 1] = w.y;
+			pRows[r * 4 + 2] = w.z;
+			pRows[r * 4 + 3] = vTo[r] - w.Dot(vGun);
+		}
+	}
+	s_p = pWas;
+	s_pRounds = pRoundsWas;
+	s_fOpen = fWas;
+	return n;
 }
 
 int P8Reload_Update(const P8Hands& h, P8Move* pMoves, int nMost)

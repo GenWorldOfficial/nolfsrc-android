@@ -106,7 +106,7 @@ namespace
 		HLOCALOBJ		hObj;			// or LTNULL: a speed loader, whose middle is at vMiddle
 		LTVector		vMiddle;
 		LTVector		vNode, vUp, vAhead;	// the joint, from what is held, and the model's axes: in the thing's
-		P8LitterRound	aRounds[2];
+		P8LitterRound	aRounds[P8LITTER_ROUNDS];
 		int				nRounds;
 	};
 	enum { MOST = 150 };				// (the oldest goes)
@@ -191,7 +191,7 @@ void P8Litter_Magazine(const P8Thing& t, WEAPON* pWeapon, int nNode, const LTVec
 	p.vNode = (LTVector(a[0].Dot(v), a[1].Dot(v), a[2].Dot(v)) + vTo - vHeld) * fWorld;
 	p.vUp.Init(a[0].y, a[1].y, a[2].y);
 	p.vAhead.Init(a[0].z, a[1].z, a[2].z);
-	for (p.nRounds = 0; p.nRounds < nRounds && p.nRounds < 2; p.nRounds++)
+	for (p.nRounds = 0; p.nRounds < nRounds && p.nRounds < P8LITTER_ROUNDS; p.nRounds++)
 		p.aRounds[p.nRounds] = pRounds[p.nRounds];
 	LTVector vScale(fWorld, fWorld, fWorld);
 	g_pLTClient->SetObjectScale(hObj, &vScale);
@@ -245,10 +245,14 @@ void P8Litter_Update(float fTime, VRGun* pGun)
 			if (pGun->nRounds >= (int)(sizeof(pGun->Round) / sizeof(pGun->Round[0])))
 				break;
 			const P8LitterRound& r = p.aRounds[k];
-			LTVector vAt = p.t.vAt + From(p.t, r.vAt) - p.t.a[2] * (r.fLong * 0.5f);
+			if (k >= 2 && r.nTip != VRGUN_FOLLOWER && v.MagSqr() > 150.0f * 150.0f)
+				continue;				// (M-P8-42: nor those below them)
+			const LTVector vAlong = From(p.t, r.vAlong), vUp = From(p.t, r.vUp);
+			LTVector vAt = p.t.vAt + From(p.t, r.vAt) - vAlong * (r.nTip == VRGUN_FOLLOWER ? 0.0f : r.fLong * 0.5f);
 			auto&    o = pGun->Round[pGun->nRounds++];
 			o.At[0] = vAt.x;		o.At[1] = vAt.y;		o.At[2] = vAt.z;
-			o.Along[0] = p.t.a[2].x;	o.Along[1] = p.t.a[2].y;	o.Along[2] = p.t.a[2].z;
+			o.Along[0] = vAlong.x;	o.Along[1] = vAlong.y;	o.Along[2] = vAlong.z;
+			o.Up[0] = vUp.x;		o.Up[1] = vUp.y;		o.Up[2] = vUp.z;
 			o.fLong = r.fLong;
 			o.fBullet = r.fBullet;
 			o.fWide = r.fWide;

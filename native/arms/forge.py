@@ -416,6 +416,72 @@ def drum(x, y, r):
     return on
 
 
+def pit(parts, at, d, u, hu, hw, deep, reach=.3, mat=INSIDE, G=None, floor=True, lined=None):
+    """M-P8-42: a pit with four walls in what is there already: where a magazine goes in, and
+    the magazine itself.  at: the middle of its mouth (x, y, z); d: the way it goes down; u: along
+    its mouth; hu, hw: half as long along u, half as wide across it.  G: globals() of a program
+    with lists of its own (mpl.py).  lined: the part its walls belong to"""
+    G = G or globals()
+    at, d, u = (np.asarray(v, float) for v in (at, d, u))
+    w = np.cross(d, u)
+    planes = [(u, hu), (-u, hu), (w, hw), (-w, hw), (d, deep), (-d, reach)]
+    at_, n0 = 0, 0
+    for i in range(len(G['P'])):
+        n, t = len(G['P'][i]), G['TRI'][i] - at_
+        at_ += n
+        if G['PART'][i][0] in parts:
+            A = np.c_[G['P'][i], G['NOR'][i], G['LUV'][i], G['EDGE'][i]]
+            keep, inside = [], A[t]                             # (triangles, 3, 9)
+            for m, h in planes:
+                if not len(inside):
+                    break
+                s = (inside[..., :3] - at) @ m - h              # > 0: out of it
+                out = (s >= -1e-9).all(1)
+                keep.append(inside[out])
+                whole = (s <= 1e-9).all(1) & ~out
+                nxt = [inside[whole]]
+                for T, q in zip(inside[~out & ~whole], s[~out & ~whole]):
+                    a, b = [], []
+                    for j in range(3):
+                        p0, p1, s0, s1 = T[j], T[(j + 1) % 3], q[j], q[(j + 1) % 3]
+                        (a if s0 > 0 else b).append(p0)
+                        if (s0 > 0) != (s1 > 0):
+                            c = p0 + (p1 - p0) * (s0 / (s0 - s1)); a.append(c); b.append(c)
+                    for poly, to in ((a, keep), (b, nxt)):
+                        to += [np.array([[poly[0], poly[j], poly[j + 1]]]) for j in range(1, len(poly) - 1)]
+                inside = np.concatenate(nxt) if nxt else inside[:0]
+            if len(inside):
+                V, ix = np.unique(np.concatenate(keep).reshape(-1, 9).round(9), axis=0, return_inverse=True)
+                t = np.asarray(ix).reshape(-1, 3)
+                g = np.cross(V[t[:, 1], :3] - V[t[:, 0], :3], V[t[:, 2], :3] - V[t[:, 0], :3])
+                t = t[np.linalg.norm(g, axis=1) > 1e-10]
+                G['P'][i], G['NOR'][i], G['LUV'][i], G['EDGE'][i] = V[:, :3], V[:, 3:6], V[:, 6:8], V[:, 8]
+                G['MAT'][i], G['CHART'][i], G['PART'][i] = np.full(len(V), G['MAT'][i][0]), np.full(len(V), i), [G['PART'][i][0]] * len(V)
+        G['TRI'][i] = t + n0
+        n0 += len(G['P'][i])
+    G['count'] = n0
+    who = lined or parts[0]
+    for a, b, ha, hb in ((u, w, hu, hw), (-u, w, hu, hw), (w, u, hw, hu), (-w, u, hw, hu)):
+        rows = [[at + a * ha + b * hb * q + d * e for q in np.linspace(-1, 1, 5)] for e in np.linspace(0, deep, 5)]
+        uv = [[(hb * q, e) for q in np.linspace(-1, 1, 5)] for e in np.linspace(0, deep, 5)]
+        G['grid'](np.array(rows), np.array(uv), mat, who, 0, .5, n=np.broadcast_to(-a, (5, 5, 3)))
+    if floor:
+        rows = [[at + u * hu * p + w * hw * q + d * deep for q in (-1, 1)] for p in (-1, 1)]
+        G['grid'](np.array(rows), np.array([[(hw * q, hu * p) for q in (-1, 1)] for p in (-1, 1)]), mat, who, 0, .2, n=np.broadcast_to(-d, (2, 2, 3)))
+
+
+def lips(at, d, u, hu, half, r, mat, part, back=-.96, fore=.30, thick=.0075):
+    """what holds the topmost cartridge down: two edges bent in over it, as seen along u.
+    at: the middle of the magazine's mouth; half: as wide as it is; r: the cartridge"""
+    d, u, k = np.asarray(d, float), np.asarray(u, float), r / .029
+    w = np.cross(-d, u)
+    with laid(np.stack([w, -d, u], 1), at):
+        for s in (1, -1):
+            line = fillet([(s * half, -.006, .002), (s * half, .022 * k, .010), (s * half * .60, .038 * k, .003), (s * half * .54, .031 * k, .003),
+                           (s * (half - thick), .016 * k, .007), (s * (half - thick), -.006, .002)])
+            plate(line, hu * back, hu * fore, mat, part, .0018, to=FRONT, scale=.8)
+
+
 def both(f):                                # the same on the right and on the left
     f(1), f(-1)
 

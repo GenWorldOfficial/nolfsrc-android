@@ -14,6 +14,14 @@ Since the first public release:
 
 - **The game updates itself.** When it starts it looks at this project's releases page, and asks before it gets a newer
   version. What it gets has to be signed with this project's key. Game options: "Look for updates". (M-P1-43)
+- **The welder is whole.** The lighter's torch had only its tip; its body is there now, folded into the case until it is
+  used. (M-P8-42)
+- **A gun in the left hand has the left controller's Y for itself:** it reloads and opens that gun, as B does, and the
+  menu on the watch does not open. With a gun in each hand, Y drops the left one's
+  magazine, or opens it if it is a revolver; your belt loads it. (M-P8-42)
+- **Magazines are open above,** with lips, a plate that rises, and cartridges that lie as they do in real ones; the wells
+  they go into are hollow. (M-P8-42)
+- **The AK-47 has a new handle.** (M-P8-42)
 - **Updates have a key of their own,** apart from the one the apps are signed with. 1.0.98 does not know it. (M-P1-43)
 - **Online games need 1.0.99 or newer,** the host and everybody who joins. (M-P6-22)
 - **New models for the other gadgets:** the three lipsticks, the lighter, the decay powder, the barrette, the

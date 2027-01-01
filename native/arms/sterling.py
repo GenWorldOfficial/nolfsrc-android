@@ -47,8 +47,9 @@ def build():
     # where the magazine goes in on the left, its catch
     line = fillet([(0.436, 0.398, .012), (0.652, 0.398, .012), (0.652, 0.528, .012), (0.436, 0.528, .012)])
     plate(line, -0.330, -0.070, PAINT, 'frame', (0.006, 0.001), k=2)
+    well = fillet([(0.4460, 0.4045, .006), (0.6460, 0.4045, .006), (0.6460, 0.5185, .006), (0.4460, 0.5185, .006)])
     line = fillet([(0.428, 0.390, .012), (0.660, 0.390, .012), (0.660, 0.536, .012), (0.428, 0.536, .012)])
-    plate(line, -0.352, -0.318, PAINT, 'frame', 0.005)
+    plate(line, -0.352, -0.318, PAINT, 'frame', 0.005, holes=(well,))
     plate(fillet([(0.352, 0.412, .02), (0.440, 0.404, .01), (0.440, 0.540, .01), (0.352, 0.530, .02)]), -0.165, -0.060, PAINT, 'frame', 0.008)
     lathe_up((-0.120, 0.396), [(0.535, .0170), (0.570, .0170), (0.572, .0300), (0.576, .0330, .8), (0.588, .0330, .8), (0.592, .0290, .8), (0.592, 0.0)], BLUED, 'frame', 24)
     # the magazine: it bends forward
@@ -60,6 +61,10 @@ def build():
     e, w = mid[-1], t[-1]
     line = np.array([e + m[-1] * .104 - w * .012, e - m[-1] * .104 - w * .012, e - m[-1] * .104 + w * .022, e + m[-1] * .104 + w * .022])
     plate(fillet([(*p, .008) for p in (line if Polygon(line).exterior.is_ccw else line[::-1])]), 0.4010, 0.5220, BLUED, 'magazine', 0.006, to=ABOVE)
+    # M-P8-42: the well through that block, the magazine open at its end, its lips
+    pit(('frame',), (-.330, .4615, .5460), (1, 0, 0), (0, 0, 1), .1000, .0570, .235, reach=.008)
+    pit(('magazine',), (-.110, .4615, .5450), (-1, 0, 0), (0, 0, 1), .0865, .0450, .190, reach=.05)
+    lips((-.110, .4615, .5450), (-1, 0, 0), (0, 0, 1), .0865, .0525, .0245, BLUED, 'magazine')
     # what carries the handle; the handle, the guard, the trigger
     line = fillet([(-0.300, 0.385, .01), (0.530, 0.385, .01), (0.520, 0.350, .02), (0.110, 0.300, .05), (0.060, 0.200, .05), (-0.050, 0.180, .05), (-0.200, 0.250, .06), (-0.300, 0.350, .03)])
     plate(line, -0.0370, 0.0370, PAINT, 'frame', 0.009, k=3)

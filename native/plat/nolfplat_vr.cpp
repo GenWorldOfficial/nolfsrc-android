@@ -506,6 +506,23 @@ static void ReadHands()
 
 static bool s_bKick;                        // the right stick was (plat_VRKick)
 
+// M-P8-42: while the left hand has a gun its upper button (Y) is that gun's, as B is the
+// right one's: the menu on the watch does not open then. The game says so with every
+// picture, and it stays so until the game has said the opposite for a while: not for a
+// moment only, as when the gun goes from hand to hand. It is counted in pictures, not in
+// time: a slow one must not open it. Long without a word (a film): it is over
+static bool s_bLeftGun;
+static int  s_nLeftNot, s_nLeftSilent;      // pictures: it was said to have none; nothing was said
+static bool s_bLeftUpper;                   // it is pressed, for the gun
+static void LeftGunSaid(int nSays)
+{
+    if (!nSays)
+        return;
+    s_nLeftSilent = 0;
+    s_nLeftNot = nSays > 0 ? 0 : s_nLeftNot + 1;
+    s_bLeftGun = nSays > 0 || (s_bLeftGun && s_nLeftNot < 30);
+}
+
 // The pad's buttons, for what the player has them bound to (XInput's bits).
 // The first list is what the hands do in play, the second what menus want.
 // M-P8-36: seen from behind her (p6_tactical.cpp) they are a pad's: the right one
@@ -558,6 +575,7 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
         // (M-P8-23: weapons are chosen on the watch, or drawn)
         n |= s_In.bClick[0] ? RIGHT : 0;    // bullet time
         n |= bHeld[0] ? Y : 0;             // reload
+        n |= s_bLeftUpper && !s_Gun.hSecond ? Y : 0;    // (one of its own: p8_second.cpp)
         s_bKick |= bHeld[2] && !s_bWasClick;
         s_bWasClick = bHeld[2];
         // up: other ammunition; down: duck, and up again (what is pulled down
@@ -1039,7 +1057,12 @@ static void Panel()
 {
     static bool s_bWasY;
     bool bY = s_In.bUpper[0];
-    if (bY && !s_bWasY && s_Panel.bAllowed)
+    s_bLeftUpper = s_bLeftUpper && bY;
+    if (++s_nLeftSilent > 200)
+        s_bLeftGun = false;
+    if (bY && !s_bWasY && !watch_IsOpen() && s_bLeftGun)
+        s_bLeftUpper = true;                // M-P8-42
+    else if (bY && !s_bWasY && s_Panel.bAllowed)
     {
         watch_Open(!watch_IsOpen());
         plat_VRBuzz(0, 500, 30);
@@ -1591,6 +1614,7 @@ extern "C" int plat_VRHands(void* pOut)
         o.fTrigger = s_In.fTrigger[i];
         o.fGrip = s_In.fGrip[i];
     }
+    p->bLeftUpper = s_bLeftUpper;
     return 1;
 }
 // The weapon as it is held (VRGun), for the scene that comes; and whether the
@@ -1600,6 +1624,7 @@ extern "C" void plat_VRGun(const void* p, int bLeftGrip)
     s_Gun = *(const VRGun*)p;
     s_nMain = s_Gun.bOn && s_Gun.bMirror ? 0 : 1;
     s_bLetGo = s_Gun.bOn && s_Gun.bEmpty;
+    LeftGunSaid(s_Gun.bLeftGun);
     if (bLeftGrip >= 0)
         s_nHolds = bLeftGrip;
 }

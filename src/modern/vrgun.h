@@ -8,6 +8,7 @@
 // M-P8-16: a model with these user flags lies about, and only its joint of that
 // number, with what hangs on it, is to be seen
 #define VRGUN_LITTER 0x4D610000u
+#define VRGUN_FOLLOWER 9
 
 struct VRGun {
     unsigned int hObj;          // the weapon's model
@@ -45,7 +46,9 @@ struct VRGun {
     // bullet is (a unit long), how long all of it is, how much of that the
     // bullet, half as wide the case; the bullet's kind; whether it has a neck
     int   nRounds;
-    struct { float At[3], Along[3], fLong, fBullet, fWide; int nTip, bNeck; } Round[80];
+    // (M-P8-42: nTip VRGUN_FOLLOWER: the plate under them in a magazine: its middle, along
+    // it, up; how long, how thick, half as wide)
+    struct { float At[3], Along[3], fLong, fBullet, fWide; int nTip, bNeck; float Up[3]; } Round[80];
     // M-P8-16: speed loaders that lie about: as Loader
     int   nLitter;
     float Litter[16][12];
@@ -101,12 +104,18 @@ struct VRGun {
     float fFist[2], fFingers[2];
     // M-P8-25: the knife (1) and its sheath (2), in the world: the middle of the
     // handle, its side, its edge, its blade; units a metre of it; blood on it, 0 to 1
+    // M-P8-42: the left hand has a gun, this one or its own: its upper button is the
+    // gun's, and not the menu's (1; -1: it has none; 0: not said); and the joint of its own one's magazine that is out, or -1
+    int   bLeftGun, nSecondOut;
+    int   nSecondSwing;         // ..or -1, and the one that has swung open: rows, in the world
+    float SecondSwing[12];
     int   nKnife;
     float Knife[12], Sheath[12], fKnife, fKnifeBlood;
 };
 
 // Each hand, left first: whether it is known, its place in the room (metres),
 // rows of how it points and of how it is held, the trigger, the grip
-struct VRHands { struct { int bKnown; float Pos[3], Aim[9], Grip[9], fTrigger, fGrip; } h[2]; };
+struct VRHands { struct { int bKnown; float Pos[3], Aim[9], Grip[9], fTrigger, fGrip; } h[2];
+                 int bLeftUpper; };     // M-P8-42: the left one's upper button, while it has a gun
 
 #endif
