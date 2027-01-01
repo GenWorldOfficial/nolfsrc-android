@@ -3,10 +3,11 @@
 #   makes NOLF-Update.txt there, which the game's updater reads (M-P1-43,
 #   native/plat/nolfplat_update.cpp). It goes on the release's page with the
 #   files it names, under the tag native-<version>, as the latest release.
-#   Signed with the release key: NOLF_KEYSTORE, and the file NOLF_KEYSTORE_PASS.
+#   Signed with the update key, NOLF_UPDATE_KEY; its passphrase comes in as file 3.
+#   sign.sh does this, and asks for it.
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd); D=$(cd "$1" && pwd); NOTE=$2
-: "${NOLF_KEYSTORE:?}" "${NOLF_KEYSTORE_PASS:?}"
+: "${NOLF_UPDATE_KEY:?}"
 ONLINE=$(sed -n 's/^#define P6_ONLINE_VERSION[^"]*"\([0-9.]*\)".*/\1/p' "$ROOT/src/game/Shared/ClientServerShared.h")
 [ -n "$ONLINE" ] || { echo "No P6_ONLINE_VERSION"; exit 1; }
 case $NOTE in *[!\ -~]*) echo "The line has something in it that is not ASCII"; exit 1;; esac
@@ -24,10 +25,13 @@ linux NOLF-Linux-Installer.run
 android NOLF-Android.apk
 quest NOLF-Quest-VR.apk"
 } > "$T/list"
-openssl pkcs12 -in "$NOLF_KEYSTORE" -passin "file:$NOLF_KEYSTORE_PASS" -nocerts -nodes 2>/dev/null |
-    openssl dgst -sha256 -sign /dev/stdin -out "$T/sig" "$T/list"
+openssl dgst -sha256 -sign "$NOLF_UPDATE_KEY" -passin fd:3 -out "$T/sig" "$T/list"
 # it has to be the key the game knows
-M=$(openssl pkcs12 -in "$NOLF_KEYSTORE" -passin "file:$NOLF_KEYSTORE_PASS" -nokeys 2>/dev/null | openssl x509 -noout -modulus | cut -d= -f2 | tr A-F a-f)
-grep -q "$M" <(tr -d '\n "\\' < "$ROOT/native/plat/update_key.h") || { echo "This is not the key in update_key.h"; exit 1; }
+{
+    echo "-----BEGIN PUBLIC KEY-----"
+    { printf 30820222300d06092a864886f70d01010105000382020f003082020a0282020100; grep -o '"[0-9a-f]*"' "$ROOT/native/plat/update_key.h" | tr -d '"\n'; printf 0203010001; } | xxd -r -p | base64
+    echo "-----END PUBLIC KEY-----"
+} > "$T/public"
+openssl dgst -sha256 -verify "$T/public" -signature "$T/sig" "$T/list" > /dev/null || { echo "This is not the key in update_key.h"; exit 1; }
 { cat "$T/list"; echo "signature $(xxd -p -c 2000 "$T/sig")"; } > "$D/NOLF-Update.txt"
 cat "$T/list"

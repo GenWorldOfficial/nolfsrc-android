@@ -268,8 +268,8 @@ enum HitLocation
 // M-P6-22: and with it the oldest version that plays online: the list of servers
 // shows only those with the same, and the updater says that it is needed
 // (packaging/update.sh reads it here).
-#define P6_NATIVE_SHELL	0x4E4C4635		// "NLF5": 1.0.98
-#define P6_ONLINE_VERSION	"1.0.98"
+#define P6_NATIVE_SHELL	0x4E4C4636		// "NLF6": 1.0.99
+#define P6_ONLINE_VERSION	"1.0.99"
 #endif
 
 inline void P6_MaskPassword(char* pBuf, int nLen, uint32 nMask)

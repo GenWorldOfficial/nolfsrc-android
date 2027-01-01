@@ -339,7 +339,7 @@ When the game starts it looks for a newer version on this project's releases pag
 one it asks: **Update now** gets and installs it, **Not now** asks again tomorrow. Android and the
 Quest may ask once whether the app may install updates, and once more before they install. An
 update that is not signed with this project's key is not taken. To turn it off: Options > Game >
-Look for updates. Versions before 1.0.98 do not have this: install one by hand once.
+Look for updates. Versions before 1.0.99 do not have this: install one by hand once.
 
 ## Multiplayer
 
@@ -350,7 +350,7 @@ host.
 - **Same network:** Multiplayer > Join LAN > Find servers.
 - **Over the internet:** Multiplayer > Join Internet, or Join LAN > Join address with the
   host's address. The host's router must forward UDP port 27888.
-- **Everybody needs version 1.0.98 or newer,** the host too. The original game, and the servers
+- **Everybody needs version 1.0.99 or newer,** the host too. The original game, and the servers
   that run it, cannot be joined, nor can they join.
 
 ### Tactical games
