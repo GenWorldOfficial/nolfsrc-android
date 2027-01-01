@@ -12,6 +12,9 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **Snow is stained by blood.** It soaks in: a soft red stain spreads about what falls there and gets deeper the more it
+  is, on drifts too. `BloodSnow 0` leaves only the splats on top, as before. (M-P5-54)
+- **On Linux an update goes on where it stopped** when the connection breaks. (M-P1-43)
 - **The game updates itself.** When it starts it looks at this project's releases page, and asks before it gets a newer
   version. What it gets has to be signed with this project's key. Game options: "Look for updates". (M-P1-43)
 - **The welder is whole.** The lighter's torch had only its tip; its body is there now, folded into the case until it is

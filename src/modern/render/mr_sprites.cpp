@@ -135,6 +135,75 @@ static SharedTexture* mr_SpriteFrame(LTObject* pObj)
     return ppFrame ? *ppFrame : NULL;
 }
 
+#ifdef NOLF_NATIVE
+// M-P5-54: blood that snow has drunk (p5_blood.cpp): its picture is made here. It is
+// blended so that as much of the snow's own light comes through as there is no blood:
+// the colour is multiplied with its alpha, and the object's colour says how deep it is.
+static uint32_t g_nSoakTex;
+void mr_ForgetSoak(void) { g_nSoakTex = 0; }
+
+static bool mr_IsSoak(const LTObject* pObj) { return pObj->m_Scale.z == VRGUN_SOAK && (pObj->m_Flags2 & FLAG2_MULTIPLY); }
+
+static float soak_Hash(int x, int y)
+{
+    uint32_t n = (uint32_t)(x * 374761393 + y * 668265263 + 1274126177);
+    n = (n ^ (n >> 13)) * 1274126177u;
+    return ((n ^ (n >> 16)) & 0xffff) / 65535.0f;
+}
+static float soak_Noise(float x, float y)
+{
+    int   i = (int)floorf(x), j = (int)floorf(y);
+    float u = x - i, v = y - j;
+    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    return (soak_Hash(i, j) * (1 - u) + soak_Hash(i + 1, j) * u) * (1 - v) + (soak_Hash(i, j + 1) * (1 - u) + soak_Hash(i + 1, j + 1) * u) * v;
+}
+static float soak_Step(float a, float b, float x) { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
+
+static uint32_t mr_SoakTexture(void)
+{
+    if (g_nSoakTex)
+        return g_nSoakTex;
+    const int N = 256;
+    uint8_t* p = (uint8_t*)malloc(N * N * 4);
+    if (!p)
+        return 0;
+    for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++)
+        {
+            // crimson in the middle, paler outward, and pink where it ends in the grains
+            const float u = (x + 0.5f) * 2 / N - 1, v = (y + 0.5f) * 2 / N - 1, r = sqrtf(u * u + v * v);
+            const float n1 = soak_Noise(u * 2.7f + 11, v * 2.7f + 5), n2 = soak_Noise(u * 8 + 23, v * 8 + 31), n3 = soak_Noise(u * 46 + 60, v * 46 + 60);
+            const float e = r + (n1 - 0.5f) * 0.50f + (n2 - 0.5f) * 0.22f + (n3 - 0.5f) * 0.10f;
+            const float fIn = 1 - soak_Step(0.05f, 0.62f, e);
+            float a = (0.62f * (1 - soak_Step(0.30f, 0.84f, e)) + 0.36f * fIn) * (0.90f + 0.20f * n3) * (1 - soak_Step(0.84f, 0.98f, r));
+            a = a < 0 ? 0 : a > 1 ? 1 : a;
+            const float c[3] = { 0.94f - 0.34f * fIn, 0.26f - 0.24f * fIn, 0.27f - 0.24f * fIn };
+            for (int i = 0; i < 3; i++)
+                p[(y * N + x) * 4 + i] = (uint8_t)(c[i] * a * 255 + 0.5f);
+            p[(y * N + x) * 4 + 3] = (uint8_t)(a * 255 + 0.5f);
+        }
+    g_nSoakTex = rd_GenTexture();
+    rd_BindTexture(g_nSoakTex);
+    rd_TexWrap(false, false);
+    int n = 0;
+    for (int w = N; ; w /= 2, n++)
+    {
+        rd_TexImage(n, RD_FMT_RGBA8, w, w, RD_PIX_RGBA, p);
+        if (w <= 8)
+            break;
+        for (int y = 0; y < w / 2; y++)
+            for (int x = 0; x < w / 2; x++)
+                for (int i = 0; i < 4; i++)
+                    p[(y * (w / 2) + x) * 4 + i] = (uint8_t)((p[(y * 2 * w + x * 2) * 4 + i] + p[(y * 2 * w + x * 2 + 1) * 4 + i] +
+                                                              p[((y * 2 + 1) * w + x * 2) * 4 + i] + p[((y * 2 + 1) * w + x * 2 + 1) * 4 + i] + 2) / 4);
+    }
+    rd_TexMaxLevel(n);
+    rd_TexFilter(RD_LINEAR_MIPMAP_LINEAR, RD_LINEAR);
+    free(p);
+    return g_nSoakTex;
+}
+#endif
+
 // M-P5-51: the picture of one that only darkens what is behind it (blood on a
 // wall), NULL for any other. In which order such are drawn makes no difference.
 const void* mr_StainPicture(LTObject* pObj)
@@ -142,6 +211,10 @@ const void* mr_StainPicture(LTObject* pObj)
     if (pObj->m_ObjectType != OT_SPRITE || !(pObj->m_Flags & FLAG_ROTATEABLESPRITE) || (pObj->m_Flags & FLAG_REALLYCLOSE) ||
         !(pObj->m_Flags2 & FLAG2_MULTIPLY) || (pObj->m_Flags2 & FLAG2_ADDITIVE))
         return NULL;
+#ifdef NOLF_NATIVE
+    if (mr_IsSoak(pObj))
+        return &g_nSoakTex;
+#endif
     return mr_SpriteFrame(pObj);
 }
 
@@ -162,12 +235,25 @@ static void mr_DrawSpriteWith(LTObject* pObj, const MRCamera* pCam)
     mr_ObjectBlend(pObj);
     mr_ObjectFog(pObj, true);
     rd_Enable(RD_TEXTURE_2D);
+#ifdef NOLF_NATIVE
+    const bool bSoak = mr_IsSoak(pObj);
+    if (bSoak)
+    {
+        rd_BindTexture(mr_SoakTexture());
+        rd_BlendFunc(RD_DST_COLOR, RD_ONE_MINUS_SRC_ALPHA);
+    }
+    else
+#endif
     rd_BindTexture(pTex->m_Id);
     rd_TexEnv(RD_ENV_MODULATE);
     mr_ForgetBindings();
 
     uint8_t rgba[4];
     mr_SpriteColor(pObj, rgba);
+#ifdef NOLF_NATIVE
+    if (bSoak)
+        rgba[3] = rgba[0];
+#endif
     rd_Color4ub(rgba[0], rgba[1], rgba[2], rgba[3]);
 
     // Two texels in from every edge (r_DrawSprite 0x15d9c0).
@@ -209,6 +295,20 @@ static void mr_DrawSpriteWith(LTObject* pObj, const MRCamera* pCam)
             {
                 float x = aAt[k][0], y = aAt[k][1];
                 rd_TexCoord2f(aAt[k][2], aAt[k][3]);
+#ifdef NOLF_NATIVE
+                if (bSoak)
+                {
+                    // (a little nearer to the eye: snow is not flat, and it is in the bumps too)
+                    float q[3], d[3], l = 0;
+                    for (int i = 0; i < 3; i++)
+                        q[i] = M.m[i][0] * x + M.m[i][1] * y + M.m[i][3];
+                    d[0] = pCam->m_Pos.x - q[0]; d[1] = pCam->m_Pos.y - q[1]; d[2] = pCam->m_Pos.z - q[2];
+                    l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                    const float f = l > 40.0f ? 4.0f / l : 0.1f;
+                    rd_Vertex3f(q[0] + d[0] * f, q[1] + d[1] * f, q[2] + d[2] * f);
+                    continue;
+                }
+#endif
                 rd_Vertex3f(M.m[0][0] * x + M.m[0][1] * y + M.m[0][3], M.m[1][0] * x + M.m[1][1] * y + M.m[1][3],
                             M.m[2][0] * x + M.m[2][1] * y + M.m[2][3]);
             }

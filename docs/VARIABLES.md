@@ -117,6 +117,7 @@ the modern build.
 | `BodySounds` | 1 | How loud bodies are as they fall and are hit, times. 0: not at all. |
 | `BloodStay` | 1 | Blood stays until the level ends. 0: it fades after a while, as before 1.0.92. |
 | `BloodStains` | 2000 | How many stains are kept before the oldest fade, 100 to 4000 (1000 on Quest and Android). |
+| `BloodSnow` | 1 | How far blood soaks into snow, up to 3. 0: it only lies on top, as before 1.0.101. |
 | `PistolGore` | 0 | 1: pistols tear bodies up as other guns do. 0: small holes, and nothing comes off. |
 | `GoreChunks` | 1 | How many bits bullets tear out (0: none; at most 3). |
 | `ProjectileBullets` | 1 | Bullets fly (0: they are there at once, as in the original); single player. |

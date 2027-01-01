@@ -34,6 +34,7 @@
 #include "GameClientShell.h"
 #include "InterfaceMgr.h"
 #include "SurfaceFunctions.h"
+#include "vrgun.h"
 #include "VarTrack.h"
 #include "ClientSoundMgr.h"
 
@@ -93,7 +94,27 @@ namespace
 	Stain       s_aStains[c_nStains];
 	int         s_nStain, s_nPatch;
 	float       s_fSinceBody = 10.0f;			// since a ragdoll was hit
-	VarTrack    s_vtAmount, s_vtChunks, s_vtStay, s_vtStains;
+	VarTrack    s_vtAmount, s_vtChunks, s_vtStay, s_vtStains, s_vtSnow;
+
+	// M-P5-54: snow drinks it: a soft stain about what fell there, wider and deeper
+	// the more falls. One for each place, not for each drop
+#ifdef __ANDROID__
+	const int c_nSoaks = 160;
+#else
+	const int c_nSoaks = 256;
+#endif
+	struct Soak
+	{
+		HLOCALOBJ hObj;
+		LTVector  vAt, vOut;
+		float     fMuch;						// how much fell: the square of how wide it gets
+		float     fMost;						// no wider than the snow is there
+		float     fWide, fDeep;					// now
+		float     fWait, fAge;
+		bool      bStill, bGoes;
+	};
+	Soak        s_aSoaks[c_nSoaks];
+	int         s_nSoak;
 
 	float Rnd(float a, float b) { return GetRandom(a, b); }
 	LTVector RndVec(float f)				// (in a ball: a box is seen to be one)
@@ -177,6 +198,144 @@ namespace
 		return n < 100 ? 100 : n > c_nStains ? c_nStains : n;
 	}
 
+	bool Snow(const IntersectInfo& info)
+	{
+		IntersectInfo i = info;
+		return (int)GetSurfaceType(i) == 71;	// (SURFACE.txt)
+	}
+
+	// How far the snow goes on about there, as level as it is: not over an edge, nor
+	// onto stone.
+	float SnowAbout(const IntersectInfo& info)
+	{
+		static const float s_aFar[4] = { 16.0f, 34.0f, 56.0f, 80.0f };
+		const LTVector n = info.m_Plane.m_Normal;
+		LTVector       vA(n.y, -n.x, 0.0f);
+		vA.Norm();
+		const LTVector vB = n.Cross(vA);
+		float          fMost = s_aFar[3];
+
+		for (int k = 0; k < 6; k++)
+		{
+			const float    a = k * MATH_CIRCLE / 6.0f;
+			const LTVector vWay = vA * (float)cos(a) + vB * (float)sin(a);
+			for (int i = 0; i < 4 && s_aFar[i] <= fMost; i++)
+			{
+				const float    fOff = 4.0f + s_aFar[i] * 0.10f;
+				const LTVector v = info.m_Point + vWay * s_aFar[i];
+				IntersectInfo  there;
+				if (!Ray(v + n * fOff, v - n * fOff, &there) || !Snow(there))
+				{
+					fMost = i ? s_aFar[i - 1] : 9.0f;
+					break;
+				}
+			}
+		}
+		return fMost;
+	}
+
+	void LeaveSoak(Soak& s)
+	{
+		if (s.hObj)
+			g_pLTClient->DeleteObject(s.hObj);
+		s.hObj = LTNULL;
+	}
+
+	void Drink(const IntersectInfo& info, float fSize, float fWait)
+	{
+		if (!s_vtSnow.IsInitted())
+			s_vtSnow.Init(g_pLTClient, "BloodSnow", NULL, 1.0f);
+		float fHow = s_vtSnow.GetFloat();
+		if (fHow <= 0.0f || info.m_Plane.m_Normal.y < 0.3f || !Snow(info))
+			return;
+		fHow = fHow > 3.0f ? 3.0f : fHow;
+
+		// (a stain's picture is 64 from its middle to its side)
+		const float    fWide = (fSize * 64.0f * 1.2f + 4.0f) * fHow;
+		const LTVector vOut = info.m_Plane.m_Normal;
+
+		for (int i = 0; i < c_nSoaks; i++)
+		{
+			Soak& s = s_aSoaks[i];
+			if (!s.hObj || s.bGoes || s.vOut.Dot(vOut) < 0.85f)
+				continue;
+			const LTVector v = info.m_Point - s.vAt;
+			const float    fNow = (float)sqrt(s.fMuch), fReach = (fNow < s.fMost ? fNow : s.fMost) * 0.7f + 4.0f;
+			if (v.MagSqr() < fReach * fReach && fabs(v.Dot(s.vOut)) < 8.0f)
+			{
+				s.fMuch += fWide * fWide * 0.35f;
+				s.bStill = false;
+				return;
+			}
+		}
+
+		Soak& s = s_aSoaks[s_nSoak];
+		s_nSoak = (s_nSoak + 1) % c_nSoaks;
+		LeaveSoak(s);
+		for (int i = 0; i < 6; i++)				// (the next to go, slowly)
+		{
+			s_aSoaks[(s_nSoak + i) % c_nSoaks].bGoes = true;
+			s_aSoaks[(s_nSoak + i) % c_nSoaks].bStill = false;
+		}
+
+		ObjectCreateStruct create;
+		LTVector           vNormal = vOut;
+		INIT_OBJECTCREATESTRUCT(create);
+		create.m_ObjectType = OT_SPRITE;
+		create.m_Flags = FLAG_ROTATEABLESPRITE | FLAG_NOLIGHT | FLAG_FOGDISABLE;
+		create.m_Pos = info.m_Point + vOut * 0.6f;
+		SAFE_STRCPY(create.m_Filename, "Sfx\\Test\\Spr\\BloodL1.spr");	// (the renderer has a picture of its own for it)
+		g_pLTClient->AlignRotation(&create.m_Rotation, &vNormal, LTNULL);
+		g_pLTClient->RotateAroundAxis(&create.m_Rotation, &vNormal, Rnd(0.0f, MATH_CIRCLE));
+		s.hObj = g_pLTClient->CreateObject(&create);
+		if (!s.hObj)
+			return;
+		uint32 dwFlags = 0;
+		g_pLTClient->Common()->GetObjectFlags(s.hObj, OFT_Flags2, dwFlags);
+		g_pLTClient->Common()->SetObjectFlags(s.hObj, OFT_Flags2, dwFlags | FLAG2_MULTIPLY);
+
+		s.vAt = info.m_Point;
+		s.vOut = vOut;
+		s.fMuch = fWide * fWide;
+		s.fMost = SnowAbout(info) * 1.1f;
+		s.fWide = fWide * 0.5f;
+		s.fDeep = s.fAge = 0.0f;
+		s.fWait = fWait;
+		s.bStill = s.bGoes = false;
+	}
+
+	void MoveSoaks(float fTime)
+	{
+		for (int i = 0; i < c_nSoaks; i++)
+		{
+			Soak& s = s_aSoaks[i];
+			if (!s.hObj || s.bStill)
+				continue;
+			s.fAge += fTime;
+			if (s.fAge < s.fWait)
+				continue;
+			if (!Stays() && s.fAge > 60.0f)
+				s.bGoes = true;
+
+			// fast at first, and it creeps on for a while
+			float fWide = (float)sqrt(s.fMuch), fDeep = s.bGoes ? 0.0f : 0.95f - 0.45f * (float)exp(-s.fMuch / 1100.0f);
+			fWide = fWide < s.fMost ? fWide : s.fMost;
+			s.fWide += (fWide - s.fWide) * (1.0f - (float)exp(-fTime / 4.0f));
+			s.fDeep += (fDeep - s.fDeep) * (1.0f - (float)exp(-fTime / 1.5f));
+			if (s.bGoes && s.fDeep < 0.02f)
+			{
+				LeaveSoak(s);
+				continue;
+			}
+			s.bStill = Stays() && !s.bGoes && fabs(fWide - s.fWide) < 0.15f && fabs(fDeep - s.fDeep) < 0.01f;
+
+			LTVector vScale(s.fWide / 64.0f, s.fWide / 64.0f, VRGUN_SOAK);
+			g_pLTClient->SetObjectScale(s.hObj, &vScale);
+			g_pLTClient->SetObjectColor(s.hObj, s.fDeep, s.fDeep, s.fDeep, 1.0f);
+			g_pLTClient->SetObjectFlags(s.hObj, FLAG_VISIBLE | FLAG_ROTATEABLESPRITE | FLAG_NOLIGHT | FLAG_FOGDISABLE);
+		}
+	}
+
 	Stain* MakeStain(const IntersectInfo& info, float fFrom, float fTo, float fGrow, float fWait, float fLife, float fRun = 0.0f,
 					 const char* pFile = LTNULL, bool bMultiply = true)
 	{
@@ -235,6 +394,8 @@ namespace
 		s.bPool = bPool;
 		s.fRun = fRun;
 		s.vTop = create.m_Pos;
+		if (bMultiply && fRun <= 0.0f)
+			Drink(info, fFrom > fTo ? fFrom : fTo, fWait);
 		return &s;
 	}
 
@@ -646,7 +807,7 @@ void P5Blood_Pool(const LTVector& vOver)
 	float         fAmount = P5Blood_Amount();
 	IntersectInfo info, edge;
 
-	if (fAmount <= 0.0f || !Ray(vOver + LTVector(0, 6, 0), vOver - LTVector(0, 40, 0), &info) || info.m_Plane.m_Normal.y < 0.7f)
+	if (fAmount <= 0.0f || !Ray(vOver + LTVector(0, 6, 0), vOver - LTVector(0, 40, 0), &info) || info.m_Plane.m_Normal.y < (Snow(info) ? 0.45f : 0.7f))
 		return;
 
 	float fSize = (fAmount < 1.0f ? 0.6f + 0.4f * fAmount : fAmount > 2.0f ? 1.4f : 0.6f + 0.4f * fAmount) * 0.75f;
@@ -657,12 +818,20 @@ void P5Blood_Pool(const LTVector& vOver)
 		float    f = fSize * Rnd(0.6f, 1.0f);
 		int      k;
 
-		if (!Ray(v + LTVector(0, 6, 0), v - LTVector(0, 40, 0), &edge) || edge.m_Plane.m_Normal.y < 0.7f)
+		if (!Ray(v + LTVector(0, 6, 0), v - LTVector(0, 40, 0), &edge))
+			continue;
+		const bool bSnow = Snow(edge);			// M-P5-54: (a drift is steep)
+		if (edge.m_Plane.m_Normal.y < (bSnow ? 0.45f : 0.7f))
 			continue;
 		for (k = 0; k < 4; k++)
 		{
 			IntersectInfo side;
 			LTVector      vSide = edge.m_Point + LTVector(k == 0 ? 1.0f : k == 1 ? -1.0f : 0.0f, 0, k == 2 ? 1.0f : k == 3 ? -1.0f : 0.0f) * (f * 32.0f);
+			if (bSnow)
+			{
+				const LTVector n = edge.m_Plane.m_Normal, d = vSide - edge.m_Point;
+				vSide.y -= (d.x * n.x + d.z * n.z) / n.y;
+			}
 			if (!Ray(vSide + LTVector(0, 6, 0), vSide - LTVector(0, 8, 0), &side))
 				f *= 0.6f;
 		}
@@ -767,6 +936,7 @@ void P5Blood_Update(float fTime)
 		g_pLTClient->SetObjectColor(s.hObj, 1.0f, 1.0f, 1.0f, fFade < 1.0f ? fFade : 1.0f);
 		g_pLTClient->SetObjectFlags(s.hObj, FLAG_VISIBLE | FLAG_ROTATEABLESPRITE | FLAG_NOLIGHT | FLAG_FOGDISABLE);
 	}
+	MoveSoaks(fTime);
 }
 
 void P5Blood_Reset()
@@ -777,6 +947,8 @@ void P5Blood_Reset()
 
 	for (i = 0; i < c_nStains; i++)
 		Leave(s_aStains[i]);
+	for (i = 0; i < c_nSoaks; i++)
+		LeaveSoak(s_aSoaks[i]);
 	if (s_Mist.hObj)  g_pLTClient->DeleteObject(s_Mist.hObj);
 	if (s_Drops.hObj) g_pLTClient->DeleteObject(s_Drops.hObj);
 	if (s_Bits.hObj)  g_pLTClient->DeleteObject(s_Bits.hObj);

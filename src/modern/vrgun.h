@@ -9,6 +9,7 @@
 // number, with what hangs on it, is to be seen
 #define VRGUN_LITTER 0x4D610000u
 #define VRGUN_FOLLOWER 9
+#define VRGUN_SOAK 1.25f         // M-P5-54: the third scale of a sprite that is a stain in snow
 
 struct VRGun {
     unsigned int hObj;          // the weapon's model

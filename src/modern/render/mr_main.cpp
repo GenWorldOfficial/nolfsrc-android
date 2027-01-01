@@ -243,6 +243,7 @@ static void r_Term(void)
     mr_ForgetFigure();                  // M-P6-20
     mr_ForgetArms();                    // M-P8-21
     mr_ForgetMarks();                   // M-P8-37
+    mr_ForgetSoak();                    // M-P5-54
     mr_ForgetKnife();                   // M-P8-25
 #endif
     if (g.bContext)

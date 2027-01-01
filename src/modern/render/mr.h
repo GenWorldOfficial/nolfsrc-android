@@ -138,6 +138,7 @@ void mr_ForgetFigure(void);             // mr_figure.h
 void mr_ForgetArms(void);               // mr_arms.h
 void mr_ReadyArms(void);
 void mr_ForgetMarks(void);              // mr_marks.h
+void mr_ForgetSoak(void);               // mr_sprites.cpp
 void mr_ForgetKnife(void);              // mr_knife.h
 void mr_DrawKnife(void);
 #endif

@@ -363,12 +363,19 @@ bool Fetch(const std::string& url, const std::string& to, uint32_t nMost)
     const std::string only = bTest ? "=http,https" : "=https";
     pid_t pid;
     remove(to.c_str());
-    int r = Spawn({ "curl", "-q", "-f", "-s", "-L", "--proto", only, "--proto-redir", only, "--max-redirs", "5", "--connect-timeout", "6",
-                    "--speed-limit", "500", "--speed-time", "20", "--max-filesize", std::to_string(nMost), "-o", to, "--", url }, &pid);
-    if (r == 0)
+    int r = 127;
+    // (a connection that breaks is taken up again where it did, a few times)
+    for (int i = 0; i < 6; i++)
+    {
+        if (Spawn({ "curl", "-q", "-f", "-s", "-L", "--proto", only, "--proto-redir", only, "--max-redirs", "5", "--connect-timeout", "6",
+                    "--speed-limit", "500", "--speed-time", "20", "--max-filesize", std::to_string(nMost), "-C", "-", "-o", to, "--", url }, &pid) != 0)
+            break;
         r = Wait(pid, to, nMost);
-    else
-        r = 127;
+        if (r != 18 && r != 28 && r != 52 && r != 55 && r != 56 && r != 92)
+            break;
+        if (Size(to) <= 0)
+            remove(to.c_str());
+    }
     if (r == 127 && Spawn({ "wget", "--no-config", "-q", "-T", "15", "-t", "1", "-O", to, "--", url }, &pid) == 0)
         r = Wait(pid, to, nMost);
     return r == 0 && Size(to) >= 0 && Size(to) <= (long long)nMost;
