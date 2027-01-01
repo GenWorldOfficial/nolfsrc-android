@@ -68,13 +68,14 @@ EOF
 FLAGS+=("-DNOLF_ARMS=\"$N/arms\"")
 # and its own figure for players (nolfplat_system.cpp)
 [ -f "$N/media/runner.fig" ] && FLAGS+=("-DNOLF_FIGURE=\"$N/media/runner.fig\"")
+[ -f "$N/media/growl.wav" ] && FLAGS+=("-DNOLF_GROWL=\"$N/media/growl.wav\"")
 OBJS=()
 for f in "$N/main.cpp" "$N"/host/*.cpp "$N"/plat/*.cpp "$N/plat/nolfplat_wchar16.c" "$MR/gles/gles_device.cpp" "$MR/gles/sdl_platform.cpp"; do
     o=$O/obj/$(basename "$f").o; OBJS+=("$o")
     x=-std=gnu++17; [[ $f == *.c ]] && x="-x c"
     # (the compiler does not say that it read the logo)
     dep=; [[ $f == */nolfplat_bink.cpp && -f $N/media/intro.webm ]] && dep=" | $N/media/intro.webm"
-    [[ $f == */nolfplat_system.cpp && -f $N/media/runner.fig ]] && dep=" | $N/media/runner.fig"
+    if [[ $f == */nolfplat_system.cpp ]]; then for m in runner.fig growl.wav; do [ -f "$N/media/$m" ] && dep="${dep:- |} $N/media/$m"; done; fi
     [[ $f == */nolfplat_system.cpp ]] && dep="${dep:- |} $(echo "$N"/arms/*.gun)"
     [[ $f == */main.cpp ]] && x+=" -DNOLF_VERSION='\"$V\"'"
     printf 'build %s: cc %s%s\n  flags = %s %s\n' "$o" "$f" "$dep" "$x" "$(printf '%q ' "${FLAGS[@]}")" >> "$O/build.ninja"

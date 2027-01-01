@@ -13,6 +13,7 @@
 #ifdef NOLF_NATIVE
 
 #define FIGURE_NAME		"CASSETTE,RUNNER"						// in the lists and in NetPlayerModel, NetBot<i>Figure
+#define FIGURE_KEY		"CassetteRunner"						// M-P6-23: 1: the code was entered (cshell/p6_secret.cpp)
 #define FIGURE_BASE		"UNITYAGENT,ACTION"
 #define FIGURE_SKIN		"chars\\skins\\\\unityagent_action.dtx"
 #define FIGURE_HEAD		"chars\\skins\\unityagent_action_head.dtx"

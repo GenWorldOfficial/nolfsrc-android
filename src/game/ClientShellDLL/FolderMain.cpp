@@ -11,6 +11,10 @@
 #include "WinUtil.h"
 #include "GameClientShell.h"
 #include "ModelButeMgr.h"
+#ifdef NOLF_NATIVE
+#include "figure.h"
+#include "cshell/p6_secret.h"
+#endif
 
 extern CGameClientShell* g_pGameClientShell;
 namespace
@@ -31,6 +35,9 @@ CFolderMain::CFolderMain()
 {
     m_BuildVersion = LTNULL;
     m_pResume = LTNULL;
+#ifdef NOLF_NATIVE
+	m_dwFanfare = 0;
+#endif
 }
 
 CFolderMain::~CFolderMain()
@@ -79,8 +86,101 @@ LTBOOL CFolderMain::Build()
 
 }
 
+#ifdef NOLF_NATIVE
+// M-P6-23: he stands where she does, for as long as the fanfare lasts
+void CFolderMain::ShowRunner()
+{
+	HOBJECT hCamera = g_pGameClientShell->GetInterfaceCamera();
+	INT_CHAR* pChar = g_pLayoutMgr->GetFolderCharacter((eFolderID)m_nFolderID);
+	if (!hCamera || !pChar)
+		return;
+
+	char szModel[64], szFile[128], szAnim[128], szSkin[] = FIGURE_SKIN, szHead[] = FIGURE_HEAD;
+	SAFE_STRCPY(szModel, FIGURE_BASE);
+	char* pStyle = strchr(szModel, ',');
+	*pStyle++ = '\0';
+	const char* pFile = g_pModelButeMgr->GetMultiModelFilename(g_pModelButeMgr->GetModelId(szModel), g_pModelButeMgr->GetStyle(pStyle));
+	if (!pFile)
+		return;
+	SAFE_STRCPY(szFile, pFile);
+
+	g_pInterfaceMgr->RemoveInterfaceSFX(&m_CharSFX);
+	m_CharSFX.Reset();
+	m_CharSFX.Term();
+	ClearAttachFX();
+
+	LTVector vPos, vU, vR, vF;
+	g_pLTClient->GetObjectPos(hCamera, &vPos);
+	g_pLTClient->GetObjectRotation(hCamera, &m_rRunner);
+	g_pLTClient->GetRotationVectors(&m_rRunner, &vU, &vR, &vF);
+	g_pLTClient->RotateAroundAxis(&m_rRunner, &vU, MATH_PI);
+
+	BSCREATESTRUCT bcs;
+	bcs.vPos = vPos + vF * pChar->vPos.z + vR * pChar->vPos.x + vU * pChar->vPos.y;
+	bcs.rRot = m_rRunner;
+	VEC_SET(bcs.vInitialScale, pChar->fScale, pChar->fScale, pChar->fScale);
+	VEC_SET(bcs.vFinalScale, pChar->fScale, pChar->fScale, pChar->fScale);
+	VEC_SET(bcs.vInitialColor, 1.0f, 1.0f, 1.0f);
+	VEC_SET(bcs.vFinalColor, 1.0f, 1.0f, 1.0f);
+	bcs.bUseUserColors = LTTRUE;
+	bcs.pFilename = szFile;
+	bcs.pSkin = szSkin;
+	bcs.pSkin2 = szHead;
+	bcs.dwFlags = FLAG_VISIBLE | FLAG_FOGDISABLE | FLAG_NOLIGHT;
+	bcs.nType = OT_MODEL;
+	bcs.fInitialAlpha = 1.0f;
+	bcs.fFinalAlpha = 1.0f;
+	bcs.fLifeTime = 1000000.0f;
+	bcs.bLoop = LTTRUE;
+	if (!m_CharSFX.Init(&bcs))
+		return;
+	m_CharSFX.CreateObject(g_pLTClient);
+	g_pInterfaceMgr->AddInterfaceSFX(&m_CharSFX, IFX_WORLD);
+	if (!m_CharSFX.GetObject())
+		return;
+	g_pLayoutMgr->GetFolderCustomString(FOLDER_ID_PLAYER, "CharAnim", szAnim, sizeof(szAnim));
+	HMODELANIM hAnim = g_pLTClient->GetAnimIndex(m_CharSFX.GetObject(), szAnim);
+	if (hAnim != -1)
+		g_pLTClient->SetModelAnimation(m_CharSFX.GetObject(), hAnim);
+}
+
+void CFolderMain::UpdateInterfaceSFX()
+{
+	if (P6Secret_Found())
+	{
+		m_dwFanfare = GetTickCount() | 1;
+		ShowRunner();
+		P6Secret_Play();
+	}
+	if (m_dwFanfare)
+	{
+		const float t = (GetTickCount() - m_dwFanfare) * 0.001f;
+		if (t >= P6SECRET_LONG)
+		{
+			m_dwFanfare = 0;
+			RemoveInterfaceSFX();		// (she is back)
+			CreateInterfaceSFX();
+		}
+		else if (m_CharSFX.GetObject())
+		{
+			// he spins in, and comes to rest as the growl comes again
+			const float f = t < P6SECRET_HIT ? 1.0f - t / P6SECRET_HIT : 0.0f;
+			LTRotation  r = m_rRunner;
+			LTVector    vUp(0.0f, 1.0f, 0.0f);
+			g_pLTClient->RotateAroundAxis(&r, &vUp, f * f * 2.0f * MATH_CIRCLE);
+			g_pLTClient->SetObjectRotation(m_CharSFX.GetObject(), &r);
+		}
+	}
+	CBaseFolder::UpdateInterfaceSFX();
+}
+#endif
+
 void CFolderMain::OnFocus(LTBOOL bFocus)
 {
+#ifdef NOLF_NATIVE
+	m_dwFanfare = 0;
+	P6Secret_Found();
+#endif
 	if (bFocus)
 	{
 		SetSelection(-1);
@@ -246,6 +346,10 @@ LTBOOL   CFolderMain::Render(HSURFACE hDestSurf)
 		pFont->Draw("v w x y z { | } ~",hDestSurf,pos.x,pos.y,LTF_JUSTIFY_LEFT, kWhite);
 
 //	*/
+#ifdef NOLF_NATIVE
+		if (m_dwFanfare)
+			P6Secret_Draw(hDestSurf, (GetTickCount() - m_dwFanfare) * 0.001f);
+#endif
         return LTTRUE;
 	}
 
@@ -271,6 +375,10 @@ void CFolderMain::Escape()
 
 LTBOOL CFolderMain::OnUp()
 {
+#ifdef NOLF_NATIVE
+	if (P6Secret_Holding())
+		return LTTRUE;
+#endif
 	int select;
 	if (m_nSelection == kNoSelection)
 		select = -1;
@@ -294,6 +402,10 @@ LTBOOL CFolderMain::OnUp()
 
 LTBOOL CFolderMain::OnDown()
 {
+#ifdef NOLF_NATIVE
+	if (P6Secret_Holding())
+		return LTTRUE;
+#endif
 	int select;
 	if (m_nSelection == kNoSelection)
 		select = -1;

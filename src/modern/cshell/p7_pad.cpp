@@ -56,6 +56,7 @@
 #include "cshell/p5_third.h"
 #include "cshell/p6_tactical.h"
 #include "cshell/p8_vr.h"
+#include "cshell/p6_secret.h"
 #include "engine/p7_padread.h"
 
 #include <math.h>
@@ -607,6 +608,15 @@ void P7Pad_Update(float fFrameTime)
 		s_fLookX = s_fLookY = 0.0f;
 	}
 
+#ifdef NOLF_NATIVE
+	if (P6Secret_Update(s_Pad))		// M-P6-23
+	{
+		s_nHeldKey    = MenuDirection();	// (the menu does not take what is still pressed)
+		s_fHeldTime   = 0.0f;
+		s_fNextRepeat = c_fRepeatDelay;
+		return;
+	}
+#endif
 	UpdateMenus(wPressed);
 }
 

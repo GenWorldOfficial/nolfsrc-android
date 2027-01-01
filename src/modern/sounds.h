@@ -17,4 +17,7 @@ struct SoundPiece
 // pWave: the whole .wav as it is in the game's data; it is not kept
 extern "C" int plat_SoundPiece(const void* pWave, int nBytes, const SoundPiece* pPiece);
 
+// M-P6-23: the .wav the Cassette Runner comes with, or 0: this program has none
+extern "C" const void* plat_RunnerSound(int* pBytes);
+
 #endif

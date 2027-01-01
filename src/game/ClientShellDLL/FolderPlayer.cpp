@@ -20,6 +20,7 @@
 #endif
 #ifdef NOLF_NATIVE
 #include "figure.h"
+#include "cshell/p6_secret.h"
 #endif
 extern CGameClientShell* g_pGameClientShell;
 
@@ -178,10 +179,6 @@ LTBOOL CFolderPlayer::Build()
 	m_pModelCtrl = AddCycleItem(IDS_PLAYER_MODEL,IDS_HELP_PLAYER_MODEL,P3_MenuLen(225)-25,25,&m_nModNum);
 #else
 	m_pModelCtrl = AddCycleItem(IDS_PLAYER_MODEL,IDS_HELP_PLAYER_MODEL,200,25,&m_nModNum);
-#endif
-#ifdef NOLF_NATIVE
-	if (plat_FigureRead(LTNULL, 0, 0) > 0)
-		m_pModelCtrl->SetHelpID(IDS_P6_HELP_FIGURE);		// M-P6-20: whose he is
 #endif
 	m_pModelCtrl->NotifyOnChange(CMD_MODEL_CHANGE,this);
 
@@ -787,7 +784,9 @@ void CFolderPlayer::BuildModelList()
 
 	}
 #ifdef NOLF_NATIVE
-	if (plat_FigureRead(LTNULL, 0, 0) > 0)
+	const bool bRunner = plat_FigureRead(LTNULL, 0, 0) > 0 && P6Secret_Open();		// M-P6-23
+	m_pModelCtrl->SetHelpID(bRunner ? IDS_P6_HELP_FIGURE : IDS_HELP_PLAYER_MODEL);	// M-P6-20: whose he is
+	if (bRunner)
 		stringList.Add(CString(FIGURE_NAME));				// M-P6-20
 #endif
 

@@ -81,4 +81,9 @@
 // M-P6-20: whose the Cassette Runner is
 #define IDS_P6_HELP_FIGURE              31564
 
+// M-P6-23: the code was found
+#define IDS_P6_SECRET                   31565
+#define IDS_P6_SECRET_2                 31566
+#define IDS_P6_SECRET_3                 31567
+
 #endif // __P6_STRINGS_H__

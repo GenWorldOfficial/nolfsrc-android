@@ -504,6 +504,15 @@ static void ReadHands()
     s_In.bMenu = Down(s_Menu, 0);
 }
 
+// M-P6-23: from both being pulled until neither is
+static bool BothPulled()
+{
+    static bool s_b;
+    const float a = s_In.fTrigger[0], b = s_In.fTrigger[1];
+    s_b = s_b ? a > 0.25f || b > 0.25f : a > 0.5f && b > 0.5f;
+    return s_b;
+}
+
 static bool s_bKick;                        // the right stick was (plat_VRKick)
 
 // M-P8-42: while the left hand has a gun its upper button (Y) is that gun's, as B is the
@@ -554,6 +563,10 @@ bool vr_ReadPad(VRPad* p, bool bInPlay)
     if (!bInPlay)
     {
         n |= bHeld[0] ? B : 0;             // back
+        // M-P6-23: a menu is told of the triggers only when both are pulled: one alone
+        // is the pointing hand's (Point)
+        if (BothPulled())
+            p->lt = p->rt = 1;
         s_bKick = s_bWasClick = false;
     }
     if (bInPlay && s_bOutside)
@@ -1245,6 +1258,14 @@ static void Point()
     static int  s_nHand = 1;
     static bool s_bDown;
     static int  s_nX = -1, s_nY = -1;
+    if (BothPulled())
+    {
+        // (the first of them has pressed something already: let go of beside it, it does nothing)
+        if (s_bDown)
+            plat_FingerMouse(0, 0, -1);
+        s_bDown = false;
+        return;
+    }
     for (int i = 0; i < 2; i++)
         if (s_In.fTrigger[i] > 0.6f && !s_bDown)
             s_nHand = i;

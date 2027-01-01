@@ -12,6 +12,8 @@ covers each change in detail, under its item number (M-P1-01 and so on).
 
 Since the first public release:
 
+- **The Cassette Runner is locked** until a code is entered in the main menu, and arrives with confetti and a growl. Once found he
+  stays. Whoever has not found him still sees him on others. (M-P6-23)
 - **Snow is stained by blood.** It soaks in: a soft red stain spreads about what falls there and gets deeper the more it
   is, on drifts too. `BloodSnow 0` leaves only the splats on top, as before. (M-P5-54)
 - **On Linux an update goes on where it stopped** when the connection breaks. (M-P1-43)

@@ -43,7 +43,7 @@ namespace
 {
 	enum { c_nMost = P6BOTS_MOST };
 
-	CVarTrack s_NetBots, s_Respawn, s_MakeRoom;
+	CVarTrack s_NetBots, s_Respawn, s_MakeRoom, s_Runner;
 	HCLIENT   s_aBots[c_nMost];			// each one's, or LTNULL
 
 	// Who he is to be (p6_botwho.h)...
@@ -63,6 +63,7 @@ namespace
 	void InitVars()
 	{
 		s_NetBots.Init(g_pLTServer, "NetBots", LTNULL, 0.0f);
+		s_Runner.Init(g_pLTServer, FIGURE_KEY, LTNULL, 0.0f);
 		s_Respawn.Init(g_pLTServer, "NetBotRespawn", LTNULL, 3.0f);
 		s_MakeRoom.Init(g_pLTServer, "NetBotsMakeRoom", LTNULL, 0.0f);
 		for (int i = 0; i < c_nMost; i++)
@@ -81,8 +82,8 @@ namespace
 
 	bool FigureIs(const char* pFigure)
 	{
-		if (Figure_Is(pFigure))		// M-P6-20
-			return true;
+		if (Figure_Is(pFigure))		// M-P6-20, M-P6-23
+			return s_Runner.GetFloat() != 0.0f;
 		char szTag[64];
 		SAFE_STRCPY(szTag, pFigure);
 		char* pComma = strchr(szTag, ',');

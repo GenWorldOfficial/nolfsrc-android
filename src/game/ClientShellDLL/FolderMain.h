@@ -31,6 +31,9 @@ public:
 
     LTBOOL   OnUp();
     LTBOOL   OnDown();
+#ifdef NOLF_NATIVE
+	virtual void UpdateInterfaceSFX();		// M-P6-23
+#endif
 
     void    MBCallBack(LTBOOL bReturn);
 
@@ -45,6 +48,13 @@ protected:
 	HSTRING	m_BuildVersion;
     LTIntPt  m_BuildPos;
 	CLTGUITextItemCtrl* m_pResume;
+
+#ifdef NOLF_NATIVE
+	// M-P6-23: the Cassette Runner comes
+	void	ShowRunner();
+	uint32	m_dwFanfare;			// since when, or 0
+	LTRotation m_rRunner;
+#endif
 
 };
 

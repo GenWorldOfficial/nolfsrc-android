@@ -89,6 +89,7 @@ static float P1View_Far(float fFar)
 #include "cshell/p6_bots.h"
 #ifdef NOLF_NATIVE
 #include "figure.h"
+#include "cshell/p6_secret.h"
 #endif
 #include "cres/p6.h"
 #include "cshell/p8_vr.h"
@@ -7781,7 +7782,12 @@ void CGameClientShell::InitMultiPlayer()
 	GetConsoleString("NetPlayerHead",sHead,"");
 	nTeam = GetConsoleInt("NetPlayerTeam",0);
 #ifdef NOLF_NATIVE
-	if (Figure_Is(sMod))		// M-P6-20: to the server he is the agent
+	if (Figure_Is(sMod) && !P6Secret_Open())	// M-P6-23: chosen before he was locked
+	{
+		SAFE_STRCPY(sMod, FIGURE_BASE);
+		sSkin[0] = sHead[0] = '\0';
+	}
+	else if (Figure_Is(sMod))		// M-P6-20: to the server he is the agent
 	{
 		SAFE_STRCPY(sMod, FIGURE_BASE);
 		SAFE_STRCPY(sSkin, "Default," FIGURE_SKIN);

@@ -431,6 +431,10 @@ if(EXISTS ${NATIVE}/media/runner.fig)
     set_property(SOURCE ${NATIVE}/plat/nolfplat_system.cpp APPEND PROPERTY COMPILE_DEFINITIONS NOLF_FIGURE="${NATIVE}/media/runner.fig")
     set_property(SOURCE ${NATIVE}/plat/nolfplat_system.cpp APPEND PROPERTY OBJECT_DEPENDS ${NATIVE}/media/runner.fig)
 endif()
+if(EXISTS ${NATIVE}/media/growl.wav)
+    set_property(SOURCE ${NATIVE}/plat/nolfplat_system.cpp APPEND PROPERTY COMPILE_DEFINITIONS NOLF_GROWL="${NATIVE}/media/growl.wav")
+    set_property(SOURCE ${NATIVE}/plat/nolfplat_system.cpp APPEND PROPERTY OBJECT_DEPENDS ${NATIVE}/media/growl.wav)
+endif()
 endif()
 
 # ---- 5. the renderer (src/modern/render) ----------------------------------------------------

@@ -27,6 +27,7 @@
 #include "CommonUtilities.h"
 #include "p6_botwho.h"
 #include "figure.h"
+#include "cshell/p6_secret.h"
 #include "cshell/p3_ui.h"
 #include "cshell/p5_gameplay.h"
 #include "cshell/p6_multiplayer.h"
@@ -346,7 +347,9 @@ void CFolderBot::ListFigures()
 	if (pFiles)
 		g_pLTClient->FreeFileList(pFiles);
 
-	if (plat_FigureRead(LTNULL, 0, 0) > 0 && m_nFigures < MOST_FIGURES)
+	const bool bRunner = plat_FigureRead(LTNULL, 0, 0) > 0 && P6Secret_Open();		// M-P6-23
+	m_pFigureCtrl->SetHelpID(bRunner ? IDS_P6_HELP_FIGURE : IDS_P6_HELP_BOT_FIGURE);
+	if (bRunner && m_nFigures < MOST_FIGURES)
 	{
 		SAFE_STRCPY(m_aszFigures[m_nFigures], FIGURE_NAME);		// M-P6-20
 		m_nFigures++;

@@ -351,6 +351,37 @@ extern "C" unsigned plat_FigureRead(void* pTo, unsigned nAt, unsigned nBytes)
 #endif
 }
 
+// M-P6-23: and what is heard when he is found
+#ifdef NOLF_GROWL
+__asm__(
+#ifdef _WIN32
+    ".section .rdata,\"dr\"\n"
+#else
+    ".pushsection .rodata\n"
+#endif
+    ".balign 16\n"
+    ".globl nolf_growl\nnolf_growl:\n.incbin \"" NOLF_GROWL "\"\n"
+    ".globl nolf_growlend\nnolf_growlend:\n.byte 0\n"
+#ifdef _WIN32
+    ".text\n");
+#else
+    ".popsection\n");
+#endif
+extern "C" const uint8_t nolf_growl[] __attribute__((visibility("hidden")));
+extern "C" const uint8_t nolf_growlend[] __attribute__((visibility("hidden")));
+#endif
+
+extern "C" const void* plat_RunnerSound(int* pBytes)
+{
+#ifdef NOLF_GROWL
+    *pBytes = (int)(nolf_growlend - nolf_growl);
+    return nolf_growl;
+#else
+    *pBytes = 0;
+    return NULL;
+#endif
+}
+
 extern "C" unsigned plat_FigureClock(void) { return (unsigned)GetTickCount(); }
 
 // ---- M-P8-21: the weapons' own shapes (src/modern/arms.h) ---------------------

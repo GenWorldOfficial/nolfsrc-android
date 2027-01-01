@@ -18,6 +18,7 @@ This file says which is which; it is not legal advice and grants nothing.
 | `ext/patches/openmiles/` | our fixes to OpenMiles, applied by `build/ext.sh` | GPL-3.0-only, as the code they change |
 | Khronos' OpenXR loader (OpenXR-SDK, release 1.1.49), only in the Quest app and not in the repository | **The Khronos Group Inc.** and others; in it JsonCpp, jnipp, android-jni-wrappers | Apache-2.0 or MIT; public domain or MIT, MIT, BSL-1.0 |
 | `native/media/runner.fig`, the Cassette Runner: in the published programs, not in the repository | an avatar made with **Ready Player Me** (formerly Wolf3D, <https://readyplayer.me>), changed by GenWorldOfficial: recoloured and dressed anew, simplified, fitted to the game's skeleton | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), the changed figure too: credit, no commercial use, the same licence for what is made of it |
+| `native/media/growl.wav`, what is heard when he is unlocked: in the published programs, not in the repository | supplied by GenWorldOfficial, cut and filtered for this | |
 | `native/arms/p38.gun` | **Mateusz Sadek**, "Service Pistol", from Poly Haven (<https://polyhaven.com/a/service_pistol>), changed into this project's own format | CC0 1.0 (public domain) |
 | `native/third_party/stb_truetype.h` | **Sean Barrett**, stb_truetype 1.28 | MIT or public domain, at the end of the file |
 | `native/third_party/roboto/` | **The Roboto Project Authors**, parts of Roboto and Roboto Condensed (the letters the watch's panel needs) | SIL Open Font License 1.1 (`OFL.txt`) |

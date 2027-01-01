@@ -386,7 +386,7 @@ ammunition that lie about are picked up by walking over them.
 
 ### The Cassette Runner
 
-A guest from another game: choose **CASSETTE,RUNNER** as the player model under Player setup, or
+A guest from another game. He is locked until a secret code is entered in the main menu. After that, choose **CASSETTE,RUNNER** as the player model under Player setup, or
 as the figure of a bot. He moves and is hit as a UNITY agent is, and players with an older version,
 or with the original game, see him as one.
 
